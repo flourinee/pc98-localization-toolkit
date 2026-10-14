@@ -53,9 +53,10 @@ python scripts/install.py verify
 默认安装到 CODEX_HOME 下的 skills；未设置 CODEX_HOME 时使用用户主目录中的 .codex/skills。也可显式选择目标：
 
 ```sh
-python scripts/install.py install --target /path/to/skills
-python scripts/install.py verify --target /path/to/skills
-python scripts/install.py uninstall --target /path/to/skills
+python scripts/install.py install --target .artifacts/installed-skills
+python scripts/install.py verify --target .artifacts/installed-skills
+python scripts/run_example.py --skills-dir .artifacts/installed-skills --out .artifacts/installed-example
+python scripts/install.py uninstall --target .artifacts/installed-skills
 ```
 
 安装器将技能放在同一目录，自动包含所选技能的代码依赖。已有未受管理的同名目录会被拒绝；检查后可使用 --replace，原内容会备份在技能发现目录之外。卸载会核对安装指纹并恢复被替换的原目录。详见 [安装契约](docs/installation.md)。

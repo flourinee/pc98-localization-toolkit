@@ -23,6 +23,7 @@ The synthetic example runs locally with no game files, online model service, IDA
 python scripts/install.py install --dry-run
 python scripts/install.py install --target /path/to/skills
 python scripts/install.py verify --target /path/to/skills
+python scripts/run_example.py --skills-dir /path/to/skills --out .artifacts/installed-example
 python scripts/install.py uninstall --target /path/to/skills
 python scripts/build_release.py --out dist
 ```

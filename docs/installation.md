@@ -14,6 +14,16 @@ All eight PC-98 and four shared skills are installed by default. --skill may be 
 
 Keep all selected skills as siblings so Python imports and Markdown references resolve. When migrating an older installation split across .codex/skills and .agents/skills, archive duplicate skill names before activating the new flat installation. The installer does not silently modify a second discovery root.
 
+To exercise an installed copy, run the example launcher from the repository and select the installed skills explicitly:
+
+```sh
+python scripts/install.py install --target .artifacts/installed-skills
+python scripts/run_example.py --skills-dir .artifacts/installed-skills --out .artifacts/installed-example
+python scripts/install.py uninstall --target .artifacts/installed-skills
+```
+
+The launcher and synthetic source data stay in the checkout; `--skills-dir` selects the deployed tool implementations. Use a new output directory for each run.
+
 ## Conflict and recovery behavior
 
 - --dry-run performs validation and reports the selection without creating the target or backups.
