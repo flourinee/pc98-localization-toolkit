@@ -1,0 +1,14 @@
+{
+  "format": "pc98-toolkit-local-config-v1",
+  "ida": {
+    "executable": "",
+    "python": "",
+    "cli": "",
+    "gateway_url": "http://127.0.0.1:11338/mcp"
+  },
+  "dosbox_x": {
+    "executable": "",
+    "font": ""
+  },
+  "ffmpeg": ""
+}

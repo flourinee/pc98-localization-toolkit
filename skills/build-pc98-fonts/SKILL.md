@@ -1,0 +1,53 @@
+---
+name: build-pc98-fonts
+description: "为 PC-98 构建稳定码表、多来源点阵字形与原生字体适配，验证原生像素、保留槽和姓名渲染；源码打包交给发行模块。"
+---
+
+# PC-98 字库构建
+
+Use the bundled `assets/common` library with the verified WQY preset or an explicit multi-source profile. Discover each game's native font layout and container before rendering; never assume a fixed character set, glyph count, cell size, bit layout, or target component format.
+
+## Workflow
+
+1. Reverse the target font system: dimensions, bpp, bit/row/plane order, glyph ordering, code lookup, headers, compression, checksums, and protected native glyphs.
+2. Collect required characters from that game's final translations, UI, names, credits, and alternate branches. Do not reuse another project's character list.
+3. Build or stably extend the Unicode-to-engine map with a game-specific layout profile. Preserve previous assignments within that project.
+4. Reserve active native glyphs and exclude opcodes, macros, terminators, expression prefixes, and unsafe byte sequences.
+5. Audit active original text against the proposed map. A reused Japanese code cannot remain active with its old meaning.
+6. Render masks from each declared source with parameters proven for the target. Use `native-mask` only when the source strike and recovered geometry match.
+7. Convert neutral masks with a game-specific subclass of `scripts/font_container_adapter.py`; inject into a user-supplied template only for local use.
+8. Verify map coverage, adapter round trips, rendering, protected cells, native container integrity, and parser-safe text.
+9. Hand source profiles and evidence to [the release module](../build-pc98-release/SKILL.md). Keep local mixed fonts separate from pure-source artifacts.
+
+For constrained portrait/name canvases, native bitmap strikes, or DOSBox-X/NP2 interchange, read [references/native-names-and-emulator-fonts.md](references/native-names-and-emulator-fonts.md). Keep display-only name blocks separate from semantic text codes, verify actual caller geometry, and test the target loader rather than assuming a valid BMP/ROM is accepted.
+
+Use [compose-native-font-canvas](../compose-native-font-canvas/SKILL.md) when composing full names/phrases on a fixed pixel canvas, inspecting native-size spacing, and slicing the result into neutral glyph blocks. Its output still needs this skill's project map, native container, and renderer validation.
+
+## Commands
+
+```powershell
+python assets/common/fontmap_tool.py collect --csv work/text.csv `
+  --field translation_final --out work/required_chars.json
+
+python assets/common/fontmap_tool.py build-map --chars work/required_chars.json `
+  --existing work/font_map.json --profile work/game-font-layout.json `
+  --reserve 889F --out work/font_map.next.json
+
+python scripts/build_wqy_interchange.py --map work/font_map.next.json `
+  --out-dir work/wqy-interchange
+
+python scripts/font_container_adapter.py self-test
+python ../build-pc98-release/scripts/package_gpl_release.py package --out work/pc98-wqy-common-gpl.zip
+```
+
+`build_wqy_interchange.py` emits a documented neutral 1bpp interchange driven by the supplied map and render options. It is not the target game's native font. Implement and verify the native adapter after reversing that game.
+
+Read [font source release guide](../build-pc98-release/references/font-source-and-release.md) before distributing anything. This skill provides a practical compliance workflow, not legal advice.
+
+## 多来源构建与有效文本
+
+读 [多来源字体契约](references/multi-source-fonts.md)，使用 `collect_effective_chars.py` 从主清单及带指纹的覆盖层、补充 UI／姓名／片尾来源收集字符。仍使用既有稳定分配算法；未翻译的原字节单列为保留槽审计输入。
+
+`build_font_interchange.py wqy-profile` 生成 WQY 预设；`build` 按来源配置构建中性字形，记录逐字源哈希、字号、bearing、advance 和许可。保留 `build_wqy_interchange.py` 的 WQY v1 参数及输出语义。中间字形还需原生容器适配与渲染验证。
+
+整名画布和自定义姓名原有渲染／回退继续验证；新增拼音或候选字输入器的扩展流程已退役。

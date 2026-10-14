@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Run the complete synthetic example using only checkout or explicitly installed skills."""
+from __future__ import annotations
+
+import argparse
+import csv
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+from bundle import ROOT, read_json, sha256, write_json
+
+def load_module(name, path):
+    sys.path.insert(0, str(path.parent))
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+def command(script, *args):
+    result = subprocess.run([sys.executable, "-X", "utf8", "-B", str(script), *map(str, args)], capture_output=True, text=True, encoding="utf-8")
+    if result.returncode:
+        raise RuntimeError(result.stdout + result.stderr)
+    return {"tool": script.name, "exit_code": result.returncode}
+
+def run(output, skills=None):
+    output = Path(output).resolve()
+    skills = Path(skills or ROOT / "skills").resolve()
+    if output.exists():
+        raise FileExistsError("example output must be a new directory")
+    example = ROOT / "examples" / "minimal-project"
+    text_scripts = skills / "build-pc98-text-toolchain" / "scripts"
+    text = load_module("text_manifest", text_scripts / "text_manifest.py")
+    engine = load_module("engine_adapter", text_scripts / "engine_adapter.py")
+    fixture = load_module("synthetic_adapter", example / "adapter.py")
+    adapter = fixture.SyntheticAdapter()
+    original_file = example / "original" / "SCENE.BIN"
+    original_hash = sha256(original_file)
+    original = original_file.read_bytes()
+    adapter.verify_rebuild(original, adapter.rebuild(original, {}), no_edit=True)
+    records = []
+    for token in adapter.parse(original):
+        record = {"id": token.metadata["id"], "kind": token.kind, "name": token.name, "offset": token.offset, "length": token.length, "raw_hex": token.raw.hex(), "metadata": dict(token.metadata)}
+        if token.kind == "text":
+            record.update(original_text=token.text, codec=token.codec, scene="synthetic-gate", speaker="guard", byte_limit=100)
+        records.append(record)
+    master = text.create({"adapter_id": adapter.adapter_id, "files": [{"file": "SCENE.BIN", "records": records}]}, example / "original")
+    output.mkdir(parents=True)
+    text.atomic_json(output / "text-manifest.initial.json", master)
+    text.export_views(master, output / "text.csv", output / "controls.json")
+    translations = read_json(example / "translations.json")
+    with (output / "text.csv").open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        columns, rows = reader.fieldnames, list(reader)
+    for row in rows:
+        row["translation_draft"] = translations[row["id"]]
+        row["translation_final"] = translations[row["id"]]
+    with (output / "text.csv").open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=columns)
+        writer.writeheader()
+        writer.writerows(rows)
+    master = text.import_view(master, output / "text.csv")
+    text.atomic_json(output / "text-manifest.json", master)
+    reviews = []
+    for _, row in text.text_records(master):
+        reviews.append({
+            "id": row["id"], "source_sha256": text.digest(row["original_text"].encode("utf-8")),
+            "translation_sha256": text.digest(row["translation_final"].encode("utf-8")),
+            "coverage": "full", "first_pass_reviewed": True, "second_pass_reviewed": True,
+            "accuracy": "pass", "terminology": "pass", "voice": "pass",
+            "context_refs": ["synthetic-gate"], "pending_actions": [],
+            "translation_agent": "static-example-translation-fixture",
+            "review_agent": "static-example-review-fixture", "synthetic_fixture": True,
+        })
+    write_json(output / "reviews.json", reviews)
+    invocations = []
+    translate = skills / "translate-pc98-text" / "scripts"
+    invocations.append(command(translate / "prepare_context.py", "--manifest", output / "text-manifest.json", "--out", output / "context.json"))
+    invocations.append(command(translate / "audit_translation.py", "--manifest", output / "text-manifest.json", "--terminology", example / "terminology.json", "--ledger", output / "reviews.json", "--encoding", "utf-8", "--report", output / "translation-audit.json"))
+    rebuilt = adapter.rebuild(original, {row["offset"]: row["translation_final"] for _, row in text.text_records(master)})
+    fixups = () if original[:6] == rebuilt[:6] else (engine.StructuralFixup("header", original[:6], rebuilt[:6], "synthetic end-reference relocation"),)
+    adapter.verify_rebuild(original, rebuilt, fixups=fixups)
+    (output / "SCENE.rebuilt.bin").write_bytes(rebuilt)
+    font = skills / "build-pc98-fonts"
+    invocations.append(command(font / "scripts" / "collect_effective_chars.py", "--manifest", output / "text-manifest.json", "--out", output / "required-chars.json"))
+    invocations.append(command(font / "assets" / "common" / "fontmap_tool.py", "build-map", "--chars", output / "required-chars.json", "--profile", example / "font-layout.json", "--out", output / "font-map.json"))
+    invocations.append(command(font / "scripts" / "build_font_interchange.py", "wqy-profile", "--out", output / "font-sources.json"))
+    invocations.append(command(font / "scripts" / "build_font_interchange.py", "build", "--profile", output / "font-sources.json", "--map", output / "font-map.json", "--out-dir", output / "glyphs"))
+    project = load_module("project_manifest", skills / "build-pc98-release" / "scripts" / "project_manifest.py")
+    manifest_path = output / "project.json"
+    graph = {"baseline": [], "extract": ["baseline"], "translate": ["extract"], "font": ["translate"], "pack": ["translate"], "verify": ["font", "pack"]}
+    data = project.create("Synthetic PX98 example", dependencies=graph)
+    artifacts = [
+        ("baseline", original_file, []), ("extract", output / "text-manifest.initial.json", ["baseline"]),
+        ("translate", output / "text-manifest.json", ["extract"]), ("font", output / "glyphs" / "glyphs.json", ["translate"]),
+        ("pack", output / "SCENE.rebuilt.bin", ["translate"]), ("verify", output / "translation-audit.json", ["font", "pack"]),
+    ]
+    for role, path, sources in artifacts:
+        project.add_artifact(data, manifest_path, role, path, sources)
+        project.set_stage(data, manifest_path, role, "complete", [role])
+    project.atomic_json(manifest_path, data)
+    verification = project.verify(data, manifest_path)
+    if not verification["ready"] or sha256(original_file) != original_hash:
+        raise RuntimeError("example verification or original preservation failed")
+    report = {
+        "ok": True, "synthetic_fixture": True, "original_sha256": original_hash,
+        "rebuilt_sha256": sha256(output / "SCENE.rebuilt.bin"),
+        "original_bytes": len(original), "rebuilt_bytes": len(rebuilt),
+        "no_edit_identity": True, "semantic_reference_preserved": True,
+        "project": verification, "commands": invocations,
+        "scope": "Invented UTF-8 file format and static example review records. This run performs no actual agent review, native game rendering, IDA analysis or emulator execution. Glyph codes are a separate source-font demonstration.",
+    }
+    write_json(output / "example-report.json", report)
+    return report
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=ROOT / ".artifacts" / "example")
+    parser.add_argument("--skills-dir", type=Path)
+    args = parser.parse_args()
+    try:
+        report = run(args.out, args.skills_dir)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
+        parser.error(str(error))
+
+if __name__ == "__main__":
+    raise SystemExit(main())

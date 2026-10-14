@@ -1,0 +1,29 @@
+{
+  "name": "synthetic-example",
+  "image_width": 128,
+  "image_height": 128,
+  "cell_width": 16,
+  "cell_height": 16,
+  "glyph_width": 16,
+  "glyph_height": 16,
+  "origin_x": 0,
+  "origin_y": 0,
+  "glyph_offset_x": 0,
+  "glyph_offset_y": 0,
+  "jis1_start": 48,
+  "jis1_end": 55,
+  "jis2_start": 33,
+  "jis2_end": 40,
+  "fallback_encoding": "shift_jis",
+  "jis1_range": [
+    "0x30",
+    "0x37"
+  ],
+  "jis2_range": [
+    "0x21",
+    "0x28"
+  ],
+  "columns": 8,
+  "rows": 8,
+  "physical_capacity": 64
+}

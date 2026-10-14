@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.ttf -text
+*.otf -text
+*.pcf -text
+*.png -text
+*.bin -text
+*.BIN -text
+LICENSE -text -whitespace
+LICENSES/** -text -whitespace
+skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/** -text -whitespace -whitespace
+tests/fixtures/fonts/** -text -whitespace

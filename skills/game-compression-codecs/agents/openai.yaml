@@ -1,0 +1,4 @@
+interface:
+  display_name: "游戏压缩编解码"
+  short_description: "恢复游戏压缩语义并验证重压兼容性、已知位流与容量约束"
+  default_prompt: "使用 $game-compression-codecs 恢复并验证此游戏资源的压缩参数与重建兼容性。"

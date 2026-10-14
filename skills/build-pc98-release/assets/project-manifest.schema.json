@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pc98-localization-project-v2",
+  "type": "object",
+  "required": [
+    "format",
+    "project",
+    "artifacts",
+    "stages"
+  ],
+  "properties": {
+    "format": {
+      "const": "pc98-localization-project-v2"
+    },
+    "project": {
+      "type": "object",
+      "required": [
+        "name"
+      ]
+    },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "path",
+          "bytes",
+          "sha256",
+          "sources",
+          "source_hashes"
+        ]
+      }
+    },
+    "artifact_history": {
+      "type": "array"
+    },
+    "stages": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "depends_on",
+          "status",
+          "evidence",
+          "input_hashes"
+        ],
+        "properties": {
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "in_progress",
+              "complete",
+              "blocked",
+              "stale"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "input_hashes": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

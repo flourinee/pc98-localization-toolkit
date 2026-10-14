@@ -1,0 +1,4 @@
+interface:
+  display_name: "PC-98 文本提取与写回"
+  short_description: "以主清单管理 PC-98 文本提取、译文回导和语义重定位校验"
+  default_prompt: "使用 $build-pc98-text-toolchain 完成当前 PC-98 工作，并保留输入身份、适用范围与验证证据。"

@@ -1,0 +1,18 @@
+{
+  "format": "pc98-terminology-v1",
+  "version": "example-1",
+  "terms": [
+    {
+      "id": "captain",
+      "source": "隊長",
+      "approved_translation": "队长",
+      "status": "approved",
+      "form": "any",
+      "scope": {
+        "scenes": [
+          "synthetic-gate"
+        ]
+      }
+    }
+  ]
+}

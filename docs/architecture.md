@@ -1,0 +1,24 @@
+# Repository layout and interfaces
+
+```text
+skills/       Eight PC-98 entrypoints plus four shared dependencies
+scripts/      Install, validate, example, test and source-release commands
+tests/        Distribution regressions and licensed font fixture
+examples/     Original synthetic source data and an executable adapter
+docs/         Setup, migration and release instructions
+LICENSES/     Verbatim third-party license notices
+```
+
+toolkit.json records version, primary/shared roles and code dependencies. Skills stay in a flat layout after installation. Optional workflow links do not force a circular Python dependency.
+
+Text uses pc98-text-manifest-v2 as the master; CSV and controls are derived views. Semantic fixups use stable consumer identities. Translation projects keep terminology, character notes and actual independent-review evidence separately. Effective override layers have explicit precedence and exact fingerprints.
+
+The image comparison core is shared with the verified DOSBox-X four-plane decoder. Audio readback verifies files and declared evidence identity; driver/clock correctness comes from native project evidence.
+
+Multi-source fonts retain stable map assignments and per-glyph source parameters. WQY v1 tools remain available. The release skill's font-source packager is separate from the repository source packager in scripts/build_release.py.
+
+Project manifest v2 supports dependency graphs and marks affected results stale. Consistent pending work is distinct from a complete deliverable.
+
+The shared IDA skill provides connection/address methodology. The IDA-MCP plugin is an external project and is not copied into this repository. The font canvas and translation/codec helpers remain general-purpose shared skills.
+
+The test suite is self-contained: WQY sources are bundled with the font skill, and the second native bitmap font is a pinned repository fixture with its original notice. No external PC-88 skill installation is required.

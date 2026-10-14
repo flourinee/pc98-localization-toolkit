@@ -1,0 +1,93 @@
+{
+  "format": "pc98-skill-bundle-v1",
+  "name": "pc98-localization-toolkit",
+  "version": "0.1.0",
+  "license": "GPL-2.0-only",
+  "python_min": "3.11",
+  "skills": [
+    {
+      "name": "reverse-pc98-ida",
+      "kind": "pc98",
+      "requires": [
+        "ida-mcp-reverse"
+      ]
+    },
+    {
+      "name": "build-pc98-text-toolchain",
+      "kind": "pc98",
+      "requires": []
+    },
+    {
+      "name": "rebuild-pc98-music",
+      "kind": "pc98",
+      "requires": [
+        "reverse-pc98-ida",
+        "game-compression-codecs"
+      ]
+    },
+    {
+      "name": "rebuild-pc98-images",
+      "kind": "pc98",
+      "requires": [
+        "reverse-pc98-ida",
+        "game-compression-codecs"
+      ]
+    },
+    {
+      "name": "translate-pc98-text",
+      "kind": "pc98",
+      "requires": [
+        "build-pc98-text-toolchain",
+        "localize-game-text-two-pass"
+      ]
+    },
+    {
+      "name": "build-pc98-fonts",
+      "kind": "pc98",
+      "requires": [
+        "build-pc98-text-toolchain",
+        "compose-native-font-canvas"
+      ]
+    },
+    {
+      "name": "debug-pc98-dosbox-x",
+      "kind": "pc98",
+      "requires": [
+        "rebuild-pc98-images",
+        "reverse-pc98-ida"
+      ]
+    },
+    {
+      "name": "build-pc98-release",
+      "kind": "pc98",
+      "requires": [
+        "build-pc98-fonts",
+        "build-pc98-text-toolchain",
+        "rebuild-pc98-music",
+        "rebuild-pc98-images",
+        "translate-pc98-text",
+        "debug-pc98-dosbox-x"
+      ]
+    },
+    {
+      "name": "ida-mcp-reverse",
+      "kind": "shared",
+      "requires": []
+    },
+    {
+      "name": "localize-game-text-two-pass",
+      "kind": "shared",
+      "requires": []
+    },
+    {
+      "name": "game-compression-codecs",
+      "kind": "shared",
+      "requires": []
+    },
+    {
+      "name": "compose-native-font-canvas",
+      "kind": "shared",
+      "requires": []
+    }
+  ]
+}

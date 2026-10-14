@@ -1,0 +1,105 @@
+# PC-98 Localization Toolkit
+
+面向 PC-98 汉化与资源重建的 **8 个专用技能、4 个共享技能和可直接运行的 Python 工具**。源码与技能说明采用 GPL-2.0-only；字体及上游文档保留各自许可。
+
+[English overview](README.en.md) · [安装与卸载](docs/installation.md) · [模块与数据流](docs/architecture.md) · [版本迁移](docs/migration.md) · [发行流程](docs/releasing.md)
+
+## 环境
+
+- Python 3.11 或更高；CI 配置覆盖 Windows/Linux 与 Python 3.11/3.13。
+- 普通解析、检查、字库和合成示例可独立运行。
+- 实际逆向／实机验证另需用户自己的 IDA、IDA-MCP、DOSBox-X、游戏输入及对应适配器。它们不随仓库分发。
+- 仓库自带许可完整且哈希固定的 WQY 源字体和第二字体测试素材，不依赖个人技能目录。
+
+## 快速开始
+
+克隆仓库或解压源码发行包后，在仓库根目录操作。
+
+Windows PowerShell：
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -X utf8 scripts/doctor.py
+.\.venv\Scripts\python.exe -X utf8 scripts/check.py
+.\.venv\Scripts\python.exe -X utf8 scripts/run_example.py --out .artifacts/example
+```
+
+Linux：
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python scripts/doctor.py
+python scripts/check.py
+python scripts/run_example.py --out .artifacts/example
+```
+
+仅使用运行工具时安装 requirements.txt；运行完整回归测试安装 requirements-dev.txt。合成示例不调用在线服务、IDA 或模拟器。输出包含主清单、CSV、审计、重建二进制、字形组件和项目清单，详见 [示例说明](examples/minimal-project/README.md)。
+
+示例中的审校账本是明确标记的静态测试数据；真实翻译应运行独立校对代理，并保留实际校对证据。
+
+## 安装为技能
+
+在已配置好依赖的 Python 环境运行：
+
+```sh
+python scripts/install.py install --dry-run
+python scripts/install.py install
+python scripts/install.py verify
+```
+
+默认安装到 CODEX_HOME 下的 skills；未设置 CODEX_HOME 时使用用户主目录中的 .codex/skills。也可显式选择目标：
+
+```sh
+python scripts/install.py install --target /path/to/skills
+python scripts/install.py verify --target /path/to/skills
+python scripts/install.py uninstall --target /path/to/skills
+```
+
+安装器将技能放在同一目录，自动包含所选技能的代码依赖。已有未受管理的同名目录会被拒绝；检查后可使用 --replace，原内容会备份在技能发现目录之外。卸载会核对安装指纹并恢复被替换的原目录。详见 [安装契约](docs/installation.md)。
+
+## 八个专用模块
+
+| 技能 | 主要用途 |
+|---|---|
+| [reverse-pc98-ida](skills/reverse-pc98-ida/SKILL.md) | IDA 逆向、加载器、解释器与消费者证据 |
+| [build-pc98-text-toolchain](skills/build-pc98-text-toolchain/SKILL.md) | 文本主清单、提取／回导、语义重定位 |
+| [rebuild-pc98-music](skills/rebuild-pc98-music/SKILL.md) | 驱动／音源方法与音频成品验证 |
+| [rebuild-pc98-images](skills/rebuild-pc98-images/SKILL.md) | 索引图像回插与像素／调色板比较 |
+| [translate-pc98-text](skills/translate-pc98-text/SKILL.md) | 上下文术语、初翻、独立校对与审计 |
+| [build-pc98-fonts](skills/build-pc98-fonts/SKILL.md) | 稳定码表、多来源字体和原生容器适配 |
+| [debug-pc98-dosbox-x](skills/debug-pc98-dosbox-x/SKILL.md) | 隔离调试、显存、状态与路线对照 |
+| [build-pc98-release](skills/build-pc98-release/SKILL.md) | 项目依赖、容量、来源包及最终验收 |
+
+共享技能是 ida-mcp-reverse、localize-game-text-two-pass、game-compression-codecs、compose-native-font-canvas，均包含在 skills/ 中。
+
+## 配置与证据范围
+
+复制 config.example.json 为被 Git 忽略的 config.local.json，填写自己的工具路径，再执行：
+
+```sh
+python scripts/doctor.py --config config.local.json
+```
+
+doctor 只检查配置、路径和 Python 依赖，不启动外部程序。源码中的 CINEMA 路径、计数与地址属于限定版本的历史案例，非仓库输入或通用默认值。
+
+脚本测试证明工具行为。真实游戏的消费者、压缩解码、时序、字库加载和自然路线需要项目级证据。音乐驱动执行器、芯片合成、游戏编解码器和安装器由具体项目实现。
+
+## 构建源码发行包
+
+```sh
+python scripts/build_release.py --out dist
+python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.1.0.zip
+```
+
+发行包包含源代码、许可、测试与合成示例，附内部 SOURCE_MANIFEST.json 和外部 SHA256SUMS。ZIP 使用固定顺序、时间戳、权限和不依赖 zlib 版本的存储方式。
+
+## 许可
+
+项目代码、技能说明、原创文档与合成示例：**GPL-2.0-only**，见 [LICENSE](LICENSE) 和 [NOTICE.md](NOTICE.md)。
+
+WQY 字体：GPL-2.0-only WITH Font-exception-2.0。第二测试字体保留完整的上游复合声明，其中包含 OFL-1.1 来源。详见 [第三方声明](THIRD_PARTY_NOTICES.md) 与 [来源哈希](third_party.json)。根许可证不替换字体许可。
+
+本仓库不包含原游戏程序、脚本、盘镜像、驱动、游戏字库模板或个人运行报告。

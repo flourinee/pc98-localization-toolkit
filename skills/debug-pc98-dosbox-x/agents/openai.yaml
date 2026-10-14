@@ -1,0 +1,4 @@
+interface:
+  display_name: "PC-98 调试与运行对照"
+  short_description: "隔离执行 PC-98 诊断，比较显存、语义事件、状态和自然路线"
+  default_prompt: "使用 $debug-pc98-dosbox-x 完成当前 PC-98 工作，并保留输入身份、适用范围与验证证据。"

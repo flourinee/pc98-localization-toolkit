@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Run terminology, mechanical and review-evidence checks without approving translations."""
+import argparse
+import csv
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+SIBLINGS = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(SIBLINGS / 'build-pc98-text-toolchain' / 'scripts'))
+from text_manifest import load, read_json, effective_records, atomic_json, digest
+from terminology import audit_terms
+
+def run_check(script, args):
+    process = subprocess.run([sys.executable, '-X', 'utf8', '-B', str(script), *map(str, args)], capture_output=True, text=True, encoding='utf-8')
+    try:
+        result = json.loads(process.stdout)
+    except ValueError:
+        result = {'ok': False, 'error': process.stderr.strip() or process.stdout.strip()}
+    result['exit_code'] = process.returncode
+    return result
+
+def audit(manifest, terminology, ledger, *, overrides=(), font_map=None, placeholder_regex=None, max_total_bytes=None, encoding="shift_jis"):
+    data = load(manifest)
+    rows = effective_records(data, overrides)
+    terms = audit_terms(read_json(terminology), rows)
+    generic = SIBLINGS / 'localize-game-text-two-pass' / 'scripts'
+    if placeholder_regex is None:
+        sys.path.insert(0, str(generic))
+        from audit_localization import DEFAULT_PLACEHOLDERS
+        placeholder_regex = DEFAULT_PLACEHOLDERS
+    with tempfile.TemporaryDirectory(prefix='pc98-audit-') as temp:
+        root = Path(temp)
+        fields = ('id','file','offset','length','original_text','translation_draft','translation_final','scope','scope_reason','byte_limit')
+        for filename, selected in [('all.csv', rows), ('editable.csv', [r for r in rows if r['scope'] == 'editable'])]:
+            with (root / filename).open('w', encoding='utf-8-sig', newline='') as handle:
+                writer = csv.DictWriter(handle, fieldnames=fields)
+                writer.writeheader()
+                for row in selected:
+                    projected = {key: row.get(key, '') for key in fields}
+                    # An empty final cell must remain incomplete; a verified overlay is an explicit final value.
+                    projected['translation_final'] = row['translation_final']
+                    writer.writerow(projected)
+        controls = {'files': [{'file': f['file'], 'records': [r for r in f['records'] if r['kind'] != 'text']} for f in data['files']]}
+        atomic_json(root / 'controls.json', controls)
+        args = ['--csv', root / 'editable.csv', '--controls', root / 'controls.json', '--first-field', 'translation_draft', '--final-field', 'translation_final', '--encoding', encoding]
+        if font_map:
+            args += ['--map', font_map]
+        if placeholder_regex is not None:
+            args += ['--placeholder-regex', placeholder_regex]
+        if max_total_bytes is not None:
+            args += ['--max-total-bytes', str(max_total_bytes)]
+        mechanical = run_check(generic / 'audit_localization.py', args)
+        review = run_check(generic / 'audit_review_ledger.py', ['--csv', root / 'all.csv', '--ledger', ledger, '--require-complete'])
+        if 'inputs' in review and 'csv' in review['inputs']:
+            projection = review['inputs']['csv']
+            review['inputs']['csv'] = {'role': 'derived_effective_text', 'sha256': projection['sha256'],
+                                      'source': 'manifest plus ordered overrides', 'fields': list(fields), 'rows': len(rows)}
+        raw_ledger = Path(ledger).read_text(encoding='utf-8-sig')
+        try:
+            records = json.loads(raw_ledger)
+            records = records.get('reviews', []) if isinstance(records, dict) else records
+        except ValueError:
+            records = [json.loads(line) for line in raw_ledger.splitlines() if line.strip()]
+        independent = {r.get('id'): bool(r.get('translation_agent') and r.get('review_agent') and r['translation_agent'] != r['review_agent']) for r in records}
+        missing = [r['id'] for r in rows if r['scope'] == 'editable' and not independent.get(r['id'])]
+    paths = [manifest, terminology, ledger, *overrides] + ([font_map] if font_map else [])
+    return {'format': 'pc98-translation-audit-v1', 'inputs': [{'path': str(Path(p).resolve()), 'sha256': digest(Path(p).read_bytes())} for p in paths],
+            'settings': {'target_encoding': encoding, 'placeholder_regex': placeholder_regex, 'max_total_bytes': max_total_bytes, 'override_order': [str(Path(p).resolve()) for p in overrides]},
+            'tools': [{'name': p.name, 'sha256': digest(p.read_bytes())} for p in [Path(__file__), Path(__file__).with_name('terminology.py'), generic / 'audit_localization.py', generic / 'audit_review_ledger.py']],
+            'terminology': terms, 'mechanical': mechanical, 'review_evidence': review, 'independent_review_missing': missing, 'ok': terms['ok'] and mechanical.get('ok', False) and review.get('coverage_complete', False) and not missing, 'scope_note': 'Evidence consistency and mechanical checks; semantic approval and runtime validation remain separate.'}
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    for flag in ('manifest', 'terminology', 'ledger', 'report'):
+        p.add_argument('--' + flag, type=Path, required=True)
+    p.add_argument('--overrides', type=Path, action='append', default=[])
+    p.add_argument('--map', type=Path)
+    p.add_argument('--encoding', default='shift_jis')
+    p.add_argument('--placeholder-regex')
+    p.add_argument('--max-total-bytes', type=int)
+    a = p.parse_args()
+    try:
+        inputs = [a.manifest, a.terminology, a.ledger, *a.overrides] + ([a.map] if a.map else [])
+        if a.report.resolve() in {x.resolve() for x in inputs}:
+            raise ValueError('report must differ from inputs')
+        report = audit(a.manifest, a.terminology, a.ledger, overrides=a.overrides, font_map=a.map, placeholder_regex=a.placeholder_regex, max_total_bytes=a.max_total_bytes, encoding=a.encoding)
+        atomic_json(a.report, report)
+        print(json.dumps(report, ensure_ascii=False))
+        return 0 if report['ok'] else 1
+    except (ValueError, KeyError, TypeError, OSError) as e:
+        p.error(str(e))
+if __name__ == '__main__':
+    raise SystemExit(main())

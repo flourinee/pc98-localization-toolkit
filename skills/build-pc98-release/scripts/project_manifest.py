@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Dependency-aware, hash-bound localization and asset project manifests (v2/v1 reader)."""
+from __future__ import annotations
+import argparse
+import copy
+from datetime import datetime,timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+
+FORMAT='pc98-localization-project-v2'
+LEGACY='pc98-localization-project-v1'
+DEPENDENCIES={'baseline':[],'unpack':['baseline'],'engine_spec':['unpack'],'extract':['engine_spec'],'terminology':['extract'],'translate':['terminology'],'polish':['translate'],'font':['polish'],'pack':['font'],'parser_verify':['pack'],'playtest':['parser_verify'],'release':['playtest']}
+WORKFLOWS={'localization':DEPENDENCIES,'music':{'baseline':[],'music_rebuild':['baseline'],'audio_verify':['music_rebuild'],'release':['audio_verify']},'images':{'baseline':[],'image_rebuild':['baseline'],'native_verify':['image_rebuild'],'playtest':['native_verify'],'release':['playtest']},'font':{'baseline':[],'font':['baseline'],'font_verify':['font'],'release':['font_verify']}}
+STATUSES={'pending','in_progress','complete','blocked','stale'}
+
+class ManifestError(ValueError):pass
+def now():return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+def sha256(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest().upper()
+def atomic_json(path,data):
+    path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
+    temp=path.with_name(path.name+'.tmp')
+    if temp.exists():raise FileExistsError(temp)
+    temp.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    os.replace(temp,path)
+def load(path):
+    data=json.loads(Path(path).read_text(encoding='utf-8-sig'))
+    if data.get('format') not in (FORMAT,LEGACY) or not isinstance(data.get('artifacts'),dict) or not isinstance(data.get('stages'),dict):
+        raise ManifestError('unsupported or incomplete project manifest')
+    validate_graph(graph(data))
+    validate_graph({k:v.get('sources',[]) for k,v in data['artifacts'].items()})
+    return data
+def resolve_artifact(manifest,stored):return Path(stored) if Path(stored).is_absolute() else Path(manifest).parent/stored
+def graph(data):
+    return DEPENDENCIES if data['format']==LEGACY else {k:v.get('depends_on',[]) for k,v in data['stages'].items()}
+def validate_graph(nodes):
+    visiting,done=set(),set()
+    def visit(key):
+        if key in visiting:raise ManifestError(f'dependency cycle at {key}')
+        if key in done:return
+        if key not in nodes:raise ManifestError(f'unknown dependency {key}')
+        dependencies=nodes[key]
+        if not isinstance(dependencies,list) or any(not isinstance(x,str) for x in dependencies) or len(set(dependencies))!=len(dependencies):
+            raise ManifestError(f'invalid dependencies for {key}')
+        visiting.add(key)
+        for dep in dependencies:visit(dep)
+        visiting.remove(key);done.add(key)
+    for key in nodes:visit(key)
+def create(name,workflow='localization',dependencies=None):
+    dependencies=copy.deepcopy(dependencies if dependencies is not None else WORKFLOWS[workflow])
+    if not dependencies:raise ManifestError('empty stage graph')
+    validate_graph(dependencies)
+    return {'format':FORMAT,'project':{'name':name,'created_utc':now(),'workflow':workflow},'artifacts':{},'artifact_history':[],'stages':{key:{'depends_on':deps,'status':'pending','evidence':[],'input_hashes':{},'updated_utc':None} for key,deps in dependencies.items()}}
+def evidence_roles(data,stage,evidence=None):
+    roles=set(evidence if evidence is not None else data['stages'][stage].get('evidence',[]))
+    def stage_inputs(name):
+        for dep in graph(data)[name]:
+            roles.update(data['stages'][dep].get('evidence',[]));stage_inputs(dep)
+    stage_inputs(stage)
+    def artifact_inputs(role):
+        if role not in data['artifacts']:raise ManifestError(f'unknown evidence/source role {role}')
+        for dep in data['artifacts'][role].get('sources',[]):
+            if dep not in roles:roles.add(dep);artifact_inputs(dep)
+    for role in list(roles):artifact_inputs(role)
+    return roles
+def current_hashes(data,manifest):
+    actual,problems={},[]
+    for role,entry in data['artifacts'].items():
+        try:
+            path=resolve_artifact(manifest,entry['path'])
+            actual[role]=sha256(path)
+            if actual[role] != str(entry['sha256']).upper() or path.stat().st_size != entry['bytes']:
+                problems.append(f'{role}: file hash/size differs')
+        except (OSError,KeyError,TypeError) as error:
+            actual[role]=None;problems.append(f'{role}: {error}')
+    for role,entry in data['artifacts'].items():
+        if data['format']==FORMAT:
+            snapshots=entry.get('source_hashes',{})
+            if set(snapshots)!=set(entry.get('sources',[])):
+                problems.append(f'{role}: source fingerprint set differs')
+            for dep,expected in snapshots.items():
+                if actual.get(dep)!=expected:
+                    problems.append(f'{role}: source {dep} changed')
+    return actual,problems
+def verify(data,manifest):
+    validate_graph(graph(data));validate_graph({k:v.get('sources',[]) for k,v in data['artifacts'].items()})
+    actual,problems=current_hashes(data,manifest)
+    stale={}
+    for name in graph(data):
+        stage=data['stages'].get(name,{})
+        if stage.get('status') not in STATUSES:
+            problems.append(f'{name}: invalid stage');continue
+        if stage['status']=='stale':stale[name]=stage.get('invalidated_reason','stale evidence')
+        if stage['status']=='complete':
+            if not stage.get('evidence'):stale[name]='complete without evidence'
+            for dep in graph(data)[name]:
+                if data['stages'][dep].get('status')!='complete':stale[name]=f'dependency {dep} incomplete'
+            try:
+                roles=evidence_roles(data,name)
+                if data['format']==FORMAT:
+                    snapshot=stage.get('input_hashes',{})
+                    if set(snapshot)!=roles or any(actual.get(role)!=snapshot.get(role) for role in roles):
+                        stale[name]='input/evidence fingerprints changed or missing'
+                    if any(any(msg.startswith(role+':') for msg in problems) for role in roles):
+                        stale[name]='artifact or its lineage is invalid'
+            except ManifestError as error:stale[name]=str(error)
+    changed=True
+    while changed:
+        changed=False
+        for name,deps in graph(data).items():
+            if name not in stale and any(dep in stale for dep in deps) and data['stages'][name]['status'] in ('complete','in_progress'):
+                stale[name]='upstream evidence invalid';changed=True
+    return {'format':data['format'],'artifacts':len(data['artifacts']),'stages':len(data['stages']),'problems':problems,'stale_stages':stale,'ok':not problems and not stale,'ready':not problems and not stale and all(v['status']=='complete' for v in data['stages'].values()),'scope_note':'Hash, dependency and evidence consistency only; stage flags do not establish semantic, native or licensing approval.'}
+def invalidate(data,manifest):
+    result=verify(data,manifest)
+    for name,reason in result['stale_stages'].items():
+        stage=data['stages'][name]
+        stage.update(status='stale',invalidated_reason=reason,updated_utc=now())
+def add_artifact(data,manifest,role,path,sources=()):
+    path=Path(path).resolve()
+    if not path.is_file():raise ManifestError('artifact does not exist')
+    if len(set(sources))!=len(sources) or any(x not in data['artifacts'] for x in sources):
+        raise ManifestError('duplicate/unknown source role')
+    actual,problems=current_hashes(data,manifest)
+    for source in sources:
+        if any(p.startswith(source+':') for p in problems):
+            raise ManifestError(f'source {source} is stale')
+    try:stored=path.relative_to(Path(manifest).parent.resolve()).as_posix()
+    except ValueError:stored=str(path)
+    entry={'path':stored,'bytes':path.stat().st_size,'sha256':sha256(path),'sources':list(sources),'source_hashes':{r:actual[r] for r in sources},'registered_utc':now()}
+    previous=data['artifacts'].get(role)
+    data['artifacts'][role]=entry
+    validate_graph({k:v.get('sources',[]) for k,v in data['artifacts'].items()})
+    if previous and previous!=entry:data.setdefault('artifact_history',[]).append({'role':role,'entry':previous})
+    invalidate(data,manifest)
+def set_stage(data,manifest,name,status,evidence):
+    if name not in data['stages'] or status not in STATUSES:raise ManifestError('unknown stage/status')
+    if len(evidence)!=len(set(evidence)) or any(r not in data['artifacts'] for r in evidence):raise ManifestError('duplicate/unknown evidence')
+    report=verify(data,manifest)
+    if status=='complete':
+        if not evidence:raise ManifestError('complete requires evidence')
+        for dep in graph(data)[name]:
+            if data['stages'][dep]['status']!='complete' or dep in report['stale_stages']:raise ManifestError(f'dependency {dep} is incomplete/stale')
+    roles=evidence_roles(data,name,evidence)
+    actual,problems=current_hashes(data,manifest)
+    if status=='complete' and any(any(p.startswith(r+':') for p in problems) for r in roles):
+        raise ManifestError('completion evidence or source lineage is invalid')
+    stage=data['stages'][name]
+    stage.update(status=status,evidence=list(evidence),input_hashes={r:actual[r] for r in roles},updated_utc=now())
+    stage.pop('invalidated_reason',None)
+    invalidate(data,manifest)
+def migrate(data,manifest):
+    if data['format']!=LEGACY:raise ManifestError('migration requires v1')
+    report=verify(data,manifest)
+    if not report['ok']:raise ManifestError('legacy integrity failed: '+str(report))
+    result=copy.deepcopy(data);result['format']=FORMAT;result['artifact_history']=[]
+    for role,entry in result['artifacts'].items():
+        entry['path']=str(resolve_artifact(manifest,entry['path']).resolve())
+        entry['source_hashes']={r:result['artifacts'][r]['sha256'].upper() for r in entry.get('sources',[])}
+    for name,stage in result['stages'].items():
+        stage['depends_on']=DEPENDENCIES[name];stage['input_hashes']={}
+        if stage['status']=='complete':
+            stage.update(legacy_status='complete',status='stale',invalidated_reason='v1 has no historical input snapshots; reconcile hash-bound reports before reattaching completion')
+    return result
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest='command',required=True)
+    q=sub.add_parser('init');q.add_argument('--manifest',type=Path,required=True);q.add_argument('--name',required=True);q.add_argument('--workflow',choices=WORKFLOWS,default='localization');q.add_argument('--stages-file',type=Path);q.add_argument('--force',action='store_true')
+    q=sub.add_parser('add-artifact');q.add_argument('--manifest',type=Path,required=True);q.add_argument('--role',required=True);q.add_argument('--path',type=Path,required=True);q.add_argument('--source',action='append',default=[])
+    q=sub.add_parser('set-stage');q.add_argument('--manifest',type=Path,required=True);q.add_argument('--stage',required=True);q.add_argument('--status',choices=sorted(STATUSES),required=True);q.add_argument('--evidence',action='append',default=[])
+    q=sub.add_parser('verify');q.add_argument('--manifest',type=Path,required=True);q.add_argument('--require-complete',action='store_true')
+    q=sub.add_parser('migrate');q.add_argument('--manifest',type=Path,required=True);q.add_argument('--out',type=Path,required=True)
+    a=p.parse_args()
+    try:
+        if a.command=='init':
+            if a.manifest.exists() and not a.force:raise FileExistsError(a.manifest)
+            dependencies=json.loads(a.stages_file.read_text(encoding='utf-8-sig')) if a.stages_file else None
+            data=create(a.name,a.workflow,dependencies);atomic_json(a.manifest,data)
+        else:
+            data=load(a.manifest)
+            if a.command=='verify':
+                result=verify(data,a.manifest);print(json.dumps(result,ensure_ascii=False,indent=2));return 0 if result['ok'] and (not a.require_complete or result['ready']) else 1
+            if a.command=='migrate':
+                if a.out.exists():raise FileExistsError('use a new migration output')
+                atomic_json(a.out,migrate(data,a.manifest));return 0
+            if data['format']!=FORMAT:raise ManifestError('migrate v1 before modifying it')
+            if a.command=='add-artifact':add_artifact(data,a.manifest,a.role,a.path,a.source)
+            else:set_stage(data,a.manifest,a.stage,a.status,a.evidence)
+            atomic_json(a.manifest,data)
+        print('project manifest updated');return 0
+    except (OSError,ValueError,KeyError,TypeError) as e:p.error(str(e))
+if __name__=='__main__':raise SystemExit(main())

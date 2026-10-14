@@ -1,0 +1,4 @@
+interface:
+  display_name: "PC-98 字库构建"
+  short_description: "收集有效译文并构建多来源点阵字库，保留稳定码表和逐字来源"
+  default_prompt: "使用 $build-pc98-fonts 完成当前 PC-98 工作，并保留输入身份、适用范围与验证证据。"

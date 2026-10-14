@@ -1,0 +1,21 @@
+# Migration from the earlier installed skill set
+
+The eight primary names are listed in [README](../README.md). Historical names map as follows:
+
+| Earlier entrypoint | Current location |
+|---|---|
+| reverse-pc98-engine | reverse-pc98-ida; comparison tools in debug-pc98-dosbox-x |
+| build-pc98-wqy-font-release | build-pc98-fonts; source packaging in build-pc98-release |
+| localize-pc98-game-end-to-end | build-pc98-release |
+| build-pc98-text-toolchain | Same name, canonical text manifest v2 |
+| debug-pc98-dosbox-x | Same name, shared indexed-image comparison core |
+
+Two functions were intentionally retired: standalone pack-spans and the optional workflow for adding a new name-input picker. Existing custom-name rendering/fallback remains supported.
+
+Text v1 migration requires the old CSV, controls, stream manifest and original bytes. Use [the text migration commands](../skills/build-pc98-text-toolchain/references/manifest-v2.md) and write a new output. Explicitly map old translation column names; do not infer missing identities or overwrite accepted revisions.
+
+Project v1 manifests remain readable/verifiable. [Project migration](../skills/build-pc98-release/references/project-v2.md) preserves evidence but marks historical completions without input snapshots for reconciliation. Reattach valid existing reports rather than fabricating fingerprints or rerunning unaffected gameplay.
+
+The public repository normalizes shared dependencies into one skills directory. The existing installed copies on a development machine are deployment artifacts, not additional source repositories. Review and archive duplicate names in other discovery roots when switching installations.
+
+Machine-specific IDA settings and absolute personal paths have been replaced by local configuration. Historical CINEMA references remain optional project evidence with their original version and coverage limits.

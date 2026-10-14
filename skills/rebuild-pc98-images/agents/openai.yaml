@@ -1,0 +1,4 @@
+interface:
+  display_name: "PC-98 图像重建"
+  short_description: "无损处理 PC-98 索引图片、调色板和回插，比较像素与颜色证据"
+  default_prompt: "使用 $rebuild-pc98-images 完成当前 PC-98 工作，并保留输入身份、适用范围与验证证据。"

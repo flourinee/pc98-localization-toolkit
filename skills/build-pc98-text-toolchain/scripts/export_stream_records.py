@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Export parser records through the canonical manifest; legacy flag names remain accepted."""
+import argparse
+from pathlib import Path
+from text_manifest import atomic_json, create, export_views, read_json
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for flag in ('input', 'text-csv', 'controls', 'manifest', 'source-root'):
+        parser.add_argument('--' + flag, type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        paths = (args.input, args.text_csv, args.controls, args.manifest)
+        if len({p.resolve() for p in paths}) != len(paths):
+            raise ValueError('input and outputs must be distinct')
+        data = create(read_json(args.input), args.source_root)
+        export_views(data, args.text_csv, args.controls)
+        atomic_json(args.manifest, data)
+        print('exported canonical manifest and derived views')
+        return 0
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        parser.error(str(error))
+
+if __name__ == '__main__':
+    raise SystemExit(main())

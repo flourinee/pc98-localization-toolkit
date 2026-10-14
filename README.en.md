@@ -1,0 +1,36 @@
+# PC-98 Localization Toolkit
+
+Eight PC-98 workflow skills, four bundled shared skills, and runnable Python tools for lossless text handling, evidence-backed translation, asset validation, fonts and source releases.
+
+See the [Chinese guide](README.md) for module links and complete examples.
+
+## Quick start
+
+Python 3.11+ is required. CI targets Windows/Linux and Python 3.11/3.13.
+
+```sh
+python -m venv .venv
+# Activate the environment, or invoke its Python executable directly.
+python -m pip install -r requirements-dev.txt
+python scripts/doctor.py
+python scripts/check.py
+python scripts/run_example.py --out .artifacts/example
+```
+
+The synthetic example runs locally with no game files, online model service, IDA or emulator. Its review records are explicitly static fixtures, not a real independent review.
+
+```sh
+python scripts/install.py install --dry-run
+python scripts/install.py install --target /path/to/skills
+python scripts/install.py verify --target /path/to/skills
+python scripts/install.py uninstall --target /path/to/skills
+python scripts/build_release.py --out dist
+```
+
+The installer preserves replaced directories outside skill discovery and checks modified files before uninstalling. All twelve skills use one flat sibling layout; no private .codex/.agents source tree is needed.
+
+[Installation](docs/installation.md) · [Architecture](docs/architecture.md) · [Migration](docs/migration.md) · [Releases](docs/releasing.md)
+
+Original code, instructions, documentation and synthetic fixtures are GPL-2.0-only. Third-party fonts retain their own terms, including the WQY font exception and the complete BoutiqueBitmap9x9 upstream composite notice. See [LICENSE](LICENSE), [NOTICE](NOTICE.md) and [third-party sources](THIRD_PARTY_NOTICES.md).
+
+Native game decoders, driver execution, chip synthesis, runtime inputs and installer adapters remain project-specific. Tool tests do not certify a game's full playthrough or redistribution rights.

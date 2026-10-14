@@ -1,0 +1,4 @@
+interface:
+  display_name: "PC-98 术语与独立校对"
+  short_description: "管理 PC-98 术语和场景上下文，完成初翻、独立校对与分项审计"
+  default_prompt: "使用 $translate-pc98-text 完成当前 PC-98 工作，并保留输入身份、适用范围与验证证据。"

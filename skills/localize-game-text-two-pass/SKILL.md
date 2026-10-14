@@ -1,0 +1,51 @@
+---
+name: localize-game-text-two-pass
+description: Translate and review game scripts in contextual batches with separate accuracy and character-aware polish passes. Use for terminology, branch-aware sentence consistency, review provenance, human handoff, punctuation, and encoded text budgets.
+---
+
+# Two-Pass Game Localization
+
+Translate and review the requested scope yourself unless the user has chosen another translation workflow. Read the complete relevant scenes, branches, and approved terminology; for a whole-game task, inventory the full corpus. Do not treat isolated rows as independent sentences or impose a genre voice that the source does not have.
+
+## Establish the Current Text
+
+- Identify the actual master files and effective translation fields, including locked-slot overrides and later approved revisions. A release folder, old review export, or populated `polished` column does not establish the current approved text.
+- Separate prose from condition expressions, binary headers, internal lookup tables, resource keys, empty rows, and intentionally retained names. Give each exclusion a reason; do not count it as translated dialogue.
+- Preserve stable IDs and source bytes. Record source and effective-translation fingerprints for review and import. Keep user edits and accepted later revisions when resuming.
+
+## Required Passes
+
+1. **Context preparation:** read all source text, control-rendered punctuation metadata, scene order, speaker identities, branches, and the reviewed terminology table. Build character voice notes and scene summaries.
+2. **First-pass translation:** translate in scene-sized batches. Preserve facts, intent, relationships, uncertainty, register, and line function. Apply the approved terminology exactly unless the source clearly uses a variant.
+3. **Second-pass polish:** reread the source alongside neighboring translated lines. Improve continuity, Chinese syntax, punctuation, rhythm, horror/B-movie atmosphere, and each character's established personality without adding or deleting information.
+4. **Accuracy review:** check every polished line against the source and first pass. Resolve pronouns, subjects omitted in Japanese, tense/aspect, negation, numbers, names, clues, and branch conditions.
+5. **Technical review:** merge literal punctuation with control-rendered punctuation, remove accidental duplicates, encode through the final font map, audit parser collisions, and enforce the total byte budget.
+6. **Branch review:** follow branch targets and variable substitutions, not only neighboring file offsets. Protect placeholders and review every reachable variant.
+
+For shared archives, bind text IDs to consumers, conditions, speaker selection, and substitution sites. An adjacent ID, suffix, pronoun, or actor name alone does not prove who speaks. Separate the player, performer, fictional role, narrator, and quoted speaker. Keep unresolved identities explicit.
+
+## Translation Rules
+
+- The reviewed “suggested translation” terminology column is authoritative.
+- Preserve ambiguity when the source is ambiguous. Do not invent explanations to make a line smoother.
+- Character voice affects diction and rhythm, not factual meaning.
+- Horror atmosphere comes from restraint, timing, concrete imagery, and reaction—not arbitrary gore or added exclamations.
+- B-movie energy may sharpen punch lines and panic, but plot facts and causality remain exact.
+- Translate punctuation as part of the sentence. Before adding a mark, check whether an adjacent control instruction already renders one or changes timing/cursor state.
+- Prefer natural concise Chinese when storage is tight. Never solve capacity by deleting essential meaning.
+- Keep both passes in separate columns until accuracy and technical QA are complete.
+- Version the terminology table and character bible separately from translated text. Record any deliberate exception.
+- Scope terminology by scene, role, full name versus short name, and documented exceptions. Keyword matches are review candidates, not instructions for global substitution.
+- Preserve the difference between a character's claim and an established fact, current advantage and completed victory, conditional outcome and certainty. Do not add identity, age, gender, motives, or diagnoses to resolve uncertainty.
+- For repeated sentences across adaptations, use source-span positions and actual bilingual alignment. Equal line counts, punctuation splitting, frequency, or identical Japanese alone cannot establish interchangeable Chinese. Reread affected scenes after applying choices.
+- Preserve native wrapping unless the task calls for layout changes. Measure expanded names/macros, font advances, and punctuation rules; distinguish ordinary line breaks from engine paragraph/page controls.
+
+## Evidence and Handoff
+
+Track mechanical checks, full bilingual reading, limited review, decisions, applied edits, and runtime verification separately. A row may be revised and still have open questions. Two identical pass texts are valid when both were actually reviewed; two populated columns do not prove two passes occurred.
+
+Keep per-row accuracy, terminology, and voice findings, context/evidence IDs, source/translation hashes, and pending actions. Frozen reviews describe their recorded revision; only current matching evidence counts toward current coverage. For content outside the permitted review scope, retain locators and non-graphic findings without reconstructing restricted text or relabeling partial review as complete.
+
+For repeated-text reconciliation, review ledgers, resumed imports, and external handoffs, read [references/review-and-handoff.md](references/review-and-handoff.md). It includes the input contract for `scripts/audit_review_ledger.py`, a read-only consistency/coverage checker.
+
+Use `scripts/make_context_batches.py` to propose neighboring and branch-target context; confirm group and speaker bindings before relying on it. Use `scripts/audit_localization.py` for mechanical column, terminology-candidate, placeholder, punctuation, and byte checks. Supply the game's placeholder regex, including non-ASCII substitution markers and retained controls. Its `ok` is not a semantic approval or full-game completion certificate. Read [references/two-pass-localization-rubric.md](references/two-pass-localization-rubric.md) for detailed linguistic criteria.

@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Stage a source-attributed multi-font release; used by package_gpl_release.py."""
+import copy
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+def stage(profile_path,skill_root,root,map_path=None,interchange_dir=None):
+    font_scripts=Path(skill_root)/'scripts'
+    sys.path.insert(0,str(font_scripts))
+    from font_sources import load_profile,file_item,sha
+    profile_path=Path(profile_path)
+    profile=load_profile(profile_path,distribution=True)
+    root=Path(root)
+    common=Path(skill_root)/'assets'/'common'
+    def copy_file(source,target):
+        target.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(source,target)
+    for name in ('__init__.py','pc98_font.py','fontmap_tool.py'):
+        copy_file(common/name,root/'source'/'assets'/'common'/name)
+    for name in ('font_sources.py','build_font_interchange.py','build_wqy_interchange.py','font_container_adapter.py'):
+        copy_file(font_scripts/name,root/'source'/'scripts'/name)
+    copy_file(common/'FONT_SOURCE_AND_LICENSES'/'GPL-2.0.txt',root/'LICENSES'/'tools-GPL-2.0.txt')
+    portable=copy.deepcopy(profile)
+    allowed={'.ttf','.otf','.ttc','.pcf','.bdf','.sfd','.txt','.md','.c','.h','.py','.json','.yaml','.yml','.license',''}
+    for original,source in zip(profile['sources'],portable['sources']):
+        path=file_item(profile_path.parent,original)
+        if path.suffix.lower() not in ('.ttf','.otf','.ttc'):
+            raise ValueError('renderable sources must be TTF/OTF/TTC')
+        target=Path('fonts')/source['id']/path.name
+        copy_file(path,root/'source'/target);source['path']=target.as_posix()
+        for field,directory in (('license_files','licenses'),('source_files','provenance')):
+            for index,(item,out_item) in enumerate(zip(original.get(field,[]),source.get(field,[]))):
+                source_path=file_item(profile_path.parent,item)
+                if source_path.suffix.lower() not in allowed:
+                    raise ValueError('unsupported source/provenance file; do not include game containers')
+                relative=Path(directory)/source['id']/(str(index)+'-'+source_path.name)
+                copy_file(source_path,root/'source'/relative);out_item['path']=relative.as_posix()
+    portable_path=root/'source'/'font-sources.json'
+    portable_path.write_text(json.dumps(portable,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    (root/'NOTICE.txt').write_text('Tools: GPL-2.0-only. Each font retains its own license; the WQY font exception does not apply to other fonts.\n\n'+'\n'.join(s['id']+': '+s['license']+'\n'+s['notice'] for s in profile['sources'])+'\n',encoding='utf-8')
+    (root/'source'/'requirements.lock').write_text('Pillow==12.2.0\nfonttools==4.67.0\n',encoding='ascii')
+    if map_path:
+        copy_file(Path(map_path),root/'source'/'font-map.json')
+    if interchange_dir:
+        if map_path is None:raise ValueError('multi-source component packaging requires --map')
+        original_dir=Path(interchange_dir)
+        if {p.name for p in original_dir.iterdir() if p.is_file()}!={'glyphs.bin','glyphs.json','atlas.png'}:
+            raise ValueError('component directory must contain exactly glyphs.bin, glyphs.json and atlas.png')
+        component=json.loads((original_dir/'glyphs.json').read_text(encoding='utf-8'))
+        if component.get('format')!='pc98-glyph-interchange-v2' or component.get('profile_sha256')!=sha(profile_path) or component.get('map_sha256')!=sha(map_path) or component.get('interchange_sha256')!=sha(original_dir/'glyphs.bin'):
+            raise ValueError('component/profile/map identity mismatch')
+        subprocess.run([sys.executable,'-X','utf8','-B',str(root/'source'/'scripts'/'build_font_interchange.py'),'build','--profile',str(portable_path),'--map',str(root/'source'/'font-map.json'),'--out-dir',str(root/'dist')],check=True,capture_output=True)
+        if (root/'dist'/'glyphs.bin').read_bytes()!=(original_dir/'glyphs.bin').read_bytes() or (root/'dist'/'atlas.png').read_bytes()!=(original_dir/'atlas.png').read_bytes():
+            raise ValueError('portable build differs from supplied pure-source component')
+    for name in ('package_gpl_release.py','package_font_sources.py'):
+        copy_file(Path(__file__).parent/name,root/'source'/name)
+    (root/'BUILDING.md').write_text('# Rebuild the font component\n\nInstall source/requirements.lock in an isolated environment. Source hashes and individual license texts are recorded in source/font-sources.json.\n\nWhen a map is included:\n\n    python source/scripts/build_font_interchange.py build --profile source/font-sources.json --map source/font-map.json --out-dir rebuilt\n\nNative game adapters remain project inputs. This package contains source fonts and neutral source-derived glyphs, not a game font template. Repack verified unchanged release contents with:\n\n    python source/package_gpl_release.py package --release-root . --out ../repacked.zip\n',encoding='utf-8')
+    return {'profile_sha256':sha(profile_path),'sources':len(profile['sources']),'ok':True}

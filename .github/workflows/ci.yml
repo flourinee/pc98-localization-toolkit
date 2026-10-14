@@ -1,0 +1,54 @@
+name: Validate and package toolkit
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.11', '3.13']
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - name: Install isolated job dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Validate and run required tests
+        run: python scripts/check.py --report .artifacts/checks/report.json
+      - name: Run standalone example
+        run: python scripts/run_example.py --out .artifacts/example
+      - name: Build source release
+        run: python scripts/build_release.py --out dist
+      - name: Verify release
+        run: python scripts/build_release.py --verify-dir dist
+      - name: Retain reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: checks-${{ matrix.os }}-py${{ matrix.python }}
+          path: .artifacts/checks
+      - name: Retain source release
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.11'
+        uses: actions/upload-artifact@v7
+        with:
+          name: source-release
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS

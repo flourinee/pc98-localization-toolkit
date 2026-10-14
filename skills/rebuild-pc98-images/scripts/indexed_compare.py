@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Compare indexed pixels, palette, transparency and visible RGBA independently."""
+from dataclasses import dataclass
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+@dataclass(frozen=True)
+class Frame:
+    width: int
+    height: int
+    indices: bytes
+    palette: tuple
+    transparent_index: int | None = None
+
+    def validate(self):
+        if type(self.width) is not int or type(self.height) is not int or self.width <= 0 or self.height <= 0 or len(self.indices) != self.width * self.height:
+            raise ValueError('invalid geometry or pixel count')
+        if not 1 <= len(self.palette) <= 256 or any(len(c) != 3 or any(type(v) is not int or not 0 <= v <= 255 for v in c) for c in self.palette):
+            raise ValueError('palette requires 1..256 RGB8 triples')
+        if max(self.indices, default=0) >= len(self.palette):
+            raise ValueError('pixel index outside palette')
+        if self.transparent_index is not None and (type(self.transparent_index) is not int or not 0 <= self.transparent_index < len(self.palette)):
+            raise ValueError('invalid transparent index')
+        return self
+
+    def rgba(self):
+        return [(0,0,0,0) if i == self.transparent_index else (*self.palette[i], 255) for i in self.indices]
+
+def pixel_difference(left, right, width, height):
+    if len(left) != len(right) or len(left) != width * height:
+        raise ValueError('comparison requires equal declared geometry')
+    count, x0, y0, x1, y1 = 0, width, height, -1, -1
+    for i, (a,b) in enumerate(zip(left,right)):
+        if a != b:
+            count += 1
+            x,y = i % width, i // width
+            x0,y0,x1,y1 = min(x0,x),min(y0,y),max(x1,x),max(y1,y)
+    return {'count': count, 'bbox_inclusive': [x0,y0,x1,y1] if count else None}
+
+def compare_frames(before, after):
+    before.validate(); after.validate()
+    if (before.width,before.height) != (after.width,after.height):
+        raise ValueError('geometry differs; resampling/alignment must be explicit outside comparison')
+    indices = pixel_difference(before.indices, after.indices, before.width, before.height)
+    rgba = pixel_difference(before.rgba(), after.rgba(), before.width, before.height)
+    changed = [i for i in range(max(len(before.palette),len(after.palette))) if (before.palette[i] if i < len(before.palette) else None) != (after.palette[i] if i < len(after.palette) else None)]
+    transparency_equal = before.transparent_index == after.transparent_index
+    return {'pixel_indices': indices, 'visible_rgba': rgba, 'palette_equal': not changed, 'palette_changed_indices': changed, 'transparency_equal': transparency_equal, 'visible_rgba_identical': not rgba['count'], 'identical': not indices['count'] and not changed and transparency_equal, 'geometry': {'width': before.width, 'height': before.height}}
+
+def load_frame(path):
+    from PIL import Image
+    path = Path(path)
+    # PNG/BMP must retain their palette. RGB screenshots belong to a separately declared comparison.
+    with Image.open(path) as image:
+        image.load()
+        if image.mode != 'P':
+            raise ValueError('indexed comparison requires a P-mode image')
+        raw_palette = image.getpalette('RGB')
+        if not raw_palette:
+            raise ValueError('image has no palette')
+        transparency = image.info.get('transparency')
+        if isinstance(transparency, bytes):
+            zeros = [i for i,a in enumerate(transparency) if a == 0]
+            if len(zeros) > 1 or any(a not in (0,255) for a in transparency):
+                raise ValueError('multiple/partial alpha requires an explicit project adapter')
+            transparency = zeros[0] if zeros else None
+        return Frame(image.width,image.height,image.tobytes(),tuple(tuple(raw_palette[i:i+3]) for i in range(0,len(raw_palette),3)),transparency).validate()
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('before',type=Path); p.add_argument('after',type=Path)
+    p.add_argument('--out-dir',type=Path,required=True)
+    a = p.parse_args()
+    try:
+        if a.out_dir.exists():
+            raise FileExistsError('use a fresh output directory')
+        before,after = load_frame(a.before),load_frame(a.after)
+        report = compare_frames(before,after)
+        report['inputs'] = [{'path':str(x.resolve()),'sha256':hashlib.sha256(x.read_bytes()).hexdigest()} for x in (a.before,a.after)]
+        report['scope'] = 'Supplied indexed images only; runtime palette selection, composition, overreads and reachability require native evidence.'
+        a.out_dir.mkdir(parents=True)
+        from PIL import Image
+        for name,frame in [('before',before),('after',after)]:
+            preview = Image.new('RGBA',(frame.width,frame.height)); preview.putdata(frame.rgba()); preview.save(a.out_dir/(name+'.png'))
+        (a.out_dir/'comparison.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+        print(json.dumps(report,ensure_ascii=False))
+        return 0 if report['identical'] else 2
+    except (ValueError,OSError) as e:
+        p.error(str(e))
+if __name__ == '__main__':
+    raise SystemExit(main())

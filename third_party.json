@@ -1,0 +1,78 @@
+{
+  "format": "pc98-third-party-sources-v1",
+  "components": [
+    {
+      "id": "wenquanyi-bitmap-song",
+      "license": "GPL-2.0-only WITH Font-exception-2.0",
+      "source_url": "https://github.com/AmusementClub/Wenquanyi-Bitmap-Song-TTF",
+      "version": "converted 15px TTF and matching 11pt PCF, pinned by SHA-256",
+      "files": [
+        {
+          "path": "skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/AMUSEMENTCLUB_README.md",
+          "sha256": "ff9ce78550ca2255de50ecfc2fe6456e2022af8d6b33584d39e0e6183c04d1f5",
+          "bytes": 5256
+        },
+        {
+          "path": "skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/Font-exception-2.0.txt",
+          "sha256": "bed9db997965376deb083c4e1cbda577148579a30f6fa377a220aaf0e2f0974b",
+          "bytes": 582
+        },
+        {
+          "path": "skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/GPL-2.0.txt",
+          "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+          "bytes": 18092
+        },
+        {
+          "path": "skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/WenQuanYi Bitmap Song 15px.ttf",
+          "sha256": "f6cee919184896fbcb2dd9ca3f9ec51e697665c56215d13941d5837c4c12c42d",
+          "bytes": 7880324
+        },
+        {
+          "path": "skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/wenquanyi_11pt.pcf",
+          "sha256": "b06542a4a5e75e64ff7d1e2a4335f47f75761bba4d3edfaa9369dfe2e4fdef4b",
+          "bytes": 2521120
+        },
+        {
+          "path": "skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/WQY_AUTHORS.txt",
+          "sha256": "19004996468f89a55f43a72d7ad9d3b82802819da38bc66c2bb8c5b1cd83e076",
+          "bytes": 32703
+        }
+      ]
+    },
+    {
+      "id": "boutique-bitmap-9x9",
+      "license": "LicenseRef-BoutiqueBitmap9x9-Upstream",
+      "source_url": "https://github.com/scott0107000/BoutiqueBitmap9x9/releases/tag/1.93",
+      "version": "1.93",
+      "files": [
+        {
+          "path": "tests/fixtures/fonts/boutique9/BoutiqueBitmap9x9.ttf",
+          "sha256": "7210391e4252471fbd9b62f65d86f1f7bcdc7f8beb4fc1feeb3ad8b65a0e85e8",
+          "bytes": 2226904
+        },
+        {
+          "path": "tests/fixtures/fonts/boutique9/OFL-BoutiqueBitmap9x9.txt",
+          "sha256": "265f3814079511b3f3fce9003cb60a1402fa792849c5cae79e5998939eb02617",
+          "bytes": 6566
+        },
+        {
+          "path": "tests/fixtures/fonts/boutique9/version-BoutiqueBitmap9x9.json",
+          "sha256": "46226f79e7282ae7114eed67bc5e3ad8c6dc7df78c2b869310e8fdfce230a535",
+          "bytes": 185
+        }
+      ]
+    }
+  ],
+  "license_copies": [
+    {
+      "path": "LICENSES/Font-exception-2.0.txt",
+      "sha256": "bed9db997965376deb083c4e1cbda577148579a30f6fa377a220aaf0e2f0974b",
+      "bytes": 582
+    },
+    {
+      "path": "LICENSES/LicenseRef-BoutiqueBitmap9x9-Upstream.txt",
+      "sha256": "265f3814079511b3f3fce9003cb60a1402fa792849c5cae79e5998939eb02617",
+      "bytes": 6566
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+---
+name: reverse-pc98-ida
+description: "针对 PC-98 引擎进行 IDA 逆向、脱壳、解释器及消费者分析，形成带地址和版本证据的规格；运行对照使用调试技能。"
+---
+
+# Reverse PC-98 Game Engine
+
+Recover an executable specification of the engine, not merely a list of strings or guessed opcodes.
+
+## Workflow
+
+1. Preserve and hash the original program, scripts, font files, and disk image. Work on copies.
+2. Identify the executable model, startup chain, overlays, memory allocation, graphics mode, font source, input, timer, and resource I/O.
+3. Trace the script loader into the bytecode/text dispatcher. Recover token precedence, lengths, parameters, state, and side effects.
+4. Model text, expressions, control instructions, and macro-like punctuation as separate token classes while retaining their original interleaving in a stream manifest.
+5. Implement a parser that covers every byte. Unknown bytes remain explicit records; never silently classify them as text.
+6. Compare a known-good original scene, a known-good translated scene, and the broken translated scene at parser-record level and at runtime state transitions.
+7. Validate timing and animation paths separately from visible dialogue. A macro that draws punctuation can also advance the cursor, wait, branch, or drive an animation counter.
+8. Document packer requirements: pointer updates, lengths, terminators, checksums, compression, archive layout, alignment, and total disk capacity.
+9. Prove the model through byte-identical no-edit round trips, parser-boundary stability, and emulator tests at critical scenes.
+10. Emit semantic event traces for original and rebuilt scenes. Compare control, cursor, wait, animation, branch, audio, and state transitions before accepting a behavioral fix.
+
+## Non-Negotiable Checks
+
+- Distinguish file offsets, logical script offsets, and runtime `segment:offset` addresses.
+- Treat original control bytes as behavioral code. Do not replace a visible punctuation macro with a glyph until all side effects are reproduced.
+- Preserve parser precedence when choosing Chinese font codes. A byte pair that is visually valid but recognized first as an opcode is unsafe.
+- Diagnose missing animation or duplicated lines by comparing control-record sequences and state effects, not only decoded text.
+- Keep rebuilt files within the applicable per-file, archive, and floppy-image limits.
+- A lossless parser/serializer proves preservation, not that its text/metadata classification or pointer semantics are correct. Cross-check actual consumers, including indexed paths outside the visible interpreter loop.
+- Bind source IDs to speaker/object selection, branch conditions, and dynamic substitutions. Stored or successfully decoded text does not establish a reachable display path.
+- Reconcile old specifications with newer hash-bound counterexamples. Correct disproved assumptions explicitly; do not retain an obsolete pointer/constructor model merely because no-edit tests still pass.
+
+Read [references/pc98-engine-method.md](references/pc98-engine-method.md) before implementing an extractor or diagnosing a localized scene. Read [references/event-trace-schema.md](references/event-trace-schema.md) when validating runtime behavior. The comparison tools now belong to [PC-98 debugging](../debug-pc98-dosbox-x/SKILL.md); this module defines their event/state semantics.
+
+For native component harnesses, text-consumer attribution, unused resource strings, or claims about unchanged gameplay, read [references/consumers-and-native-evidence.md](references/consumers-and-native-evidence.md).
+
+## IDA 与模块交接
+
+需要新二进制证据时使用 [通用 IDA 技能](../ida-mcp-reverse/SKILL.md) 的当前网关、显式实例端口、身份与地址规则。复用哈希匹配的既有分析；原版、IDB、解包层和地址证据须可追溯。文本实现交给 [文本工具链](../build-pc98-text-toolchain/SKILL.md)，运行比较交给调试模块。

@@ -1,0 +1,4 @@
+interface:
+  display_name: "IDA-MCP Reverse Engineering"
+  short_description: "Analyze binaries through the verified IDA-MCP gateway"
+  default_prompt: "Use $ida-mcp-reverse to discover the current IDA-MCP tools, verify the target instance, and analyze this binary with address-level evidence."
