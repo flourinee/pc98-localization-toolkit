@@ -7,6 +7,10 @@ import argparse
 import json
 from pathlib import Path
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
 
 def allocated(size: int, unit: int) -> int:
     return ((size + unit - 1) // unit) * unit if size else 0
@@ -31,7 +35,7 @@ def main() -> int:
     parser.add_argument("--fixed-overhead", type=int, default=0)
     parser.add_argument("--max-growth", type=int, default=0)
     parser.add_argument("--report", type=Path)
-    args = parser.parse_args()
+    args = configured_args(parser, "build-pc98-release", "audit_capacity.py")
     if args.allocation_unit < 1 or args.fixed_overhead < 0:
         parser.error("allocation unit must be positive and overhead nonnegative")
     try:

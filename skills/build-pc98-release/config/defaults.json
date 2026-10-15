@@ -1,0 +1,24 @@
+{
+  "format": "pc98-skill-options-v1",
+  "skill": "build-pc98-release",
+  "options": {
+    "actions": [
+      "project",
+      "capacity",
+      "verify-sources",
+      "package-sources",
+      "build",
+      "install-check",
+      "restore-check"
+    ],
+    "workflow": "localization",
+    "require_complete": false,
+    "allocation_unit": 1,
+    "capacity_bytes": null,
+    "fixed_overhead": 0,
+    "max_growth": 0,
+    "delivery": "overlay",
+    "font_sources": "wqy"
+  },
+  "context": {}
+}

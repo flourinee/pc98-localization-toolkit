@@ -8,6 +8,10 @@ import hashlib
 import json
 from pathlib import Path
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
 
 def integer(value: str) -> int:
     return int(value, 0)
@@ -47,7 +51,7 @@ def main() -> int:
     parser.add_argument("--length", type=integer)
     parser.add_argument("--expect-identical", action="store_true")
     parser.add_argument("--json", action="store_true")
-    args = parser.parse_args()
+    args = configured_args(parser, "debug-pc98-dosbox-x", "compare_binary_regions.py")
 
     original = args.original.read_bytes()
     candidate = args.candidate.read_bytes()

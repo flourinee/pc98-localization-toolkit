@@ -1,0 +1,35 @@
+# 运行选项
+
+八个 PC-98 技能现在以选项确认作为第一步，复用当前会话的明确选择，并为剩余选项集中询问。四个共享技能继承调用方的确认结果。
+
+完整的格式、优先级、首步确认、plan/profile 绑定、命令示例和兼容说明见 [配置用法](../skills/pc98-runtime/USAGE.md)。该说明也会随技能安装。
+
+| 模块 | 可复制配置 | 参数与启用条件 |
+|---|---|---|
+| IDA 逆向 | [defaults.json](../skills/reverse-pc98-ida/config/defaults.json) | [选项说明](../skills/reverse-pc98-ida/references/options.md) |
+| 文本提取 | [defaults.json](../skills/build-pc98-text-toolchain/config/defaults.json) | [选项说明](../skills/build-pc98-text-toolchain/references/options.md) |
+| 音乐重建 | [defaults.json](../skills/rebuild-pc98-music/config/defaults.json) | [选项说明](../skills/rebuild-pc98-music/references/options.md) |
+| 图像重建 | [defaults.json](../skills/rebuild-pc98-images/config/defaults.json) | [选项说明](../skills/rebuild-pc98-images/references/options.md) |
+| 翻译 | [defaults.json](../skills/translate-pc98-text/config/defaults.json) | [选项说明](../skills/translate-pc98-text/references/options.md) |
+| 字库构建 | [defaults.json](../skills/build-pc98-fonts/config/defaults.json) | [选项说明](../skills/build-pc98-fonts/references/options.md) |
+| 调试 | [defaults.json](../skills/debug-pc98-dosbox-x/config/defaults.json) | [选项说明](../skills/debug-pc98-dosbox-x/references/options.md) |
+| 构建发行版 | [defaults.json](../skills/build-pc98-release/config/defaults.json) | [选项说明](../skills/build-pc98-release/references/options.md) |
+
+首次复制：
+
+```sh
+python skills/pc98-runtime/pc98_options.py init --out-dir work/options
+python skills/pc98-runtime/pc98_options.py show --config work/options/project.json
+```
+
+然后按当前任务选择 actions 和参数，完成用户确认再执行。上述命令不自动确认或启动业务。
+
+## English usage summary
+
+Each PC-98 skill has an independent defaults file, typed option catalog and reference. Start by selecting the actions relevant to the task and presenting their effective settings, including explicit plan/profile overrides. Reuse choices already stated in the current session; ask once for unresolved choices. Templates and elapsed time are not confirmation.
+
+The runtime `show` command is read-only. After the user has chosen settings, `confirm --decision` records the real instruction in a new confirmation file. It is a provenance record, not an authorization token. Configured tools require `--config` and `--confirmation`, reject changed settings and reject conflicting bound CLI values. `--show-options` previews a tool invocation without executing it. Legacy CLI/API calls remain compatible when no config is supplied.
+
+Paths inside a skill config are relative to that config, while CLI artifact paths remain relative to the working directory. Explicit per-track, source-profile or probe-plan values override corresponding defaults; their JSON files must be registered in `context` and are hashed in the confirmation. Changing one skill does not invalidate an unrelated skill's confirmed settings. Shared skills receive the matching `inherit` output and do not repeat the same questions; their non-PC-98 use remains unchanged.
+
+The machine configuration checked by `doctor.py` remains separate. Game codecs, native renderers, driver execution, chip synthesis and release installers remain project-provided. Correctness constraints are not optional toggles.

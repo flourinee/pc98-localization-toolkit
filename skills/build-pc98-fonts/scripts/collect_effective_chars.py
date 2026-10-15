@@ -11,6 +11,9 @@ sys.path.insert(0,str(ROOT.parent/'build-pc98-text-toolchain'/'scripts'))
 from common.fontmap_tool import CharacterCollector
 from text_manifest import load,effective_records,read_json,digest,atomic_json
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
 def collect(manifest,overrides=(),extras=(),encoding='shift_jis',selection='cjk'):
     rows=effective_records(load(manifest),overrides)
     collector=CharacterCollector(encoding,selection)
@@ -43,7 +46,7 @@ def collect(manifest,overrides=(),extras=(),encoding='shift_jis',selection='cjk'
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--manifest',type=Path,required=True);p.add_argument('--overrides',type=Path,action='append',default=[]);p.add_argument('--extras',type=Path,action='append',default=[]);p.add_argument('--encoding',default='shift_jis');p.add_argument('--selection',choices=['cjk','unencodable','all'],default='cjk');p.add_argument('--out',type=Path,required=True)
-    a=p.parse_args()
+    a=configured_args(p, "build-pc98-fonts", "collect_effective_chars.py")
     try:
         if a.out.resolve() in {p.resolve() for p in [a.manifest,*a.overrides,*a.extras]}:
             raise ValueError('output must differ from inputs')

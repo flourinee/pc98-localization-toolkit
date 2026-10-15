@@ -1,0 +1,133 @@
+{
+  "format": "pc98-option-catalog-v1",
+  "skill": "build-pc98-text-toolchain",
+  "options": {
+    "actions": {
+      "type": "strings",
+      "default": [
+        "extract",
+        "migrate",
+        "export",
+        "import",
+        "verify",
+        "audit",
+        "rebuild"
+      ],
+      "description": "本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。",
+      "used_by": "技能工作流与工具执行条件",
+      "choices": [
+        "extract",
+        "migrate",
+        "export",
+        "import",
+        "verify",
+        "audit",
+        "rebuild"
+      ]
+    },
+    "encoding": {
+      "type": "string",
+      "default": "shift_jis",
+      "description": "无字体映射时的基础编码；必须符合已恢复的引擎。",
+      "used_by": "pc98_text_tool.py audit → --encoding"
+    },
+    "field": {
+      "type": "string",
+      "default": "translation_final",
+      "description": "碰撞检查使用的 CSV 字段。",
+      "used_by": "pc98_text_tool.py audit → --field"
+    },
+    "legacy_draft_field": {
+      "type": "string",
+      "default": "translation_draft",
+      "description": "旧 CSV 初稿列的显式迁移映射。",
+      "used_by": "text_manifest.py migrate → --first-field"
+    },
+    "legacy_final_field": {
+      "type": "string",
+      "default": "translation_final",
+      "description": "旧 CSV 终稿列的显式迁移映射。",
+      "used_by": "text_manifest.py migrate → --final-field"
+    },
+    "font_map": {
+      "type": "string",
+      "default": null,
+      "description": "稳定字符映射路径；相对本配置。",
+      "used_by": "pc98_text_tool.py audit → --map",
+      "nullable": true,
+      "path": true
+    },
+    "reserved_hex": {
+      "type": "strings",
+      "default": [],
+      "description": "从引擎确认的保留字节序列，逐项传入。",
+      "used_by": "pc98_text_tool.py audit → --reserved-hex"
+    },
+    "reserved_json": {
+      "type": "string",
+      "default": null,
+      "description": "保留序列文件路径；不能用空配置绕过引擎保留码审计。",
+      "used_by": "pc98_text_tool.py audit → --reserved-json",
+      "nullable": true,
+      "path": true
+    }
+  },
+  "tools": {
+    "text_manifest.py:create": {
+      "action": "extract",
+      "arguments": {},
+      "context": {}
+    },
+    "text_manifest.py:migrate": {
+      "action": "migrate",
+      "arguments": {
+        "first_field": "legacy_draft_field",
+        "final_field": "legacy_final_field"
+      },
+      "context": {}
+    },
+    "text_manifest.py:export": {
+      "action": "export",
+      "arguments": {},
+      "context": {}
+    },
+    "text_manifest.py:import": {
+      "action": "import",
+      "arguments": {},
+      "context": {}
+    },
+    "text_manifest.py:verify": {
+      "action": "verify",
+      "arguments": {},
+      "context": {}
+    },
+    "export_stream_records.py": {
+      "action": "extract",
+      "arguments": {},
+      "context": {}
+    },
+    "pc98_text_tool.py:validate": {
+      "action": "verify",
+      "arguments": {},
+      "context": {}
+    },
+    "pc98_text_tool.py:audit": {
+      "action": "audit",
+      "arguments": {
+        "encoding": "encoding",
+        "field": "field",
+        "map": "font_map",
+        "reserved_hex": "reserved_hex",
+        "reserved_json": "reserved_json"
+      },
+      "context": {}
+    }
+  },
+  "context": {},
+  "shared": {},
+  "invariants": [
+    "原字节、完整稳定 ID、未知记录与源顺序始终保留。",
+    "复杂写回验证目标身份、控制语义及无编辑逐字节一致。",
+    "pack-spans 已废弃。"
+  ]
+}

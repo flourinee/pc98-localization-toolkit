@@ -1,7 +1,7 @@
 {
   "format": "pc98-skill-bundle-v1",
   "name": "pc98-localization-toolkit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "GPL-2.0-only",
   "python_min": "3.11",
   "skills": [
@@ -88,6 +88,21 @@
       "name": "compose-native-font-canvas",
       "kind": "shared",
       "requires": []
+    }
+  ],
+  "resources": [
+    {
+      "name": "pc98-runtime",
+      "required_by": [
+        "reverse-pc98-ida",
+        "build-pc98-text-toolchain",
+        "rebuild-pc98-music",
+        "rebuild-pc98-images",
+        "translate-pc98-text",
+        "build-pc98-fonts",
+        "debug-pc98-dosbox-x",
+        "build-pc98-release"
+      ]
     }
   ]
 }

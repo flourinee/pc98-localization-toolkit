@@ -9,6 +9,10 @@ import json
 from pathlib import Path
 from typing import Any
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
 
 DEFAULT_IGNORED = {"timestamp", "timestamp_ms", "runtime_address", "file_offset", "index"}
 
@@ -56,10 +60,11 @@ def main() -> int:
     parser.add_argument("original", type=Path)
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--ignore-field", action="append", default=[])
+    parser.add_argument("--base-ignore-field", action="append", default=sorted(DEFAULT_IGNORED))
     parser.add_argument("--compare-addresses", action="store_true")
     parser.add_argument("--compare-text", action="store_true")
     parser.add_argument("--report", type=Path)
-    args = parser.parse_args()
+    args = configured_args(parser, "debug-pc98-dosbox-x", "compare_event_traces.py")
     try:
         original = load_events(args.original)
         candidate = load_events(args.candidate)
@@ -67,7 +72,7 @@ def main() -> int:
         parser.error(str(exc))
     ignored = set(args.ignore_field)
     if not args.compare_addresses:
-        ignored.update(DEFAULT_IGNORED)
+        ignored.update(args.base_ignore_field)
     left = [signature(event, ignored, not args.compare_text) for event in original]
     right = [signature(event, ignored, not args.compare_text) for event in candidate]
     matcher = difflib.SequenceMatcher(a=left, b=right, autojunk=False)

@@ -11,6 +11,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "rebuild-pc98-images" / "scripts"))
 from indexed_compare import Frame, compare_frames, pixel_difference
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
 WIDTH, HEIGHT, STRIDE, PLANE_BYTES = 640, 400, 80, 0x8000
 
 
@@ -33,19 +36,19 @@ def palette_rgb(raw, fmt):
     raise ValueError('Unsupported palette format')
 
 
-def png(pixels, palette):
+def png(pixels, palette, compress_level=9):
     def chunk(kind, data):
         return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data) & 0xffffffff)
     rows = b''.join(b'\0' + pixels[y * WIDTH:(y + 1) * WIDTH] for y in range(HEIGHT))
     return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', WIDTH, HEIGHT, 8, 3, 0, 0, 0))
-            + chunk(b'PLTE', palette) + chunk(b'IDAT', zlib.compress(rows, 9)) + chunk(b'IEND', b''))
+            + chunk(b'PLTE', palette) + chunk(b'IDAT', zlib.compress(rows, compress_level)) + chunk(b'IEND', b''))
 
 
 def difference(left, right):
     return pixel_difference(left, right, WIDTH, HEIGHT)
 
 
-def compare(before, after, palette_format, out_dir, vram_name='CGVRAM.BIN', palette_name='CGPAL.BIN'):
+def compare(before, after, palette_format, out_dir, vram_name='CGVRAM.BIN', palette_name='CGPAL.BIN', previews=True, png_compress_level=9):
     if out_dir.exists():
         raise FileExistsError('Use a fresh comparison directory')
     frames = []
@@ -73,8 +76,10 @@ def compare(before, after, palette_format, out_dir, vram_name='CGVRAM.BIN', pale
                           'pixels_sha256': hashlib.sha256(f['pixels']).hexdigest()}
                          for folder, f in zip([before, after], frames)]}
     out_dir.mkdir(parents=True, exist_ok=False)
-    for label, frame in zip(['before', 'after'], frames):
-        (out_dir / (label + '.png')).write_bytes(png(frame['pixels'], frame['rgb_palette']))
+    if previews:
+        for label, frame in zip(['before', 'after'], frames):
+            (out_dir / (label + '.png')).write_bytes(png(frame['pixels'], frame['rgb_palette'], png_compress_level))
+    report['run_options']={'previews':previews,'png_compress_level':png_compress_level}
     (out_dir / 'comparison.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     return report
 
@@ -87,9 +92,11 @@ def main():
     parser.add_argument('--out-dir', type=Path, required=True)
     parser.add_argument('--vram-name', default='CGVRAM.BIN')
     parser.add_argument('--palette-name', default='CGPAL.BIN')
-    args = parser.parse_args()
+    parser.add_argument('--previews', action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument('--png-compress-level', type=int, choices=range(10), default=9)
+    args = configured_args(parser, "debug-pc98-dosbox-x", "compare_vram.py")
     try:
-        report = compare(args.before, args.after, args.palette_format, args.out_dir, args.vram_name, args.palette_name)
+        report = compare(args.before, args.after, args.palette_format, args.out_dir, args.vram_name, args.palette_name, args.previews, args.png_compress_level)
     except Exception as error:
         print(json.dumps({'ok': False, 'error': f'{type(error).__name__}: {error}'}, ensure_ascii=False))
         return 1

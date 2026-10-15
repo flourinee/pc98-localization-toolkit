@@ -1,0 +1,72 @@
+{
+  "format": "pc98-option-catalog-v1",
+  "skill": "rebuild-pc98-images",
+  "options": {
+    "actions": {
+      "type": "strings",
+      "default": [
+        "analyze",
+        "export",
+        "reinsert",
+        "compare"
+      ],
+      "description": "本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。",
+      "used_by": "技能工作流与工具执行条件",
+      "choices": [
+        "analyze",
+        "export",
+        "reinsert",
+        "compare"
+      ]
+    },
+    "compression": {
+      "type": "string",
+      "default": "preserve",
+      "description": "未编辑条目保留原压缩字节；改图重压依项目适配器。",
+      "used_by": "工作流 → game-compression-codecs",
+      "choices": [
+        "preserve",
+        "reencode"
+      ]
+    },
+    "previews": {
+      "type": "boolean",
+      "default": true,
+      "description": "是否写出前后 RGBA 预览；所有比较维度始终报告。",
+      "used_by": "indexed_compare.py → --previews/--no-previews"
+    },
+    "png_compress_level": {
+      "type": "integer",
+      "default": 6,
+      "description": "PNG 预览压缩等级，仅影响文件大小，不改像素。",
+      "used_by": "indexed_compare.py → PNG writer",
+      "minimum": 0,
+      "maximum": 9
+    }
+  },
+  "tools": {
+    "indexed_compare.py": {
+      "action": "compare",
+      "arguments": {
+        "previews": "previews",
+        "png_compress_level": "png_compress_level"
+      },
+      "context": {}
+    }
+  },
+  "context": {
+    "adapter_profile": {
+      "json": true,
+      "description": "项目原生图像格式、图层和重插配置；由项目适配器消费。"
+    }
+  },
+  "shared": {
+    "game-compression-codecs": [
+      "compression"
+    ]
+  },
+  "invariants": [
+    "索引、调色板、透明色与可见像素分别报告。",
+    "几何不自动调整，不静默量化；原生解码验证不可跳过。"
+  ]
+}

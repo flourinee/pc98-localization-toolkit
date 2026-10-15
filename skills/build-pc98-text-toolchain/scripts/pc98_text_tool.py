@@ -11,6 +11,11 @@ from collections import defaultdict
 from pathlib import Path, PurePosixPath
 from typing import Iterable
 
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
 
 REQUIRED_FIELDS = {"file", "offset", "length", "raw_hex", "original_text"}
 CODE_FIELDS = ("code", "code_hex", "sjis_hex", "bytes_hex", "encoded_hex")
@@ -295,7 +300,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     parser = build_parser()
-    args = parser.parse_args()
+    args = configured_args(parser, "build-pc98-text-toolchain", "pc98_text_tool.py")
     try:
         return int(args.func(args))
     except (OSError, ToolError, json.JSONDecodeError) as exc:

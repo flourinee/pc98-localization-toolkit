@@ -1,0 +1,22 @@
+{
+  "format": "pc98-skill-options-v1",
+  "skill": "rebuild-pc98-music",
+  "options": {
+    "actions": [
+      "analyze",
+      "reconstruct",
+      "audit"
+    ],
+    "source_kind": "identify",
+    "compression": "preserve",
+    "read_frames": 65536,
+    "decode_timeout_seconds": 120,
+    "decode_codec": "pcm_s16le",
+    "duration_tolerance_seconds": null,
+    "tail_seconds": 0,
+    "fade_seconds": 0,
+    "max_full_scale_samples": 0,
+    "ffmpeg": null
+  },
+  "context": {}
+}

@@ -12,7 +12,7 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from bundle import ROOT, NAME, inventory, load_bundle, read_json, selected_skills, write_json
+from bundle import ROOT, NAME, inventory, load_bundle, read_json, selected_skills, selected_resources, write_json
 
 RECEIPT = ".pc98-toolkit-install.json"
 
@@ -55,6 +55,8 @@ def receipt_for(target):
             raise ValueError("unsafe receipt skill name")
     if set(value.get("originals", {})) != set(value["installed"]):
         raise ValueError("original backup set differs from installed skills")
+    if not set(value.get("resources", [])) <= set(value["installed"]):
+        raise ValueError("resource set differs from installed components")
     for entry in value["originals"].values():
         if entry is not None:
             inside(Path(entry["path"]), backup_base(target))
@@ -71,22 +73,26 @@ def current_drift(target, receipt):
 def install(source, target, requested=(), replace=False, dry_run=False):
     source = Path(source).resolve()
     data = load_bundle(source)
-    selected = selected_skills(data, requested)
+    skills = selected_skills(data, requested)
+    resources = selected_resources(data, skills)
+    selected = sorted(skills + resources)
     if target == source / "skills" or target.is_relative_to(source / "skills"):
         raise ValueError("install target must differ from the source skills")
     receipt = receipt_for(target)
-    if receipt and set(receipt["installed"]) != set(selected):
+    if receipt and set(receipt["installed"]) - set(receipt.get("resources", [])) != set(skills):
         raise ValueError("changing the installed selection requires uninstall first")
+    if receipt and set(receipt.get("resources", [])) - set(resources):
+        raise ValueError("removing installed resources requires uninstall first")
     if receipt and current_drift(target, receipt) and not replace:
         raise ValueError("installed skills changed; inspect them or use --replace to back them up")
     for name in selected:
         destination = inside(target / name, target)
         if destination.exists() and not destination.is_dir():
             raise ValueError(f"skill target is not a directory: {name}")
-        if destination.exists() and not receipt and not replace:
+        if destination.exists() and (not receipt or name not in receipt["installed"]) and not replace:
             raise ValueError(f"existing unmanaged skill: {name}; --replace preserves a backup")
     source_inventories = {name: inventory(source / "skills" / name) for name in selected}
-    result = {"operation": "install", "target": str(target), "version": data["version"], "skills": selected, "dry_run": dry_run}
+    result = {"operation": "install", "target": str(target), "version": data["version"], "skills": skills, "resources": resources, "dry_run": dry_run}
     if dry_run:
         return result
     backup = new_backup(target)
@@ -110,9 +116,9 @@ def install(source, target, requested=(), replace=False, dry_run=False):
                 saved.parent.mkdir(parents=True, exist_ok=True)
                 destination.rename(saved)
                 previous.append((destination, saved))
-                if not receipt:
+                if name not in originals:
                     originals[name] = {"path": str(saved), "files": existing_hashes}
-            elif not receipt:
+            elif name not in originals:
                 originals[name] = None
             (stage / name).rename(destination)
             installed.append((destination, stage / name))
@@ -120,6 +126,7 @@ def install(source, target, requested=(), replace=False, dry_run=False):
             "format": "pc98-toolkit-install-v1", "target": str(target),
             "version": data["version"], "source": str(source),
             "installed": source_inventories, "originals": originals,
+            "resources": resources,
             "installed_utc": datetime.now(timezone.utc).isoformat(),
         }
         write_json(target / RECEIPT, new_receipt)

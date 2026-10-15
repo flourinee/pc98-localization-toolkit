@@ -1,0 +1,19 @@
+{
+  "format": "pc98-skill-options-v1",
+  "skill": "reverse-pc98-ida",
+  "options": {
+    "actions": [
+      "inspect",
+      "unpack",
+      "loader",
+      "interpreter",
+      "render",
+      "consumers"
+    ],
+    "connection": "existing-evidence",
+    "evidence_reuse": true,
+    "native_probes": false,
+    "address_view": "all"
+  },
+  "context": {}
+}

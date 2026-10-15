@@ -1,0 +1,16 @@
+{
+  "format": "pc98-skill-options-v1",
+  "skill": "rebuild-pc98-images",
+  "options": {
+    "actions": [
+      "analyze",
+      "export",
+      "reinsert",
+      "compare"
+    ],
+    "compression": "preserve",
+    "previews": true,
+    "png_compress_level": 6
+  },
+  "context": {}
+}

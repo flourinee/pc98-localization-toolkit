@@ -713,7 +713,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "pc98-runtime"))
+    from pc98_options import configured_args
+    args = configured_args(build_parser(), "build-pc98-fonts", "fontmap_tool.py", argv)
     try:
         return args.func(args)
     except (FontToolError, MappingError, OSError, ValueError) as exc:

@@ -1,0 +1,23 @@
+{
+  "format": "pc98-skill-options-v1",
+  "skill": "build-pc98-text-toolchain",
+  "options": {
+    "actions": [
+      "extract",
+      "migrate",
+      "export",
+      "import",
+      "verify",
+      "audit",
+      "rebuild"
+    ],
+    "encoding": "shift_jis",
+    "field": "translation_final",
+    "legacy_draft_field": "translation_draft",
+    "legacy_final_field": "translation_final",
+    "font_map": null,
+    "reserved_hex": [],
+    "reserved_json": null
+  },
+  "context": {}
+}

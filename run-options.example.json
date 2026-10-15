@@ -1,0 +1,13 @@
+{
+  "format": "pc98-project-options-v1",
+  "skills": {
+    "reverse-pc98-ida": "skills/reverse-pc98-ida/config/defaults.json",
+    "build-pc98-text-toolchain": "skills/build-pc98-text-toolchain/config/defaults.json",
+    "rebuild-pc98-music": "skills/rebuild-pc98-music/config/defaults.json",
+    "rebuild-pc98-images": "skills/rebuild-pc98-images/config/defaults.json",
+    "translate-pc98-text": "skills/translate-pc98-text/config/defaults.json",
+    "build-pc98-fonts": "skills/build-pc98-fonts/config/defaults.json",
+    "debug-pc98-dosbox-x": "skills/debug-pc98-dosbox-x/config/defaults.json",
+    "build-pc98-release": "skills/build-pc98-release/config/defaults.json"
+  }
+}

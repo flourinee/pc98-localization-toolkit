@@ -12,6 +12,10 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
 
 TTF_HASH = "F6CEE919184896FBCB2DD9CA3F9EC51E697665C56215D13941D5837C4C12C42D"
 PCF_HASH = "B06542A4A5E75E64FF7D1E2A4335F47F75761BBA4D3EDFAA9369DFE2E4FDEF4B"
@@ -105,6 +109,9 @@ def stage_release(skill_root: Path, root: Path, interchange_dir: Path | None) ->
     copy_file(Path(__file__).resolve(), root / "source" / "package_gpl_release.py")
     interchange_builder = skill_root / "scripts" / "build_wqy_interchange.py"
     copy_file(interchange_builder, root / "source" / "build_wqy_interchange.py")
+    runtime = Path(__file__).resolve().parents[2] / 'pc98-runtime' / 'pc98_options.py'
+    copy_file(runtime, root / 'source' / 'pc98_options.py')
+    copy_file(runtime, root / 'source' / 'common' / 'pc98_options.py')
     adapter_source = skill_root / "scripts" / "font_container_adapter.py"
     copy_file(adapter_source, root / "source" / "font_container_adapter.py")
     (root / "source" / "requirements.lock").write_text("Pillow==12.2.0\n", encoding="ascii")
@@ -192,7 +199,7 @@ def main() -> int:
     parser.add_argument("--profile", type=Path)
     parser.add_argument("--map", type=Path)
     parser.add_argument("--release-root", type=Path)
-    args = parser.parse_args()
+    args = configured_args(parser, "build-pc98-release", "package_gpl_release.py")
     try:
         if args.release_root:
             root = args.release_root.resolve()

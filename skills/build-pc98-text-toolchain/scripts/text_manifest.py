@@ -9,6 +9,11 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
 FORMAT = 'pc98-text-manifest-v2'
 EDITABLE = ('translation_draft', 'translation_final', 'notes')
 FIXED = ('id', 'file', 'offset', 'length', 'raw_hex', 'codec', 'original_text', 'speaker', 'scene', 'scope', 'byte_limit')
@@ -254,7 +259,7 @@ def main():
     p = sub.add_parser('export'); p.add_argument('--manifest', type=Path, required=True); p.add_argument('--csv', type=Path, required=True); p.add_argument('--controls', type=Path, required=True)
     p = sub.add_parser('import'); p.add_argument('--manifest', type=Path, required=True); p.add_argument('--csv', type=Path, required=True); p.add_argument('--out', type=Path, required=True)
     p = sub.add_parser('verify'); p.add_argument('--manifest', type=Path, required=True); p.add_argument('--source-root', type=Path)
-    args = parser.parse_args()
+    args = configured_args(parser, "build-pc98-text-toolchain", "text_manifest.py")
     try:
         if args.command == 'create':
             result = create(read_json(args.input), args.source_root)

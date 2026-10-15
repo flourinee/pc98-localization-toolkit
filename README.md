@@ -76,6 +76,10 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 
 共享技能是 ida-mcp-reverse、localize-game-text-two-pass、game-compression-codecs、compose-native-font-canvas，均包含在 skills/ 中。
 
+## 运行选项与首步确认
+
+每次运行技能先确认本次动作及相关参数；已有会话选择直接复用，四个共享技能沿用上游结果。[八模块配置和详细用法](docs/run-options.md)提供独立配置、默认值、代码绑定与运行条件。用 `python skills/pc98-runtime/pc98_options.py init --out-dir work/options` 复制配置。
+
 ## 配置与证据范围
 
 复制 config.example.json 为被 Git 忽略的 config.local.json，填写自己的工具路径，再执行：
@@ -92,7 +96,7 @@ doctor 只检查配置、路径和 Python 依赖，不启动外部程序。源�
 
 ```sh
 python scripts/build_release.py --out dist
-python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.1.0.zip
+python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.2.0.zip
 ```
 
 发行包包含源代码、许可、测试与合成示例，附内部 SOURCE_MANIFEST.json 和外部 SHA256SUMS。ZIP 使用固定顺序、时间戳、权限和不依赖 zlib 版本的存储方式。

@@ -1,0 +1,266 @@
+{
+  "format": "pc98-option-catalog-v1",
+  "skill": "debug-pc98-dosbox-x",
+  "options": {
+    "actions": {
+      "type": "strings",
+      "default": [
+        "preflight",
+        "compare-vram",
+        "compare-events",
+        "compare-binary",
+        "route"
+      ],
+      "description": "本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。",
+      "used_by": "技能工作流与工具执行条件",
+      "choices": [
+        "preflight",
+        "probe",
+        "compare-vram",
+        "compare-events",
+        "compare-binary",
+        "patch",
+        "route"
+      ]
+    },
+    "timeout_seconds": {
+      "type": "number",
+      "default": 40,
+      "description": "隔离探针最长运行秒数。",
+      "used_by": "run_probe.py → plan 缺省 timeout_seconds",
+      "minimum": 1,
+      "maximum": 600
+    },
+    "cycles": {
+      "type": "integer",
+      "default": 12000,
+      "description": "DOSBox-X 固定周期值。",
+      "used_by": "run_probe.py → plan 缺省 cycles",
+      "minimum": 1
+    },
+    "font_port_readback": {
+      "type": "boolean",
+      "default": false,
+      "description": "是否为 CG 字库端口回读关闭 vsync 限制。",
+      "used_by": "run_probe.py → plan 缺省 font_port_readback"
+    },
+    "font_log_marker": {
+      "type": "string",
+      "default": null,
+      "description": "null 使用 bmp/rom 对应加载日志标记；计划可覆盖。",
+      "used_by": "run_probe.py → plan 缺省 font_log_marker",
+      "nullable": true
+    },
+    "memsize": {
+      "type": "integer",
+      "default": 16,
+      "description": "DOS 内存大小 MiB。",
+      "used_by": "run_probe.py → [dosbox] memsize",
+      "minimum": 1,
+      "maximum": 63
+    },
+    "cpu_core": {
+      "type": "string",
+      "default": "normal",
+      "description": "CPU 核心；切换后必须重新绑定运行证据。",
+      "used_by": "run_probe.py → [cpu] core",
+      "choices": [
+        "normal",
+        "simple",
+        "full",
+        "dynamic",
+        "auto"
+      ]
+    },
+    "output": {
+      "type": "string",
+      "default": "surface",
+      "description": "显示输出后端；仅选择安装版本实际支持的值。",
+      "used_by": "run_probe.py → [sdl] output",
+      "choices": [
+        "surface",
+        "overlay",
+        "opengl",
+        "openglnb",
+        "ddraw"
+      ]
+    },
+    "poll_seconds": {
+      "type": "number",
+      "default": 0.2,
+      "description": "检查捕获文件的轮询间隔。",
+      "used_by": "run_probe.py → run",
+      "minimum": 0.01,
+      "maximum": 10
+    },
+    "stable_polls": {
+      "type": "integer",
+      "default": 3,
+      "description": "连续满足输出大小的采样次数。",
+      "used_by": "run_probe.py → run",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "terminate_timeout_seconds": {
+      "type": "number",
+      "default": 5,
+      "description": "关闭自有探针后的等待时限。",
+      "used_by": "run_probe.py → run",
+      "minimum": 0.1,
+      "maximum": 60
+    },
+    "kill_timeout_seconds": {
+      "type": "number",
+      "default": 5,
+      "description": "终止自有探针后的等待时限。",
+      "used_by": "run_probe.py → run",
+      "minimum": 0.1,
+      "maximum": 60
+    },
+    "palette_format": {
+      "type": "string",
+      "default": null,
+      "description": "必须依据捕获方式明确选定，不能按文件长度猜。",
+      "used_by": "compare_vram.py → --palette-format",
+      "nullable": true,
+      "choices": [
+        "brg4-planar",
+        "rgb8-interleaved"
+      ]
+    },
+    "vram_name": {
+      "type": "string",
+      "default": "CGVRAM.BIN",
+      "description": "捕获的显存文件名。",
+      "used_by": "compare_vram.py → --vram-name"
+    },
+    "palette_name": {
+      "type": "string",
+      "default": "CGPAL.BIN",
+      "description": "捕获的调色板文件名。",
+      "used_by": "compare_vram.py → --palette-name"
+    },
+    "previews": {
+      "type": "boolean",
+      "default": true,
+      "description": "是否生成显存前后预览。",
+      "used_by": "compare_vram.py → --previews/--no-previews"
+    },
+    "png_compress_level": {
+      "type": "integer",
+      "default": 9,
+      "description": "PNG 压缩等级，不改变像素。",
+      "used_by": "compare_vram.py → PNG writer",
+      "minimum": 0,
+      "maximum": 9
+    },
+    "ignore_fields": {
+      "type": "strings",
+      "default": [],
+      "description": "事件比较中明确忽略的字段；报告必须列出比较范围。",
+      "used_by": "compare_event_traces.py → --ignore-field"
+    },
+    "compare_addresses": {
+      "type": "boolean",
+      "default": false,
+      "description": "是否要求事件地址相等。",
+      "used_by": "compare_event_traces.py → --compare-addresses"
+    },
+    "compare_text": {
+      "type": "boolean",
+      "default": false,
+      "description": "是否要求事件显示文本相等。",
+      "used_by": "compare_event_traces.py → --compare-text"
+    },
+    "binary_start": {
+      "type": "integer",
+      "default": 0,
+      "description": "二进制比较起始偏移。",
+      "used_by": "compare_binary_regions.py → --start",
+      "minimum": 0
+    },
+    "binary_length": {
+      "type": "integer",
+      "default": null,
+      "description": "null 比较到文件末尾；否则精确范围。",
+      "used_by": "compare_binary_regions.py → --length",
+      "nullable": true,
+      "minimum": 0
+    },
+    "expect_identical": {
+      "type": "boolean",
+      "default": false,
+      "description": "是否以二进制相等作为本次命令退出条件。",
+      "used_by": "compare_binary_regions.py → --expect-identical"
+    },
+    "base_ignored_fields": {
+      "type": "strings",
+      "default": [
+        "file_offset",
+        "index",
+        "runtime_address",
+        "timestamp",
+        "timestamp_ms"
+      ],
+      "description": "compare_addresses=false 时的基础忽略字段；报告保留实际范围。",
+      "used_by": "compare_event_traces.py → --base-ignore-field"
+    }
+  },
+  "tools": {
+    "run_probe.py": {
+      "action": null,
+      "arguments": {},
+      "context": {
+        "plan": "probe_plan"
+      },
+      "action_by_flag": {
+        "argument": "check",
+        "true": "preflight",
+        "false": "probe"
+      }
+    },
+    "compare_vram.py": {
+      "action": "compare-vram",
+      "arguments": {
+        "palette_format": "palette_format",
+        "vram_name": "vram_name",
+        "palette_name": "palette_name",
+        "previews": "previews",
+        "png_compress_level": "png_compress_level"
+      },
+      "context": {}
+    },
+    "compare_event_traces.py": {
+      "action": "compare-events",
+      "arguments": {
+        "ignore_field": "ignore_fields",
+        "compare_addresses": "compare_addresses",
+        "compare_text": "compare_text",
+        "base_ignore_field": "base_ignored_fields"
+      },
+      "context": {}
+    },
+    "compare_binary_regions.py": {
+      "action": "compare-binary",
+      "arguments": {
+        "start": "binary_start",
+        "length": "binary_length",
+        "expect_identical": "expect_identical"
+      },
+      "context": {}
+    }
+  },
+  "context": {
+    "probe_plan": {
+      "json": true,
+      "description": "隔离输入、输出和字库哈希计划；timeout/cycles/font 设置可覆盖默认值。"
+    }
+  },
+  "shared": {},
+  "invariants": [
+    "全新隔离目录、精确输入哈希和输出大小、仅清理自有进程始终执行。",
+    "四平面 640×400/MSB-first/0x8000 布局是已验证格式事实，不是尺寸选项。",
+    "关闭预览不关闭像素、调色板和屏外显存比较。",
+    "直达探针不能替代正常路线证据。"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "format": "pc98-skill-options-v1",
+  "skill": "build-pc98-fonts",
+  "options": {
+    "actions": [
+      "collect",
+      "map",
+      "build",
+      "canvas",
+      "verify",
+      "inspect",
+      "encode",
+      "decode"
+    ],
+    "encoding": "shift_jis",
+    "selection": "cjk",
+    "overrides": [],
+    "extras": [],
+    "font_size": 18,
+    "render_mode": "native-mask",
+    "threshold": 128,
+    "x_offset": 0,
+    "y_offset": 0,
+    "font_index": 0,
+    "columns": 32,
+    "donor_policy": null,
+    "reserve": [],
+    "target": [],
+    "mapping_policy": "cjk",
+    "decode_errors": "strict",
+    "canvas_enabled": false,
+    "legacy_render_font_size": 16,
+    "legacy_render_scale": 4,
+    "legacy_render_mode": "fit",
+    "legacy_render_threshold": 160,
+    "clear_unused": false,
+    "legacy_fields": [],
+    "all_json_strings": false,
+    "map_encoding": null,
+    "legacy_collect_selection": "cjk"
+  },
+  "context": {}
+}

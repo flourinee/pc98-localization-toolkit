@@ -19,3 +19,7 @@ Project v1 manifests remain readable/verifiable. [Project migration](../skills/b
 The public repository normalizes shared dependencies into one skills directory. The existing installed copies on a development machine are deployment artifacts, not additional source repositories. Review and archive duplicate names in other discovery roots when switching installations.
 
 Machine-specific IDA settings and absolute personal paths have been replaced by local configuration. Historical CINEMA references remain optional project evidence with their original version and coverage limits.
+
+## 0.1.0 to 0.2.0 run options
+
+Existing direct CLI/API calls retain their defaults. Skill workflows now begin by selecting actions and confirming unresolved run settings. Create project configs with pc98_options.py init; do not silently reinterpret the machine config checked by doctor.py. Existing game plan/profile files remain usable and are explicitly referenced from context. The installer adds the tracked runtime resource when updating the same managed skill selection.

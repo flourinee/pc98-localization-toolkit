@@ -1,0 +1,43 @@
+# build-pc98-text-toolchain 运行选项
+
+首步按[公共配置说明](../../pc98-runtime/USAGE.md)汇总并确认本次有效选项。可复制的配置是 [defaults.json](../config/defaults.json)，机器可读参数表是 [options.json](../config/options.json)。只启用当前任务需要的 actions；已在会话中明确的值直接复用，只询问未确认或变化部分。
+
+## 分离出的参数和启用条件
+
+| 配置键 | 默认值 | 类型或范围 | 作用与选择依据 | 消费位置 |
+|---|---|---|---|---|
+| `actions` | `["extract", "migrate", "export", "import", "verify", "audit", "rebuild"]` | extract / migrate / export / import / verify / audit / rebuild | 本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。 | 技能工作流与工具执行条件 |
+| `encoding` | `"shift_jis"` | string | 无字体映射时的基础编码；必须符合已恢复的引擎。 | pc98_text_tool.py audit → --encoding |
+| `field` | `"translation_final"` | string | 碰撞检查使用的 CSV 字段。 | pc98_text_tool.py audit → --field |
+| `legacy_draft_field` | `"translation_draft"` | string | 旧 CSV 初稿列的显式迁移映射。 | text_manifest.py migrate → --first-field |
+| `legacy_final_field` | `"translation_final"` | string | 旧 CSV 终稿列的显式迁移映射。 | text_manifest.py migrate → --final-field |
+| `font_map` | `null` | string | 稳定字符映射路径；相对本配置。 | pc98_text_tool.py audit → --map |
+| `reserved_hex` | `[]` | strings | 从引擎确认的保留字节序列，逐项传入。 | pc98_text_tool.py audit → --reserved-hex |
+| `reserved_json` | `null` | string | 保留序列文件路径；不能用空配置绕过引擎保留码审计。 | pc98_text_tool.py audit → --reserved-json |
+
+## 项目参数
+
+本技能没有额外 plan/profile 绑定。输入主清单和输出路径仍由具体命令指定。
+
+context 路径相对本技能配置文件解析，确认记录保存内容及哈希。项目明确值优先于表中的默认值；把实际 plan/profile 一起展示，不能只询问默认值。更改后更新确认记录；不把历史同名文件当作当前证据。
+
+## 工具与启用动作
+
+- `text_manifest.py:create` → extract
+- `text_manifest.py:migrate` → migrate
+- `text_manifest.py:export` → export
+- `text_manifest.py:import` → import
+- `text_manifest.py:verify` → verify
+- `export_stream_records.py` → extract
+- `pc98_text_tool.py:validate` → verify
+- `pc98_text_tool.py:audit` → audit
+
+表中标为“工作流”的设置由执行技能的代理或项目适配器消费，不宣称内置通用执行器。未选动作不自动启动；任务只完成部分阶段时如实报告完成范围。对共享技能传递已确认值及 context，不重复确认。
+
+## 固定要求
+
+- 原字节、完整稳定 ID、未知记录与源顺序始终保留。
+- 复杂写回验证目标身份、控制语义及无编辑逐字节一致。
+- pack-spans 已废弃。
+
+旧命令行不传 --config 时保留原有参数语义。技能执行使用 --config 与 --confirmation；--show-options 只预览而不执行。显式 CLI 若与配置绑定值冲突会拒绝，先修改配置并确认变化。未绑定的输入／输出路径仍使用各工具 --help 中的参数。

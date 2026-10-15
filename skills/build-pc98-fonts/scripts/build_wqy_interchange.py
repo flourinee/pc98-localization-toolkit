@@ -11,6 +11,9 @@ import os
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
 
 FORMAT = "pc98-wqy-glyph-interchange-v1"
 EXPECTED_FONT_HASH = "F6CEE919184896FBCB2DD9CA3F9EC51E697665C56215D13941D5837C4C12C42D"
@@ -62,7 +65,7 @@ def main() -> int:
     parser.add_argument("--y-offset", type=int, default=0)
     parser.add_argument("--columns", type=int, default=32)
     parser.add_argument("--out-dir", type=Path, required=True)
-    args = parser.parse_args()
+    args = configured_args(parser, "build-pc98-fonts", "build_wqy_interchange.py")
     skill_root = Path(__file__).resolve().parents[1]
     common_root = (args.common_root or skill_root / "assets").resolve()
     sys.path.insert(0, str(common_root))

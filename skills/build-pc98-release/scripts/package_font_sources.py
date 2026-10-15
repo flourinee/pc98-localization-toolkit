@@ -22,6 +22,9 @@ def stage(profile_path,skill_root,root,map_path=None,interchange_dir=None):
         copy_file(common/name,root/'source'/'assets'/'common'/name)
     for name in ('font_sources.py','build_font_interchange.py','build_wqy_interchange.py','font_container_adapter.py'):
         copy_file(font_scripts/name,root/'source'/'scripts'/name)
+    runtime=Path(__file__).resolve().parents[2]/'pc98-runtime'/'pc98_options.py'
+    for directory in (root/'source',root/'source'/'scripts',root/'source'/'assets'/'common'):
+        copy_file(runtime,directory/'pc98_options.py')
     copy_file(common/'FONT_SOURCE_AND_LICENSES'/'GPL-2.0.txt',root/'LICENSES'/'tools-GPL-2.0.txt')
     portable=copy.deepcopy(profile)
     allowed={'.ttf','.otf','.ttc','.pcf','.bdf','.sfd','.txt','.md','.c','.h','.py','.json','.yaml','.yml','.license',''}
@@ -52,10 +55,16 @@ def stage(profile_path,skill_root,root,map_path=None,interchange_dir=None):
         component=json.loads((original_dir/'glyphs.json').read_text(encoding='utf-8'))
         if component.get('format')!='pc98-glyph-interchange-v2' or component.get('profile_sha256')!=sha(profile_path) or component.get('map_sha256')!=sha(map_path) or component.get('interchange_sha256')!=sha(original_dir/'glyphs.bin'):
             raise ValueError('component/profile/map identity mismatch')
-        subprocess.run([sys.executable,'-X','utf8','-B',str(root/'source'/'scripts'/'build_font_interchange.py'),'build','--profile',str(portable_path),'--map',str(root/'source'/'font-map.json'),'--out-dir',str(root/'dist')],check=True,capture_output=True)
+        defaults=component.get('build_options',{}).get('source_defaults',{})
+        if set(defaults)-{'font_index','threshold','render_mode','x_offset','y_offset'}:
+            raise ValueError('unknown font build defaults')
+        portable['sources']=[{**defaults,**source} for source in portable['sources']]
+        portable_path.write_text(json.dumps(portable,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+        subprocess.run([sys.executable,'-X','utf8','-B',str(root/'source'/'scripts'/'build_font_interchange.py'),'build','--profile',str(portable_path),'--map',str(root/'source'/'font-map.json'),'--out-dir',str(root/'dist'),'--columns',str(component.get('build_options',{}).get('columns',32))],check=True,capture_output=True)
         if (root/'dist'/'glyphs.bin').read_bytes()!=(original_dir/'glyphs.bin').read_bytes() or (root/'dist'/'atlas.png').read_bytes()!=(original_dir/'atlas.png').read_bytes():
             raise ValueError('portable build differs from supplied pure-source component')
     for name in ('package_gpl_release.py','package_font_sources.py'):
         copy_file(Path(__file__).parent/name,root/'source'/name)
-    (root/'BUILDING.md').write_text('# Rebuild the font component\n\nInstall source/requirements.lock in an isolated environment. Source hashes and individual license texts are recorded in source/font-sources.json.\n\nWhen a map is included:\n\n    python source/scripts/build_font_interchange.py build --profile source/font-sources.json --map source/font-map.json --out-dir rebuilt\n\nNative game adapters remain project inputs. This package contains source fonts and neutral source-derived glyphs, not a game font template. Repack verified unchanged release contents with:\n\n    python source/package_gpl_release.py package --release-root . --out ../repacked.zip\n',encoding='utf-8')
+    columns=component.get('build_options',{}).get('columns',32) if interchange_dir else 32
+    (root/'BUILDING.md').write_text('# Rebuild the font component\n\nInstall source/requirements.lock in an isolated environment. Source hashes and individual license texts are recorded in source/font-sources.json.\n\nWhen a map is included:\n\n    python source/scripts/build_font_interchange.py build --profile source/font-sources.json --map source/font-map.json --out-dir rebuilt --columns '+str(columns)+'\n\nNative game adapters remain project inputs. This package contains source fonts and neutral source-derived glyphs, not a game font template. Repack verified unchanged release contents with:\n\n    python source/package_gpl_release.py package --release-root . --out ../repacked.zip\n',encoding='utf-8')
     return {'profile_sha256':sha(profile_path),'sources':len(profile['sources']),'ok':True}

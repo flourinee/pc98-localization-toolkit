@@ -1,0 +1,83 @@
+{
+  "format": "pc98-option-catalog-v1",
+  "skill": "reverse-pc98-ida",
+  "options": {
+    "actions": {
+      "type": "strings",
+      "default": [
+        "inspect",
+        "unpack",
+        "loader",
+        "interpreter",
+        "render",
+        "consumers"
+      ],
+      "description": "本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。",
+      "used_by": "技能工作流与工具执行条件",
+      "choices": [
+        "inspect",
+        "unpack",
+        "loader",
+        "interpreter",
+        "render",
+        "consumers",
+        "idb-annotations"
+      ]
+    },
+    "connection": {
+      "type": "string",
+      "default": "existing-evidence",
+      "description": "优先使用与源哈希匹配的既有分析；需要实时分析时选 mcp 或 cli。",
+      "used_by": "工作流 → ida-mcp-reverse",
+      "choices": [
+        "existing-evidence",
+        "mcp",
+        "cli",
+        "local-static"
+      ]
+    },
+    "evidence_reuse": {
+      "type": "boolean",
+      "default": true,
+      "description": "复用哈希匹配的分析，输入变更时重新定位。",
+      "used_by": "工作流 → ida-mcp-reverse"
+    },
+    "native_probes": {
+      "type": "boolean",
+      "default": false,
+      "description": "是否安排原生组件取证；执行由调试技能与项目提供。",
+      "used_by": "工作流 → debug-pc98-dosbox-x"
+    },
+    "address_view": {
+      "type": "string",
+      "default": "all",
+      "description": "报告使用文件偏移、运行地址或二者；证据始终保留各地址空间。",
+      "used_by": "工作流 → ida-mcp-reverse",
+      "choices": [
+        "all",
+        "file",
+        "runtime"
+      ]
+    }
+  },
+  "tools": {},
+  "context": {
+    "analysis_profile": {
+      "json": true,
+      "description": "项目分析范围、目标实例与源版本说明；不能替代实际 IDB 身份检查。"
+    }
+  },
+  "shared": {
+    "ida-mcp-reverse": [
+      "actions",
+      "connection",
+      "evidence_reuse",
+      "address_view"
+    ]
+  },
+  "invariants": [
+    "实例、源文件、IDB 和解包层身份必须匹配。",
+    "地址空间与消费者证据不可省略。",
+    "IDB 注释只在任务授权范围内执行；配置不是额外授权。"
+  ]
+}

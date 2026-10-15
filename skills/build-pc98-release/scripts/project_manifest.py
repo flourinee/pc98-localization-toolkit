@@ -9,6 +9,10 @@ import json
 import os
 from pathlib import Path
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
 FORMAT='pc98-localization-project-v2'
 LEGACY='pc98-localization-project-v1'
 DEPENDENCIES={'baseline':[],'unpack':['baseline'],'engine_spec':['unpack'],'extract':['engine_spec'],'terminology':['extract'],'translate':['terminology'],'polish':['translate'],'font':['polish'],'pack':['font'],'parser_verify':['pack'],'playtest':['parser_verify'],'release':['playtest']}
@@ -171,7 +175,7 @@ def main():
     q=sub.add_parser('set-stage');q.add_argument('--manifest',type=Path,required=True);q.add_argument('--stage',required=True);q.add_argument('--status',choices=sorted(STATUSES),required=True);q.add_argument('--evidence',action='append',default=[])
     q=sub.add_parser('verify');q.add_argument('--manifest',type=Path,required=True);q.add_argument('--require-complete',action='store_true')
     q=sub.add_parser('migrate');q.add_argument('--manifest',type=Path,required=True);q.add_argument('--out',type=Path,required=True)
-    a=p.parse_args()
+    a=configured_args(p, "build-pc98-release", "project_manifest.py")
     try:
         if a.command=='init':
             if a.manifest.exists() and not a.force:raise FileExistsError(a.manifest)

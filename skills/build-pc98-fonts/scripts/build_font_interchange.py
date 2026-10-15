@@ -12,13 +12,21 @@ from common.pc98_font import load_font_map, FontToolError
 from common.fontmap_tool import render_glyph_mask
 from build_wqy_interchange import pack_rows
 
-def build(profile_path,map_path,out_dir):
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
+def build(profile_path,map_path,out_dir,defaults=None,columns=32):
     from PIL import Image, ImageFont
     from fontTools.ttLib import TTFont
     profile_path,map_path,out_dir=map(Path,(profile_path,map_path,out_dir))
     if out_dir.exists():
         raise FileExistsError('use a fresh output directory')
+    if type(columns) is not int or columns < 1:
+        raise ValueError('columns must be a positive integer')
     profile=load_profile(profile_path)
+    allowed={'font_index','threshold','render_mode','x_offset','y_offset'}
+    fallback={k:v for k,v in (defaults or {}).items() if k in allowed}
+    profile['sources']=[{**fallback,**source} for source in profile['sources']]
     mapping=load_font_map(map_path)
     layout=mapping.layout
     if not mapping.entries:
@@ -48,7 +56,7 @@ def build(profile_path,map_path,out_dir):
         mask,bearing=font.getmask2(char,mode='L',anchor='la')
         entries.append({'char':char,'code':entry.get('code',entry.get('sjis_hex')),'offset':len(payload),'length':len(binary),'sha256':hashlib.sha256(binary).hexdigest(),'source_id':identifier,'source_sha256':source['sha256'],'font_size':source['font_size'],'font_index':source.get('font_index',0),'license':source['license'],'source_bearing':list(bearing),'source_mask_size':list(mask.size),'advance':float(font.getlength(char)),'render_mode':source.get('render_mode','native-mask'),'x_offset':source.get('x_offset',0),'y_offset':source.get('y_offset',0)})
         payload.extend(binary);masks.append(rows)
-    columns=min(32,len(masks))
+    columns=min(columns,len(masks))
     atlas=Image.new('1',(columns*layout.glyph_width,((len(masks)+columns-1)//columns)*layout.glyph_height),1)
     for i,rows in enumerate(masks):
         for y,row in enumerate(rows):
@@ -56,6 +64,7 @@ def build(profile_path,map_path,out_dir):
                 if ink:
                     atlas.putpixel(((i%columns)*layout.glyph_width+x,(i//columns)*layout.glyph_height+y),0)
     report={'format':'pc98-glyph-interchange-v2','map_sha256':sha(map_path),'profile_sha256':sha(profile_path),'width':layout.glyph_width,'height':layout.glyph_height,'stride':(layout.glyph_width+7)//8,'ordering':'row-major-msb-first-1-is-ink','interchange_sha256':hashlib.sha256(payload).hexdigest(),'entries':entries,'sources':profile['sources']}
+    report['build_options']={'columns':columns,'source_defaults':fallback}
     out_dir.mkdir(parents=True)
     (out_dir/'glyphs.bin').write_bytes(payload)
     atlas.save(out_dir/'atlas.png')
@@ -67,14 +76,15 @@ def main():
     sub=p.add_subparsers(dest='command',required=True)
     q=sub.add_parser('wqy-profile');q.add_argument('--out',type=Path,required=True)
     q=sub.add_parser('build');q.add_argument('--profile',type=Path,required=True);q.add_argument('--map',type=Path,required=True);q.add_argument('--out-dir',type=Path,required=True)
-    a=p.parse_args()
+    q.add_argument('--columns',type=int,default=32)
+    a=configured_args(p, "build-pc98-fonts", "build_font_interchange.py")
     try:
         if a.command=='wqy-profile':
             if a.out.exists():raise FileExistsError('use a new profile path')
             a.out.parent.mkdir(parents=True,exist_ok=True)
             a.out.write_text(json.dumps(wqy_profile(Path(__file__).resolve().parents[1]),ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         else:
-            report=build(a.profile,a.map,a.out_dir)
+            report=build(a.profile,a.map,a.out_dir,a.pc98_options,a.columns)
             print(f"built {len(report['entries'])} source-attributed glyphs")
         return 0
     except (OSError,ValueError,KeyError,TypeError,FontToolError) as e:p.error(str(e))

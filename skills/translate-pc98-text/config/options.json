@@ -1,0 +1,118 @@
+{
+  "format": "pc98-option-catalog-v1",
+  "skill": "translate-pc98-text",
+  "options": {
+    "actions": {
+      "type": "strings",
+      "default": [
+        "context",
+        "terminology",
+        "draft",
+        "review",
+        "audit",
+        "handoff"
+      ],
+      "description": "本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。",
+      "used_by": "技能工作流与工具执行条件",
+      "choices": [
+        "context",
+        "terminology",
+        "draft",
+        "review",
+        "audit",
+        "handoff"
+      ]
+    },
+    "encoding": {
+      "type": "string",
+      "default": "shift_jis",
+      "description": "基础编码；应与文本模块及目标引擎一致。",
+      "used_by": "audit_translation.py → --encoding / 共享译文预算"
+    },
+    "font_map": {
+      "type": "string",
+      "default": null,
+      "description": "稳定字体映射文件。",
+      "used_by": "audit_translation.py → --map",
+      "nullable": true,
+      "path": true
+    },
+    "overrides": {
+      "type": "strings",
+      "default": [],
+      "description": "显式按数组顺序应用的译文覆盖层。",
+      "used_by": "三个翻译工具 → --overrides",
+      "path": true
+    },
+    "placeholder_regex": {
+      "type": "string",
+      "default": null,
+      "description": "项目占位符正则；null 复用通用机械审计默认表达式。",
+      "used_by": "audit_translation.py → --placeholder-regex",
+      "nullable": true
+    },
+    "max_total_bytes": {
+      "type": "integer",
+      "default": null,
+      "description": "有效译文总体编码预算；null 只不设置总体预算，其他检查仍执行。",
+      "used_by": "audit_translation.py → --max-total-bytes",
+      "nullable": true,
+      "minimum": 0
+    },
+    "handoff_mode": {
+      "type": "string",
+      "default": "local",
+      "description": "local 保存可逆交接产物；external-requested 表示用户另行要求外部发送。",
+      "used_by": "工作流 → localize-game-text-two-pass；本工具不发送消息",
+      "choices": [
+        "local",
+        "external-requested"
+      ]
+    }
+  },
+  "tools": {
+    "prepare_context.py": {
+      "action": "context",
+      "arguments": {
+        "overrides": "overrides"
+      },
+      "context": {}
+    },
+    "terminology.py": {
+      "action": "terminology",
+      "arguments": {
+        "overrides": "overrides"
+      },
+      "context": {}
+    },
+    "audit_translation.py": {
+      "action": "audit",
+      "arguments": {
+        "encoding": "encoding",
+        "map": "font_map",
+        "overrides": "overrides",
+        "placeholder_regex": "placeholder_regex",
+        "max_total_bytes": "max_total_bytes"
+      },
+      "context": {}
+    }
+  },
+  "context": {},
+  "shared": {
+    "localize-game-text-two-pass": [
+      "actions",
+      "encoding",
+      "font_map",
+      "overrides",
+      "placeholder_regex",
+      "max_total_bytes",
+      "handoff_mode"
+    ]
+  },
+  "invariants": [
+    "场景和分支分组使用已确认上下文，不以固定行数代替。",
+    "初翻与独立校对分工、终稿指纹和未解决项始终保留。",
+    "只做术语或初稿可以暂不执行校对，但不能声明为已审校成品。",
+    "PC-98 固定使用 translation_draft / translation_final；旧列名在文本迁移中映射。"
+  ]
+}

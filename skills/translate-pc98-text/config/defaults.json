@@ -1,0 +1,21 @@
+{
+  "format": "pc98-skill-options-v1",
+  "skill": "translate-pc98-text",
+  "options": {
+    "actions": [
+      "context",
+      "terminology",
+      "draft",
+      "review",
+      "audit",
+      "handoff"
+    ],
+    "encoding": "shift_jis",
+    "font_map": null,
+    "overrides": [],
+    "placeholder_regex": null,
+    "max_total_bytes": null,
+    "handoff_mode": "local"
+  },
+  "context": {}
+}

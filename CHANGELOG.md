@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — 2026-10-15
+
+- Added independent run configs, typed option catalogs and usage references for all eight PC-98 skills.
+- Made option confirmation the first workflow step, with session-choice reuse and four shared-skill handoffs.
+- Connected configured execution to CLI defaults, action gates and hash-bound plan/profile context while preserving legacy CLI/API behavior.
+- Exposed audio read/decode settings, media previews, font defaults and probe runtime settings without weakening correctness checks.
+- Included the common runtime in installation, upgrades and deterministic source packages.
+
 ## 0.1.0 — 2026-10-15
 
 - First standalone repository containing eight PC-98 skills and four shared dependencies.

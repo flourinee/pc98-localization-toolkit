@@ -11,6 +11,11 @@ import shutil
 import subprocess
 import time
 
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
 
 def digest(path):
     h = hashlib.sha256()
@@ -53,6 +58,9 @@ def checked_hash(path, expected):
 def preflight(args):
     plan_path = args.plan.resolve()
     plan = json.loads(plan_path.read_text(encoding='utf-8-sig'))
+    defaults = getattr(args, 'pc98_options', {})
+    configurable = ('timeout_seconds','cycles','font_port_readback','font_log_marker')
+    plan = {**{k:defaults[k] for k in configurable if defaults.get(k) is not None}, **plan}
     source = args.game_dir.resolve()
     destination = args.out_dir.resolve()
     emulator = args.emulator.resolve()
@@ -122,26 +130,27 @@ def preflight(args):
     return {'plan': plan, 'plan_path': plan_path, 'source': source, 'out': destination, 'emulator': emulator,
             'inputs': inputs, 'outputs': outputs, 'font': font_path, 'font_hash': font_hash,
             'font_target': font_target, 'mode': mode, 'entry': entrypoint, 'args': arguments,
-            'timeout': timeout, 'cycles': cycles}
+            'timeout': timeout, 'cycles': cycles, 'run_options': defaults}
 
 
 def config_text(job):
     font = (job['out'] / job['font_target']).as_posix() if job['mode'] == 'bmp' else ''
     entry = job['entry'].as_posix().replace('/', '\\')
     command = ' '.join('"' + x + '"' for x in [entry] + job['args'])
+    settings = job.get('run_options', {})
     extra = '\npc-98 chargen vsync-limited access=false' if job['plan'].get('font_port_readback', False) else ''
     return f'''[sdl]
 fullscreen=false
 autolock=false
-output=surface
+output={settings.get('output','surface')}
 [dosbox]
 machine=pc98
-memsize=16
+memsize={settings.get('memsize',16)}
 [render]
 aspect=false
 scaler=none
 [cpu]
-core=normal
+core={settings.get('cpu_core','normal')}
 cycles=fixed {job['cycles']}
 [pc98]
 pc-98 try font rom={'false' if job['mode'] == 'bmp' else 'true'}
@@ -155,6 +164,7 @@ exit
 
 
 def run(job):
+    settings = job.get('run_options', {})
     out = job['out']
     out.mkdir(parents=True, exist_ok=False)
     report = {'ok': False, 'emulator': str(job['emulator']), 'emulator_sha256': digest(job['emulator']),
@@ -162,6 +172,8 @@ def run(job):
               'font': {'source': str(job['font']), 'sha256': job['font_hash'], 'mode': job['mode'],
                        'glyph_bytes_verified': False}, 'inputs': [], 'outputs': [],
               'scope': 'Isolated probe execution and file capture; not proof of natural game progression.'}
+    report['run_options'] = settings
+    report['effective_plan'] = job['plan']
     started = time.monotonic()
     proc = None
     try:
@@ -193,11 +205,11 @@ def run(job):
                 while time.monotonic() < deadline:
                     complete = all((out / item['path']).is_file() and (out / item['path']).stat().st_size == item['bytes'] for item in job['outputs'])
                     stable = stable + 1 if complete else 0
-                    if complete and (stable >= 3 or proc.poll() is not None):
+                    if complete and (stable >= settings.get('stable_polls',3) or proc.poll() is not None):
                         break
                     if proc.poll() is not None:
                         raise RuntimeError(f'Emulator exited before expected outputs: {proc.returncode}')
-                    time.sleep(0.2)
+                    time.sleep(settings.get('poll_seconds',0.2))
                 else:
                     raise TimeoutError('Probe did not produce all expected file sizes before timeout')
             finally:
@@ -205,10 +217,10 @@ def run(job):
                     report['stop_reason'] = 'terminated_owned_probe'
                     proc.terminate()
                     try:
-                        proc.wait(timeout=5)
+                        proc.wait(timeout=settings.get('terminate_timeout_seconds',5))
                     except subprocess.TimeoutExpired:
                         proc.kill()
-                        proc.wait(timeout=5)
+                        proc.wait(timeout=settings.get('kill_timeout_seconds',5))
                         report['stop_reason'] = 'killed_owned_probe_after_termination_timeout'
                 else:
                     report['stop_reason'] = 'probe_exited'
@@ -246,7 +258,7 @@ def main():
     for option in ['plan', 'game-dir', 'out-dir', 'emulator']:
         parser.add_argument('--' + option, type=Path, required=True)
     parser.add_argument('--check', action='store_true', help='Validate all paths/hashes without writing or launching')
-    args = parser.parse_args()
+    args = configured_args(parser, "debug-pc98-dosbox-x", "run_probe.py")
     try:
         job = preflight(args)
         report = {'ok': True, 'preflight_only': True, 'inputs': len(job['inputs']), 'outputs': len(job['outputs'])} if args.check else run(job)

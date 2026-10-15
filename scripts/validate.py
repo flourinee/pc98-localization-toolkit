@@ -27,12 +27,42 @@ def validate(root=ROOT, check_git=True):
         if not (root / name).is_file():
             problems.append(f"missing public root file: {name}")
     names = {entry["name"] for entry in data["skills"]}
+    resources = {entry["name"] for entry in data.get("resources", [])}
     if len([s for s in data["skills"] if s["kind"] == "pc98"]) != 8:
         problems.append("expected eight primary PC-98 skills")
     if len([s for s in data["skills"] if s["kind"] == "shared"]) != 4:
         problems.append("expected four shared dependencies")
-    if {p.name for p in (root / "skills").iterdir() if p.is_dir()} != names:
+    if {p.name for p in (root / "skills").iterdir() if p.is_dir() and p.name != "__pycache__"} != names | resources:
         problems.append("skills directory differs from bundle manifest")
+    sys.path.insert(0, str(root / "skills" / "pc98-runtime"))
+    from pc98_options import resolve_one
+    for item in data["skills"]:
+        if item["kind"] == "pc98":
+            try:
+                folder = root / "skills" / item["name"]
+                resolve_one(folder / "config" / "defaults.json", root / "skills")
+                catalog = read_json(folder / "config" / "options.json")
+                defaults = read_json(folder / "config" / "defaults.json")
+                if defaults.get("options") != {k: v["default"] for k, v in catalog["options"].items()} or defaults.get("context") != {}:
+                    raise ValueError("shipped defaults disagree with catalog")
+                for name, tool in catalog["tools"].items():
+                    script = name.split(":")[0]
+                    if not any((folder / path / script).is_file() for path in ("scripts", "assets/common")):
+                        raise ValueError(f"missing configured tool: {script}")
+                    if not set(tool.get("arguments", {}).values()) <= set(catalog["options"]):
+                        raise ValueError(f"unknown bound option: {name}")
+                    if not set(tool.get("context", {}).values()) <= set(catalog["context"]):
+                        raise ValueError(f"unknown bound context: {name}")
+                    actions = [tool["action"]] if tool.get("action") else []
+                    if "action_by_flag" in tool:
+                        actions += [tool["action_by_flag"][key] for key in ("true", "false")]
+                    if not set(actions) <= set(catalog["options"]["actions"]["choices"]):
+                        raise ValueError(f"unknown action gate: {name}")
+                for shared, keys in catalog["shared"].items():
+                    if shared not in names or not set(keys) <= set(catalog["options"]):
+                        raise ValueError(f"invalid shared handoff: {shared}")
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                problems.append(f"{item['name']}: invalid options: {error}")
     for name in sorted(names):
         directory = root / "skills" / name
         text = (directory / "SKILL.md").read_text(encoding="utf-8")

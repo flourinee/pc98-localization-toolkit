@@ -5,6 +5,11 @@ description: Connect to an IDA Pro MCP server and perform evidence-backed binary
 
 # IDA-MCP Reverse Engineering
 
+
+## PC-98 调用时复用选项确认
+
+仅当由 PC-98 模块调用时，接收调用者已确认的选项、有效参数和 plan/profile 上下文，不重复询问同一选择。存在新参数或矛盾时只补充确认该部分；未启用的功能不自动执行。独立用于其他平台时保持原工作流，不要求 PC-98 配置。
+
 Use the IDA database as the primary source of truth and preserve an address-level evidence trail.
 
 ## Gateway profile

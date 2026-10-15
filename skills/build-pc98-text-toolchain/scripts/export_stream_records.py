@@ -4,11 +4,15 @@ import argparse
 from pathlib import Path
 from text_manifest import atomic_json, create, export_views, read_json
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ('input', 'text-csv', 'controls', 'manifest', 'source-root'):
         parser.add_argument('--' + flag, type=Path, required=True)
-    args = parser.parse_args()
+    args = configured_args(parser, "build-pc98-text-toolchain", "export_stream_records.py")
     try:
         paths = (args.input, args.text_csv, args.controls, args.manifest)
         if len({p.resolve() for p in paths}) != len(paths):

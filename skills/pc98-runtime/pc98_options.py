@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Resolve PC-98 run options and reuse recorded user choices across skills."""
+from __future__ import annotations
+
+import argparse
+import copy
+import hashlib
+import json
+import math
+from pathlib import Path
+import sys
+
+SKILLS = Path(__file__).resolve().parent.parent
+CONFIG_FORMAT = "pc98-skill-options-v1"
+PROJECT_FORMAT = "pc98-project-options-v1"
+RECEIPT_FORMAT = "pc98-options-confirmation-v1"
+
+
+def read_json(path):
+    def pairs(items):
+        result = {}
+        for key, value in items:
+            if key in result:
+                raise ValueError(f"duplicate JSON key: {key}")
+            result[key] = value
+        return result
+    return json.loads(Path(path).read_text(encoding="utf-8-sig"), object_pairs_hook=pairs)
+
+
+def fingerprint(value):
+    return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
+
+
+def write_new(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("x", encoding="utf-8", newline="\n") as stream:
+        json.dump(value, stream, ensure_ascii=False, indent=2, allow_nan=False)
+        stream.write("\n")
+
+
+def catalog(skill, skills_root=SKILLS):
+    if not isinstance(skill, str) or not skill or any(c not in "abcdefghijklmnopqrstuvwxyz0123456789-" for c in skill):
+        raise ValueError("invalid skill name")
+    data = read_json(Path(skills_root) / skill / "config" / "options.json")
+    if data.get("format") != "pc98-option-catalog-v1" or data.get("skill") != skill:
+        raise ValueError("invalid option catalog")
+    return data
+
+
+def validate_value(key, value, spec):
+    if value is None and spec.get("nullable"):
+        return
+    kind = spec["type"]
+    valid = {"boolean": type(value) is bool, "integer": type(value) is int,
+             "number": type(value) in (int, float), "string": isinstance(value, str),
+             "strings": isinstance(value, list) and all(isinstance(v, str) for v in value)}.get(kind, False)
+    if not valid:
+        raise ValueError(f"{key}: expected {kind}")
+    if kind in ("integer", "number"):
+        if (type(value) is float and not math.isfinite(value)) or value < spec.get("minimum", -math.inf) or value > spec.get("maximum", math.inf):
+            raise ValueError(f"{key}: outside allowed range")
+    values = value if kind == "strings" else [value]
+    if kind == "strings" and len(value) != len(set(value)):
+        raise ValueError(f"{key}: duplicate values")
+    if "choices" in spec and any(v not in spec["choices"] for v in values):
+        raise ValueError(f"{key}: allowed values are {spec['choices']}")
+    if kind in ("string", "strings") and any(not v or any(c in v for c in "\r\n\0") for v in values):
+        raise ValueError(f"{key}: expected nonempty single-line values")
+
+
+def resolve_one(path, skills_root=SKILLS):
+    path = Path(path).resolve()
+    raw = read_json(path)
+    if not isinstance(raw, dict) or raw.get("format") != CONFIG_FORMAT or set(raw) - {"format", "skill", "options", "context"}:
+        raise ValueError("expected pc98-skill-options-v1 with format/skill/options/context only")
+    spec = catalog(raw["skill"], skills_root)
+    supplied = raw.get("options", {})
+    context = raw.get("context", {})
+    if not isinstance(supplied, dict) or not isinstance(context, dict):
+        raise ValueError("options and context must be objects")
+    if set(supplied) - set(spec["options"]):
+        raise ValueError(f"unknown options: {sorted(set(supplied) - set(spec['options']))}")
+    if set(context) - set(spec.get("context", {})):
+        raise ValueError(f"unknown context: {sorted(set(context) - set(spec.get('context', {})))}")
+    effective = {}
+    files = {}
+    for key, definition in spec["options"].items():
+        value = copy.deepcopy(supplied.get(key, definition["default"]))
+        validate_value(key, value, definition)
+        if definition.get("path") and value is not None:
+            value = [str((path.parent / v).resolve()) for v in value] if isinstance(value, list) else str((path.parent / value).resolve())
+        effective[key] = value
+    for key, value in context.items():
+        if not isinstance(value, str) or not value:
+            raise ValueError(f"context.{key} requires a file path")
+        source = (path.parent / value).resolve()
+        content = source.read_bytes()
+        files[key] = {"path": str(source), "sha256": hashlib.sha256(content).hexdigest()}
+        if spec["context"][key].get("json"):
+            files[key]["settings"] = read_json(source)
+    result = {"skill": raw["skill"], "catalog_sha256": fingerprint(spec), "options": effective, "context": files}
+    return {**result, "fingerprint": fingerprint(result)}
+
+
+def resolve(path, skills_root=SKILLS, selected=None):
+    path = Path(path).resolve()
+    raw = read_json(path)
+    if not isinstance(raw, dict):
+        raise ValueError("config must be a JSON object")
+    if raw.get("format") == CONFIG_FORMAT:
+        one = resolve_one(path, skills_root)
+        if selected and set(selected) != {one["skill"]}:
+            raise ValueError("skill is absent from config")
+        return {one["skill"]: one}
+    if raw.get("format") != PROJECT_FORMAT or set(raw) != {"format", "skills"} or not isinstance(raw["skills"], dict) or not raw["skills"]:
+        raise ValueError("expected a skill config or nonempty pc98-project-options-v1")
+    entries = {}
+    if selected and not set(selected) <= set(raw["skills"]):
+        raise ValueError("skill is absent from project config")
+    for skill, filename in raw["skills"].items():
+        if selected and skill not in selected:
+            continue
+        if not isinstance(filename, str) or not filename:
+            raise ValueError("project skill config must be a file path")
+        one = resolve_one(path.parent / filename, skills_root)
+        if one["skill"] != skill:
+            raise ValueError(f"project key and skill config disagree: {skill}")
+        entries[skill] = one
+    return entries
+
+
+def verify_confirmation(entries, receipt_path, selected=None):
+    receipt = read_json(receipt_path)
+    if receipt.get("format") != RECEIPT_FORMAT or not isinstance(receipt.get("decision"), str) or not receipt["decision"].strip():
+        raise ValueError("invalid confirmation record")
+    names = selected or list(entries)
+    for skill in names:
+        saved = receipt.get("skills", {}).get(skill)
+        if skill not in entries or saved != entries[skill]:
+            raise ValueError(f"unconfirmed or changed options/context: {skill}; show changes and record the user's new choices")
+    return receipt
+
+
+def inherit(entries, receipt_path, skill, shared, skills_root=SKILLS):
+    verify_confirmation(entries, receipt_path, [skill])
+    spec = catalog(skill, skills_root)
+    if shared not in spec.get("shared", {}):
+        raise ValueError(f"{skill} does not hand off options to {shared}")
+    entry = entries[skill]
+    return {"format": "pc98-shared-options-v1", "from_skill": skill, "to_skill": shared,
+            "fingerprint": entry["fingerprint"], "options": {k: entry["options"][k] for k in spec["shared"][shared]},
+            "context": entry["context"], "decision": read_json(receipt_path)["decision"]}
+
+
+def _parsers(parser):
+    yield parser
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for sub in action.choices.values():
+                yield from _parsers(sub)
+
+
+def configured_args(parser, skill, script, argv=None, skills_root=SKILLS):
+    """Legacy CLI remains valid. Configured runs require a matching choice record.
+
+    CLI arguments identifying input/output artifacts still belong to each tool.
+    Bound options may be repeated on the CLI only with the confirmed value.
+    """
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    meta = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    meta.add_argument("--config", type=Path)
+    meta.add_argument("--confirmation", type=Path)
+    meta.add_argument("--show-options", action="store_true")
+    config, remaining = meta.parse_known_args(arguments)
+    parser.epilog = (parser.epilog or "") + " Configured runs: --config FILE --confirmation FILE; --show-options previews without executing."
+    if not config.config:
+        if config.confirmation or config.show_options:
+            parser.error("--confirmation/--show-options require --config")
+        result = parser.parse_args(remaining)
+        result.pc98_options = {}
+        result.pc98_context = {}
+        return result
+    if "--help" in remaining or "-h" in remaining:
+        return parser.parse_args(remaining)
+    try:
+        entries = resolve(config.config, skills_root, [skill])
+        if skill not in entries:
+            raise ValueError(f"config does not include {skill}")
+        entry = entries[skill]
+        spec = catalog(skill, skills_root)
+        # Determine the subcommand before applying defaults; required artifact
+        # arguments are parsed only once after the defaults have been installed.
+        command = remaining[0] if remaining and f"{script}:{remaining[0]}" in spec["tools"] else None
+        tool = spec["tools"].get(f"{script}:{command}", spec["tools"].get(script))
+        if tool is None:
+            raise ValueError(f"no configured interface for {script}; use a documented tool/subcommand")
+        bindings = tool.get("arguments", {})
+        for sub in _parsers(parser):
+            for action in sub._actions:
+                if action.dest in bindings:
+                    value = entry["options"][bindings[action.dest]]
+                    # argparse applies type conversion to string defaults only.
+                    if value is not None and action.type and isinstance(value, (str, list)):
+                        value = [action.type(v) for v in value] if isinstance(value, list) else action.type(value)
+                    action.default = copy.deepcopy(value)
+                    if value is not None:
+                        action.required = False
+                    sub._defaults.pop(action.dest, None)
+        result = parser.parse_args(remaining)
+        for dest, key in bindings.items():
+            value = getattr(result, dest)
+            normalized = [str(v) if isinstance(v, Path) else v for v in value] if isinstance(value, list) else str(value) if isinstance(value, Path) else value
+            if normalized != entry["options"][key]:
+                raise ValueError(f"CLI {dest} differs from confirmed {key}; update the config before confirming")
+        for dest, context_key in tool.get("context", {}).items():
+            value = getattr(result, dest, None)
+            if value is not None:
+                expected = entry["context"].get(context_key)
+                if not expected or Path(value).resolve() != Path(expected["path"]):
+                    raise ValueError(f"declare the exact --{dest.replace('_', '-')} file in context.{context_key} before confirmation")
+        action = tool.get("action")
+        if "action_by_flag" in tool:
+            flag = tool["action_by_flag"]
+            action = flag["true"] if getattr(result, flag["argument"]) else flag["false"]
+        if action and action not in entry["options"]["actions"]:
+            raise ValueError(f"action is not enabled: {action}")
+        if script == "package_gpl_release.py" and not getattr(result, "release_root", None):
+            source_mode = entry["options"]["font_sources"]
+            if source_mode == "none" or (source_mode == "profile") != bool(result.profile):
+                raise ValueError("font_sources must match this source-package operation (wqy or profile)")
+        if config.show_options:
+            print(json.dumps({"effective": entry, "tool": script, "action": action, "execution": False}, ensure_ascii=False, indent=2))
+            raise SystemExit(0)
+        if not config.confirmation:
+            raise ValueError("configured execution requires --confirmation; first show the options and record the user's choices")
+        verify_confirmation(entries, config.confirmation, [skill])
+        result.pc98_options = entry["options"]
+        result.pc98_context = entry["context"]
+        return result
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        parser.error(str(error))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    init = sub.add_parser("init", help="copy independent skill configs into a fresh project folder")
+    init.add_argument("--out-dir", type=Path, required=True)
+    init.add_argument("--skill", action="append")
+    for command in ("show", "confirm", "verify", "inherit"):
+        child = sub.add_parser(command)
+        child.add_argument("--config", type=Path, required=True)
+        child.add_argument("--skill")
+        if command != "show":
+            child.add_argument("--confirmation", type=Path, required=True)
+        if command == "confirm":
+            child.add_argument("--decision", required=True, help="reference/quote of the user's actual choices; not an authorization token")
+        if command == "inherit":
+            child.add_argument("--shared", required=True)
+    args = parser.parse_args()
+    try:
+        if args.command == "init":
+            names = args.skill or sorted(p.parent.parent.name for p in SKILLS.glob("*/config/defaults.json"))
+            if len(names) != len(set(names)):
+                raise ValueError("duplicate skill selection")
+            configs = {name: read_json(SKILLS / name / "config" / "defaults.json") for name in names if catalog(name)}
+            if args.out_dir.exists():
+                raise FileExistsError("use a fresh options directory")
+            for name, data in configs.items():
+                write_new(args.out_dir / (name + ".json"), data)
+            write_new(args.out_dir / "project.json", {"format": PROJECT_FORMAT, "skills": {name: name + ".json" for name in names}})
+            result = {"configs": names, "project": str(args.out_dir / "project.json"), "confirmed": False}
+        else:
+            entries = resolve(args.config, selected=[args.skill] if args.skill else None)
+            if args.skill:
+                if args.skill not in entries:
+                    raise ValueError("skill is absent from project config")
+                entries = {args.skill: entries[args.skill]}
+            if args.command == "show":
+                result = {"skills": entries, "confirmed": False}
+            elif args.command == "confirm":
+                if not args.decision.strip():
+                    raise ValueError("record the actual user choice or prior session instruction")
+                result = {"format": RECEIPT_FORMAT, "decision": args.decision.strip(), "skills": entries}
+                write_new(args.confirmation, result)
+            elif args.command == "inherit":
+                if len(entries) != 1:
+                    raise ValueError("inherit requires --skill when config contains multiple skills")
+                result = inherit(entries, args.confirmation, next(iter(entries)), args.shared)
+            else:
+                verify_confirmation(entries, args.confirmation)
+                result = {"ok": True, "skills": list(entries)}
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

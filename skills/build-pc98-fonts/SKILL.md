@@ -5,6 +5,13 @@ description: "为 PC-98 构建稳定码表、多来源点阵字形与原生字�
 
 # PC-98 字库构建
 
+
+## 第一步：确认本次运行选项
+
+先读[本技能选项](references/options.md)和[配置用法](../pc98-runtime/USAGE.md)，确定本次 actions、有效参数及 plan/profile 覆盖值。复用当前会话已明确的选择；其余相关选项集中询问一次，明确后再执行。默认模板不是用户确认，未启用功能的选项无需询问。
+
+用本技能的 [config/defaults.json](config/defaults.json) 建立项目配置，以 show 核对并保存真实选择的确认记录。脚本执行传 --config 与 --confirmation；只读准备可先做。配置或计划变化时只补充受影响的未确认选择，匹配的共享技能沿用结果。选项不允许关闭原有数据保真和证据要求。
+
 Use the bundled `assets/common` library with the verified WQY preset or an explicit multi-source profile. Discover each game's native font layout and container before rendering; never assume a fixed character set, glyph count, cell size, bit layout, or target component format.
 
 ## Workflow

@@ -7,6 +7,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'build-pc98-text-toolchain' / 'scripts'))
 from text_manifest import load, read_json, effective_records, atomic_json
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
 def string_list(value, label):
     if not isinstance(value, list) or any(not isinstance(v, str) or not v for v in value) or len(value) != len(set(value)):
         raise ValueError(f'{label} must be a unique string list')
@@ -88,7 +91,7 @@ def main():
     p.add_argument('--manifest', type=Path, required=True)
     p.add_argument('--overrides', type=Path, action='append', default=[])
     p.add_argument('--report', type=Path, required=True)
-    a = p.parse_args()
+    a = configured_args(p, "translate-pc98-text", "terminology.py")
     try:
         if a.report.resolve() in {x.resolve() for x in [a.terminology, a.manifest] + a.overrides}:
             raise ValueError('report must differ from inputs')

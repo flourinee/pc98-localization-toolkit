@@ -46,3 +46,7 @@ Copy [config.example.json](../config.example.json) to config.local.json and set 
 doctor.py reports configured and missing paths without launching native applications. --require-native requests all IDA/DOSBox-X paths; ordinary offline tools and tests do not need them. A valid file path is not proof of the program version, live connection or correct font.
 
 Each project still supplies its hash-verified inputs, recovered layout and engine adapter.
+
+## Run-option resource
+
+Version 0.2.0 installs pc98-runtime alongside any selected PC-98 skill. It has no SKILL.md and is not an extra entrypoint. The receipt tracks it with the same hashes and backup/restore behavior as skills. Updating a managed 0.1.0 selection adds this resource without changing the selected skills. Keep project configs and confirmation records outside installed directories; see [run options](run-options.md).

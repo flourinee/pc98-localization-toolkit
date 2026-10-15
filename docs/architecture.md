@@ -22,3 +22,5 @@ Project manifest v2 supports dependency graphs and marks affected results stale.
 The shared IDA skill provides connection/address methodology. The IDA-MCP plugin is an external project and is not copied into this repository. The font canvas and translation/codec helpers remain general-purpose shared skills.
 
 The test suite is self-contained: WQY sources are bundled with the font skill, and the second native bitmap font is a pinned repository fixture with its original notice. No external PC-88 skill installation is required.
+
+Each primary skill owns config/defaults.json, config/options.json and references/options.md. skills/pc98-runtime contains the shared resolver and choice-record CLI, without SKILL.md. toolkit.json lists it as a resource required by PC-98 entrypoints, independently of the twelve discoverable skills. See [run options](run-options.md).

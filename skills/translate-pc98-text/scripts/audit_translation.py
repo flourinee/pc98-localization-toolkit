@@ -12,6 +12,9 @@ sys.path.insert(0, str(SIBLINGS / 'build-pc98-text-toolchain' / 'scripts'))
 from text_manifest import load, read_json, effective_records, atomic_json, digest
 from terminology import audit_terms
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
 def run_check(script, args):
     process = subprocess.run([sys.executable, '-X', 'utf8', '-B', str(script), *map(str, args)], capture_output=True, text=True, encoding='utf-8')
     try:
@@ -80,7 +83,7 @@ def main():
     p.add_argument('--encoding', default='shift_jis')
     p.add_argument('--placeholder-regex')
     p.add_argument('--max-total-bytes', type=int)
-    a = p.parse_args()
+    a = configured_args(p, "translate-pc98-text", "audit_translation.py")
     try:
         inputs = [a.manifest, a.terminology, a.ledger, *a.overrides] + ([a.map] if a.map else [])
         if a.report.resolve() in {x.resolve() for x in inputs}:

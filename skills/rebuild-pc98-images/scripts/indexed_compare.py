@@ -6,6 +6,10 @@ import hashlib
 import json
 from pathlib import Path
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
 @dataclass(frozen=True)
 class Frame:
     width: int
@@ -72,7 +76,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('before',type=Path); p.add_argument('after',type=Path)
     p.add_argument('--out-dir',type=Path,required=True)
-    a = p.parse_args()
+    p.add_argument('--previews', action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument('--png-compress-level', type=int, choices=range(10), default=6)
+    a = configured_args(p, "rebuild-pc98-images", "indexed_compare.py")
     try:
         if a.out_dir.exists():
             raise FileExistsError('use a fresh output directory')
@@ -82,8 +88,10 @@ def main():
         report['scope'] = 'Supplied indexed images only; runtime palette selection, composition, overreads and reachability require native evidence.'
         a.out_dir.mkdir(parents=True)
         from PIL import Image
-        for name,frame in [('before',before),('after',after)]:
-            preview = Image.new('RGBA',(frame.width,frame.height)); preview.putdata(frame.rgba()); preview.save(a.out_dir/(name+'.png'))
+        if a.previews:
+            for name,frame in [('before',before),('after',after)]:
+                preview = Image.new('RGBA',(frame.width,frame.height)); preview.putdata(frame.rgba()); preview.save(a.out_dir/(name+'.png'), compress_level=a.png_compress_level)
+        report['run_options']={'previews':a.previews,'png_compress_level':a.png_compress_level}
         (a.out_dir/'comparison.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         print(json.dumps(report,ensure_ascii=False))
         return 0 if report['identical'] else 2

@@ -6,6 +6,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'build-pc98-text-toolchain' / 'scripts'))
 from text_manifest import load, effective_records, digest, read_json, atomic_json
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_options import configured_args
+
 def prepare(data, overrides=()):
     rows = effective_records(data, overrides)
     by_id = {r['id']: r for r in rows}
@@ -40,7 +43,7 @@ def main():
     p.add_argument('--manifest', type=Path, required=True)
     p.add_argument('--overrides', type=Path, action='append', default=[])
     p.add_argument('--out', type=Path, required=True)
-    a = p.parse_args()
+    a = configured_args(p, "translate-pc98-text", "prepare_context.py")
     try:
         if a.out.exists():
             raise FileExistsError('use a new context output path')

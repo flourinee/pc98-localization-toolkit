@@ -13,7 +13,7 @@ ROOT_FILES = {
     ".gitignore", ".gitattributes", "VERSION", "LICENSE", "NOTICE.md",
     "THIRD_PARTY_NOTICES.md", "README.md", "README.en.md", "CHANGELOG.md",
     "requirements.txt", "requirements-dev.txt", "config.example.json",
-    "toolkit.json", "third_party.json",
+    "toolkit.json", "third_party.json", "run-options.example.json",
 }
 SOURCE_DIRS = {".github", "skills", "scripts", "tests", "examples", "docs", "LICENSES"}
 
@@ -88,6 +88,17 @@ def load_bundle(root: Path):
         visit(name)
         if not (root / "skills" / name / "SKILL.md").is_file():
             raise ValueError(f"missing skill: {name}")
+    resources = data.get("resources", [])
+    resource_names = [item["name"] for item in resources]
+    if len(resource_names) != len(set(resource_names)):
+        raise ValueError("duplicate resource names")
+    for item in resources:
+        name = item["name"]
+        if not NAME.fullmatch(name) or name in graph or not set(item["required_by"]) <= set(graph):
+            raise ValueError("invalid resource/dependency")
+        directory = root / "skills" / name
+        if not directory.is_dir() or (directory / "SKILL.md").exists():
+            raise ValueError("resources must exist without an extra skill entrypoint")
     if (root / "VERSION").read_text(encoding="ascii").strip() != data["version"]:
         raise ValueError("VERSION and toolkit.json disagree")
     return data
@@ -105,3 +116,6 @@ def selected_skills(data, requested):
     for name in requested or graph:
         add(name)
     return sorted(selected)
+
+def selected_resources(data, selected):
+    return sorted(item["name"] for item in data.get("resources", []) if set(item["required_by"]) & set(selected))
