@@ -59,7 +59,7 @@ python scripts/run_example.py --skills-dir .artifacts/installed-skills --out .ar
 python scripts/install.py uninstall --target .artifacts/installed-skills
 ```
 
-安装器将技能放在同一目录，自动包含所选技能的代码依赖。已有未受管理的同名目录会被拒绝；检查后可使用 --replace，原内容会备份在技能发现目录之外。卸载会核对安装指纹并恢复被替换的原目录。详见 [安装契约](docs/installation.md)。
+源码在 Git 仓库中开发、提交和回退，安装目录只是部署副本。安装器自动包含代码依赖，记录源码提交及安装文件哈希，不生成长期备份。未受管理或被修改的同名目录需要显式 --replace；需保留的修改先纳入 Git。卸载移除部署副本。详见 [安装契约](docs/installation.md)。
 
 ## 八个专用模块
 

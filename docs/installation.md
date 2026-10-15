@@ -12,7 +12,7 @@ install.py uses --target when supplied. Otherwise it reads CODEX_HOME/skills, fa
 
 All eight PC-98 and four shared skills are installed by default. --skill may be repeated; declared code dependencies are added automatically. Consult toolkit.json for the dependency graph. Documentation may describe optional workflows outside a selected subset; install the whole bundle for the complete eight-module flow.
 
-Keep all selected skills as siblings so Python imports and Markdown references resolve. When migrating an older installation split across .codex/skills and .agents/skills, archive duplicate skill names before activating the new flat installation. The installer does not silently modify a second discovery root.
+Keep all selected skills as siblings so Python imports and Markdown references resolve. When migrating an older installation split across .codex/skills and .agents/skills, reconcile any local edits into Git and resolve duplicate skill names. The installer does not silently modify a second discovery root.
 
 To exercise an installed copy, run the example launcher from the repository and select the installed skills explicitly:
 
@@ -24,20 +24,25 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 
 The launcher and synthetic source data stay in the checkout; `--skills-dir` selects the deployed tool implementations. Use a new output directory for each run.
 
-## Conflict and recovery behavior
+## Git history and deployment
 
-- --dry-run performs validation and reports the selection without creating the target or backups.
-- Existing unmanaged skill directories require --replace. Their complete contents are moved to a backup before replacement.
-- The receipt .pc98-toolkit-install.json records the installed hashes and any original directories. It contains no executable skill instructions.
-- Clean managed installations can be updated. Changed files require --replace; user changes are preserved in the new backup.
-- Changing the selected skill set requires uninstalling first.
-- Backups live in pc98-toolkit-backups beside the target directory, not within skill discovery.
-- verify checks current installed files against the receipt.
-- uninstall refuses modified installations by default. --force first preserves those changes in an uninstall backup. Any originally replaced skill directory is restored.
-- Unexpected failure during replacement/removal rolls back completed directory moves. Unrelated skills are untouched.
-- Missing or modified original backups stop uninstall before removal.
+Develop and commit changes in this repository. Recover a source version using Git, then run the installer from the selected checkout. Routine installation and removal do not create persistent archives.
 
-Keep the receipt and backups until you no longer need restoration. Avoid placing an installation target inside the repository's source skills directory.
+- --dry-run reports the selection without creating the target or staging directories.
+- Existing unmanaged directories or edited installed files require --replace, which discards those deployment copies. Move desired edits into the repository and commit them first.
+- Receipt v2 records installed hashes and the source Git commit plus dirty state when installing from a Git checkout. A source ZIP has no Git metadata. It contains no executable skill instructions.
+- Clean managed installations can be updated. Changing the selected skill set requires uninstalling first.
+- verify checks deployed files against their recorded hashes.
+- uninstall removes the managed deployment. It refuses local modifications by default; --force explicitly discards them. It does not restore old directory copies.
+- Replacement/removal uses temporary staging beside the target. Completed operations and successful rollbacks remove that staging. If rollback itself fails, the error identifies the retained transaction files for recovery.
+- Legacy v1 receipts remain readable. Updating writes v2; removal does not depend on old archive paths. Existing historical archives are not touched.
+
+Keep the receipt for deployment verification. Avoid placing an installation target inside the repository's source skills directory. For a clean update after committing:
+
+```sh
+python scripts/install.py install
+python scripts/install.py verify
+```
 
 ## Native tool configuration
 
@@ -49,4 +54,4 @@ Each project still supplies its hash-verified inputs, recovered layout and engin
 
 ## Run-option resource
 
-Version 0.2.0 installs pc98-runtime alongside any selected PC-98 skill. It has no SKILL.md and is not an extra entrypoint. The receipt tracks it with the same hashes and backup/restore behavior as skills. Updating a managed 0.1.0 selection adds this resource without changing the selected skills. Keep project configs and confirmation records outside installed directories; see [run options](run-options.md).
+Version 0.2.0 installs pc98-runtime alongside any selected PC-98 skill. It has no SKILL.md and is not an extra entrypoint. The receipt tracks its hashes alongside the skills. Updating a managed 0.1.0 selection adds this resource without changing the selected skills. Keep project configs and confirmation records outside installed directories; see [run options](run-options.md).

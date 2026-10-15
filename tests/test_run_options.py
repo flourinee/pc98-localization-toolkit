@@ -281,11 +281,13 @@ class OptionTests(unittest.TestCase):
         install.uninstall(target)
         self.assertFalse((target / "pc98-runtime").exists())
 
-    def test_old_receipt_upgrade_adds_runtime_and_uninstall_restores_originals(self):
+    def test_old_receipt_upgrade_adds_runtime_without_archives(self):
         source = distribution_fixture(self.root)
         target = self.root / "installed"
         install.install(source, target)
         old_receipt = options.read_json(target / install.RECEIPT)
+        old_receipt["format"] = "pc98-toolkit-install-v1"
+        old_receipt["originals"] = {name: None for name in old_receipt["installed"]}
         del old_receipt["resources"]
         dump(target / install.RECEIPT, old_receipt)
         data = options.read_json(source / "toolkit.json")
@@ -295,6 +297,7 @@ class OptionTests(unittest.TestCase):
         (source / "skills/pc98-runtime/runtime.py").write_text("# fixture\n", encoding="utf-8")
         install.install(source, target)
         self.assertTrue(install.verify(target)["ok"])
+        self.assertEqual(install.receipt_for(target)["format"], "pc98-toolkit-install-v2")
         install.uninstall(target)
         self.assertFalse((target / "pc98-runtime").exists())
 

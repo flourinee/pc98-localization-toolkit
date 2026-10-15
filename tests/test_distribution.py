@@ -43,8 +43,8 @@ class InstallerTests(unittest.TestCase):
             result = install.install(source, target, ["alpha"], dry_run=True)
             self.assertEqual(result["skills"], ["alpha", "beta"])
             self.assertFalse(target.exists())
-            self.assertFalse(install.backup_base(target).exists())
-    def test_install_verify_and_restore_originals(self):
+            self.assertEqual(list(root.glob(".pc98-install-*")), [])
+    def test_install_verify_and_uninstall_without_archives(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = fixture(root)
@@ -57,11 +57,18 @@ class InstallerTests(unittest.TestCase):
                 install.install(source, target)
             install.install(source, target, replace=True)
             self.assertTrue(install.verify(target)["ok"])
+            self.assertFalse((target / "alpha" / "old.txt").exists())
+            receipt = install.receipt_for(target)
+            self.assertEqual(receipt["format"], "pc98-toolkit-install-v2")
+            self.assertNotIn("originals", receipt)
+            self.assertEqual(list(root.glob(".pc98-install-*")), [])
             install.uninstall(target)
-            self.assertEqual((target / "alpha" / "old.txt").read_text(), "user original")
+            self.assertFalse((target / "alpha").exists())
             self.assertFalse((target / "beta").exists())
             self.assertEqual((target / "unrelated" / "keep.txt").read_text(), "keep")
-    def test_modified_files_require_explicit_backup(self):
+            self.assertFalse((root / "pc98-toolkit-backups").exists())
+            self.assertEqual(list(root.glob(".pc98-install-*")), [])
+    def test_modified_files_require_explicit_discard(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = fixture(root)
@@ -72,7 +79,9 @@ class InstallerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 install.uninstall(target)
             result = install.uninstall(target, force=True)
-            self.assertEqual((Path(result["backup"]) / "uninstalled" / "alpha" / "user.txt").read_text(), "valuable change")
+            self.assertNotIn("backup", result)
+            self.assertFalse((target / "alpha").exists())
+            self.assertEqual(list(root.glob(".pc98-install-*")), [])
     def test_update_and_selection_conflict(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -96,6 +105,52 @@ class InstallerTests(unittest.TestCase):
                     install.install(source, target, replace=True)
             self.assertEqual((target / "alpha" / "old.txt").read_text(), "original")
             self.assertFalse((target / "beta").exists())
+            self.assertEqual(list(root.glob(".pc98-install-*")), [])
+    def test_legacy_receipt_removal_does_not_depend_on_or_restore_archives(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = fixture(root)
+            target = root / "skills"
+            install.install(source, target)
+            receipt = bundle.read_json(target / install.RECEIPT)
+            receipt["format"] = "pc98-toolkit-install-v1"
+            receipt["originals"] = {"alpha": {"path": str(root / "missing-old-copy"), "files": {}}, "beta": None}
+            dump(target / install.RECEIPT, receipt)
+            self.assertTrue(install.verify(target)["ok"])
+            install.uninstall(target)
+            self.assertFalse((target / "alpha").exists())
+            self.assertFalse((target / install.RECEIPT).exists())
+    def test_failed_uninstall_restores_current_deployment(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = fixture(root)
+            target = root / "skills"
+            install.install(source, target)
+            rename = Path.rename
+            def failing_rename(path, destination):
+                if path.resolve() == (target / "beta").resolve():
+                    raise OSError("simulated locked directory")
+                return rename(path, destination)
+            with patch.object(Path, "rename", failing_rename), self.assertRaises(OSError):
+                install.uninstall(target)
+            self.assertTrue(install.verify(target)["ok"])
+            self.assertEqual(list(root.glob(".pc98-install-*")), [])
+    def test_receipt_records_actual_git_revision_and_dirty_state(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = fixture(root)
+            def git(*args):
+                result = subprocess.run(["git", "-C", str(source), *args], capture_output=True, text=True, check=True)
+                return result.stdout.strip()
+            git("init", "-q")
+            git("add", ".")
+            git("-c", "user.name=Toolkit Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "Fixture")
+            target = root / "skills"
+            install.install(source, target)
+            self.assertEqual(install.verify(target)["source_git"], {"revision": git("rev-parse", "HEAD"), "dirty": False})
+            (source / "skills/alpha/edited.txt").write_text("new revision input", encoding="utf-8")
+            install.install(source, target)
+            self.assertTrue(install.verify(target)["source_git"]["dirty"])
     def test_dependency_cycles_and_source_target_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

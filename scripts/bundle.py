@@ -10,7 +10,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 ROOT_FILES = {
-    ".gitignore", ".gitattributes", "VERSION", "LICENSE", "NOTICE.md",
+    ".gitignore", ".gitattributes", "AGENTS.md", "VERSION", "LICENSE", "NOTICE.md",
     "THIRD_PARTY_NOTICES.md", "README.md", "README.en.md", "CHANGELOG.md",
     "requirements.txt", "requirements-dev.txt", "config.example.json",
     "toolkit.json", "third_party.json", "run-options.example.json",

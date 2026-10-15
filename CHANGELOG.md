@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Use Git for source history and recovery; routine deployment no longer creates persistent backup directories.
+- Record the source commit and dirty state in installation receipt v2, retain conflict checks and temporary transaction rollback, and read legacy v1 receipts without depending on archived copies.
+
 ## 0.2.0 — 2026-10-15
 
 - Added independent run configs, typed option catalogs and usage references for all eight PC-98 skills.

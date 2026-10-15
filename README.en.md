@@ -28,7 +28,7 @@ python scripts/install.py uninstall --target /path/to/skills
 python scripts/build_release.py --out dist
 ```
 
-The installer preserves replaced directories outside skill discovery and checks modified files before uninstalling. All twelve skills use one flat sibling layout; no private .codex/.agents source tree is needed.
+Git manages source history and recovery. The installer records the source commit and deployed file hashes, uses temporary transaction staging and creates no persistent backups. It checks modified files before replacement or removal. All twelve skills use one flat sibling layout; no private .codex/.agents source tree is needed.
 
 [Installation](docs/installation.md) · [Architecture](docs/architecture.md) · [Migration](docs/migration.md) · [Releases](docs/releasing.md)
 
