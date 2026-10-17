@@ -15,6 +15,45 @@ SKILLS = Path(__file__).resolve().parent.parent
 CONFIG_FORMAT = "pc98-skill-options-v1"
 PROJECT_FORMAT = "pc98-project-options-v1"
 RECEIPT_FORMAT = "pc98-options-confirmation-v1"
+RUN_OPTION_KEYS = (
+    "build_both_emulator_fonts", "translation_subagents", "skip_second_pass_and_review",
+    "allow_runtime_checks", "build_music", "extract_cg",
+)
+
+
+def action_problem(entry, action):
+    values = entry["options"]
+    if action == "runtime-check":
+        return None if values.get("allow_runtime_checks", True) else "allow_runtime_checks=false"
+    if action not in values["actions"]:
+        return f"action is not enabled: {action}"
+    if action in ("probe", "route") and not values.get("allow_runtime_checks", True):
+        return "allow_runtime_checks=false"
+    if entry["skill"] == "translate-pc98-text" and action in ("polish", "review") and values.get("skip_second_pass_and_review", False):
+        return "skip_second_pass_and_review=true"
+    if entry["skill"] == "rebuild-pc98-music" and action == "reconstruct" and not values.get("build_music", False):
+        return "build_music=false"
+    if entry["skill"] == "rebuild-pc98-images" and action == "export" and not values.get("extract_cg", False):
+        return "extract_cg=false"
+    return None
+
+
+def execution_plan(entry):
+    values = entry["options"]
+    blocked = {action: problem for action in values["actions"] if (problem := action_problem(entry, action))}
+    plan = {"enabled_actions": [a for a in values["actions"] if a not in blocked], "disabled_actions": blocked}
+    if "build_both_emulator_fonts" in values:
+        plan["emulator_font_targets"] = ["np2", "dosbox-x"] if values["build_both_emulator_fonts"] else ["project-selected-target"]
+    if "translation_subagents" in values:
+        actor = "subagent" if values["translation_subagents"] else "main-agent"
+        skip = values["skip_second_pass_and_review"]
+        plan["translation"] = {"draft": actor, "second_pass": "skipped" if skip else actor,
+                               "review": "skipped" if skip else "independent-subagent" if values["translation_subagents"] else "main-agent",
+                               "review_required": not skip}
+    if "allow_runtime_checks" in values:
+        plan["runtime_checks"] = "allowed" if values["allow_runtime_checks"] else "skipped-by-request"
+        plan["static_checks"] = "required"
+    return plan
 
 
 def read_json(path):
@@ -70,7 +109,7 @@ def validate_value(key, value, spec):
         raise ValueError(f"{key}: expected nonempty single-line values")
 
 
-def resolve_one(path, skills_root=SKILLS):
+def resolve_one(path, skills_root=SKILLS, project_options=None):
     path = Path(path).resolve()
     raw = read_json(path)
     if not isinstance(raw, dict) or raw.get("format") != CONFIG_FORMAT or set(raw) - {"format", "skill", "options", "context"}:
@@ -84,10 +123,11 @@ def resolve_one(path, skills_root=SKILLS):
         raise ValueError(f"unknown options: {sorted(set(supplied) - set(spec['options']))}")
     if set(context) - set(spec.get("context", {})):
         raise ValueError(f"unknown context: {sorted(set(context) - set(spec.get('context', {})))}")
+    project_options = {k: v for k, v in (project_options or {}).items() if k in spec["options"]}
     effective = {}
     files = {}
     for key, definition in spec["options"].items():
-        value = copy.deepcopy(supplied.get(key, definition["default"]))
+        value = copy.deepcopy(project_options.get(key, supplied.get(key, definition["default"])))
         validate_value(key, value, definition)
         if definition.get("path") and value is not None:
             value = [str((path.parent / v).resolve()) for v in value] if isinstance(value, list) else str((path.parent / value).resolve())
@@ -101,6 +141,9 @@ def resolve_one(path, skills_root=SKILLS):
         if spec["context"][key].get("json"):
             files[key]["settings"] = read_json(source)
     result = {"skill": raw["skill"], "catalog_sha256": fingerprint(spec), "options": effective, "context": files}
+    if project_options:
+        result["project_overrides"] = project_options
+    result["execution_plan"] = execution_plan(result)
     return {**result, "fingerprint": fingerprint(result)}
 
 
@@ -114,8 +157,11 @@ def resolve(path, skills_root=SKILLS, selected=None):
         if selected and set(selected) != {one["skill"]}:
             raise ValueError("skill is absent from config")
         return {one["skill"]: one}
-    if raw.get("format") != PROJECT_FORMAT or set(raw) != {"format", "skills"} or not isinstance(raw["skills"], dict) or not raw["skills"]:
+    if raw.get("format") != PROJECT_FORMAT or set(raw) - {"format", "skills", "run_options"} or not isinstance(raw.get("skills"), dict) or not raw["skills"]:
         raise ValueError("expected a skill config or nonempty pc98-project-options-v1")
+    run_options = raw.get("run_options", {})
+    if not isinstance(run_options, dict) or set(run_options) - set(RUN_OPTION_KEYS) or any(type(v) is not bool for v in run_options.values()):
+        raise ValueError("run_options accepts only the six documented boolean switches")
     entries = {}
     if selected and not set(selected) <= set(raw["skills"]):
         raise ValueError("skill is absent from project config")
@@ -124,7 +170,7 @@ def resolve(path, skills_root=SKILLS, selected=None):
             continue
         if not isinstance(filename, str) or not filename:
             raise ValueError("project skill config must be a file path")
-        one = resolve_one(path.parent / filename, skills_root)
+        one = resolve_one(path.parent / filename, skills_root, run_options)
         if one["skill"] != skill:
             raise ValueError(f"project key and skill config disagree: {skill}")
         entries[skill] = one
@@ -224,8 +270,8 @@ def configured_args(parser, skill, script, argv=None, skills_root=SKILLS):
         if "action_by_flag" in tool:
             flag = tool["action_by_flag"]
             action = flag["true"] if getattr(result, flag["argument"]) else flag["false"]
-        if action and action not in entry["options"]["actions"]:
-            raise ValueError(f"action is not enabled: {action}")
+        if action and (problem := action_problem(entry, action)):
+            raise ValueError(problem)
         if script == "package_gpl_release.py" and not getattr(result, "release_root", None):
             source_mode = entry["options"]["font_sources"]
             if source_mode == "none" or (source_mode == "profile") != bool(result.profile):
@@ -249,7 +295,7 @@ def main():
     init = sub.add_parser("init", help="copy independent skill configs into a fresh project folder")
     init.add_argument("--out-dir", type=Path, required=True)
     init.add_argument("--skill", action="append")
-    for command in ("show", "confirm", "verify", "inherit"):
+    for command in ("show", "confirm", "verify", "inherit", "check-action"):
         child = sub.add_parser(command)
         child.add_argument("--config", type=Path, required=True)
         child.add_argument("--skill")
@@ -259,6 +305,8 @@ def main():
             child.add_argument("--decision", required=True, help="reference/quote of the user's actual choices; not an authorization token")
         if command == "inherit":
             child.add_argument("--shared", required=True)
+        if command == "check-action":
+            child.add_argument("--action", required=True)
     args = parser.parse_args()
     try:
         if args.command == "init":
@@ -270,7 +318,12 @@ def main():
                 raise FileExistsError("use a fresh options directory")
             for name, data in configs.items():
                 write_new(args.out_dir / (name + ".json"), data)
-            write_new(args.out_dir / "project.json", {"format": PROJECT_FORMAT, "skills": {name: name + ".json" for name in names}})
+            run_options = {}
+            for data in configs.values():
+                for key in RUN_OPTION_KEYS:
+                    if key in data["options"]:
+                        run_options[key] = data["options"][key]
+            write_new(args.out_dir / "project.json", {"format": PROJECT_FORMAT, "run_options": run_options, "skills": {name: name + ".json" for name in names}})
             result = {"configs": names, "project": str(args.out_dir / "project.json"), "confirmed": False}
         else:
             entries = resolve(args.config, selected=[args.skill] if args.skill else None)
@@ -289,6 +342,14 @@ def main():
                 if len(entries) != 1:
                     raise ValueError("inherit requires --skill when config contains multiple skills")
                 result = inherit(entries, args.confirmation, next(iter(entries)), args.shared)
+            elif args.command == "check-action":
+                if len(entries) != 1:
+                    raise ValueError("check-action requires --skill when config contains multiple skills")
+                verify_confirmation(entries, args.confirmation)
+                entry = next(iter(entries.values()))
+                if problem := action_problem(entry, args.action):
+                    raise ValueError(problem)
+                result = {"ok": True, "skill": entry["skill"], "action": args.action, "execution": False}
             else:
                 verify_confirmation(entries, args.confirmation)
                 result = {"ok": True, "skills": list(entries)}

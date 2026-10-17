@@ -19,6 +19,18 @@
         "compare"
       ]
     },
+    "extract_cg": {
+      "type": "boolean",
+      "default": false,
+      "description": "本次是否提取 CG；关闭时不安排 CG 导出，已有图像仍可比较或按任务回插。",
+      "used_by": "图像工作流 export 条件 / 项目 cg_extract、cg_verify 阶段"
+    },
+    "allow_runtime_checks": {
+      "type": "boolean",
+      "default": true,
+      "description": "允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。",
+      "used_by": "动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择"
+    },
     "compression": {
       "type": "string",
       "default": "preserve",
@@ -62,11 +74,12 @@
   },
   "shared": {
     "game-compression-codecs": [
-      "compression"
+      "compression",
+      "allow_runtime_checks"
     ]
   },
   "invariants": [
     "索引、调色板、透明色与可见像素分别报告。",
-    "几何不自动调整，不静默量化；原生解码验证不可跳过。"
+    "几何不自动调整，不静默量化；关闭动态检查时保留离线编解码与像素检查，并明确原生执行尚未验证。"
   ]
 }

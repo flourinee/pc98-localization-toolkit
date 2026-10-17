@@ -35,7 +35,11 @@ def validate(root=ROOT, check_git=True):
     if {p.name for p in (root / "skills").iterdir() if p.is_dir() and p.name != "__pycache__"} != names | resources:
         problems.append("skills directory differs from bundle manifest")
     sys.path.insert(0, str(root / "skills" / "pc98-runtime"))
-    from pc98_options import resolve_one
+    from pc98_options import resolve_one, resolve
+    try:
+        resolve(root / "run-options.example.json", root / "skills")
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        problems.append(f"invalid project run-option example: {error}")
     for item in data["skills"]:
         if item["kind"] == "pc98":
             try:

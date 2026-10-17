@@ -208,7 +208,7 @@ class OptionTests(unittest.TestCase):
         self.assertIn("memsize=8", config)
 
     def test_capacity_binary_and_project_parameters_reach_tools(self):
-        path = self.config("build-pc98-release", {"workflow": "music", "max_growth": 1})
+        path = self.config("build-pc98-release", {"workflow": "music", "build_music": True, "max_growth": 1})
         receipt = self.confirmed(path)
         project = self.root / "manifest.json"
         cli(SKILLS / "build-pc98-release/scripts/project_manifest.py", "init", "--manifest", project, "--name", "fixture", "--config", path, "--confirmation", receipt)

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args
+from pc98_options import configured_args, RUN_OPTION_KEYS
 
 FORMAT='pc98-localization-project-v2'
 LEGACY='pc98-localization-project-v1'
@@ -51,11 +51,77 @@ def validate_graph(nodes):
         for dep in dependencies:visit(dep)
         visiting.remove(key);done.add(key)
     for key in nodes:visit(key)
-def create(name,workflow='localization',dependencies=None):
+def selected_dependencies(dependencies, workflow, options, custom=False):
+    """Select stages without claiming that omitted checks were performed."""
+    selected = {key: options[key] for key in RUN_OPTION_KEYS if key in options}
+    if any(type(v) is not bool for v in selected.values()):
+        raise ManifestError('run options must be booleans')
+    omitted = []
+    def remove(name, record=True):
+        if name not in dependencies:
+            return
+        upstream = dependencies.pop(name)
+        for key, parents in dependencies.items():
+            dependencies[key] = list(dict.fromkeys(dep for parent in parents for dep in (upstream if parent == name else [parent])))
+        if record:
+            omitted.append(name)
+    if selected.get('skip_second_pass_and_review', False):
+        remove('polish'); remove('review')
+        omitted.extend(name for name in ('polish','review') if workflow == 'localization' and name not in omitted)
+    elif workflow == 'localization' and not custom:
+        dependencies['review'] = ['polish']
+        dependencies['font'] = ['review']
+    if workflow == 'images' and not custom:
+        dependencies['image_verify'] = ['image_rebuild']
+        dependencies['native_verify'] = ['image_verify']
+    if not selected.get('allow_runtime_checks', True):
+        remove('playtest'); remove('native_verify')
+    if selected.get('build_both_emulator_fonts', False):
+        if 'font' not in dependencies:
+            raise ManifestError('dual emulator fonts require a declared font stage')
+        for stage in ('font_np2','font_dosbox_x'):
+            dependencies.setdefault(stage, ['font'])
+        for name in list(dependencies):
+            if name not in ('font_np2','font_dosbox_x') and 'font' in dependencies[name]:
+                dependencies[name] = ['font_np2','font_dosbox_x'] + [v for v in dependencies[name] if v != 'font']
+    elif custom and {'font_np2','font_dosbox_x'} <= dependencies.keys():
+        raise ManifestError('dual emulator stages conflict with build_both_emulator_fonts=false; select the single target explicitly')
+    music = selected.get('build_music', False)
+    if workflow == 'music' and not music:
+        raise ManifestError('music workflow requires build_music=true')
+    if not music:
+        remove('music_rebuild', record=False)
+    if music:
+        if 'baseline' not in dependencies or 'release' not in dependencies:
+            raise ManifestError('music construction requires baseline/release stages in a custom graph')
+        dependencies.setdefault('music_rebuild', ['baseline'])
+        dependencies.setdefault('audio_verify', ['music_rebuild'])
+        dependencies['release'].append('audio_verify')
+    if selected.get('extract_cg', False):
+        if 'baseline' not in dependencies or 'release' not in dependencies:
+            raise ManifestError('CG extraction requires baseline/release stages in a custom graph')
+        dependencies.setdefault('cg_extract', ['baseline'])
+        dependencies.setdefault('cg_verify', ['cg_extract'])
+        dependencies['release'].append('cg_verify')
+        if 'image_rebuild' in dependencies and not custom:
+            dependencies['image_rebuild'].append('cg_verify')
+    else:
+        remove('cg_extract', record=False)
+    for name in dependencies:
+        dependencies[name] = list(dict.fromkeys(dependencies[name]))
+    return selected, omitted
+
+def create(name,workflow='localization',dependencies=None,run_options=None):
+    custom = dependencies is not None
     dependencies=copy.deepcopy(dependencies if dependencies is not None else WORKFLOWS[workflow])
     if not dependencies:raise ManifestError('empty stage graph')
     validate_graph(dependencies)
-    return {'format':FORMAT,'project':{'name':name,'created_utc':now(),'workflow':workflow},'artifacts':{},'artifact_history':[],'stages':{key:{'depends_on':deps,'status':'pending','evidence':[],'input_hashes':{},'updated_utc':None} for key,deps in dependencies.items()}}
+    selected, omitted = selected_dependencies(dependencies,workflow,run_options,custom) if run_options is not None else ({}, [])
+    validate_graph(dependencies)
+    project = {'name':name,'created_utc':now(),'workflow':workflow}
+    if run_options is not None:
+        project.update(run_options=selected,omitted_checks=omitted,completion_scope='selected-stages-only')
+    return {'format':FORMAT,'project':project,'artifacts':{},'artifact_history':[],'stages':{key:{'depends_on':deps,'status':'pending','evidence':[],'input_hashes':{},'updated_utc':None} for key,deps in dependencies.items()}}
 def evidence_roles(data,stage,evidence=None):
     roles=set(evidence if evidence is not None else data['stages'][stage].get('evidence',[]))
     def stage_inputs(name):
@@ -115,7 +181,7 @@ def verify(data,manifest):
         for name,deps in graph(data).items():
             if name not in stale and any(dep in stale for dep in deps) and data['stages'][name]['status'] in ('complete','in_progress'):
                 stale[name]='upstream evidence invalid';changed=True
-    return {'format':data['format'],'artifacts':len(data['artifacts']),'stages':len(data['stages']),'problems':problems,'stale_stages':stale,'ok':not problems and not stale,'ready':not problems and not stale and all(v['status']=='complete' for v in data['stages'].values()),'scope_note':'Hash, dependency and evidence consistency only; stage flags do not establish semantic, native or licensing approval.'}
+    return {'format':data['format'],'artifacts':len(data['artifacts']),'stages':len(data['stages']),'problems':problems,'stale_stages':stale,'ok':not problems and not stale,'ready':not problems and not stale and all(v['status']=='complete' for v in data['stages'].values()),'omitted_checks':data.get('project',{}).get('omitted_checks',[]),'scope_note':'Hash, dependency and evidence consistency for selected stages only; omitted checks are not completed checks. Stage flags do not establish semantic, native or licensing approval.'}
 def invalidate(data,manifest):
     result=verify(data,manifest)
     for name,reason in result['stale_stages'].items():
@@ -180,7 +246,7 @@ def main():
         if a.command=='init':
             if a.manifest.exists() and not a.force:raise FileExistsError(a.manifest)
             dependencies=json.loads(a.stages_file.read_text(encoding='utf-8-sig')) if a.stages_file else None
-            data=create(a.name,a.workflow,dependencies);atomic_json(a.manifest,data)
+            data=create(a.name,a.workflow,dependencies,a.pc98_options or None);atomic_json(a.manifest,data)
         else:
             data=load(a.manifest)
             if a.command=='verify':

@@ -7,6 +7,8 @@
       "reconstruct",
       "audit"
     ],
+    "build_music": false,
+    "allow_runtime_checks": true,
     "source_kind": "identify",
     "compression": "preserve",
     "read_frames": 65536,

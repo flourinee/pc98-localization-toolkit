@@ -17,6 +17,18 @@
         "audit"
       ]
     },
+    "build_music": {
+      "type": "boolean",
+      "default": false,
+      "description": "本次是否构建音乐；关闭时不启动重建，既有音频的静态验收仍可执行。",
+      "used_by": "音乐工作流 reconstruct 条件 / 项目 music_rebuild、audio_verify 阶段"
+    },
+    "allow_runtime_checks": {
+      "type": "boolean",
+      "default": true,
+      "description": "允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。",
+      "used_by": "动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择"
+    },
     "source_kind": {
       "type": "string",
       "default": "identify",
@@ -132,7 +144,8 @@
   "shared": {
     "game-compression-codecs": [
       "compression",
-      "source_kind"
+      "source_kind",
+      "allow_runtime_checks"
     ]
   },
   "invariants": [

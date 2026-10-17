@@ -22,12 +22,14 @@ prepare_context.py emits complete scenes (or files when no scene exists), curren
 
 Read the [generic rubric](../../localize-game-text-two-pass/references/two-pass-localization-rubric.md) and [review/handoff](../../localize-game-text-two-pass/references/review-and-handoff.md) for accuracy, frozen reviews, source-span alignment and reversible exchange.
 
-The primary agent translates. A separate subagent reviews source, draft, terminology, context and constraints without a supplied expected verdict. Record actual translation_agent/review_agent identities, batch references and review artifacts. Reconcile findings; changed final text needs source-checked review and a new fingerprint. Do not invent agent IDs to promote historical coverage.
+translation_subagents=true delegates drafting and uses a different independent agent for review. When false, the primary agent performs both stages and records its real identity without claiming independence. skip_second_pass_and_review=true performs only the draft and static checks. Never invent agent identities or completed review records for skipped work. When review is performed, retain batch references and artifacts; changed final text needs source-checked review and a new fingerprint.
 
 ## Unified audit
 
-audit_translation.py requires --manifest, --terminology, --ledger, --report; optional repeated --overrides, --map, --encoding (default shift_jis), --placeholder-regex and --max-total-bytes. It invokes existing read-only mechanical and ledger checks on explicit views and uses the new contextual term checker.
+audit_translation.py requires --manifest, --terminology and --report. --ledger is required unless --skip-second-pass-and-review is set. Optional repeated --overrides, --map, --encoding (default shift_jis), --placeholder-regex and --max-total-bytes retain their meanings. --no-translation-subagents permits actual main-agent review with the same actor identity; it does not waive review coverage. Configured runs bind both switches to confirmed settings. Static mechanical checks always run; ledger checks run unless explicitly skipped.
 
 Reports separate term candidates, mechanical results, ledger integrity/coverage and independent-review gaps. Blank final remains incomplete; reasoned non-editable records are excluded from dialogue coverage. Tool success proves supplied evidence consistency, not semantic truth or native execution.
+
+When review is skipped, completion_scope is mechanical-only, review_evidence.status is skipped_by_request and review_complete is false. ok reflects the selected static checks, not full review. Non-skipped main-agent review still checks current fingerprints and coverage; independent_review_complete is reported separately.
 
 Audit reports retain exact target encoding, placeholder expression, byte budget, ordered overrides and tool hashes. The temporary normalized CSV is described by its deterministic projection/hash rather than a deleted path. Context separately fingerprints draft, stored final and effective fallback; translation_sha256 remains the effective-value alias.

@@ -41,3 +41,5 @@ Discover the live tool inventory before using examples. A running chat can retai
 
 Read [references/connection-and-analysis.md](references/connection-and-analysis.md) for connection recovery, query patterns, packing analysis, and an evidence-note template.
 Read [references/ida-session-contract.md](references/ida-session-contract.md) when handing evidence to another tool or resuming analysis. Use `scripts/pc98_address.py` to convert 16-bit addresses and verify file hashes.
+
+PC-98 调用方传入 allow_runtime_checks=false 时，不启动目标游戏、原驱动、原生消费者或模拟器验证；静态分析、编解码、画布和文件检查可继续。复用既有动态证据时保留原版本范围。双模拟器字体容器仍由 PC-98 字库模块的项目适配器构建。

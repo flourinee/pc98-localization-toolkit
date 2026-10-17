@@ -8,6 +8,7 @@
         "context",
         "terminology",
         "draft",
+        "polish",
         "review",
         "audit",
         "handoff"
@@ -18,10 +19,29 @@
         "context",
         "terminology",
         "draft",
+        "polish",
         "review",
         "audit",
         "handoff"
       ]
+    },
+    "translation_subagents": {
+      "type": "boolean",
+      "default": true,
+      "description": "同时控制初翻和校对子代理；false 全部由主执行者完成，不自动调用翻译或校对子代理。",
+      "used_by": "翻译执行计划 / 共享翻译交接 / audit_translation.py"
+    },
+    "skip_second_pass_and_review": {
+      "type": "boolean",
+      "default": false,
+      "description": "跳过二次翻译、润色及语义校对，仍执行术语、占位符、编码和容量等静态检查；不生成已审校声明。",
+      "used_by": "翻译工作流 / audit_translation.py / 项目阶段选择"
+    },
+    "allow_runtime_checks": {
+      "type": "boolean",
+      "default": true,
+      "description": "允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。",
+      "used_by": "动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择"
     },
     "encoding": {
       "type": "string",
@@ -92,7 +112,9 @@
         "map": "font_map",
         "overrides": "overrides",
         "placeholder_regex": "placeholder_regex",
-        "max_total_bytes": "max_total_bytes"
+        "max_total_bytes": "max_total_bytes",
+        "translation_subagents": "translation_subagents",
+        "skip_second_pass_and_review": "skip_second_pass_and_review"
       },
       "context": {}
     }
@@ -106,13 +128,15 @@
       "overrides",
       "placeholder_regex",
       "max_total_bytes",
-      "handoff_mode"
+      "handoff_mode",
+      "translation_subagents",
+      "skip_second_pass_and_review",
+      "allow_runtime_checks"
     ]
   },
   "invariants": [
     "场景和分支分组使用已确认上下文，不以固定行数代替。",
-    "初翻与独立校对分工、终稿指纹和未解决项始终保留。",
-    "只做术语或初稿可以暂不执行校对，但不能声明为已审校成品。",
-    "PC-98 固定使用 translation_draft / translation_final；旧列名在文本迁移中映射。"
+    "PC-98 固定使用 translation_draft / translation_final；旧列名在文本迁移中映射。",
+    "按选项真实记录已执行的翻译与校对阶段；跳过不等于完成，同一执行者不能伪装成独立校对。"
   ]
 }

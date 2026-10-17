@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add six coordinated run switches for dual emulator fonts, translation subagents, skipped second-pass/review, runtime checks, music construction and CG extraction.
+- Propagate project choices to skill execution gates and dependency plans; keep static validation and report omitted review/runtime coverage explicitly.
 - Use Git for source history and recovery; routine deployment no longer creates persistent backup directories.
 - Record the source commit and dirty state in installation receipt v2, retain conflict checks and temporary transaction rollback, and read legacy v1 receipts without depending on archived copies.
 

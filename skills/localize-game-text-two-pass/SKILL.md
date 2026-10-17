@@ -10,6 +10,8 @@ description: Translate and review game scripts in contextual batches with separa
 
 仅当由 PC-98 模块调用时，接收调用者已确认的选项、有效参数和 plan/profile 上下文，不重复询问同一选择。存在新参数或矛盾时只补充确认该部分；未启用的功能不自动执行。独立用于其他平台时保持原工作流，不要求 PC-98 配置。
 
+PC-98 的 `translation_subagents` 同时控制初翻与校对子代理；关闭后由主执行者工作。`skip_second_pass_and_review=true` 覆盖下方默认两遍流程：只执行初翻和静态技术检查，跳过复译、润色与语义校对，不伪造完成记录。关闭动态检查只禁止游戏／原驱动／模拟器验证，保留静态检查及可逆交接。已确认的上游选择直接继承。
+
 Translate and review the requested scope yourself unless the user has chosen another translation workflow. Read the complete relevant scenes, branches, and approved terminology; for a whole-game task, inventory the full corpus. Do not treat isolated rows as independent sentences or impose a genre voice that the source does not have.
 
 ## Establish the Current Text

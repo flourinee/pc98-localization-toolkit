@@ -6,7 +6,10 @@
 
 | 配置键 | 默认值 | 类型或范围 | 作用与选择依据 | 消费位置 |
 |---|---|---|---|---|
-| `actions` | `["context", "terminology", "draft", "review", "audit", "handoff"]` | context / terminology / draft / review / audit / handoff | 本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。 | 技能工作流与工具执行条件 |
+| `actions` | `["context", "terminology", "draft", "polish", "review", "audit", "handoff"]` | context / terminology / draft / polish / review / audit / handoff | 本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。 | 技能工作流与工具执行条件 |
+| `translation_subagents` | `true` | boolean | 同时控制初翻和校对子代理；false 全部由主执行者完成，不自动调用翻译或校对子代理。 | 翻译执行计划 / 共享翻译交接 / audit_translation.py |
+| `skip_second_pass_and_review` | `false` | boolean | 跳过二次翻译、润色及语义校对，仍执行术语、占位符、编码和容量等静态检查；不生成已审校声明。 | 翻译工作流 / audit_translation.py / 项目阶段选择 |
+| `allow_runtime_checks` | `true` | boolean | 允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。 | 动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择 |
 | `encoding` | `"shift_jis"` | string | 基础编码；应与文本模块及目标引擎一致。 | audit_translation.py → --encoding / 共享译文预算 |
 | `font_map` | `null` | string | 稳定字体映射文件。 | audit_translation.py → --map |
 | `overrides` | `[]` | strings | 显式按数组顺序应用的译文覆盖层。 | 三个翻译工具 → --overrides |
@@ -31,8 +34,9 @@ context 路径相对本技能配置文件解析，确认记录保存内容及哈
 ## 固定要求
 
 - 场景和分支分组使用已确认上下文，不以固定行数代替。
-- 初翻与独立校对分工、终稿指纹和未解决项始终保留。
-- 只做术语或初稿可以暂不执行校对，但不能声明为已审校成品。
 - PC-98 固定使用 translation_draft / translation_final；旧列名在文本迁移中映射。
+- 按选项真实记录已执行的翻译与校对阶段；跳过不等于完成，同一执行者不能伪装成独立校对。
 
 旧命令行不传 --config 时保留原有参数语义。技能执行使用 --config 与 --confirmation；--show-options 只预览而不执行。显式 CLI 若与配置绑定值冲突会拒绝，先修改配置并确认变化。未绑定的输入／输出路径仍使用各工具 --help 中的参数。
+
+项目索引的 `run_options` 可统一设置本表中的六项高层开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。先确认这些开关，再确认当前动作需要的细项，避免在子模块重复询问。参见[六项开关](../../pc98-runtime/USAGE.md#六项首步运行开关)。

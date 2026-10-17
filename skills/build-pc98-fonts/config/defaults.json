@@ -12,6 +12,8 @@
       "encode",
       "decode"
     ],
+    "build_both_emulator_fonts": false,
+    "allow_runtime_checks": true,
     "encoding": "shift_jis",
     "selection": "cjk",
     "overrides": [],

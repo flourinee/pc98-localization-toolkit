@@ -11,6 +11,12 @@
       "install-check",
       "restore-check"
     ],
+    "build_both_emulator_fonts": false,
+    "translation_subagents": true,
+    "skip_second_pass_and_review": false,
+    "allow_runtime_checks": true,
+    "build_music": false,
+    "extract_cg": false,
     "workflow": "localization",
     "require_complete": false,
     "allocation_unit": 1,

@@ -17,3 +17,11 @@ python scripts/project_manifest.py migrate --manifest old/project.json --out wor
 v1 stays readable/verifiable. Modification requires explicit migration to a new file after legacy hashes and dependencies pass. Completed v1 stages lack historical input snapshots: migration preserves evidence and legacy_status, marks them stale and explains reconciliation. Reattach current, hash-bound reports in dependency order; do not invent old snapshots or rerun unaffected gameplay automatically.
 
 Existing [handoff roles](handoff-contract.md) and [resume/release discipline](resume-and-release.md) still apply. Music/image roles are explicit project artifacts with sources and evidence. Storage claims require the actual deliverable.
+
+## Configured run selection
+
+With --config, init records the six high-level run options in project.run_options. build_both_emulator_fonts adds font_np2 and font_dosbox_x between neutral font construction and downstream validation/packing. build_music adds music_rebuild/audio_verify; extract_cg adds cg_extract/cg_verify. These are required evidence stages for project-provided adapters, not built-in game builders. A music workflow requires build_music=true.
+
+skip_second_pass_and_review omits polish/review. Otherwise configured localization includes both stages; translation_subagents selects actors without manufacturing review evidence. allow_runtime_checks=false omits playtest/native_verify while retaining parser, image, font and audio static checks. Omitted stages are recorded in project.omitted_checks and the read-only verify result. ready and --require-complete concern the selected stages only.
+
+Custom graphs preserve unknown stages and named dependency relationships; operators must classify unknown stages before executing them under a runtime restriction. Feature additions require the relevant baseline, font and release anchors. Existing manifests are not silently rewritten when a config changes. Direct CLI/API calls without config retain the earlier default graphs.

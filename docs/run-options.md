@@ -4,6 +4,8 @@
 
 完整的格式、优先级、首步确认、plan/profile 绑定、命令示例和兼容说明见 [配置用法](../skills/pc98-runtime/USAGE.md)。该说明也会随技能安装。
 
+首步新增六项集中选择：[同时构建 NP2/DOSBox-X 字库、翻译子代理、跳过复译与校对、允许动态检查、构建音乐、提取 CG](../skills/pc98-runtime/USAGE.md#六项首步运行开关)。它们位于[项目配置示例](../run-options.example.json)的 `run_options`，并覆盖各技能的同名设置；动态检查开关不影响静态验证。
+
 | 模块 | 可复制配置 | 参数与启用条件 |
 |---|---|---|
 | IDA 逆向 | [defaults.json](../skills/reverse-pc98-ida/config/defaults.json) | [选项说明](../skills/reverse-pc98-ida/references/options.md) |

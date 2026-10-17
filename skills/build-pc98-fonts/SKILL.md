@@ -10,9 +10,13 @@ description: "为 PC-98 构建稳定码表、多来源点阵字形与原生字�
 
 先读[本技能选项](references/options.md)和[配置用法](../pc98-runtime/USAGE.md)，确定本次 actions、有效参数及 plan/profile 覆盖值。复用当前会话已明确的选择；其余相关选项集中询问一次，明确后再执行。默认模板不是用户确认，未启用功能的选项无需询问。
 
-用本技能的 [config/defaults.json](config/defaults.json) 建立项目配置，以 show 核对并保存真实选择的确认记录。脚本执行传 --config 与 --confirmation；只读准备可先做。配置或计划变化时只补充受影响的未确认选择，匹配的共享技能沿用结果。选项不允许关闭原有数据保真和证据要求。
+用本技能的 [config/defaults.json](config/defaults.json) 建立项目配置，以 show 核对并保存真实选择的确认记录。脚本执行传 --config 与 --confirmation；只读准备可先做。配置或计划变化时只补充受影响的未确认选择，匹配的共享技能沿用结果。原字节、控制语义等数据保真检查始终保留；由开关跳过的语义或动态检查明确记录为未完成。
 
 Use the bundled `assets/common` library with the verified WQY preset or an explicit multi-source profile. Discover each game's native font layout and container before rendering; never assume a fixed character set, glyph count, cell size, bit layout, or target component format.
+
+先确认 `build_both_emulator_fonts`：true 同时安排 NP2 和 DOSBox-X 两个独立目标，共用稳定码表和中性字形，各自使用项目适配器输出并记录产物哈希；false 只保留项目原定目标，未指定时确认单个目标，不擅自选格式。不能把一个 BMP 改名后宣称两个模拟器均已支持。发行项目清单为双目标建立 `font_np2` 和 `font_dosbox_x` 阶段，任一缺少证据都不算双目标完成。
+
+`allow_runtime_checks=false` 时继续执行字形像素、码位、容器和离线往返检查，跳过启动模拟器或原生消费者的验证并标为未验证。若某个构建步骤本身必须启动目标程序，先报告该步骤受阻，不绕过已确认的运行限制。格式与转换仍由已验证的项目适配器提供。
 
 ## Workflow
 

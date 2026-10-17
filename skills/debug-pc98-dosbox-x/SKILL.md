@@ -10,9 +10,11 @@ description: "在 DOSBox-X 中隔离调试 PC-98 游戏，比较字体、图像�
 
 先读[本技能选项](references/options.md)和[配置用法](../pc98-runtime/USAGE.md)，确定本次 actions、有效参数及 plan/profile 覆盖值。复用当前会话已明确的选择；其余相关选项集中询问一次，明确后再执行。默认模板不是用户确认，未启用功能的选项无需询问。
 
-用本技能的 [config/defaults.json](config/defaults.json) 建立项目配置，以 show 核对并保存真实选择的确认记录。脚本执行传 --config 与 --confirmation；只读准备可先做。配置或计划变化时只补充受影响的未确认选择，匹配的共享技能沿用结果。选项不允许关闭原有数据保真和证据要求。
+用本技能的 [config/defaults.json](config/defaults.json) 建立项目配置，以 show 核对并保存真实选择的确认记录。脚本执行传 --config 与 --confirmation；只读准备可先做。配置或计划变化时只补充受影响的未确认选择，匹配的共享技能沿用结果。原字节、控制语义等数据保真检查始终保留；由开关跳过的语义或动态检查明确记录为未完成。
 
 用可重现的游戏执行、资源和显示证据回答问题。分别说明自然流程、直达脚本和组件测试各自证明了什么。
+
+`allow_runtime_checks` 是动态执行总开关。false 时禁止启动游戏、原驱动或模拟器做检查，即使 actions 中有 probe/route 也不启动。`run_probe.py --check` 以及已有二进制、事件、图像和显存文件的静态比较仍可执行。复用哈希匹配的既有动态证据时说明其版本，不伪称本次运行。项目自定义动态工具先通过 `check-action --action runtime-check` 核对同一确认结果。
 
 ## 确定基线
 

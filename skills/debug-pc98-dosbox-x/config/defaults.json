@@ -9,6 +9,7 @@
       "compare-binary",
       "route"
     ],
+    "allow_runtime_checks": true,
     "timeout_seconds": 40,
     "cycles": 12000,
     "font_port_readback": false,

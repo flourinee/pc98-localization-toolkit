@@ -10,7 +10,7 @@ description: "针对 PC-98 引擎进行 IDA 逆向、脱壳、解释器及消费
 
 先读[本技能选项](references/options.md)和[配置用法](../pc98-runtime/USAGE.md)，确定本次 actions、有效参数及 plan/profile 覆盖值。复用当前会话已明确的选择；其余相关选项集中询问一次，明确后再执行。默认模板不是用户确认，未启用功能的选项无需询问。
 
-用本技能的 [config/defaults.json](config/defaults.json) 建立项目配置，以 show 核对并保存真实选择的确认记录。脚本执行传 --config 与 --confirmation；只读准备可先做。配置或计划变化时只补充受影响的未确认选择，匹配的共享技能沿用结果。选项不允许关闭原有数据保真和证据要求。
+用本技能的 [config/defaults.json](config/defaults.json) 建立项目配置，以 show 核对并保存真实选择的确认记录。脚本执行传 --config 与 --confirmation；只读准备可先做。配置或计划变化时只补充受影响的未确认选择，匹配的共享技能沿用结果。原字节、控制语义等数据保真检查始终保留；由开关跳过的语义或动态检查明确记录为未完成。
 
 Recover an executable specification of the engine, not merely a list of strings or guessed opcodes.
 
@@ -45,3 +45,5 @@ For native component harnesses, text-consumer attribution, unused resource strin
 ## IDA 与模块交接
 
 需要新二进制证据时使用 [通用 IDA 技能](../ida-mcp-reverse/SKILL.md) 的当前网关、显式实例端口、身份与地址规则。复用哈希匹配的既有分析；原版、IDB、解包层和地址证据须可追溯。文本实现交给 [文本工具链](../build-pc98-text-toolchain/SKILL.md)，运行比较交给调试模块。
+
+`allow_runtime_checks=false` 时仅进行静态逆向、IDB 分析和既有证据核对；即使 native_probes=true 也不启动原生探针，实际动态验证记为未执行。

@@ -11,6 +11,7 @@
       "audit",
       "rebuild"
     ],
+    "allow_runtime_checks": true,
     "encoding": "shift_jis",
     "field": "translation_final",
     "legacy_draft_field": "translation_draft",

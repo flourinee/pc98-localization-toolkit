@@ -7,6 +7,8 @@
 | 配置键 | 默认值 | 类型或范围 | 作用与选择依据 | 消费位置 |
 |---|---|---|---|---|
 | `actions` | `["analyze", "reconstruct", "audit"]` | analyze / reconstruct / audit | 本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。 | 技能工作流与工具执行条件 |
+| `build_music` | `false` | boolean | 本次是否构建音乐；关闭时不启动重建，既有音频的静态验收仍可执行。 | 音乐工作流 reconstruct 条件 / 项目 music_rebuild、audio_verify 阶段 |
+| `allow_runtime_checks` | `true` | boolean | 允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。 | 动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择 |
 | `source_kind` | `"identify"` | identify / samples / sequence | 先凭数据和驱动识别采样或序列，不能从扩展名猜测。 | 工作流 → 项目音乐适配器 |
 | `compression` | `"preserve"` | preserve / reencode | 未编辑资源保留压缩原字节；编辑后重压需原生验证。 | 工作流 → game-compression-codecs |
 | `read_frames` | `65536` | 1..1048576 | 每批读取的 PCM 帧数；始终读取全部数据。 | audit_audio.py → scan_wav |
@@ -38,3 +40,5 @@ context 路径相对本技能配置文件解析，确认记录保存内容及哈
 - 驱动执行器与芯片合成器仍由项目提供。
 
 旧命令行不传 --config 时保留原有参数语义。技能执行使用 --config 与 --confirmation；--show-options 只预览而不执行。显式 CLI 若与配置绑定值冲突会拒绝，先修改配置并确认变化。未绑定的输入／输出路径仍使用各工具 --help 中的参数。
+
+项目索引的 `run_options` 可统一设置本表中的六项高层开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。先确认这些开关，再确认当前动作需要的细项，避免在子模块重复询问。参见[六项开关](../../pc98-runtime/USAGE.md#六项首步运行开关)。

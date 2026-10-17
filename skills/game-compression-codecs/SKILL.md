@@ -102,3 +102,5 @@ description: 识别与移植游戏压缩格式，包括 LZSS、RLE、zlib、LZMA
 读 [references/prefix-tree-repacking.md](references/prefix-tree-repacking.md) 获取 CINEMA 的 HTEXT／GPH 案例及可推广的验证方法。现有 `lzss_toolkit.py` 仍只是 LZSS 参考，不实现这两种格式。
 
 工具预设已纠正：`okumura` 使用绝对窗口位置；过去误称 `okumura` 的相对位置参数保留为 `sub4078-space`。过去的 `lz10` 实际是通用相对位置格式，现名 `sub4078`；工具不宣称解码 Nintendo LZ10，其头部、标志极性和匹配字节布局需要另一个适配器。恢复旧工程时按已确认参数选预设，不只按名字迁移。
+
+PC-98 调用方传入 allow_runtime_checks=false 时，不启动目标游戏、原驱动、原生消费者或模拟器验证；静态分析、编解码、画布和文件检查可继续。复用既有动态证据时保留原版本范围。双模拟器字体容器仍由 PC-98 字库模块的项目适配器构建。

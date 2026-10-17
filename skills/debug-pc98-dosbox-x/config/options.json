@@ -23,6 +23,12 @@
         "route"
       ]
     },
+    "allow_runtime_checks": {
+      "type": "boolean",
+      "default": true,
+      "description": "允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。",
+      "used_by": "动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择"
+    },
     "timeout_seconds": {
       "type": "number",
       "default": 40,

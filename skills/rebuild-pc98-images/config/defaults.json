@@ -8,6 +8,8 @@
       "reinsert",
       "compare"
     ],
+    "extract_cg": false,
+    "allow_runtime_checks": true,
     "compression": "preserve",
     "previews": true,
     "png_compress_level": 6

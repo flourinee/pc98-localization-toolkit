@@ -10,6 +10,7 @@
       "render",
       "consumers"
     ],
+    "allow_runtime_checks": true,
     "connection": "existing-evidence",
     "evidence_reuse": true,
     "native_probes": false,

@@ -47,3 +47,5 @@ python scripts/font_canvas.py verify --component work/font-canvas-build/componen
 - 交付 recipe、源字体指纹与许可信息、预览、组件、验证报告及尚未确认的运行约束。源字体和游戏资产按已有授权与许可处理。
 
 复现 CINEMA 时读 [references/cinema-small-names.md](references/cinema-small-names.md)，其中区分早期实验和现行整名画布方案。该参考不包含游戏文本、字库或二进制。
+
+PC-98 调用方传入 allow_runtime_checks=false 时，不启动目标游戏、原驱动、原生消费者或模拟器验证；静态分析、编解码、画布和文件检查可继续。复用既有动态证据时保留原版本范围。双模拟器字体容器仍由 PC-98 字库模块的项目适配器构建。

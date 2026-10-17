@@ -10,9 +10,11 @@ description: "恢复 PC-98 采样或驱动序列音乐，定义原驱动回放�
 
 先读[本技能选项](references/options.md)和[配置用法](../pc98-runtime/USAGE.md)，确定本次 actions、有效参数及 plan/profile 覆盖值。复用当前会话已明确的选择；其余相关选项集中询问一次，明确后再执行。默认模板不是用户确认，未启用功能的选项无需询问。
 
-用本技能的 [config/defaults.json](config/defaults.json) 建立项目配置，以 show 核对并保存真实选择的确认记录。脚本执行传 --config 与 --confirmation；只读准备可先做。配置或计划变化时只补充受影响的未确认选择，匹配的共享技能沿用结果。选项不允许关闭原有数据保真和证据要求。
+用本技能的 [config/defaults.json](config/defaults.json) 建立项目配置，以 show 核对并保存真实选择的确认记录。脚本执行传 --config 与 --confirmation；只读准备可先做。配置或计划变化时只补充受影响的未确认选择，匹配的共享技能沿用结果。原字节、控制语义等数据保真检查始终保留；由开关跳过的语义或动态检查明确记录为未完成。
 
 先判断负载是采样音频还是驻留驱动解释的序列。使用项目已有、哈希匹配的分析；需要新分析时调用 [PC-98 IDA 逆向](../reverse-pc98-ida/SKILL.md)。
+
+先确认 `build_music`。false 时不调用项目音乐构建器；仍可按任务分析来源或审计已有音频。true 时安排重建和音频静态验收。运行项目构建器前使用配置工具 `check-action --action reconstruct` 核对已确认条件。`allow_runtime_checks=false` 时不启动原驱动、游戏或模拟器验证；依赖此类执行的构建步骤明确列为受阻，离线解码、合成及音频文件检查可继续。
 
 ## 重建与证据
 

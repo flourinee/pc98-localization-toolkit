@@ -9,7 +9,58 @@
 3. 保存实际选择，运行 `show` 核对有效配置。确认记录引用实际用户回复或先前会话指令；不得凭空写“用户已确认”。只有参数、启用动作或绑定的计划发生变化时，才补问受影响的未确认内容。记录只是选择的可追溯快照，不是权限令牌，也不证明用户真的回复过。
 4. 按 `actions` 执行，对项目实现的操作传入相应配置和上下文。内置工具用 `--config` 和 `--confirmation`。调用共享技能时传递 `inherit` 的结果，复用确认；新问题才补充询问。发现源身份不匹配、缺少适配器或实际工具不支持所选模式时说明限制，不擅自换模式。
 
-配置选择不扩大任务授权：例如启用 IDB 标注、外部交接或发行操作，仍须有当前任务的相应授权。校验哈希、无损写回、未知记录、控制语义、许可和原生验证等要求没有关闭开关。
+配置选择不扩大任务授权：例如启用 IDB 标注、外部交接或发行操作，仍须有当前任务的相应授权。哈希、无损写回、未知记录、控制语义和许可检查没有关闭开关。跳过语义校对或动态原生验证时如实记录覆盖范围。
+
+## 六项首步运行开关
+
+项目索引现在支持 `run_options`，首步优先确认与本次任务相关的开关。用户任务已明确的值直接复用，例如“只做初翻，不调用子代理”已经确定两个翻译开关。以下是模板默认值，不代表本次已获得用户选择或执行授权：
+
+```json
+"run_options": {
+  "build_both_emulator_fonts": false,
+  "translation_subagents": true,
+  "skip_second_pass_and_review": false,
+  "allow_runtime_checks": true,
+  "build_music": false,
+  "extract_cg": false
+}
+```
+
+| 开关 | 启用后的行为 | 关闭后的行为 |
+|---|---|---|
+| `build_both_emulator_fonts` | 分别构建 NP2、DOSBox-X 字库，分别记录格式和产物证据 | 只保留项目原定目标；未指定时确认单个目标 |
+| `translation_subagents` | 初翻用子代理；需要校对时用不同的独立子代理 | 初翻及需要的复译／校对全部由主执行者完成 |
+| `skip_second_pass_and_review` | 跳过二次翻译、润色与语义校对，保留初翻和静态检查 | 按范围执行复译、润色和校对 |
+| `allow_runtime_checks` | 允许任务范围内的游戏、原驱动、原生消费者或模拟器验证 | 不启动动态检查，保留静态检查与可复用的既有证据 |
+| `build_music` | 项目加入音乐重建及音频验收 | 不额外构建音乐；仍可检查已有音频 |
+| `extract_cg` | 项目加入 CG 提取及图像验收 | 不额外导出 CG；仍可比较或按任务回插已有素材 |
+
+这些键也在对应技能的独立配置中提供。优先级为：参数表默认值 → 技能配置 `options` → 项目索引中明确写出的 `run_options`。项目索引未写的键仍用本模块配置；写出的键统一覆盖对应模块，`show` 在 `project_overrides` 中列明来源，并用 `execution_plan` 列出实际启用／禁用的动作。修改项目级开关会使受影响模块的确认失效，其他模块仍可复用。
+
+`init` 只把已选模块支持的开关放入项目索引；八模块模板包含全部六项。旧项目索引不含 `run_options` 时仍可读取。请在一个位置修改本次选择，避免在项目层和模块层设置相反值。
+
+翻译两个开关的组合如下：
+
+| 子代理 | 跳过复译／校对 | 执行范围 |
+|---|---|---|
+| true | false | 初翻子代理、第二遍及独立校对子代理 |
+| false | false | 主执行者完成初翻、第二遍与校对；不宣称独立审校 |
+| true | true | 只委派初翻，主执行者进行静态检查 |
+| false | true | 主执行者初翻并做静态检查 |
+
+跳过校对时，审计允许不提供 ledger，返回 `completion_scope=mechanical-only` 和 `review_complete=false`；退出成功只说明所选静态检查通过。非跳过模式仍核验真实审校记录与当前文本指纹。`translation_final` 是实际采用的构建文本，不是审校完成证明；工具不自动复制初稿或补填审校身份。
+
+动态检查关闭后，Python 数据校验、离线编解码、Pillow 像素检查、FFmpeg 音频文件验收、容量和哈希检查照常执行；它们不运行目标游戏。需要启动目标程序的构建步骤不能借“构建”绕过限制，应列为受阻。不要把未运行的原生验证标记为通过。
+
+配置化的 `run_probe.py` 会在启动之前执行动态开关检查，`--check` 仍只读。自定义项目执行器使用同一确认结果检查动作，检查命令本身不执行项目程序：
+
+```sh
+python skills/pc98-runtime/pc98_options.py check-action --config work/options/project.json --confirmation work/options/confirmed.json --skill debug-pc98-dosbox-x --action runtime-check
+python skills/pc98-runtime/pc98_options.py check-action --config work/options/project.json --confirmation work/options/confirmed.json --skill rebuild-pc98-music --action reconstruct
+python skills/pc98-runtime/pc98_options.py check-action --config work/options/project.json --confirmation work/options/confirmed.json --skill rebuild-pc98-images --action export
+```
+
+开启一个功能不会替代 `actions` 的具体范围选择；两者都必须允许对应动作。双字库输出仍由项目适配器实现；项目清单用两个独立阶段要求两套产物。内置工具不会把中性字形冒充 NP2/DOSBox-X 格式，也不会因为开关为 true 就发明游戏音乐或 CG 的编码器。
 
 ## 创建八份独立配置
 
@@ -25,7 +76,7 @@ python skills/pc98-runtime/pc98_options.py init --out-dir work/options
 python skills/pc98-runtime/pc98_options.py init --skill rebuild-pc98-images --out-dir work/image-options
 ```
 
-项目索引只引用配置文件，不合并不同技能的同名键；修改一个模块不改变其他模块。仓库根目录的 `run-options.example.json` 展示完整索引，但它引用仓库默认模板，仅用于查看，不要直接改已安装模板。
+项目索引引用独立配置文件，并可用 run_options 统一指定六项开关；模块自己的其他参数仍相互独立。仓库根目录的 `run-options.example.json` 展示完整索引，但它引用仓库默认模板，仅用于查看，不要直接改已安装模板。
 
 例如 `work/image-options/rebuild-pc98-images.json`：
 
@@ -73,7 +124,7 @@ python skills/rebuild-pc98-images/scripts/indexed_compare.py before.png after.pn
 
 ## 优先级、计划与兼容
 
-有效配置先取该技能参数表默认值，再应用 `options`。文件可以只写需要修改的键；推荐保留完整模板便于阅读。实际项目计划或来源 profile 中的明确值优先于对应的默认参数，且必须通过工具本来的语义校验。
+有效配置先取该技能参数表默认值，再应用 `options`，最后应用项目索引明确写出的 `run_options`。文件可以只写需要修改的键；推荐保留完整模板便于阅读。实际项目计划或来源 profile 中的明确值优先于对应的默认参数，且必须通过工具本来的语义校验。
 
 在配置执行模式下，绑定到配置的 CLI 参数只能重复同一个值，不能临时偷偷覆盖。例如已确认 `encoding=shift_jis` 时再传 `--encoding gbk` 会拒绝；先改配置、展示变化并复用或补充确认。可重复 CLI 列表参数会按原 argparse 语义追加；配置已经列出的数组无需再次传入，重复造成不同值会拒绝。
 

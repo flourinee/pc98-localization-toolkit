@@ -10,9 +10,11 @@ description: "协调 PC-98 汉化或资源重建项目，管理依赖清单、�
 
 先读[本技能选项](references/options.md)和[配置用法](../pc98-runtime/USAGE.md)，确定本次 actions、有效参数及 plan/profile 覆盖值。复用当前会话已明确的选择；其余相关选项集中询问一次，明确后再执行。默认模板不是用户确认，未启用功能的选项无需询问。
 
-用本技能的 [config/defaults.json](config/defaults.json) 建立项目配置，以 show 核对并保存真实选择的确认记录。脚本执行传 --config 与 --confirmation；只读准备可先做。配置或计划变化时只补充受影响的未确认选择，匹配的共享技能沿用结果。选项不允许关闭原有数据保真和证据要求。
+用本技能的 [config/defaults.json](config/defaults.json) 建立项目配置，以 show 核对并保存真实选择的确认记录。脚本执行传 --config 与 --confirmation；只读准备可先做。配置或计划变化时只补充受影响的未确认选择，匹配的共享技能沿用结果。原字节、控制语义等数据保真检查始终保留；由开关跳过的语义或动态检查明确记录为未完成。
 
 Use a single project manifest as the handoff contract between phases. On a resumed project, reconcile it with current inputs, accepted revisions, and release evidence before advancing a stage.
+
+首步集中确认项目索引 `run_options` 中的六项开关，并将有效值传给各模块，见[六项运行开关](../pc98-runtime/USAGE.md#六项首步运行开关)。它们决定双模拟器字库、翻译代理、复译／校对、动态检查、音乐和 CG 的任务范围；不因默认 actions 较宽而启用关闭的功能。
 
 ## Workflow
 
@@ -31,9 +33,9 @@ Use a single project manifest as the handoff contract between phases. On a resum
 - Require complete parser coverage and explicit unknown records.
 - Require blank-translation byte identity.
 - Require stable control/event traces except reviewed intentional changes.
-- Require terminology, character voice, punctuation, placeholder, and byte-budget audits.
+- Require static terminology, punctuation, placeholder, and byte-budget audits. Perform character-voice and bilingual review according to the confirmed review scope; list omitted semantic checks explicitly.
 - Require stable font codes, collision-free parsing, and glyph coverage.
-- Require emulator regression results for timed scenes, branches, save/load, names, UI, endings, and credits.
+- When runtime checks are enabled, require emulator regression results for timed scenes, branches, save/load, names, UI, endings, and credits. Otherwise record them as omitted, and limit completion claims to the selected scope.
 - Keep mixed original-game assets local; distribute only assets with established rights.
 
 ## Resumed Work and Final Delivery
@@ -52,6 +54,8 @@ Read [references/handoff-contract.md](references/handoff-contract.md) for artifa
 ## 依赖驱动的构建与发行
 
 读 [项目清单 v2](references/project-v2.md)。`project_manifest.py init --workflow localization|music|images|font` 为不同任务建立依赖；自定义阶段使用 `--stages-file`。输入或证据变化使受影响的下游失效，`verify` 只读，最终完成使用 `--require-complete` 核验。
+
+配置初始化会根据开关加入双字库、音乐、CG 分支，或移除不运行的复译／校对与动态检查阶段；`project.run_options` 和 `omitted_checks` 保存实际范围。`ready` / `--require-complete` 只表示所选阶段完成，不把跳过的检查当作通过。原有项目保留既有图和历史证据，修改范围时明确更新项目计划，不能用一份新配置把旧清单的范围悄悄改掉。自定义图保留未知阶段，需要对这些阶段逐项确认是否涉及被禁用的动态执行。
 
 文本整体容量检查迁到 `scripts/audit_capacity.py`。音乐重建与图像重建分别路由到 [音乐](../rebuild-pc98-music/SKILL.md) 和 [图像](../rebuild-pc98-images/SKILL.md)。具体构建器、安装器和磁盘适配器继续由项目提供。
 

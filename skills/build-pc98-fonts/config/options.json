@@ -27,6 +27,18 @@
         "decode"
       ]
     },
+    "build_both_emulator_fonts": {
+      "type": "boolean",
+      "default": false,
+      "description": "同时构建 NP2 与 DOSBox-X 字库；false 仅保留项目原定目标，不猜测其格式。",
+      "used_by": "字库工作流 / project_manifest.py 的 font_np2、font_dosbox_x 阶段"
+    },
+    "allow_runtime_checks": {
+      "type": "boolean",
+      "default": true,
+      "description": "允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。",
+      "used_by": "动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择"
+    },
     "encoding": {
       "type": "string",
       "default": "shift_jis",
@@ -356,7 +368,9 @@
       "canvas_enabled",
       "render_mode",
       "x_offset",
-      "y_offset"
+      "y_offset",
+      "build_both_emulator_fonts",
+      "allow_runtime_checks"
     ]
   },
   "invariants": [

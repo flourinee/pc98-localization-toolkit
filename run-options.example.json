@@ -1,5 +1,13 @@
 {
   "format": "pc98-project-options-v1",
+  "run_options": {
+    "build_both_emulator_fonts": false,
+    "translation_subagents": true,
+    "skip_second_pass_and_review": false,
+    "allow_runtime_checks": true,
+    "build_music": false,
+    "extract_cg": false
+  },
   "skills": {
     "reverse-pc98-ida": "skills/reverse-pc98-ida/config/defaults.json",
     "build-pc98-text-toolchain": "skills/build-pc98-text-toolchain/config/defaults.json",

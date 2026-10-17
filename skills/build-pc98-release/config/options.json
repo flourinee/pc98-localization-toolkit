@@ -25,6 +25,42 @@
         "restore-check"
       ]
     },
+    "build_both_emulator_fonts": {
+      "type": "boolean",
+      "default": false,
+      "description": "同时构建 NP2 与 DOSBox-X 字库；false 仅保留项目原定目标，不猜测其格式。",
+      "used_by": "字库工作流 / project_manifest.py 的 font_np2、font_dosbox_x 阶段"
+    },
+    "translation_subagents": {
+      "type": "boolean",
+      "default": true,
+      "description": "同时控制初翻和校对子代理；false 全部由主执行者完成，不自动调用翻译或校对子代理。",
+      "used_by": "翻译执行计划 / 共享翻译交接 / audit_translation.py"
+    },
+    "skip_second_pass_and_review": {
+      "type": "boolean",
+      "default": false,
+      "description": "跳过二次翻译、润色及语义校对，仍执行术语、占位符、编码和容量等静态检查；不生成已审校声明。",
+      "used_by": "翻译工作流 / audit_translation.py / 项目阶段选择"
+    },
+    "allow_runtime_checks": {
+      "type": "boolean",
+      "default": true,
+      "description": "允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。",
+      "used_by": "动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择"
+    },
+    "build_music": {
+      "type": "boolean",
+      "default": false,
+      "description": "本次是否构建音乐；关闭时不启动重建，既有音频的静态验收仍可执行。",
+      "used_by": "音乐工作流 reconstruct 条件 / 项目 music_rebuild、audio_verify 阶段"
+    },
+    "extract_cg": {
+      "type": "boolean",
+      "default": false,
+      "description": "本次是否提取 CG；关闭时不安排 CG 导出，已有图像仍可比较或按任务回插。",
+      "used_by": "图像工作流 export 条件 / 项目 cg_extract、cg_verify 阶段"
+    },
     "workflow": {
       "type": "string",
       "default": "localization",
@@ -166,7 +202,7 @@
   "shared": {},
   "invariants": [
     "输入变化使相关下游证据失效；verify 保持只读。",
-    "最终产物必须通过适用的安装、重复应用、拒绝未知输入和恢复验收。",
+    "最终产物保留适用的静态安装、重复应用、拒绝未知输入和恢复验收；被选项跳过的动态或语义检查明确列出，不标成已完成。",
     "源码、各自许可、哈希和确定性打包不可关闭。",
     "--force 仅是显式 CLI 输出替换，不保存为长期默认。"
   ]
