@@ -14,6 +14,8 @@ description: "针对 PC-98 引擎进行 IDA 逆向、脱壳、解释器及消费
 
 Recover an executable specification of the engine, not merely a list of strings or guessed opcodes.
 
+PC-98 Windows 3.x／Win16 的 NE 文件先用 [NE 工具链](../build-pc98-ne-toolchain/SKILL.md) 恢复段/资源/入口/导入布局。保护模式 selector 不等于实模式 segment；Win16 的 USER/GDI、远指针和可动段需要对应加载器证据。遇 PE/LE/LX 或 OS/2 NE 不强行沿用 DOS/Windows NE 的解析规则。
+
 需要分析盘内文件而输入为 HDI/FDI 时，先用 [PC-98 磁盘工具链](../build-pc98-disk-toolchain/SKILL.md) 提取并核对文件身份，再交给 IDA。研究引导区或扇区加载器时保留磁盘偏移映射，不把整个 payload 误标成盘内 EXE。
 
 ## Workflow

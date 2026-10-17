@@ -11,6 +11,11 @@
       "requires": []
     },
     {
+      "name": "build-pc98-ne-toolchain",
+      "kind": "pc98",
+      "requires": []
+    },
+    {
       "name": "reverse-pc98-ida",
       "kind": "pc98",
       "requires": [
@@ -72,7 +77,8 @@
         "rebuild-pc98-images",
         "translate-pc98-text",
         "debug-pc98-dosbox-x",
-        "build-pc98-disk-toolchain"
+        "build-pc98-disk-toolchain",
+        "build-pc98-ne-toolchain"
       ]
     },
     {
@@ -108,7 +114,8 @@
         "build-pc98-fonts",
         "debug-pc98-dosbox-x",
         "build-pc98-release",
-        "build-pc98-disk-toolchain"
+        "build-pc98-disk-toolchain",
+        "build-pc98-ne-toolchain"
       ]
     }
   ]

@@ -1,0 +1,15 @@
+{
+  "format": "pc98-skill-options-v1",
+  "skill": "build-pc98-ne-toolchain",
+  "options": {
+    "actions": [
+      "inspect"
+    ],
+    "allow_runtime_checks": true,
+    "max_file_bytes": 67108864,
+    "source_encoding": null,
+    "target_encoding": null,
+    "allocation_policy": "in-place"
+  },
+  "context": {}
+}

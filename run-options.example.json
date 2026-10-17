@@ -18,7 +18,8 @@
     "translate-pc98-text": "skills/translate-pc98-text/config/defaults.json",
     "build-pc98-fonts": "skills/build-pc98-fonts/config/defaults.json",
     "debug-pc98-dosbox-x": "skills/debug-pc98-dosbox-x/config/defaults.json",
-    "build-pc98-release": "skills/build-pc98-release/config/defaults.json"
+    "build-pc98-release": "skills/build-pc98-release/config/defaults.json",
+    "build-pc98-ne-toolchain": "skills/build-pc98-ne-toolchain/config/defaults.json"
   },
   "translation_options": {
     "translation_backend": "agent",

@@ -10,7 +10,7 @@ The repository is the canonical source. Installing creates deployment copies rat
 
 install.py uses --target when supplied. Otherwise it reads CODEX_HOME/skills, falling back to the user's .codex/skills directory. It never changes CODEX_HOME or installs Python packages globally.
 
-All nine PC-98 and four shared skills are installed by default. --skill may be repeated; declared code dependencies are added automatically. Consult toolkit.json for the dependency graph. Documentation may describe optional workflows outside a selected subset; install the whole bundle for the complete nine-module flow.
+All ten PC-98 and four shared skills are installed by default. --skill may be repeated; declared code dependencies are added automatically. Consult toolkit.json for the dependency graph. Documentation may describe optional workflows outside a selected subset; install the whole bundle for the complete ten-module flow.
 
 Keep all selected skills as siblings so Python imports and Markdown references resolve. When migrating an older installation split across .codex/skills and .agents/skills, reconcile any local edits into Git and resolve duplicate skill names. The installer does not silently modify a second discovery root.
 

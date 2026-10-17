@@ -1,7 +1,7 @@
 # Repository layout and interfaces
 
 ```text
-skills/       Nine PC-98 entrypoints plus four shared dependencies
+skills/       Ten PC-98 entrypoints plus four shared dependencies
 scripts/      Install, validate, example, test and source-release commands
 tests/        Distribution regressions and licensed font fixture
 examples/     Original synthetic source data and an executable adapter
@@ -23,6 +23,8 @@ The shared IDA skill provides connection/address methodology. The IDA-MCP plugin
 
 The test suite is self-contained: WQY sources are bundled with the font skill, and the second native bitmap font is a pinned repository fixture with its original notice. No external PC-88 skill installation is required.
 
-Each primary skill owns config/defaults.json, config/options.json and references/options.md. skills/pc98-runtime contains the shared resolver and choice-record CLI, without SKILL.md. toolkit.json lists it as a resource required by PC-98 entrypoints, independently of the thirteen discoverable skills. See [run options](run-options.md).
+Each primary skill owns config/defaults.json, config/options.json and references/options.md. skills/pc98-runtime contains the shared resolver and choice-record CLI, without SKILL.md. toolkit.json lists it as a resource required by PC-98 entrypoints, independently of the fourteen discoverable skills. See [run options](run-options.md).
 
 The disk skill preserves linear HDI/FDI container bytes and edits explicitly selected FAT12/16 volumes. IPL1 CHS and FAT logical-sector sizes are distinct. The release coordinator controls optional HDI construction with build_hdi_image and retains native-boot verification as a separate scope.
+
+The NE skill is the PC-98 Windows 3.x/Win16 branch. It identifies the secondary executable signature, reports segmented loader metadata, and exports or conservatively rebuilds Windows NE RT_STRING blocks. It preserves code/data segments and fixups; runtime selectors and GDI font selection are distinct from DOS real-mode addresses and CGROM replacement.

@@ -61,11 +61,12 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 
 源码在 Git 仓库中开发、提交和回退，安装目录只是部署副本。安装器自动包含代码依赖，记录源码提交及安装文件哈希，不生成长期备份。未受管理或被修改的同名目录需要显式 --replace；需保留的修改先纳入 Git。卸载移除部署副本。详见 [安装契约](docs/installation.md)。
 
-## 九个专用模块
+## 十个专用模块
 
 | 技能 | 主要用途 |
 |---|---|
 | [build-pc98-disk-toolchain](skills/build-pc98-disk-toolchain/SKILL.md) | HDI/FDI 容器、IPL1 分区与 FAT12/16 文件提取、回插 |
+| [build-pc98-ne-toolchain](skills/build-pc98-ne-toolchain/SKILL.md) | PC-98 Windows/Win16 NE 分段、资源、字符串表与回插 |
 | [reverse-pc98-ida](skills/reverse-pc98-ida/SKILL.md) | IDA 逆向、加载器、解释器与消费者证据 |
 | [build-pc98-text-toolchain](skills/build-pc98-text-toolchain/SKILL.md) | 文本主清单、提取／回导、语义重定位 |
 | [rebuild-pc98-music](skills/rebuild-pc98-music/SKILL.md) | 驱动／音源方法与音频成品验证 |
@@ -79,7 +80,7 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 
 ## 运行选项与首步确认
 
-每次运行技能先确认本次动作及相关参数；已有会话选择直接复用，四个共享技能沿用上游结果。[九模块配置和详细用法](docs/run-options.md)提供独立配置、默认值、代码绑定与运行条件。用 `python skills/pc98-runtime/pc98_options.py init --out-dir work/options` 复制配置。
+每次运行技能先确认本次动作及相关参数；已有会话选择直接复用，四个共享技能沿用上游结果。[十模块配置和详细用法](docs/run-options.md)提供独立配置、默认值、代码绑定与运行条件。用 `python skills/pc98-runtime/pc98_options.py init --out-dir work/options` 复制配置。
 
 翻译和构建总控共用 `translation_options`，支持本机 OpenAI 兼容模型生成候选，以及检查漏译、导出补译 CSV 和冲突校验回写主线。校对子代理必须阅读全文和完整术语表，初翻与校对均以忠实、可靠、准确为首要标准。见[详细用法](skills/translate-pc98-text/references/gap-exchange-and-local-model.md)。
 
@@ -111,3 +112,5 @@ python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.2.0.zi
 WQY 字体：GPL-2.0-only WITH Font-exception-2.0。第二测试字体保留完整的上游复合声明，其中包含 OFL-1.1 来源。详见 [第三方声明](THIRD_PARTY_NOTICES.md) 与 [来源哈希](third_party.json)。根许可证不替换字体许可。
 
 本仓库不包含原游戏程序、脚本、盘镜像、驱动、游戏字库模板或个人运行报告。
+
+PC-98 Windows 3.x／Win16 游戏使用 NE 分支，保留保护模式段/远指针与 GDI 字体约束；NE 不等同于 DOS MZ 或 PE。忠实翻译与后续内容编辑分离，项目声明注明来源，问题单独记录，见[忠实性与后续复核](skills/localize-game-text-two-pass/references/faithfulness-and-content-notes.md)。

@@ -20,6 +20,8 @@ Use a single project manifest as the handoff contract between phases. On a resum
 
 ## Workflow
 
+PC-98 上的 Windows 3.x／Win16 游戏属于本工具链的 NE 分支。识别 MZ 的二级签名后，NE 程序先交给 [NE 工具链](../build-pc98-ne-toolchain/SKILL.md)，再衔接本文的文本、翻译与发行阶段。Windows GDI 字库和保护模式 selector 不套用 DOS CGROM 与实模式地址规则；PE/LE/LX 另选匹配适配器，不能只按文件后缀或 Windows 年代判断。
+
 1. Inspect the existing manifest, tools, tests, masters, overrides, and release lineage. Initialize `localization-project.json` with `scripts/project_manifest.py init` only for a new project. Register immutable originals and hashes; preserve the user's current edits.
 2. Use `$ida-mcp-reverse` when new binary analysis is needed. Reuse matching unpack/analysis evidence, or unpack remaining layers and record the analyzed binary/IDB revision. Do not restart completed analysis solely because the task resumed.
 3. Use `$reverse-pc98-ida` to produce the interpreter specification and event-trace model.

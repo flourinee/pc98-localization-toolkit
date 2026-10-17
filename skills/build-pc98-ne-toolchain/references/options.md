@@ -1,0 +1,18 @@
+# NE 模块运行选项
+
+复用 [项目配置](../../pc98-runtime/USAGE.md) 中已选动作和运行开关。只有本次实际要用且会影响结果的未明确选择才集中澄清；平台、签名、对齐等技术事实从输入恢复并记录证据，不当作用户偏好反复询问。
+
+| 配置键 | 默认 | 用途 |
+|---|---|---|
+| actions | inspect | inspect / extract-resources / export-strings / rebuild-strings |
+| allow_runtime_checks | true | 继承公共开关；本工具全部命令都只离线处理文件 |
+| max_file_bytes | 67108864 | 输入文件内存读取上限 |
+| source_encoding | null | 导出字符串前按实际源确定，例如 cp932；null 不猜测 |
+| target_encoding | null | null 沿用清单源编码；例如 cp936 仍需目标 Windows/字体/DBCS 消费者支持 |
+| allocation_policy | in-place | in-place 使用已证明容量；append 显式选择追加资源 |
+
+本模块不新增全局运行开关。`context` 留空；源文件和清单使用自身 SHA-256 绑定，不能拿同名旧清单回插另一版本。
+
+使用模板 [defaults.json](../config/defaults.json) 与参数表 [options.json](../config/options.json)。`show` 查看实际参数，确认记录沿用本次真实会话选择。脚本追加 `--config FILE --confirmation FILE`；`--show-options` 只预览，不生成业务输出。
+
+NE 参数不决定翻译代理、复译或本地模型选择；这些继续继承翻译模块。正文忠实性和内容复核遵循 [翻译技能](../../translate-pc98-text/SKILL.md)。

@@ -1,0 +1,44 @@
+---
+name: build-pc98-ne-toolchain
+description: "分析 PC-98 上 Windows 3.x／Win16 游戏的 NE 分段程序，提取资源与字符串表并校验回插。用于 NE EXE/DLL/FON、Win16 导入与重定位、GDI 文本和字库适配；不把普通 DOS MZ、PE 或 NEC 机型名称当作 NE 格式。"
+---
+
+# PC-98 Windows NE 工具链
+
+这是 PC-98 汉化工具链的 Windows/Win16 分支。NE 是程序格式，PC-98 是目标平台；单凭 NE 头不能证明硬件平台。Win95 后 PE 成为主流，但仍可能通过兼容机制运行 NE，不能只按操作系统年份或 EXE 后缀分流。
+
+## 选择执行路径
+
+先读取 [运行选项](references/options.md)，复用总控已选动作、编码、输出形式及 `allow_runtime_checks`。只读识别可先做；编码和平台以项目证据确定，不套用宿主 Windows 的代码页。
+
+1. 输入为 HDI/FDI 时，先由 [磁盘工具链](../build-pc98-disk-toolchain/SKILL.md) 提取实际 EXE/DLL/FON，保留原镜像和文件哈希。已有已验证提取结果直接复用。
+2. 用 `ne_tool.py inspect` 检查 MZ 的 `e_lfanew` 和实际二级签名。DOS MZ、PE、LE/LX、OS/2 NE、未知 target OS 分别记录，不能强制套用 Windows NE 资源布局。
+3. Windows NE 的段、入口、导入、重定位及资源偏移按 [格式与地址](references/ne-layout.md) 解释。地址必须注明文件偏移、NE 段号:段内偏移，或运行时 selector:offset；不能把 selector 当实模式 segment 左移四位。
+4. 标准资源先用本技能导出。正文若在自定义资源、外部脚本或压缩块中，使用 [逆向](../reverse-pc98-ida/SKILL.md) 和 [文本工具链](../build-pc98-text-toolchain/SKILL.md) 建立消费者证明，不把扫描出的字串自动当作完整剧本。
+5. 翻译、两遍审校及后续内容问题记录统一交给 [PC-98 翻译](../translate-pc98-text/SKILL.md)。NE 资源条目 ID、字符串 ID、快捷键、格式参数及原始编码字节都应保留。
+6. 按 [Win16 消费者与字库](references/win16-consumers.md) 定位 USER/GDI 或自绘路径。Windows GDI 字体与裸 DOS CGROM 分开处理；只有证明实际调用 CGROM/PCG 时，才复用原先的模拟器 ROM 方案。
+7. 重建到新文件；重新解析所有资源，比较段内容、重定位和未编辑资源。磁盘回插、安装/恢复、许可及最终哈希交给 [构建发行版](../build-pc98-release/SKILL.md)。
+
+## 可直接使用的工具
+
+Python 3.11+，仅用标准库；工具本身不启动目标程序或模拟器。
+
+```sh
+python scripts/ne_tool.py inspect --input ORIGINAL.EXE --output work/ne-info.json
+python scripts/ne_tool.py extract-resources --input ORIGINAL.EXE --out-dir work/ne-resources
+python scripts/ne_tool.py export-strings --input ORIGINAL.EXE --encoding cp932 --output work/strings.json
+python scripts/ne_tool.py rebuild-strings --input ORIGINAL.EXE --manifest work/strings.json --output work/ROUNDTRIP.EXE
+```
+
+技能执行追加 `--config` 和 `--confirmation`。以上只是路径用法；选项继承与完整示例见 [命令与回插](references/commands-and-rebuild.md)。无修改回插必须与原文件逐字节一致。
+
+当前构建器仅修改已证实的 Windows NE `RT_STRING`。默认利用原资源槽及已验证零填充；增长超限就拒绝。`append` 仅在确认标准资源加载器、文件末尾用途及分配限制后选择，保留原段位置，只追加资源并修改对应资源目录的偏移/长度。它不是通用 NE 链接器，不会扩大代码/数据段、修复未知 checksum 或改写菜单/对话框模板。
+
+非标准资源、迭代段、资源别名/重叠、未知 trailer 或需改段重定位的修改，转为项目适配器并明确缺口，不能默默绕过。
+
+## 验证边界
+
+- 原始文件只读；新输出不得覆盖源或已有结果。空译文保留原字节，清空非空资源需显式逐条声明。
+- 资源对齐和段对齐分别计算；长度前缀按**编码后字节数**检查，不能照搬 PE 的 UTF-16 STRINGTABLE。
+- 静态回读与空回插只能证明格式及保留性。运行证据应来自匹配的 PC-98 Windows 客体系统，记录 Windows 版本、语言/代码页、字库、模拟器及最终文件哈希。
+- 沿用 `allow_runtime_checks=false` 时，只做离线检查，不启动 Windows 客体、原生消费者或模拟器；把加载、排版、分支和存读档检查列为未完成。

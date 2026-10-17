@@ -1,6 +1,6 @@
 # PC-98 运行配置与首步确认
 
-九个 PC-98 技能分别维护 `config/defaults.json`（可复制的配置）、`config/options.json`（类型、范围、默认值、消费位置）和 `references/options.md`（选择依据）。`pc98-runtime` 只是共同运行库，没有 SKILL.md，不增加额外的技能入口。
+十个 PC-98 技能分别维护 `config/defaults.json`（可复制的配置）、`config/options.json`（类型、范围、默认值、消费位置）和 `references/options.md`（选择依据）。`pc98-runtime` 只是共同运行库，没有 SKILL.md，不增加额外的技能入口。
 
 ## 技能的第一步
 
@@ -39,7 +39,7 @@
 
 这些键也在对应技能的独立配置中提供。优先级为：参数表默认值 → 技能配置 `options` → 项目索引中明确写出的 `run_options`。项目索引未写的键仍用本模块配置；写出的键统一覆盖对应模块，`show` 在 `project_overrides` 中列明来源，并用 `execution_plan` 列出实际启用／禁用的动作。修改项目级开关会使受影响模块的确认失效，其他模块仍可复用。
 
-`init` 只把已选模块支持的开关放入项目索引；九模块模板包含全部七项。旧项目索引不含 `run_options` 时仍可读取。请在一个位置修改本次选择，避免在项目层和模块层设置相反值。
+`init` 只把已选模块支持的开关放入项目索引；十模块模板包含全部七项。旧项目索引不含 `run_options` 时仍可读取。请在一个位置修改本次选择，避免在项目层和模块层设置相反值。
 
 翻译两个开关的组合如下：
 
@@ -64,7 +64,7 @@ python skills/pc98-runtime/pc98_options.py check-action --config work/options/pr
 
 开启一个功能不会替代 `actions` 的具体范围选择；两者都必须允许对应动作。双字库输出仍由项目适配器实现；项目清单用两个独立阶段要求两套产物。内置工具不会把中性字形冒充 NP2/DOSBox-X 格式，也不会因为开关为 true 就发明游戏音乐或 CG 的编码器。
 
-## 创建九份独立配置
+## 创建十份独立配置
 
 以下命令在仓库根目录运行，Windows PowerShell 与 Linux 均可使用。安装后将 `skills` 换成安装目录。目录须为新目录；工具不会覆盖已有配置。
 
@@ -72,7 +72,7 @@ python skills/pc98-runtime/pc98_options.py check-action --config work/options/pr
 python skills/pc98-runtime/pc98_options.py init --out-dir work/options
 ```
 
-得到 `work/options/project.json` 和九个独立的 `技能名.json`。只需要一个模块时：
+得到 `work/options/project.json` 和十个独立的 `技能名.json`。只需要一个模块时：
 
 ```sh
 python skills/pc98-runtime/pc98_options.py init --skill rebuild-pc98-images --out-dir work/image-options
@@ -188,6 +188,7 @@ python skills/pc98-runtime/pc98_options.py inherit --config work/options/project
 ## 按技能查阅
 
 - [HDI/FDI 磁盘](../build-pc98-disk-toolchain/references/options.md)
+- [NE 工具链](../build-pc98-ne-toolchain/references/options.md)
 - [IDA 逆向](../reverse-pc98-ida/references/options.md)
 - [文本提取](../build-pc98-text-toolchain/references/options.md)
 - [音乐重建](../rebuild-pc98-music/references/options.md)

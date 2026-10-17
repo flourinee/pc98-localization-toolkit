@@ -1,6 +1,6 @@
 # Migration from the earlier installed skill set
 
-The nine primary names are listed in [README](../README.md). Historical names map as follows:
+The ten primary names are listed in [README](../README.md). Historical names map as follows:
 
 | Earlier entrypoint | Current location |
 |---|---|

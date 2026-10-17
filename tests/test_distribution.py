@@ -182,7 +182,7 @@ class PublicBundleTests(unittest.TestCase):
     def test_public_structure_and_licenses(self):
         result = validate.validate(ROOT)
         self.assertTrue(result["ok"], result["problems"])
-        self.assertEqual(result["skills"], 13)
+        self.assertEqual(result["skills"], 14)
         self.assertTrue((ROOT / "tests" / "fixtures" / "fonts" / "boutique9" / "BoutiqueBitmap9x9.ttf").is_file())
     def test_release_is_reproducible_complete_and_detects_tampering(self):
         with tempfile.TemporaryDirectory() as temp:

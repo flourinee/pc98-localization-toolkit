@@ -1,0 +1,97 @@
+{
+  "format": "pc98-option-catalog-v1",
+  "skill": "build-pc98-ne-toolchain",
+  "options": {
+    "actions": {
+      "type": "strings",
+      "default": [
+        "inspect"
+      ],
+      "description": "本次启用的 NE 操作；不自动执行未选动作。",
+      "used_by": "ne_tool.py 子命令",
+      "choices": [
+        "inspect",
+        "extract-resources",
+        "export-strings",
+        "rebuild-strings"
+      ]
+    },
+    "allow_runtime_checks": {
+      "type": "boolean",
+      "default": true,
+      "description": "沿用项目动态开关；本工具本身只做离线文件处理。",
+      "used_by": "后续运行验证工作流"
+    },
+    "max_file_bytes": {
+      "type": "integer",
+      "default": 67108864,
+      "description": "读取输入文件的最大字节数。",
+      "used_by": "全部命令 → --max-file-bytes",
+      "minimum": 64
+    },
+    "source_encoding": {
+      "type": "string",
+      "default": null,
+      "description": "按实际源文和客体环境选择；null 不猜测。",
+      "used_by": "export-strings → --encoding",
+      "nullable": true
+    },
+    "target_encoding": {
+      "type": "string",
+      "default": null,
+      "description": "null 沿用源编码；转换仍需实际字体和DBCS支持。",
+      "used_by": "rebuild-strings → --target-encoding",
+      "nullable": true
+    },
+    "allocation_policy": {
+      "type": "string",
+      "default": "in-place",
+      "description": "保留原资源槽，或经消费者/EOF分析后显式选择追加。",
+      "used_by": "rebuild-strings → --allocation",
+      "choices": [
+        "in-place",
+        "append"
+      ]
+    }
+  },
+  "tools": {
+    "ne_tool.py:inspect": {
+      "action": "inspect",
+      "arguments": {
+        "max_file_bytes": "max_file_bytes"
+      },
+      "context": {}
+    },
+    "ne_tool.py:extract-resources": {
+      "action": "extract-resources",
+      "arguments": {
+        "max_file_bytes": "max_file_bytes"
+      },
+      "context": {}
+    },
+    "ne_tool.py:export-strings": {
+      "action": "export-strings",
+      "arguments": {
+        "max_file_bytes": "max_file_bytes",
+        "encoding": "source_encoding"
+      },
+      "context": {}
+    },
+    "ne_tool.py:rebuild-strings": {
+      "action": "rebuild-strings",
+      "arguments": {
+        "max_file_bytes": "max_file_bytes",
+        "target_encoding": "target_encoding",
+        "allocation": "allocation_policy"
+      },
+      "context": {}
+    }
+  },
+  "context": {},
+  "shared": {},
+  "invariants": [
+    "原文件只读；新输出不得覆盖源文件。",
+    "Windows NE 资源、段和非驻留名称使用各自的地址/对齐规则。",
+    "字符串原字节、ID和未编辑范围保持；动态未执行不标为通过。"
+  ]
+}

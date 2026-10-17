@@ -28,8 +28,8 @@ def validate(root=ROOT, check_git=True):
             problems.append(f"missing public root file: {name}")
     names = {entry["name"] for entry in data["skills"]}
     resources = {entry["name"] for entry in data.get("resources", [])}
-    if len([s for s in data["skills"] if s["kind"] == "pc98"]) != 9:
-        problems.append("expected nine primary PC-98 skills")
+    if len([s for s in data["skills"] if s["kind"] == "pc98"]) != 10:
+        problems.append("expected ten primary PC-98 skills")
     if len([s for s in data["skills"] if s["kind"] == "shared"]) != 4:
         problems.append("expected four shared dependencies")
     if {p.name for p in (root / "skills").iterdir() if p.is_dir() and p.name != "__pycache__"} != names | resources:

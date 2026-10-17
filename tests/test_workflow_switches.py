@@ -67,10 +67,11 @@ class WorkflowSwitchTests(unittest.TestCase):
         data = options.read_json(project)
         self.assertEqual(set(data["run_options"]), set(options.RUN_OPTION_KEYS))
         entries = options.resolve(project)
-        self.assertEqual(len(entries), 9)
+        self.assertEqual(len(entries), 10)
+        self.assertIn("build-pc98-ne-toolchain", entries)
         del data["run_options"]
         dump(project, data)
-        self.assertEqual(len(options.resolve(project)), 9)
+        self.assertEqual(len(options.resolve(project)), 10)
 
     def test_music_and_cg_actions_are_gated_but_existing_assets_can_be_audited(self):
         runtime = SKILLS / "pc98-runtime/pc98_options.py"
