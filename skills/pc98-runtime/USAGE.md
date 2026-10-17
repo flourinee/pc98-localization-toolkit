@@ -78,7 +78,7 @@ python skills/pc98-runtime/pc98_options.py init --out-dir work/options
 python skills/pc98-runtime/pc98_options.py init --skill rebuild-pc98-images --out-dir work/image-options
 ```
 
-项目索引引用独立配置文件，并可用 run_options 统一指定七项开关；模块自己的其他参数仍相互独立。仓库根目录的 `run-options.example.json` 展示完整索引，但它引用仓库默认模板，仅用于查看，不要直接改已安装模板。
+项目索引引用独立配置文件，用 run_options 统一指定七项开关，用 translation_options 统一指定翻译后端和补译参数；模块自己的其他参数仍相互独立。仓库根目录的 `run-options.example.json` 展示完整索引，但它引用仓库默认模板，仅用于查看，不要直接改已安装模板。
 
 例如 `work/image-options/rebuild-pc98-images.json`：
 
@@ -126,7 +126,7 @@ python skills/rebuild-pc98-images/scripts/indexed_compare.py before.png after.pn
 
 ## 优先级、计划与兼容
 
-有效配置先取该技能参数表默认值，再应用 `options`，最后应用项目索引明确写出的 `run_options`。文件可以只写需要修改的键；推荐保留完整模板便于阅读。实际项目计划或来源 profile 中的明确值优先于对应的默认参数，且必须通过工具本来的语义校验。
+有效配置先取该技能参数表默认值，再应用 `options`，最后应用项目索引明确写出的 `run_options` 和 `translation_options`。文件可以只写需要修改的键；推荐保留完整模板便于阅读。实际项目计划或来源 profile 中的明确值优先于对应的默认参数，且必须通过工具本来的语义校验。
 
 在配置执行模式下，绑定到配置的 CLI 参数只能重复同一个值，不能临时偷偷覆盖。例如已确认 `encoding=shift_jis` 时再传 `--encoding gbk` 会拒绝；先改配置、展示变化并复用或补充确认。可重复 CLI 列表参数会按原 argparse 语义追加；配置已经列出的数组无需再次传入，重复造成不同值会拒绝。
 
@@ -149,12 +149,33 @@ plan/profile 通过 `context` 绑定，记录路径、文件哈希和 JSON 内�
 
 根目录 `config.example.json` / `config.local.json` 继续用于机器环境检查（IDA、DOSBox-X、FFmpeg），与运行选项分开。`doctor.py` 不自动读取运行选项，运行工具也不隐式导入机器配置；将实际要使用的值显式写进运行配置或相应 CLI。不要把本地路径、项目数据及确认记录提交到公开仓库；示例使用的 `work/` 已被忽略。
 
+## 翻译后端与补译配置
+
+`translation_options` 是可选的具名参数组，不是布尔开关组。它只覆盖 `translate-pc98-text` 和 `build-pc98-release` 支持的同名设置，不向字体等无关模块注入参数。旧项目索引没有该组仍可读取。`init` 选到翻译或发行模块时生成该组；修改后端或模型等参数会使这两个消费模块的旧确认失效，无关模块可以复用。
+
+```json
+"translation_options": {
+  "translation_backend": "local-openai",
+  "target_language": "简体中文",
+  "local_api_base": "http://127.0.0.1:1234/v1",
+  "local_model": "填写本地服务实际提供的模型 ID",
+  "gap_include_suspects": false,
+  "gap_target_field": "translation_final"
+}
+```
+
+默认后端是 agent。local-openai 使用本机 OpenAI 兼容 `/chat/completions`，支持 LM Studio、vLLM 和 Ollama 的兼容接口。仅选择本地后端时才需确认 API 基址、模型 ID、可选密钥环境变量和调用预算。温度、超时和重试是数值参数，JSON 模式是布尔值，模型 ID 与地址是字符串；类型和范围见[翻译参数表](../translate-pc98-text/references/options.md)。不会自动下载模型、启动服务或切换到云端。
+
+本地后端只改变初翻候选的生成方式。前面的子代理组合表仍决定协调者和校对者：`execution_plan.translation.draft` 为 local-model，draft_coordinator 为主执行者或初翻子代理。校对启用时，校对子代理须先阅读全文和完整术语表，再逐句对照原文；所有翻译与校对以忠实、可靠、准确为首要要求。本地候选保持 pending，不自动写回或声明审校通过。每次请求发送完整上下文；超出预算即停止，不裁剪全文。
+
+补译流程提供 scan、export、review-context 和 import。它用源身份、术语版本和逐行基线将导出的 CSV 与主清单绑定，只有 accept 行回写；冲突整批拒绝，其他主线修改保留。构建总控的配置化汉化流程在字库前安排 translation_gaps 静态关卡。完整命令、全部配置及全文审校证据格式见[漏译、回写与本地模型用法](../translate-pc98-text/references/gap-exchange-and-local-model.md)。
+
 ## 四个共享技能继承
 
 | 共享技能 | 确认来源 | 继承内容 |
 |---|---|---|
 | ida-mcp-reverse | reverse-pc98-ida | 连接方式、证据复用、分析范围和地址展示 |
-| localize-game-text-two-pass | translate-pc98-text | 当前阶段、编码、覆盖层、占位符、预算及交接方式 |
+| localize-game-text-two-pass | translate-pc98-text | 当前阶段、翻译角色／后端、目标语言、补译字段、编码、覆盖层、占位符、预算及交接方式 |
 | game-compression-codecs | rebuild-pc98-music / rebuild-pc98-images | 原压缩字节保留或重压选择；真实格式参数依项目证据 |
 | compose-native-font-canvas | build-pc98-fonts | 画板是否启用、原生渲染选择、偏移及 recipe |
 

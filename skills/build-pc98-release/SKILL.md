@@ -14,6 +14,8 @@ description: "协调 PC-98 汉化或资源重建项目，管理依赖清单、�
 
 Use a single project manifest as the handoff contract between phases. On a resumed project, reconcile it with current inputs, accepted revisions, and release evidence before advancing a stage.
 
+翻译后端和补译设置由本技能配置或项目索引 `translation_options` 提供，与翻译技能共用 translation_backend、local_api_base、local_model、请求预算、目标语言和补译字段等选项。选择本地后端不自动跳过校对；译者和校对者都必须忠实、可靠、准确，校对子代理必须先阅读全文和完整术语表。
+
 首步集中确认项目索引 `run_options` 中的七项开关，并将有效值传给各模块，见[七项运行开关](../pc98-runtime/USAGE.md#七项首步运行开关)。它们决定双模拟器字库、翻译代理、复译／校对、动态检查、音乐和 CG 的任务范围；不因默认 actions 较宽而启用关闭的功能。
 
 ## Workflow
@@ -22,10 +24,12 @@ Use a single project manifest as the handoff contract between phases. On a resum
 2. Use `$ida-mcp-reverse` when new binary analysis is needed. Reuse matching unpack/analysis evidence, or unpack remaining layers and record the analyzed binary/IDB revision. Do not restart completed analysis solely because the task resumed.
 3. Use `$reverse-pc98-ida` to produce the interpreter specification and event-trace model.
 4. Use `$build-pc98-text-toolchain` to create the canonical text manifest and derive `text.csv` and controls; prove byte-identical no-edit rebuilding.
-5. Use `$translate-pc98-text` to prepare context, apply the reviewed terminology, translate, polish, and technically audit final text.
+5. Use `$translate-pc98-text` to prepare full text/glossary context, apply approved terminology, translate with the selected agent/local backend, review as configured, and audit current text. Scan missing translations, export a bound gap batch when needed, and merge accepted results into the designated mainline master with conflict checks.
 6. Use `$build-pc98-fonts` to reverse the target font format, extend the project map, implement the native adapter, build/verify the local font, then pass its source profile to this release module.
 7. Rebuild the requested deliverable: resource directory, overlay patch, or disk image. Reparse rebuilt scripts, compare semantic controls and relocated targets, enforce actual format/storage limits, and play-test affected scenes. Use `$debug-pc98-dosbox-x` for isolated PC-98 runtime evidence; route image text or compressed assets to the applicable asset/codec skills only when needed.
 8. Register every final artifact and report. Mark a stage complete only with registered evidence and completed dependencies.
+
+配置化汉化流程在字库／打包之前增加 translation_gaps 静态关卡。缺少终稿须补译或给出有依据的范围排除；疑似同原文不自动改写。主线回写后更新 text_manifest 产物哈希，已有字体、打包及相关审校证据按依赖失效；导出、本地模型调用成功或两列文本都有值都不代表审校完成。
 
 ## Release Gates
 

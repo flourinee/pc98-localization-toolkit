@@ -168,7 +168,8 @@ class WorkflowSwitchTests(unittest.TestCase):
 
     def test_skipped_checks_leave_explicit_scope_and_static_dependencies(self):
         data = suite.projects.create("draft", run_options={"skip_second_pass_and_review": True, "allow_runtime_checks": False})
-        self.assertEqual(data["stages"]["font"]["depends_on"], ["translate"])
+        self.assertEqual(data["stages"]["font"]["depends_on"], ["translation_gaps"])
+        self.assertEqual(data["stages"]["translation_gaps"]["depends_on"], ["translate"])
         self.assertIn("parser_verify", data["stages"])
         self.assertEqual(set(data["project"]["omitted_checks"]), {"polish", "review", "playtest"})
         before = copy.deepcopy(data)

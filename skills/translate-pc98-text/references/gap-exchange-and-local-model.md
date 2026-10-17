@@ -1,0 +1,102 @@
+# 漏译检查、补译回写与本地模型
+
+## 范围与判定
+
+主线是命令中明确传入的 pc98-text-manifest-v2 主清单，不从最新目录名推断。工具尊重 scope、locked 与按顺序提供的覆盖层；覆盖层控制的行不会被直接写进主清单。缺少有效终稿属于待处理项；只有初稿的行标为 draft-only。同原文或含假名仅是疑似项，姓名、引用、拟声词和批准术语可能需要保留，不能自动重写。
+
+下列命令在技能目录执行；从仓库根运行时补 skills/translate-pc98-text/ 前缀。示例展示基础参数，运行技能时另传 --config 和 --confirmation。已明确要求回写即可执行 import，--check 是可选的只读预检，不新增一轮用户许可。
+
+```sh
+python scripts/translation_gaps.py scan --manifest work/text-manifest.json
+python scripts/translation_gaps.py export --manifest work/text-manifest.json --terminology work/terms.json --out-dir work/gaps
+```
+
+scan 的退出码 1 表示仍有缺少终稿的条目；疑似项单列。export 默认只导出可编辑的确定缺项；--include-suspects 才加入疑似项。锁定／覆盖层控制的缺项在报告中说明阻塞原因。导出目录必须是新目录。
+
+导出内容包括：
+
+- batch.json：源、适配器、上下文、完整术语表、覆盖层及每行当前值的身份快照。
+- translations.csv：只编辑 translation、decision、comment 三列；decision 为 pending/accept/skip，默认 pending。
+- full-context.json：主清单全文、现有译文、完整术语表和控制／分支上下文，不只是漏译行。
+- scan.json：全部缺项、疑似项和范围排除。
+
+gap_target_field / --target-field 默认 translation_final，可选择 translation_draft。终稿列表示实际构建用文本，不等于已经校对。不要改 ID、原文、场景、原值或指纹列；保留全部导出行，未处理的保持 pending，明确不采用的写 skip。
+
+## 回写主线
+
+翻译并完成当前选择的校对流程后，把采用的行设为 accept：
+
+```sh
+python scripts/translation_gaps.py import --manifest work/text-manifest.json --batch work/gaps --csv work/gaps/translations.csv --terminology work/terms.json --check
+python scripts/translation_gaps.py import --manifest work/text-manifest.json --batch work/gaps --csv work/gaps/translations.csv --terminology work/terms.json
+```
+
+导入验证全部返回 ID、固定列、源与术语版本、覆盖层顺序和当前待写行的基线，保留主线未选行的新修改。任何接受行冲突，整批不写；文件在准备写入期间变化也拒绝。占位符数量和字面控制／换行序列必须保留。重复应用已经成功的同一批次、同一结果保持幂等；主线之后又修改了该行则不能用旧结果覆盖。
+
+回写使用原子文件替换，在主清单 translation_imports 中记录批次、行指纹和评论，不额外生成 .bak。导入不会修改原始游戏字节、控制记录、术语表或审校账本，也不自动将候选升级为“已校对”。改动会令旧目标文本指纹失效；总控重登记主清单后按依赖重做字库、编码、容量和打包检查。
+
+## 本地模型配置
+
+项目索引的 translation_options 统一覆盖翻译和构建总控的同名设置；也可在两个技能的 options 中分别配置。默认 translation_backend=agent，保留原执行方式。选择 local-openai 时明确模型 ID，不自动安装、下载、挑选模型或切换到云端。
+
+```json
+"translation_options": {
+  "translation_backend": "local-openai",
+  "target_language": "简体中文",
+  "local_api_base": "http://127.0.0.1:1234/v1",
+  "local_model": "填写本地服务实际提供的模型 ID",
+  "local_api_key_env": null,
+  "local_temperature": 0.0,
+  "local_max_tokens": 4096,
+  "local_timeout_seconds": 120,
+  "local_retries": 1,
+  "local_batch_items": 16,
+  "local_max_input_chars": 120000,
+  "local_max_response_bytes": 4194304,
+  "local_json_mode": true,
+  "gap_include_suspects": false,
+  "gap_target_field": "translation_final"
+}
+```
+
+LM Studio 常见基址为 http://127.0.0.1:1234/v1，Ollama 兼容接口可用 http://127.0.0.1:11434/v1，vLLM 按实际监听地址填写。本工具只使用回环地址的 /chat/completions，不走系统代理、不跟随重定向；API 密钥只从明确指定的环境变量读取，未配置时不发送 Authorization。local_api_base 是 API 基址，不包含 /chat/completions 后缀。
+
+```sh
+python scripts/local_model.py --batch work/gaps --csv work/gaps/translations.csv --out-dir work/local-draft --config work/options/project.json --confirmation work/options/confirmed.json
+```
+
+每次请求都提供完整原文、当前译文、术语表及上下文，只限制本次需要生成的目标 ID 数量；不截断全文，也不自动缩减术语表。输入超过 local_max_input_chars 时停止，需选择能承载全文的模型／服务配置。该参数是字符门限，不是 tokenizer；服务端也必须配置足够上下文并关闭自动截断。服务拒绝、输出截断、ID 缺失／重复、占位符丢失或错误响应都会失败，不回写主线。
+
+成功后输出 translations.csv 和请求／响应指纹记录，所有新候选仍为 pending。失败保留 run.json 说明已完成请求和失败原因，不生成可当作整批完成的 CSV。敏感 API 密钥不写入日志。local_json_mode=false 仅省略请求的 response_format 字段，返回 JSON 的结构校验仍执行。
+
+translation_subagents 控制执行协调和校对角色；本地后端由主执行者或初翻子代理调用，本地模型不是独立校对者。未跳过校对时，后续依然由已选主执行者／独立校对子代理进行对照校对。allow_runtime_checks 控制游戏／模拟器动态验证，不禁止已选择的本地翻译请求。
+
+## 全文阅读与校对证据
+
+初翻和校对都先通读全文及完整现行术语表，要求忠实、可靠、准确。不得为流畅增删信息、编造关系、改变否定／数值、夸大或弱化语气；有歧义先保留并提出问题。校对子代理应独立对照原文，不接受“这些译文应该都正确”等预设结论。逐项核对事实、指代、人物关系、情态、术语作用域、分支和控制效果，说明修改依据和未解决事项。
+
+普通任务准备全文快照：
+
+```sh
+python scripts/prepare_full_context.py --manifest work/text-manifest.json --terminology work/terms.json --out work/full-review-context.json
+```
+
+补译／本地候选准备校对快照：
+
+```sh
+python scripts/translation_gaps.py review-context --manifest work/text-manifest.json --batch work/gaps --csv work/local-draft/translations.csv --terminology work/terms.json --out work/candidate-review-context.json
+```
+
+快照包含未被导出的其他文本和全部术语。对每批校对，子代理都必须先阅读全文；可分页读完，但不能用摘要、抽样、CSV 的选中行或仅命中的术语替代。准备／传入快照不等于完成阅读，更不证明译文准确。真正读完后，在原有逐行审校记录上加入：
+
+```json
+{
+  "full_text_read": true,
+  "terminology_read": true,
+  "full_read_context": {"path": "candidate-review-context.json", "sha256": "实际文件 SHA-256"}
+}
+```
+
+路径相对账本文件所在目录。保留原文／最终译文指纹、实际 translation_agent/review_agent、逐句结论和未解决事项。主执行者处理意见后若改动了候选，须重新核对并重绑最终文本；不靠复制这几个字段伪造阅读或校对。
+
+配置执行的 audit_translation.py 要求全文阅读证据，核对快照的完整源身份、全部行、完整术语表及被审校文本。历史账本缺少这些字段时标为缺口；不自动补填。旧的无配置 CLI/API 保持兼容，并分别报告全文证据，不宣称满足新要求。用户明确跳过复译／校对时保留 mechanical-only，不能出现“已阅读全文校对通过”的伪记录。

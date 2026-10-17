@@ -70,7 +70,7 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 | [build-pc98-text-toolchain](skills/build-pc98-text-toolchain/SKILL.md) | 文本主清单、提取／回导、语义重定位 |
 | [rebuild-pc98-music](skills/rebuild-pc98-music/SKILL.md) | 驱动／音源方法与音频成品验证 |
 | [rebuild-pc98-images](skills/rebuild-pc98-images/SKILL.md) | 索引图像回插与像素／调色板比较 |
-| [translate-pc98-text](skills/translate-pc98-text/SKILL.md) | 上下文术语、初翻、独立校对与审计 |
+| [translate-pc98-text](skills/translate-pc98-text/SKILL.md) | 术语、初翻／本地模型、全文校对、漏译导出与回写 |
 | [build-pc98-fonts](skills/build-pc98-fonts/SKILL.md) | 稳定码表、多来源字体和原生容器适配 |
 | [debug-pc98-dosbox-x](skills/debug-pc98-dosbox-x/SKILL.md) | 隔离调试、显存、状态与路线对照 |
 | [build-pc98-release](skills/build-pc98-release/SKILL.md) | 项目依赖、容量、来源包及最终验收 |
@@ -80,6 +80,8 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 ## 运行选项与首步确认
 
 每次运行技能先确认本次动作及相关参数；已有会话选择直接复用，四个共享技能沿用上游结果。[九模块配置和详细用法](docs/run-options.md)提供独立配置、默认值、代码绑定与运行条件。用 `python skills/pc98-runtime/pc98_options.py init --out-dir work/options` 复制配置。
+
+翻译和构建总控共用 `translation_options`，支持本机 OpenAI 兼容模型生成候选，以及检查漏译、导出补译 CSV 和冲突校验回写主线。校对子代理必须阅读全文和完整术语表，初翻与校对均以忠实、可靠、准确为首要标准。见[详细用法](skills/translate-pc98-text/references/gap-exchange-and-local-model.md)。
 
 ## 配置与证据范围
 

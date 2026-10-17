@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add missing-translation scans, fingerprinted gap CSV exports and conflict-checked atomic writeback to the selected text master.
+- Add optional loopback OpenAI-compatible drafting with shared translation/release configuration, bounded requests and pending-only candidates.
+- Require full text and complete glossary reading for translation/review, prioritize faithful and accurate meaning, and validate matching reading evidence in configured review audits.
+- Insert a static translation-gap stage before configured font/release builds; keep skipped review explicit and historical evidence scoped.
+
 - Add build-pc98-disk-toolchain for linear HDI/FDI containers, bounded IPL1 volumes and FAT12/16 extraction/repacking, including explicit allocation and directory changes.
 - Add the optional build_hdi_image release branch and disk workflow; support additive skill installation without persistent backups.
 

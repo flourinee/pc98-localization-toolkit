@@ -12,6 +12,8 @@ description: Translate and review game scripts in contextual batches with separa
 
 PC-98 的 `translation_subagents` 同时控制初翻与校对子代理；关闭后由主执行者工作。`skip_second_pass_and_review=true` 覆盖下方默认两遍流程：只执行初翻和静态技术检查，跳过复译、润色与语义校对，不伪造完成记录。关闭动态检查只禁止游戏／原驱动／模拟器验证，保留静态检查及可逆交接。已确认的上游选择直接继承。
 
+PC-98 初翻与校对均以忠实、可靠、准确为首要标准。校对子代理必须通读完整原文、现有译文和完整术语表，再对交付范围逐句核对，不能用摘要、抽样或局部术语替代全文。分页读取时保留真实进度；未读完不得声明已读。记录全文上下文文件及哈希、full_text_read 和 terminology_read，变更后的最终文本重新绑定审校指纹。本地模型候选仍走此流程，不因模型返回成功而自动通过校对。
+
 Translate and review the requested scope yourself unless the user has chosen another translation workflow. Read the complete relevant scenes, branches, and approved terminology; for a whole-game task, inventory the full corpus. Do not treat isolated rows as independent sentences or impose a genre voice that the source does not have.
 
 ## Establish the Current Text
@@ -24,7 +26,7 @@ Translate and review the requested scope yourself unless the user has chosen ano
 
 1. **Context preparation:** read all source text, control-rendered punctuation metadata, scene order, speaker identities, branches, and the reviewed terminology table. Build character voice notes and scene summaries.
 2. **First-pass translation:** translate in scene-sized batches. Preserve facts, intent, relationships, uncertainty, register, and line function. Apply the approved terminology exactly unless the source clearly uses a variant.
-3. **Second-pass polish:** reread the source alongside neighboring translated lines. Improve continuity, Chinese syntax, punctuation, rhythm, horror/B-movie atmosphere, and each character's established personality without adding or deleting information.
+3. **Second-pass polish:** reread the source alongside neighboring translated lines. Improve continuity, Chinese syntax, punctuation and rhythm while preserving the source's established tone and each character's personality, without adding or deleting information.
 4. **Accuracy review:** check every polished line against the source and first pass. Resolve pronouns, subjects omitted in Japanese, tense/aspect, negation, numbers, names, clues, and branch conditions.
 5. **Technical review:** merge literal punctuation with control-rendered punctuation, remove accidental duplicates, encode through the final font map, audit parser collisions, and enforce the total byte budget.
 6. **Branch review:** follow branch targets and variable substitutions, not only neighboring file offsets. Protect placeholders and review every reachable variant.

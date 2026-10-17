@@ -19,5 +19,22 @@
     "build-pc98-fonts": "skills/build-pc98-fonts/config/defaults.json",
     "debug-pc98-dosbox-x": "skills/debug-pc98-dosbox-x/config/defaults.json",
     "build-pc98-release": "skills/build-pc98-release/config/defaults.json"
+  },
+  "translation_options": {
+    "translation_backend": "agent",
+    "target_language": "简体中文",
+    "local_api_base": "http://127.0.0.1:1234/v1",
+    "local_model": null,
+    "local_api_key_env": null,
+    "local_temperature": 0.0,
+    "local_max_tokens": 4096,
+    "local_timeout_seconds": 120,
+    "local_retries": 1,
+    "local_batch_items": 16,
+    "local_max_input_chars": 120000,
+    "local_max_response_bytes": 4194304,
+    "local_json_mode": true,
+    "gap_include_suspects": false,
+    "gap_target_field": "translation_final"
   }
 }

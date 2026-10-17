@@ -137,6 +137,116 @@
       "default": false,
       "description": "是否构建 HDI 发行镜像；必须提供已确认的目标 HDI 模板与分区，静态验证始终执行。",
       "used_by": "项目 hdi_template / hdi_build / hdi_verify 阶段"
+    },
+    "translation_backend": {
+      "type": "string",
+      "default": "agent",
+      "description": "选择主执行者/子代理翻译，或本机 OpenAI 兼容模型生成候选。",
+      "used_by": "翻译流程 / local_model.py",
+      "choices": [
+        "agent",
+        "local-openai"
+      ]
+    },
+    "target_language": {
+      "type": "string",
+      "default": "简体中文",
+      "description": "目标语言；忠实原意、术语和语气优先于自由改写。",
+      "used_by": "local_model.py → --target-language"
+    },
+    "local_api_base": {
+      "type": "string",
+      "default": "http://127.0.0.1:1234/v1",
+      "description": "仅允许回环地址的 OpenAI 兼容 API 基址。",
+      "used_by": "local_model.py → --base"
+    },
+    "local_model": {
+      "type": "string",
+      "default": null,
+      "description": "明确指定服务提供的模型 ID；不自动选择或下载模型。",
+      "used_by": "local_model.py → --model",
+      "nullable": true
+    },
+    "local_api_key_env": {
+      "type": "string",
+      "default": null,
+      "description": "可选的本地 API 密钥环境变量名；配置不保存密钥正文。",
+      "used_by": "local_model.py → --api-key-env",
+      "nullable": true
+    },
+    "local_temperature": {
+      "type": "number",
+      "default": 0.0,
+      "description": "生成温度，默认确定性优先。",
+      "used_by": "local_model.py → --temperature",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "local_max_tokens": {
+      "type": "integer",
+      "default": 4096,
+      "description": "单次输出上限；遇到截断拒绝结果，不回写。",
+      "used_by": "local_model.py → --max-tokens",
+      "minimum": 1
+    },
+    "local_timeout_seconds": {
+      "type": "number",
+      "default": 120,
+      "description": "单次本地请求超时秒数。",
+      "used_by": "local_model.py → --timeout",
+      "minimum": 0.1,
+      "maximum": 600
+    },
+    "local_retries": {
+      "type": "integer",
+      "default": 1,
+      "description": "连接或临时 HTTP 错误的额外重试次数；不切换端点/模型。",
+      "used_by": "local_model.py → --retries",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "local_batch_items": {
+      "type": "integer",
+      "default": 16,
+      "description": "每次生成的目标行数上限；每次仍提供全文和完整术语表。",
+      "used_by": "local_model.py → --batch-items",
+      "minimum": 1
+    },
+    "local_max_input_chars": {
+      "type": "integer",
+      "default": 120000,
+      "description": "全文和术语输入字符上限；超过即停止，不截断；不是 token 估计。",
+      "used_by": "local_model.py → --max-input-chars",
+      "minimum": 1
+    },
+    "local_max_response_bytes": {
+      "type": "integer",
+      "default": 4194304,
+      "description": "单次 HTTP 响应字节上限。",
+      "used_by": "local_model.py → --max-response-bytes",
+      "minimum": 1
+    },
+    "local_json_mode": {
+      "type": "boolean",
+      "default": true,
+      "description": "请求服务返回 JSON 对象；即使关闭此请求参数，也严格检查返回结构。",
+      "used_by": "local_model.py → --json-mode"
+    },
+    "gap_include_suspects": {
+      "type": "boolean",
+      "default": false,
+      "description": "补译导出是否包含同原文/残留假名等疑似项；默认只导出缺少终稿的可编辑项。",
+      "used_by": "translation_gaps.py export → --include-suspects"
+    },
+    "gap_target_field": {
+      "type": "string",
+      "default": "translation_final",
+      "description": "补译回写字段；终稿列表示构建用文本，不代表已经校对。",
+      "used_by": "translation_gaps.py export → --target-field",
+      "choices": [
+        "translation_draft",
+        "translation_final"
+      ]
     }
   },
   "tools": {

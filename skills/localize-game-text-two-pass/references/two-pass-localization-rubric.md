@@ -36,13 +36,12 @@ Polish scene-sized sequences, then read them aloud in order.
 
 Derive voice from the script rather than stereotypes. Track formality, sentence length, preferred pronouns, professional vocabulary, sarcasm, emotional restraint, and how voice changes under stress. A doctor may become clipped and procedural during an operation; a frightened character may fragment sentences; a cynical lead may use dry understatement. Keep those patterns consistent.
 
-### Horror and B-movie tone
+### Source tone
 
-- Build dread through pauses, sensory specificity, and incomplete certainty.
-- Let shocking turns land with short reactions instead of explanatory padding.
-- Use energetic genre phrasing when the original is melodramatic or pulpy.
-- Do not add gore, jokes, threats, or motives absent from the source.
-- Preserve scene escalation: calm setup, anomaly, recognition, panic, consequence.
+- Preserve the source's emotional intensity, pauses, uncertainty and level of detail.
+- Use genre phrasing only where the original supports it; do not impose horror, comedy or melodrama on another register.
+- Do not add sensory detail, gore, jokes, threats, motives or explanatory padding absent from the source.
+- Follow the scene's actual progression and pacing; do not invent an escalation pattern.
 
 ### Continuity
 

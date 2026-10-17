@@ -11,7 +11,7 @@ from pathlib import Path
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args, RUN_OPTION_KEYS
+from pc98_options import configured_args, RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS
 
 FORMAT='pc98-localization-project-v2'
 LEGACY='pc98-localization-project-v1'
@@ -71,6 +71,9 @@ def selected_dependencies(dependencies, workflow, options, custom=False):
     elif workflow == 'localization' and not custom:
         dependencies['review'] = ['polish']
         dependencies['font'] = ['review']
+    if workflow == 'localization' and not custom:
+        dependencies['translation_gaps'] = list(dependencies['font'])
+        dependencies['font'] = ['translation_gaps']
     if workflow == 'images' and not custom:
         dependencies['image_verify'] = ['image_rebuild']
         dependencies['native_verify'] = ['image_verify']
@@ -134,6 +137,7 @@ def create(name,workflow='localization',dependencies=None,run_options=None):
     project = {'name':name,'created_utc':now(),'workflow':workflow}
     if run_options is not None:
         project.update(run_options=selected,omitted_checks=omitted,completion_scope='selected-stages-only')
+        project['translation_options'] = {k: run_options[k] for k in TRANSLATION_OPTION_KEYS if k in run_options}
     return {'format':FORMAT,'project':project,'artifacts':{},'artifact_history':[],'stages':{key:{'depends_on':deps,'status':'pending','evidence':[],'input_hashes':{},'updated_utc':None} for key,deps in dependencies.items()}}
 def evidence_roles(data,stage,evidence=None):
     roles=set(evidence if evidence is not None else data['stages'][stage].get('evidence',[]))

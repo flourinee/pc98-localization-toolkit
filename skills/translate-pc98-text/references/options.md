@@ -6,16 +6,31 @@
 
 | 配置键 | 默认值 | 类型或范围 | 作用与选择依据 | 消费位置 |
 |---|---|---|---|---|
-| `actions` | `["context", "terminology", "draft", "polish", "review", "audit", "handoff"]` | context / terminology / draft / polish / review / audit / handoff | 本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。 | 技能工作流与工具执行条件 |
+| `actions` | `["context", "terminology", "draft", "polish", "review", "audit", "handoff", "scan-gaps", "export-gaps", "import-gaps"]` | context / terminology / draft / polish / review / audit / handoff / scan-gaps / export-gaps / import-gaps | 本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。 | 技能工作流与工具执行条件 |
 | `translation_subagents` | `true` | boolean | 同时控制初翻和校对子代理；false 全部由主执行者完成，不自动调用翻译或校对子代理。 | 翻译执行计划 / 共享翻译交接 / audit_translation.py |
 | `skip_second_pass_and_review` | `false` | boolean | 跳过二次翻译、润色及语义校对，仍执行术语、占位符、编码和容量等静态检查；不生成已审校声明。 | 翻译工作流 / audit_translation.py / 项目阶段选择 |
 | `allow_runtime_checks` | `true` | boolean | 允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。 | 动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择 |
 | `encoding` | `"shift_jis"` | string | 基础编码；应与文本模块及目标引擎一致。 | audit_translation.py → --encoding / 共享译文预算 |
 | `font_map` | `null` | string | 稳定字体映射文件。 | audit_translation.py → --map |
-| `overrides` | `[]` | strings | 显式按数组顺序应用的译文覆盖层。 | 三个翻译工具 → --overrides |
-| `placeholder_regex` | `null` | string | 项目占位符正则；null 复用通用机械审计默认表达式。 | audit_translation.py → --placeholder-regex |
+| `overrides` | `[]` | strings | 显式按数组顺序应用的译文覆盖层。 | 上下文、术语、审计及补译工具 → --overrides |
+| `placeholder_regex` | `null` | string | 项目占位符正则；null 复用通用机械审计默认表达式。 | 审计、补译导入及本地模型 → --placeholder-regex |
 | `max_total_bytes` | `null` | 0..不限 | 有效译文总体编码预算；null 只不设置总体预算，其他检查仍执行。 | audit_translation.py → --max-total-bytes |
 | `handoff_mode` | `"local"` | local / external-requested | local 保存可逆交接产物；external-requested 表示用户另行要求外部发送。 | 工作流 → localize-game-text-two-pass；本工具不发送消息 |
+| `translation_backend` | `"agent"` | agent / local-openai | 选择主执行者/子代理翻译，或本机 OpenAI 兼容模型生成候选。 | 翻译流程 / local_model.py |
+| `target_language` | `"简体中文"` | string | 目标语言；忠实原意、术语和语气优先于自由改写。 | local_model.py → --target-language |
+| `local_api_base` | `"http://127.0.0.1:1234/v1"` | string | 仅允许回环地址的 OpenAI 兼容 API 基址。 | local_model.py → --base |
+| `local_model` | `null` | string | 明确指定服务提供的模型 ID；不自动选择或下载模型。 | local_model.py → --model |
+| `local_api_key_env` | `null` | string | 可选的本地 API 密钥环境变量名；配置不保存密钥正文。 | local_model.py → --api-key-env |
+| `local_temperature` | `0.0` | 0..2 | 生成温度，默认确定性优先。 | local_model.py → --temperature |
+| `local_max_tokens` | `4096` | 1..不限 | 单次输出上限；遇到截断拒绝结果，不回写。 | local_model.py → --max-tokens |
+| `local_timeout_seconds` | `120` | 0.1..600 | 单次本地请求超时秒数。 | local_model.py → --timeout |
+| `local_retries` | `1` | 0..3 | 连接或临时 HTTP 错误的额外重试次数；不切换端点/模型。 | local_model.py → --retries |
+| `local_batch_items` | `16` | 1..不限 | 每次生成的目标行数上限；每次仍提供全文和完整术语表。 | local_model.py → --batch-items |
+| `local_max_input_chars` | `120000` | 1..不限 | 全文和术语输入字符上限；超过即停止，不截断；不是 token 估计。 | local_model.py → --max-input-chars |
+| `local_max_response_bytes` | `4194304` | 1..不限 | 单次 HTTP 响应字节上限。 | local_model.py → --max-response-bytes |
+| `local_json_mode` | `true` | boolean | 请求服务返回 JSON 对象；即使关闭此请求参数，也严格检查返回结构。 | local_model.py → --json-mode |
+| `gap_include_suspects` | `false` | boolean | 补译导出是否包含同原文/残留假名等疑似项；默认只导出缺少终稿的可编辑项。 | translation_gaps.py export → --include-suspects |
+| `gap_target_field` | `"translation_final"` | translation_draft / translation_final | 补译回写字段；终稿列表示构建用文本，不代表已经校对。 | translation_gaps.py export → --target-field |
 
 ## 项目参数
 
@@ -26,8 +41,14 @@ context 路径相对本技能配置文件解析，确认记录保存内容及哈
 ## 工具与启用动作
 
 - `prepare_context.py` → context
+- `prepare_full_context.py` → context
+- `translation_gaps.py:review-context` → context
 - `terminology.py` → terminology
 - `audit_translation.py` → audit
+- `translation_gaps.py:scan` → scan-gaps
+- `translation_gaps.py:export` → export-gaps
+- `translation_gaps.py:import` → import-gaps
+- `local_model.py` → draft，且 translation_backend 必须为 local-openai
 
 表中标为“工作流”的设置由执行技能的代理或项目适配器消费，不宣称内置通用执行器。未选动作不自动启动；任务只完成部分阶段时如实报告完成范围。对共享技能传递已确认值及 context，不重复确认。
 
@@ -36,6 +57,10 @@ context 路径相对本技能配置文件解析，确认记录保存内容及哈
 - 场景和分支分组使用已确认上下文，不以固定行数代替。
 - PC-98 固定使用 translation_draft / translation_final；旧列名在文本迁移中映射。
 - 按选项真实记录已执行的翻译与校对阶段；跳过不等于完成，同一执行者不能伪装成独立校对。
+- 初翻与校对都必须忠实、可靠、准确；通读全文和完整术语表后逐句对照，不擅自增删事实或消除歧义。
+- 本地模型仅产出待处理候选；回写保持源／当前译文身份，导入不伪造全文阅读或审校证据。
+
+`translation_backend=agent` 不需要本地服务参数；选择 local-openai 时才确认模型、地址、密钥环境变量及预算。项目索引的 `translation_options` 统一覆盖本技能和发行总控的同名值，与布尔 `run_options` 分开。命令、补译字段约束与全文审校记录见[详细用法](gap-exchange-and-local-model.md)。
 
 旧命令行不传 --config 时保留原有参数语义。技能执行使用 --config 与 --confirmation；--show-options 只预览而不执行。显式 CLI 若与配置绑定值冲突会拒绝，先修改配置并确认变化。未绑定的输入／输出路径仍使用各工具 --help 中的参数。
 

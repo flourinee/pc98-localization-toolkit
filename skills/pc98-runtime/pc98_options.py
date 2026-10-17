@@ -19,6 +19,11 @@ RUN_OPTION_KEYS = (
     "build_both_emulator_fonts", "translation_subagents", "skip_second_pass_and_review",
     "allow_runtime_checks", "build_music", "extract_cg", "build_hdi_image",
 )
+TRANSLATION_OPTION_KEYS = (
+    "translation_backend", "target_language", "local_api_base", "local_model", "local_api_key_env",
+    "local_temperature", "local_max_tokens", "local_timeout_seconds", "local_retries", "local_batch_items",
+    "local_max_input_chars", "local_max_response_bytes", "local_json_mode", "gap_include_suspects", "gap_target_field",
+)
 
 
 def action_problem(entry, action):
@@ -46,8 +51,10 @@ def execution_plan(entry):
         plan["emulator_font_targets"] = ["np2", "dosbox-x"] if values["build_both_emulator_fonts"] else ["project-selected-target"]
     if "translation_subagents" in values:
         actor = "subagent" if values["translation_subagents"] else "main-agent"
+        backend = values.get("translation_backend", "agent")
         skip = values["skip_second_pass_and_review"]
-        plan["translation"] = {"draft": actor, "second_pass": "skipped" if skip else actor,
+        plan["translation"] = {"draft": "local-model" if backend == "local-openai" else actor, "draft_coordinator": actor,
+                               "backend": backend, "second_pass": "skipped" if skip else actor,
                                "review": "skipped" if skip else "independent-subagent" if values["translation_subagents"] else "main-agent",
                                "review_required": not skip}
     if "allow_runtime_checks" in values:
@@ -159,11 +166,15 @@ def resolve(path, skills_root=SKILLS, selected=None):
         if selected and set(selected) != {one["skill"]}:
             raise ValueError("skill is absent from config")
         return {one["skill"]: one}
-    if raw.get("format") != PROJECT_FORMAT or set(raw) - {"format", "skills", "run_options"} or not isinstance(raw.get("skills"), dict) or not raw["skills"]:
+    if raw.get("format") != PROJECT_FORMAT or set(raw) - {"format", "skills", "run_options", "translation_options"} or not isinstance(raw.get("skills"), dict) or not raw["skills"]:
         raise ValueError("expected a skill config or nonempty pc98-project-options-v1")
     run_options = raw.get("run_options", {})
     if not isinstance(run_options, dict) or set(run_options) - set(RUN_OPTION_KEYS) or any(type(v) is not bool for v in run_options.values()):
         raise ValueError("run_options accepts only the documented boolean switches")
+    translation_options = raw.get("translation_options", {})
+    if not isinstance(translation_options, dict) or set(translation_options) - set(TRANSLATION_OPTION_KEYS):
+        raise ValueError("translation_options contains unknown settings")
+    project_options = {**run_options, **translation_options}
     entries = {}
     if selected and not set(selected) <= set(raw["skills"]):
         raise ValueError("skill is absent from project config")
@@ -172,7 +183,7 @@ def resolve(path, skills_root=SKILLS, selected=None):
             continue
         if not isinstance(filename, str) or not filename:
             raise ValueError("project skill config must be a file path")
-        one = resolve_one(path.parent / filename, skills_root, run_options)
+        one = resolve_one(path.parent / filename, skills_root, project_options)
         if one["skill"] != skill:
             raise ValueError(f"project key and skill config disagree: {skill}")
         entries[skill] = one
@@ -321,11 +332,16 @@ def main():
             for name, data in configs.items():
                 write_new(args.out_dir / (name + ".json"), data)
             run_options = {}
+            translation_options = {}
             for data in configs.values():
                 for key in RUN_OPTION_KEYS:
                     if key in data["options"]:
                         run_options[key] = data["options"][key]
-            write_new(args.out_dir / "project.json", {"format": PROJECT_FORMAT, "run_options": run_options, "skills": {name: name + ".json" for name in names}})
+                for key in TRANSLATION_OPTION_KEYS:
+                    if key in data["options"]:
+                        translation_options[key] = data["options"][key]
+            write_new(args.out_dir / "project.json", {"format": PROJECT_FORMAT, "run_options": run_options,
+                      "translation_options": translation_options, "skills": {name: name + ".json" for name in names}})
             result = {"configs": names, "project": str(args.out_dir / "project.json"), "confirmed": False}
         else:
             entries = resolve(args.config, selected=[args.skill] if args.skill else None)

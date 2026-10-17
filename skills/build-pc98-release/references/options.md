@@ -7,7 +7,6 @@
 | 配置键 | 默认值 | 类型或范围 | 作用与选择依据 | 消费位置 |
 |---|---|---|---|---|
 | `actions` | `["project", "capacity", "verify-sources", "package-sources", "build", "install-check", "restore-check"]` | project / capacity / verify-sources / package-sources / build / install-check / restore-check | 本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。 | 技能工作流与工具执行条件 |
-| `build_hdi_image` | `false` | boolean | 是否额外构建 HDI 发行镜像，必须提供目标模板及已确认卷。 | hdi_template / hdi_build / hdi_verify |
 | `build_both_emulator_fonts` | `false` | boolean | 同时构建 NP2 与 DOSBox-X 字库；false 仅保留项目原定目标，不猜测其格式。 | 字库工作流 / project_manifest.py 的 font_np2、font_dosbox_x 阶段 |
 | `translation_subagents` | `true` | boolean | 同时控制初翻和校对子代理；false 全部由主执行者完成，不自动调用翻译或校对子代理。 | 翻译执行计划 / 共享翻译交接 / audit_translation.py |
 | `skip_second_pass_and_review` | `false` | boolean | 跳过二次翻译、润色及语义校对，仍执行术语、占位符、编码和容量等静态检查；不生成已审校声明。 | 翻译工作流 / audit_translation.py / 项目阶段选择 |
@@ -22,6 +21,22 @@
 | `max_growth` | `0` | 0..不限 | 允许的总增长字节数，默认不增长。 | audit_capacity.py → --max-growth |
 | `delivery` | `"overlay"` | overlay / patch / disk-image / assets-only | 目标产物形式；具体构建和安装由项目实现。 | 工作流 → 项目构建器 |
 | `font_sources` | `"wqy"` | wqy / profile / none | WQY 或多来源字体源码包；none 表示本任务不发行字体。 | package_gpl_release.py 与项目工作流 |
+| `build_hdi_image` | `false` | boolean | 是否构建 HDI 发行镜像；必须提供已确认的目标 HDI 模板与分区，静态验证始终执行。 | 项目 hdi_template / hdi_build / hdi_verify 阶段 |
+| `translation_backend` | `"agent"` | agent / local-openai | 选择主执行者/子代理翻译，或本机 OpenAI 兼容模型生成候选。 | 翻译流程 / local_model.py |
+| `target_language` | `"简体中文"` | string | 目标语言；忠实原意、术语和语气优先于自由改写。 | local_model.py → --target-language |
+| `local_api_base` | `"http://127.0.0.1:1234/v1"` | string | 仅允许回环地址的 OpenAI 兼容 API 基址。 | local_model.py → --base |
+| `local_model` | `null` | string | 明确指定服务提供的模型 ID；不自动选择或下载模型。 | local_model.py → --model |
+| `local_api_key_env` | `null` | string | 可选的本地 API 密钥环境变量名；配置不保存密钥正文。 | local_model.py → --api-key-env |
+| `local_temperature` | `0.0` | 0..2 | 生成温度，默认确定性优先。 | local_model.py → --temperature |
+| `local_max_tokens` | `4096` | 1..不限 | 单次输出上限；遇到截断拒绝结果，不回写。 | local_model.py → --max-tokens |
+| `local_timeout_seconds` | `120` | 0.1..600 | 单次本地请求超时秒数。 | local_model.py → --timeout |
+| `local_retries` | `1` | 0..3 | 连接或临时 HTTP 错误的额外重试次数；不切换端点/模型。 | local_model.py → --retries |
+| `local_batch_items` | `16` | 1..不限 | 每次生成的目标行数上限；每次仍提供全文和完整术语表。 | local_model.py → --batch-items |
+| `local_max_input_chars` | `120000` | 1..不限 | 全文和术语输入字符上限；超过即停止，不截断；不是 token 估计。 | local_model.py → --max-input-chars |
+| `local_max_response_bytes` | `4194304` | 1..不限 | 单次 HTTP 响应字节上限。 | local_model.py → --max-response-bytes |
+| `local_json_mode` | `true` | boolean | 请求服务返回 JSON 对象；即使关闭此请求参数，也严格检查返回结构。 | local_model.py → --json-mode |
+| `gap_include_suspects` | `false` | boolean | 补译导出是否包含同原文/残留假名等疑似项；默认只导出缺少终稿的可编辑项。 | translation_gaps.py export → --include-suspects |
+| `gap_target_field` | `"translation_final"` | translation_draft / translation_final | 补译回写字段；终稿列表示构建用文本，不代表已经校对。 | translation_gaps.py export → --target-field |
 
 ## 项目参数
 
@@ -51,6 +66,8 @@ context 路径相对本技能配置文件解析，确认记录保存内容及哈
 - 最终产物保留适用的静态安装、重复应用、拒绝未知输入和恢复验收；被选项跳过的动态或语义检查明确列出，不标成已完成。
 - 源码、各自许可、哈希和确定性打包不可关闭。
 - --force 仅是显式 CLI 输出替换，不保存为长期默认。
+
+本表翻译设置通过项目索引 `translation_options` 与 translate-pc98-text 共用；单独运行总控时将解析后的设置传给翻译模块。只在选择 local-openai 时确认本地服务和预算；本地生成不会关闭独立校对。校对子代理必须阅读全文和完整术语表，初翻与校对都要求忠实、可靠、准确。配置化汉化依赖图在字库前加入 translation_gaps 静态检查，回写后重登记主清单并刷新受影响下游证据。见[补译与本地模型](../../translate-pc98-text/references/gap-exchange-and-local-model.md)。
 
 旧命令行不传 --config 时保留原有参数语义。技能执行使用 --config 与 --confirmation；--show-options 只预览而不执行。显式 CLI 若与配置绑定值冲突会拒绝，先修改配置并确认变化。未绑定的输入／输出路径仍使用各工具 --help 中的参数。
 

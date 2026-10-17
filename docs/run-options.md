@@ -6,6 +6,8 @@
 
 首步新增七项集中选择：[同时构建 NP2/DOSBox-X 字库、翻译子代理、跳过复译与校对、允许动态检查、构建音乐、提取 CG、构建 HDI 映像](../skills/pc98-runtime/USAGE.md#七项首步运行开关)。它们位于[项目配置示例](../run-options.example.json)的 `run_options`，并覆盖各技能的同名设置；动态检查开关不影响静态验证。
 
+翻译和构建总控还共用 `translation_options`：选择 agent 或本机 OpenAI 兼容模型，配置模型、地址、调用预算及补译回写字段。使用本地模型时，每次提供全文和完整术语，结果保留为待审候选。校对子代理必须阅读全文与术语表，初翻和校对均以忠实、可靠、准确为首要标准。见[补译导出／主线回写与本地模型详细用法](../skills/translate-pc98-text/references/gap-exchange-and-local-model.md)。
+
 | 模块 | 可复制配置 | 参数与启用条件 |
 |---|---|---|
 | HDI/FDI 磁盘 | [defaults.json](../skills/build-pc98-disk-toolchain/config/defaults.json) | [选项说明](../skills/build-pc98-disk-toolchain/references/options.md) |
@@ -36,3 +38,5 @@ The runtime `show` command is read-only. After the user has chosen settings, `co
 Paths inside a skill config are relative to that config, while CLI artifact paths remain relative to the working directory. Explicit per-track, source-profile or probe-plan values override corresponding defaults; their JSON files must be registered in `context` and are hashed in the confirmation. Changing one skill does not invalidate an unrelated skill's confirmed settings. Shared skills receive the matching `inherit` output and do not repeat the same questions; their non-PC-98 use remains unchanged.
 
 The machine configuration checked by `doctor.py` remains separate. Game codecs, native renderers, driver execution, chip synthesis and release installers remain project-provided. Correctness constraints are not optional toggles.
+
+The optional project-level `translation_options` group shares typed backend, model-budget and gap-exchange settings between translation and release coordination. `local-openai` calls an explicitly selected loopback OpenAI-compatible service; it generates pending candidates and never approves or merges them automatically. Reviewers must read the full source, existing translations and complete glossary before checking the delivery scope. Both translation and review prioritize faithful, reliable and accurate meaning. Gap CSV import verifies source, glossary and row baselines before atomically merging accepted rows into the designated master. See the [detailed workflow](../skills/translate-pc98-text/references/gap-exchange-and-local-model.md).
