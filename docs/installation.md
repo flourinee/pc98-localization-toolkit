@@ -10,7 +10,7 @@ The repository is the canonical source. Installing creates deployment copies rat
 
 install.py uses --target when supplied. Otherwise it reads CODEX_HOME/skills, falling back to the user's .codex/skills directory. It never changes CODEX_HOME or installs Python packages globally.
 
-All eight PC-98 and four shared skills are installed by default. --skill may be repeated; declared code dependencies are added automatically. Consult toolkit.json for the dependency graph. Documentation may describe optional workflows outside a selected subset; install the whole bundle for the complete eight-module flow.
+All nine PC-98 and four shared skills are installed by default. --skill may be repeated; declared code dependencies are added automatically. Consult toolkit.json for the dependency graph. Documentation may describe optional workflows outside a selected subset; install the whole bundle for the complete nine-module flow.
 
 Keep all selected skills as siblings so Python imports and Markdown references resolve. When migrating an older installation split across .codex/skills and .agents/skills, reconcile any local edits into Git and resolve duplicate skill names. The installer does not silently modify a second discovery root.
 
@@ -31,7 +31,7 @@ Develop and commit changes in this repository. Recover a source version using Gi
 - --dry-run reports the selection without creating the target or staging directories.
 - Existing unmanaged directories or edited installed files require --replace, which discards those deployment copies. Move desired edits into the repository and commit them first.
 - Receipt v2 records installed hashes and the source Git commit plus dirty state when installing from a Git checkout. A source ZIP has no Git metadata. It contains no executable skill instructions.
-- Clean managed installations can be updated. Changing the selected skill set requires uninstalling first.
+- Clean managed installations can be updated. Adding skills/dependencies is supported during update; removing installed skills requires uninstalling first.
 - verify checks deployed files against their recorded hashes.
 - uninstall removes the managed deployment. It refuses local modifications by default; --force explicitly discards them. It does not restore old directory copies.
 - Replacement/removal uses temporary staging beside the target. Completed operations and successful rollbacks remove that staging. If rollback itself fails, the error identifies the retained transaction files for recovery.

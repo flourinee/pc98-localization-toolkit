@@ -61,16 +61,16 @@ class WorkflowSwitchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "boolean"):
             options.resolve(project)
 
-    def test_init_exposes_six_switches_and_old_project_format_still_resolves(self):
+    def test_init_exposes_project_switches_and_old_project_format_still_resolves(self):
         cli(SKILLS / "pc98-runtime/pc98_options.py", "init", "--out-dir", self.root / "configs")
         project = self.root / "configs/project.json"
         data = options.read_json(project)
         self.assertEqual(set(data["run_options"]), set(options.RUN_OPTION_KEYS))
         entries = options.resolve(project)
-        self.assertEqual(len(entries), 8)
+        self.assertEqual(len(entries), 9)
         del data["run_options"]
         dump(project, data)
-        self.assertEqual(len(options.resolve(project)), 8)
+        self.assertEqual(len(options.resolve(project)), 9)
 
     def test_music_and_cg_actions_are_gated_but_existing_assets_can_be_audited(self):
         runtime = SKILLS / "pc98-runtime/pc98_options.py"
@@ -201,6 +201,20 @@ class WorkflowSwitchTests(unittest.TestCase):
         self.assertIn("audio_verify", data["stages"]["release"]["depends_on"])
         with self.assertRaisesRegex(ValueError, "declared font stage"):
             suite.projects.create("audio only", "music", run_options={"build_music": True, "build_both_emulator_fonts": True})
+
+    def test_hdi_release_switch_requires_static_check_before_final_runtime(self):
+        plain = suite.projects.create("no HDI", run_options={"build_hdi_image": False})
+        self.assertNotIn("hdi_build", plain["stages"])
+        hdi = suite.projects.create("HDI", run_options={"build_hdi_image": True})
+        self.assertEqual(hdi["stages"]["hdi_template"]["depends_on"], ["baseline"])
+        self.assertIn("parser_verify", hdi["stages"]["hdi_build"]["depends_on"])
+        self.assertIn("hdi_verify", hdi["stages"]["playtest"]["depends_on"])
+        self.assertIn("hdi_verify", hdi["stages"]["release"]["depends_on"])
+        offline = suite.projects.create("offline HDI", run_options={"build_hdi_image": True, "allow_runtime_checks": False})
+        self.assertNotIn("playtest", offline["stages"])
+        self.assertIn("hdi_verify", offline["stages"])
+        disk_only = suite.projects.create("FDI", "disk", run_options={"build_hdi_image": False})
+        self.assertEqual(disk_only["stages"]["release"]["depends_on"], ["disk_verify"])
 
 
 if __name__ == "__main__":

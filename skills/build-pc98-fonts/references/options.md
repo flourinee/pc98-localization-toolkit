@@ -68,4 +68,4 @@ context 路径相对本技能配置文件解析，确认记录保存内容及哈
 
 旧命令行不传 --config 时保留原有参数语义。技能执行使用 --config 与 --confirmation；--show-options 只预览而不执行。显式 CLI 若与配置绑定值冲突会拒绝，先修改配置并确认变化。未绑定的输入／输出路径仍使用各工具 --help 中的参数。
 
-项目索引的 `run_options` 可统一设置本表中的六项高层开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。先确认这些开关，再确认当前动作需要的细项，避免在子模块重复询问。参见[六项开关](../../pc98-runtime/USAGE.md#六项首步运行开关)。
+项目索引的 `run_options` 可统一设置本表中的七项高层开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。先确认这些开关，再确认当前动作需要的细项，避免在子模块重复询问。参见[七项开关](../../pc98-runtime/USAGE.md#七项首步运行开关)。

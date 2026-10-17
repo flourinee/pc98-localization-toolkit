@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add build-pc98-disk-toolchain for linear HDI/FDI containers, bounded IPL1 volumes and FAT12/16 extraction/repacking, including explicit allocation and directory changes.
+- Add the optional build_hdi_image release branch and disk workflow; support additive skill installation without persistent backups.
+
 - Add six coordinated run switches for dual emulator fonts, translation subagents, skipped second-pass/review, runtime checks, music construction and CG extraction.
 - Propagate project choices to skill execution gates and dependency plans; keep static validation and report omitted review/runtime coverage explicitly.
 - Use Git for source history and recovery; routine deployment no longer creates persistent backup directories.

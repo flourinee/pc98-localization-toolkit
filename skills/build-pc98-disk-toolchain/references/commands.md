@@ -1,0 +1,78 @@
+# HDI/FDI 工具用法
+
+在技能目录运行以下命令，或在仓库根目录给 scripts 前加 skills/build-pc98-disk-toolchain/。Python 3.11+ 标准库即可运行。示例展示原始 CLI；调用技能时追加本次 --config 和 --confirmation。只读事实发现可在选项确认前进行。
+
+## 容器及文件发现
+
+```sh
+python scripts/pc98_disk.py inspect --image original.hdi
+python scripts/pc98_disk.py list --image original.hdi --partition-index 0 --partition-end-mode cylinder-inclusive
+python scripts/pc98_disk.py list --image original.fdi
+```
+
+inspect 返回原始几何、完整镜像哈希和 IPL1 原始表槽；不声称已校验文件系统。文件层命令验证 FAT 和目录。结束边界示例中的 cylinder-inclusive 只是明确选择的示例，须与本项目事实相符。多分区不选第一项猜测；表槽是原表的 0 基下标，不是过滤空项后的序号。
+
+对于有证据但未由工具识别的分区表，可一起传 --volume-offset 与 --volume-size。两者以**磁盘 payload** 的字节计，不含镜像头；不能同时选 partition-index。FAT BPB 仍须有效，其声明长度必须在这个边界内。未知／私有文件系统不因此自动变成 FAT。
+
+## 文件提取、编辑、重打包
+
+```sh
+python scripts/pc98_disk.py extract --image original.fdi --out-dir work/disk
+python scripts/pc98_disk.py pack --image original.fdi --workspace work/disk --out-dir work/roundtrip --no-edit
+```
+
+工作区包含不可修改的 manifest.json、files/ 下的可编辑文件，以及初始为空的 changes.json。清单保存镜像、卷、编码、目录项、原始簇链、属性、文件长度和哈希。tree 使用短文件名目录树；ids 使用 files/entry-偏移.bin，原 DOS 路径在清单中保留。两种布局都不会修改文件内容的编码。
+
+编辑 files/ 内的文件后：
+
+```sh
+python scripts/pc98_disk.py pack --image original.fdi --workspace work/disk --out-dir work/rebuilt
+python scripts/pc98_disk.py verify --image work/rebuilt/rebuilt.fdi
+```
+
+默认 preserve-chain 允许大小落在现有分配容量内的替换；缩短文件不自动释放原簇。需要跨簇增长时，在确认原生加载器不依赖固定扇区之后选择：
+
+```sh
+python scripts/pc98_disk.py pack --image original.fdi --workspace work/disk --out-dir work/grown --allocation-policy resize-chain
+```
+
+resize-chain 保留已有簇前缀，按低簇号确定性分配空闲簇；缩短时释放不再需要的簇但保留其原数据。新分配的簇清零后写入内容。既有文件的名字、属性、时间戳和长文件名记录保持；大小及必要的簇号会更新。固定 FAT12/16 根目录满时拒绝添加，不改变 BPB 或根目录布局。子目录满时可为显式新增操作扩充簇链。
+
+## 新增、删除与目录创建
+
+修改提取时生成的 changes.json，例如：
+
+```json
+{
+  "format": "pc98-fat-changes-v1",
+  "source_sha256": "保留生成时写入的真实镜像哈希",
+  "mkdir": ["GAME", "GAME/UI"],
+  "add": [{"path": "GAME/UI/NEW.TXT", "source": "additions/NEW.TXT"}],
+  "delete": ["OLD.TXT"]
+}
+```
+
+source 是相对 changes.json 所在目录的路径，不能用绝对路径、上级跳转或链接越过该目录；path/delete/mkdir 是卷内短文件名路径。新名字必须符合编码后的 8.3 字节限制。长文件名新建、目录删除和目录改名不在当前实现范围。
+
+```sh
+python scripts/pc98_disk.py pack --image original.fdi --workspace work/disk --changes work/disk/changes.json --allow-structure-changes --out-dir work/changed
+```
+
+配置执行时把同一计划登记到 context.changes_plan，并将 allow_structure_changes 设为 true。新增项使用确定性的 1980-01-01 00:00:00 DOS 修改日期，保留现有项原时间戳。删除必须显式列出；普通文件丢失、未列出的新增文件、重复目标或错误源哈希都拒绝。有效 LFN 元数据随被删除的短名一起标记删除；未改 LFN 原样保留。
+
+所有输出目录必须是新目录。重建输出为 rebuilt.hdi 或 rebuilt.fdi 及 report.json；输出不能放进工作区的 files/。过程不覆盖输入镜像，不进行物理磁盘挂载。临时写出目录完成后清理，不创建代码备份。
+
+## 纯容器往返
+
+```sh
+python scripts/pc98_disk.py split --image original.hdi --out-dir work/raw
+python scripts/pc98_disk.py join --image original.hdi --workspace work/raw --out-dir work/raw-check --no-edit
+```
+
+split 保存 header.bin、disk.bin、trailer.bin 及身份清单。join 需要原镜像核对来源，只允许 payload 在固定长度内改变；头、尾与几何必须保持。编辑过 payload 的 join 只证明容器边界，文件系统检查另行运行。它不是可以随意修改头部、扩盘或转换镜像格式的命令。
+
+## HDI 发行选项
+
+项目索引中设置 `run_options.build_hdi_image=true`，或在发行技能配置中设置同名选项。总控使用目标 **HDI 模板**提取工作区，将构建文件按项目映射替换或通过 changes.json 新增，再调用 pack 和 verify。来自 FDI 的文件可以作为 add 的输入；清单身份仍属于目标 HDI 模板，不能直接拿 FDI 的清单回插另一张 HDI。
+
+未提供模板或目标卷时先明确输入，不自动格式化磁盘、扩容或分发 DOS 系统文件。HDI 开关默认 false；关闭时不额外构建 HDI。allow_runtime_checks 决定是否对最终镜像启动模拟器，静态 FAT／文件读回检查始终执行。

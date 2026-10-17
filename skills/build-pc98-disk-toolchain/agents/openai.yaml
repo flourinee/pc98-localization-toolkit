@@ -1,0 +1,4 @@
+interface:
+  display_name: "PC-98 HDI/FDI 磁盘工具链"
+  short_description: "提取和重建 PC-98 HDI/FDI 镜像、分区及 FAT 文件，验证无损回插"
+  default_prompt: "使用 $build-pc98-disk-toolchain 提取或重打包当前 PC-98 HDI/FDI 镜像，先确认卷与分配选项并保留源身份和验证证据。"

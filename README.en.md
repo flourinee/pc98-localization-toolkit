@@ -1,6 +1,6 @@
 # PC-98 Localization Toolkit
 
-Eight PC-98 workflow skills, four bundled shared skills, and runnable Python tools for lossless text handling, evidence-backed translation, asset validation, fonts and source releases.
+Nine PC-98 workflow skills, four bundled shared skills, and runnable Python tools for lossless text handling, evidence-backed translation, asset validation, fonts and source releases.
 
 See the [Chinese guide](README.md) for module links and complete examples.
 
@@ -28,7 +28,7 @@ python scripts/install.py uninstall --target /path/to/skills
 python scripts/build_release.py --out dist
 ```
 
-Git manages source history and recovery. The installer records the source commit and deployed file hashes, uses temporary transaction staging and creates no persistent backups. It checks modified files before replacement or removal. All twelve skills use one flat sibling layout; no private .codex/.agents source tree is needed.
+Git manages source history and recovery. The installer records the source commit and deployed file hashes, uses temporary transaction staging and creates no persistent backups. It checks modified files before replacement or removal. All thirteen skills use one flat sibling layout; no private .codex/.agents source tree is needed.
 
 [Installation](docs/installation.md) · [Architecture](docs/architecture.md) · [Migration](docs/migration.md) · [Releases](docs/releasing.md)
 
@@ -36,4 +36,4 @@ Original code, instructions, documentation and synthetic fixtures are GPL-2.0-on
 
 Native game decoders, driver execution, chip synthesis, runtime inputs and installer adapters remain project-specific. Tool tests do not certify a game's full playthrough or redistribution rights.
 
-Each PC-98 skill starts with run-option confirmation and reuses choices already stated in the session. See [Run options](docs/run-options.md) for eight independent configs, CLI binding, plan/profile overrides and shared-skill inheritance. The installer includes pc98-runtime as a resource directory without adding a skill entrypoint.
+Each PC-98 skill starts with run-option confirmation and reuses choices already stated in the session. See [Run options](docs/run-options.md) for nine independent configs, CLI binding, plan/profile overrides and shared-skill inheritance. The installer includes pc98-runtime as a resource directory without adding a skill entrypoint.

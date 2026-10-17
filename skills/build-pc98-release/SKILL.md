@@ -14,7 +14,7 @@ description: "协调 PC-98 汉化或资源重建项目，管理依赖清单、�
 
 Use a single project manifest as the handoff contract between phases. On a resumed project, reconcile it with current inputs, accepted revisions, and release evidence before advancing a stage.
 
-首步集中确认项目索引 `run_options` 中的六项开关，并将有效值传给各模块，见[六项运行开关](../pc98-runtime/USAGE.md#六项首步运行开关)。它们决定双模拟器字库、翻译代理、复译／校对、动态检查、音乐和 CG 的任务范围；不因默认 actions 较宽而启用关闭的功能。
+首步集中确认项目索引 `run_options` 中的七项开关，并将有效值传给各模块，见[七项运行开关](../pc98-runtime/USAGE.md#七项首步运行开关)。它们决定双模拟器字库、翻译代理、复译／校对、动态检查、音乐和 CG 的任务范围；不因默认 actions 较宽而启用关闭的功能。
 
 ## Workflow
 
@@ -53,12 +53,18 @@ Read [references/handoff-contract.md](references/handoff-contract.md) for artifa
 
 ## 依赖驱动的构建与发行
 
-读 [项目清单 v2](references/project-v2.md)。`project_manifest.py init --workflow localization|music|images|font` 为不同任务建立依赖；自定义阶段使用 `--stages-file`。输入或证据变化使受影响的下游失效，`verify` 只读，最终完成使用 `--require-complete` 核验。
+读 [项目清单 v2](references/project-v2.md)。`project_manifest.py init --workflow localization|music|images|font|disk` 为不同任务建立依赖；自定义阶段使用 `--stages-file`。输入或证据变化使受影响的下游失效，`verify` 只读，最终完成使用 `--require-complete` 核验。
 
 配置初始化会根据开关加入双字库、音乐、CG 分支，或移除不运行的复译／校对与动态检查阶段；`project.run_options` 和 `omitted_checks` 保存实际范围。`ready` / `--require-complete` 只表示所选阶段完成，不把跳过的检查当作通过。原有项目保留既有图和历史证据，修改范围时明确更新项目计划，不能用一份新配置把旧清单的范围悄悄改掉。自定义图保留未知阶段，需要对这些阶段逐项确认是否涉及被禁用的动态执行。
 
-文本整体容量检查迁到 `scripts/audit_capacity.py`。音乐重建与图像重建分别路由到 [音乐](../rebuild-pc98-music/SKILL.md) 和 [图像](../rebuild-pc98-images/SKILL.md)。具体构建器、安装器和磁盘适配器继续由项目提供。
+文本整体容量检查迁到 `scripts/audit_capacity.py`。音乐重建与图像重建分别路由到 [音乐](../rebuild-pc98-music/SKILL.md) 和 [图像](../rebuild-pc98-images/SKILL.md)。HDI/FDI 容器和常见 FAT 文件提取／回插交给 [磁盘工具链](../build-pc98-disk-toolchain/SKILL.md)；未知磁盘格式、游戏资源构建器和安装器继续由项目提供。
 
 字体源码发行读 [来源与许可](references/font-source-and-release.md) 及 [多来源打包](references/source-packaging.md)。`scripts/package_gpl_release.py` 保留 WQY 预设，并通过 `--profile` 打包各自许可、来源和构建配置；稳定码表与本地字库构建由字体模块负责。
 
 工具回归与独立验证环境见 [verification.md](references/verification.md)。
+
+## 可选 HDI 发行镜像
+
+首步确认 build_hdi_image（默认 false）。启用时记录目标 HDI 模板、已确认卷、文件映射及源哈希，依次完成 hdi_template、hdi_build、hdi_verify。模板阶段先用磁盘工具链提取并证明无编辑往返；构建阶段在模板文件系统内替换/添加项目产物，不能通过改 FDI 后缀或复制几个标记文件冒充 HDI。
+
+模板或映射未提供时先补齐实际输入，不擅自格式化新盘或分发 DOS 系统文件。hdi_verify 始终执行静态 FAT、容量、文件读回和无关区保持检查。允许动态检查时，playtest 等待 hdi_verify，并使用最终 HDI 的哈希；关闭时只报告静态通过、启动未验证。恢复原始目录/FDI、正常文件补丁或单独磁盘任务时不自动启用 HDI 发行分支。

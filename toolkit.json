@@ -6,6 +6,11 @@
   "python_min": "3.11",
   "skills": [
     {
+      "name": "build-pc98-disk-toolchain",
+      "kind": "pc98",
+      "requires": []
+    },
+    {
       "name": "reverse-pc98-ida",
       "kind": "pc98",
       "requires": [
@@ -66,7 +71,8 @@
         "rebuild-pc98-music",
         "rebuild-pc98-images",
         "translate-pc98-text",
-        "debug-pc98-dosbox-x"
+        "debug-pc98-dosbox-x",
+        "build-pc98-disk-toolchain"
       ]
     },
     {
@@ -101,7 +107,8 @@
         "translate-pc98-text",
         "build-pc98-fonts",
         "debug-pc98-dosbox-x",
-        "build-pc98-release"
+        "build-pc98-release",
+        "build-pc98-disk-toolchain"
       ]
     }
   ]

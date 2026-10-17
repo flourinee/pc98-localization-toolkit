@@ -70,7 +70,8 @@
         "localization",
         "music",
         "images",
-        "font"
+        "font",
+        "disk"
       ]
     },
     "require_complete": {
@@ -130,6 +131,12 @@
         "profile",
         "none"
       ]
+    },
+    "build_hdi_image": {
+      "type": "boolean",
+      "default": false,
+      "description": "是否构建 HDI 发行镜像；必须提供已确认的目标 HDI 模板与分区，静态验证始终执行。",
+      "used_by": "项目 hdi_template / hdi_build / hdi_verify 阶段"
     }
   },
   "tools": {
@@ -197,6 +204,10 @@
     "font_profile": {
       "json": true,
       "description": "多来源字体源码与各自许可。"
+    },
+    "hdi_template": {
+      "json": false,
+      "description": "目标 HDI 模板镜像，绑定本次确认的文件哈希；卷选择由磁盘模块配置确定。"
     }
   },
   "shared": {},

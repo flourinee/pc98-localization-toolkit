@@ -17,7 +17,7 @@ PROJECT_FORMAT = "pc98-project-options-v1"
 RECEIPT_FORMAT = "pc98-options-confirmation-v1"
 RUN_OPTION_KEYS = (
     "build_both_emulator_fonts", "translation_subagents", "skip_second_pass_and_review",
-    "allow_runtime_checks", "build_music", "extract_cg",
+    "allow_runtime_checks", "build_music", "extract_cg", "build_hdi_image",
 )
 
 
@@ -53,6 +53,8 @@ def execution_plan(entry):
     if "allow_runtime_checks" in values:
         plan["runtime_checks"] = "allowed" if values["allow_runtime_checks"] else "skipped-by-request"
         plan["static_checks"] = "required"
+    if "build_hdi_image" in values:
+        plan["hdi_image"] = "build-and-verify" if values["build_hdi_image"] else "not-requested"
     return plan
 
 
@@ -161,7 +163,7 @@ def resolve(path, skills_root=SKILLS, selected=None):
         raise ValueError("expected a skill config or nonempty pc98-project-options-v1")
     run_options = raw.get("run_options", {})
     if not isinstance(run_options, dict) or set(run_options) - set(RUN_OPTION_KEYS) or any(type(v) is not bool for v in run_options.values()):
-        raise ValueError("run_options accepts only the six documented boolean switches")
+        raise ValueError("run_options accepts only the documented boolean switches")
     entries = {}
     if selected and not set(selected) <= set(raw["skills"]):
         raise ValueError("skill is absent from project config")

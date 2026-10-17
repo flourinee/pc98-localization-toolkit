@@ -1,0 +1,225 @@
+{
+  "format": "pc98-option-catalog-v1",
+  "skill": "build-pc98-disk-toolchain",
+  "options": {
+    "actions": {
+      "type": "strings",
+      "default": [
+        "inspect",
+        "split",
+        "join",
+        "list",
+        "extract",
+        "pack",
+        "verify"
+      ],
+      "description": "本次镜像操作范围；容器拆分不等于盘内文件提取。",
+      "used_by": "pc98_disk.py 子命令",
+      "choices": [
+        "inspect",
+        "split",
+        "join",
+        "list",
+        "extract",
+        "pack",
+        "verify"
+      ]
+    },
+    "allow_runtime_checks": {
+      "type": "boolean",
+      "default": true,
+      "description": "是否允许后续启动目标系统验证；本工具自身只做离线检查。",
+      "used_by": "共享动态检查总开关"
+    },
+    "image_format": {
+      "type": "string",
+      "default": "auto",
+      "description": "auto 根据 hdi/fdi 扩展名选择 Anex86 线性头解析，仍校验几何和长度。",
+      "used_by": "全部命令 → --image-format",
+      "choices": [
+        "auto",
+        "hdi",
+        "fdi"
+      ]
+    },
+    "max_image_bytes": {
+      "type": "integer",
+      "default": 536870912,
+      "description": "最大输入镜像字节数；实现使用内存副本，可按实际内存调整。",
+      "used_by": "全部命令 → --max-image-bytes",
+      "minimum": 32
+    },
+    "partition_index": {
+      "type": "integer",
+      "default": null,
+      "description": "IPL1 表中从 0 开始的原始槽号；多个分区时必须明确选择。",
+      "used_by": "文件级命令 → --partition-index",
+      "nullable": true,
+      "minimum": 0
+    },
+    "partition_end_mode": {
+      "type": "string",
+      "default": "auto",
+      "description": "auto 只接受所有可能边界都容纳 BPB 的范围；歧义须依据项目证据明确。",
+      "used_by": "文件级命令 → --partition-end-mode",
+      "choices": [
+        "auto",
+        "chs-inclusive",
+        "cylinder-inclusive",
+        "cylinder-exclusive"
+      ]
+    },
+    "volume_offset": {
+      "type": "integer",
+      "default": null,
+      "description": "显式卷起点，单位是磁盘 payload 内的字节；不包含镜像头。",
+      "used_by": "文件级命令 → --volume-offset",
+      "nullable": true,
+      "minimum": 0
+    },
+    "volume_size": {
+      "type": "integer",
+      "default": null,
+      "description": "显式卷边界字节数，必须与 offset 一起给出。",
+      "used_by": "文件级命令 → --volume-size",
+      "nullable": true,
+      "minimum": 1
+    },
+    "filename_encoding": {
+      "type": "string",
+      "default": "cp932",
+      "description": "DOS 短文件名编码，不用于转码文件内容。",
+      "used_by": "文件级命令 → --filename-encoding"
+    },
+    "export_layout": {
+      "type": "string",
+      "default": "tree",
+      "description": "tree 保留短文件名目录树；ids 用稳定目录项 ID 避免宿主保留名。",
+      "used_by": "extract → --export-layout",
+      "choices": [
+        "tree",
+        "ids"
+      ]
+    },
+    "allocation_policy": {
+      "type": "string",
+      "default": "preserve-chain",
+      "description": "默认不移动或扩充既有簇链；resize-chain 允许使用 FAT 空闲簇并在缩短时释放多余簇。",
+      "used_by": "pack → --allocation-policy",
+      "choices": [
+        "preserve-chain",
+        "resize-chain"
+      ]
+    },
+    "allow_structure_changes": {
+      "type": "boolean",
+      "default": false,
+      "description": "允许 changes.json 显式声明新增/删除文件和创建目录；缺失文件不自动当删除。",
+      "used_by": "pack → --allow-structure-changes"
+    },
+    "no_edit": {
+      "type": "boolean",
+      "default": false,
+      "description": "要求容器或文件回插结果与原镜像逐字节一致。",
+      "used_by": "join / pack → --no-edit"
+    }
+  },
+  "tools": {
+    "pc98_disk.py:inspect": {
+      "action": "inspect",
+      "arguments": {
+        "image_format": "image_format",
+        "max_image_bytes": "max_image_bytes"
+      },
+      "context": {}
+    },
+    "pc98_disk.py:split": {
+      "action": "split",
+      "arguments": {
+        "image_format": "image_format",
+        "max_image_bytes": "max_image_bytes"
+      },
+      "context": {}
+    },
+    "pc98_disk.py:join": {
+      "action": "join",
+      "arguments": {
+        "image_format": "image_format",
+        "max_image_bytes": "max_image_bytes",
+        "no_edit": "no_edit"
+      },
+      "context": {}
+    },
+    "pc98_disk.py:list": {
+      "action": "list",
+      "arguments": {
+        "image_format": "image_format",
+        "max_image_bytes": "max_image_bytes",
+        "partition_index": "partition_index",
+        "partition_end_mode": "partition_end_mode",
+        "volume_offset": "volume_offset",
+        "volume_size": "volume_size",
+        "filename_encoding": "filename_encoding"
+      },
+      "context": {}
+    },
+    "pc98_disk.py:extract": {
+      "action": "extract",
+      "arguments": {
+        "image_format": "image_format",
+        "max_image_bytes": "max_image_bytes",
+        "partition_index": "partition_index",
+        "partition_end_mode": "partition_end_mode",
+        "volume_offset": "volume_offset",
+        "volume_size": "volume_size",
+        "filename_encoding": "filename_encoding",
+        "export_layout": "export_layout"
+      },
+      "context": {}
+    },
+    "pc98_disk.py:pack": {
+      "action": "pack",
+      "arguments": {
+        "image_format": "image_format",
+        "max_image_bytes": "max_image_bytes",
+        "partition_index": "partition_index",
+        "partition_end_mode": "partition_end_mode",
+        "volume_offset": "volume_offset",
+        "volume_size": "volume_size",
+        "filename_encoding": "filename_encoding",
+        "no_edit": "no_edit",
+        "allocation_policy": "allocation_policy",
+        "allow_structure_changes": "allow_structure_changes"
+      },
+      "context": {
+        "changes": "changes_plan"
+      }
+    },
+    "pc98_disk.py:verify": {
+      "action": "verify",
+      "arguments": {
+        "image_format": "image_format",
+        "max_image_bytes": "max_image_bytes",
+        "partition_index": "partition_index",
+        "partition_end_mode": "partition_end_mode",
+        "volume_offset": "volume_offset",
+        "volume_size": "volume_size",
+        "filename_encoding": "filename_encoding"
+      },
+      "context": {}
+    }
+  },
+  "context": {
+    "changes_plan": {
+      "json": true,
+      "description": "源镜像哈希绑定的新增、删除与 mkdir 清单；编辑文件内容不需要该清单。"
+    }
+  },
+  "shared": {},
+  "invariants": [
+    "输入镜像只读；输出使用新目录，不挂载物理盘。",
+    "固定保留镜像头、分区表、引导区、几何与非修改范围；不自动修复损坏的 FAT。",
+    "FAT 镜像副本、目录与簇链必须一致；明确报告孤立/坏簇，保留其分配。",
+    "静态验收不能证明可启动或原生游戏兼容；未知文件系统/保护格式使用项目适配器。"
+  ]
+}

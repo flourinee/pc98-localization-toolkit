@@ -14,6 +14,8 @@ description: "针对 PC-98 引擎进行 IDA 逆向、脱壳、解释器及消费
 
 Recover an executable specification of the engine, not merely a list of strings or guessed opcodes.
 
+需要分析盘内文件而输入为 HDI/FDI 时，先用 [PC-98 磁盘工具链](../build-pc98-disk-toolchain/SKILL.md) 提取并核对文件身份，再交给 IDA。研究引导区或扇区加载器时保留磁盘偏移映射，不把整个 payload 误标成盘内 EXE。
+
 ## Workflow
 
 1. Preserve and hash the original program, scripts, font files, and disk image. Work on copies.

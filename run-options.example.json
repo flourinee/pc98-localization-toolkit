@@ -6,9 +6,11 @@
     "skip_second_pass_and_review": false,
     "allow_runtime_checks": true,
     "build_music": false,
-    "extract_cg": false
+    "extract_cg": false,
+    "build_hdi_image": false
   },
   "skills": {
+    "build-pc98-disk-toolchain": "skills/build-pc98-disk-toolchain/config/defaults.json",
     "reverse-pc98-ida": "skills/reverse-pc98-ida/config/defaults.json",
     "build-pc98-text-toolchain": "skills/build-pc98-text-toolchain/config/defaults.json",
     "rebuild-pc98-music": "skills/rebuild-pc98-music/config/defaults.json",

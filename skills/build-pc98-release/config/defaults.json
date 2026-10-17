@@ -24,7 +24,8 @@
     "fixed_overhead": 0,
     "max_growth": 0,
     "delivery": "overlay",
-    "font_sources": "wqy"
+    "font_sources": "wqy",
+    "build_hdi_image": false
   },
   "context": {}
 }

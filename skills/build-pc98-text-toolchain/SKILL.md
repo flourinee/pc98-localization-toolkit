@@ -50,3 +50,5 @@ When text lives in EXE slots, pointer tables, compressed archives, or several ru
 先读 [版本化主清单契约](references/manifest-v2.md)。CSV 和控制表均由主清单派生，回导检查完整 ID 集、源身份和导出时的译文指纹。旧三件套必须显式迁移，不覆盖旧输入。
 
 复杂写回使用 `Reference`、`StructuralFixup` 与 `validate_fixup`：原生消费者确定稳定目标身份，适配器独立证明每项地址／长度／校验字段修正。未知记录始终逐字节保留；声明不等于验证通过。
+
+输入为 HDI/FDI 时，先通过 [PC-98 磁盘工具链](../build-pc98-disk-toolchain/SKILL.md) 得到经过验证的盘内文件；文本工具不直接把磁盘扇区当脚本。写回后交回磁盘模块组装并复核实际文件系统容量。

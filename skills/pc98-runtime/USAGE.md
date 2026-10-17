@@ -1,6 +1,6 @@
 # PC-98 运行配置与首步确认
 
-八个 PC-98 技能分别维护 `config/defaults.json`（可复制的配置）、`config/options.json`（类型、范围、默认值、消费位置）和 `references/options.md`（选择依据）。`pc98-runtime` 只是共同运行库，没有 SKILL.md，不增加第九个技能入口。
+九个 PC-98 技能分别维护 `config/defaults.json`（可复制的配置）、`config/options.json`（类型、范围、默认值、消费位置）和 `references/options.md`（选择依据）。`pc98-runtime` 只是共同运行库，没有 SKILL.md，不增加额外的技能入口。
 
 ## 技能的第一步
 
@@ -11,7 +11,7 @@
 
 配置选择不扩大任务授权：例如启用 IDB 标注、外部交接或发行操作，仍须有当前任务的相应授权。哈希、无损写回、未知记录、控制语义和许可检查没有关闭开关。跳过语义校对或动态原生验证时如实记录覆盖范围。
 
-## 六项首步运行开关
+## 七项首步运行开关
 
 项目索引现在支持 `run_options`，首步优先确认与本次任务相关的开关。用户任务已明确的值直接复用，例如“只做初翻，不调用子代理”已经确定两个翻译开关。以下是模板默认值，不代表本次已获得用户选择或执行授权：
 
@@ -22,7 +22,8 @@
   "skip_second_pass_and_review": false,
   "allow_runtime_checks": true,
   "build_music": false,
-  "extract_cg": false
+  "extract_cg": false,
+  "build_hdi_image": false
 }
 ```
 
@@ -34,10 +35,11 @@
 | `allow_runtime_checks` | 允许任务范围内的游戏、原驱动、原生消费者或模拟器验证 | 不启动动态检查，保留静态检查与可复用的既有证据 |
 | `build_music` | 项目加入音乐重建及音频验收 | 不额外构建音乐；仍可检查已有音频 |
 | `extract_cg` | 项目加入 CG 提取及图像验收 | 不额外导出 CG；仍可比较或按任务回插已有素材 |
+| `build_hdi_image` | 发行流程加入 HDI 模板核验、构建与静态验收 | 不额外构建 HDI；独立磁盘操作和 FDI 构建不受此开关限制 |
 
 这些键也在对应技能的独立配置中提供。优先级为：参数表默认值 → 技能配置 `options` → 项目索引中明确写出的 `run_options`。项目索引未写的键仍用本模块配置；写出的键统一覆盖对应模块，`show` 在 `project_overrides` 中列明来源，并用 `execution_plan` 列出实际启用／禁用的动作。修改项目级开关会使受影响模块的确认失效，其他模块仍可复用。
 
-`init` 只把已选模块支持的开关放入项目索引；八模块模板包含全部六项。旧项目索引不含 `run_options` 时仍可读取。请在一个位置修改本次选择，避免在项目层和模块层设置相反值。
+`init` 只把已选模块支持的开关放入项目索引；九模块模板包含全部七项。旧项目索引不含 `run_options` 时仍可读取。请在一个位置修改本次选择，避免在项目层和模块层设置相反值。
 
 翻译两个开关的组合如下：
 
@@ -62,7 +64,7 @@ python skills/pc98-runtime/pc98_options.py check-action --config work/options/pr
 
 开启一个功能不会替代 `actions` 的具体范围选择；两者都必须允许对应动作。双字库输出仍由项目适配器实现；项目清单用两个独立阶段要求两套产物。内置工具不会把中性字形冒充 NP2/DOSBox-X 格式，也不会因为开关为 true 就发明游戏音乐或 CG 的编码器。
 
-## 创建八份独立配置
+## 创建九份独立配置
 
 以下命令在仓库根目录运行，Windows PowerShell 与 Linux 均可使用。安装后将 `skills` 换成安装目录。目录须为新目录；工具不会覆盖已有配置。
 
@@ -70,13 +72,13 @@ python skills/pc98-runtime/pc98_options.py check-action --config work/options/pr
 python skills/pc98-runtime/pc98_options.py init --out-dir work/options
 ```
 
-得到 `work/options/project.json` 和八个独立的 `技能名.json`。只需要一个模块时：
+得到 `work/options/project.json` 和九个独立的 `技能名.json`。只需要一个模块时：
 
 ```sh
 python skills/pc98-runtime/pc98_options.py init --skill rebuild-pc98-images --out-dir work/image-options
 ```
 
-项目索引引用独立配置文件，并可用 run_options 统一指定六项开关；模块自己的其他参数仍相互独立。仓库根目录的 `run-options.example.json` 展示完整索引，但它引用仓库默认模板，仅用于查看，不要直接改已安装模板。
+项目索引引用独立配置文件，并可用 run_options 统一指定七项开关；模块自己的其他参数仍相互独立。仓库根目录的 `run-options.example.json` 展示完整索引，但它引用仓库默认模板，仅用于查看，不要直接改已安装模板。
 
 例如 `work/image-options/rebuild-pc98-images.json`：
 
@@ -164,6 +166,7 @@ python skills/pc98-runtime/pc98_options.py inherit --config work/options/project
 
 ## 按技能查阅
 
+- [HDI/FDI 磁盘](../build-pc98-disk-toolchain/references/options.md)
 - [IDA 逆向](../reverse-pc98-ida/references/options.md)
 - [文本提取](../build-pc98-text-toolchain/references/options.md)
 - [音乐重建](../rebuild-pc98-music/references/options.md)

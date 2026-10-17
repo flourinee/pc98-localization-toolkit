@@ -83,8 +83,8 @@ def install(source, target, requested=(), replace=False, dry_run=False):
     if target == source / "skills" or target.is_relative_to(source / "skills"):
         raise ValueError("install target must differ from the source skills")
     receipt = receipt_for(target)
-    if receipt and set(receipt["installed"]) - set(receipt.get("resources", [])) != set(skills):
-        raise ValueError("changing the installed selection requires uninstall first")
+    if receipt and not (set(receipt["installed"]) - set(receipt.get("resources", []))) <= set(skills):
+        raise ValueError("removing installed skills requires uninstall first")
     if receipt and set(receipt.get("resources", [])) - set(resources):
         raise ValueError("removing installed resources requires uninstall first")
     if receipt and current_drift(target, receipt) and not replace:

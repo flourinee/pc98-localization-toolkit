@@ -16,7 +16,7 @@ from pc98_options import configured_args, RUN_OPTION_KEYS
 FORMAT='pc98-localization-project-v2'
 LEGACY='pc98-localization-project-v1'
 DEPENDENCIES={'baseline':[],'unpack':['baseline'],'engine_spec':['unpack'],'extract':['engine_spec'],'terminology':['extract'],'translate':['terminology'],'polish':['translate'],'font':['polish'],'pack':['font'],'parser_verify':['pack'],'playtest':['parser_verify'],'release':['playtest']}
-WORKFLOWS={'localization':DEPENDENCIES,'music':{'baseline':[],'music_rebuild':['baseline'],'audio_verify':['music_rebuild'],'release':['audio_verify']},'images':{'baseline':[],'image_rebuild':['baseline'],'native_verify':['image_rebuild'],'playtest':['native_verify'],'release':['playtest']},'font':{'baseline':[],'font':['baseline'],'font_verify':['font'],'release':['font_verify']}}
+WORKFLOWS={'localization':DEPENDENCIES,'music':{'baseline':[],'music_rebuild':['baseline'],'audio_verify':['music_rebuild'],'release':['audio_verify']},'images':{'baseline':[],'image_rebuild':['baseline'],'native_verify':['image_rebuild'],'playtest':['native_verify'],'release':['playtest']},'font':{'baseline':[],'font':['baseline'],'font_verify':['font'],'release':['font_verify']},'disk':{'baseline':[],'disk_extract':['baseline'],'disk_pack':['disk_extract'],'disk_verify':['disk_pack'],'release':['disk_verify']}}
 STATUSES={'pending','in_progress','complete','blocked','stale'}
 
 class ManifestError(ValueError):pass
@@ -107,6 +107,19 @@ def selected_dependencies(dependencies, workflow, options, custom=False):
             dependencies['image_rebuild'].append('cg_verify')
     else:
         remove('cg_extract', record=False)
+    if selected.get('build_hdi_image', False):
+        if 'baseline' not in dependencies or 'release' not in dependencies:
+            raise ManifestError('HDI construction requires baseline/release stages')
+        inputs = [name for name in ('parser_verify','pack','audio_verify','cg_verify','font_verify','image_verify','disk_verify') if name in dependencies]
+        dependencies.setdefault('hdi_template', ['baseline'])
+        dependencies.setdefault('hdi_build', ['hdi_template', *inputs])
+        dependencies.setdefault('hdi_verify', ['hdi_build'])
+        dependencies['release'].append('hdi_verify')
+        if 'playtest' in dependencies:
+            dependencies['playtest'].append('hdi_verify')
+    else:
+        remove('hdi_build', record=False)
+        remove('hdi_template', record=False)
     for name in dependencies:
         dependencies[name] = list(dict.fromkeys(dependencies[name]))
     return selected, omitted

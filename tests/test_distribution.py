@@ -93,6 +93,21 @@ class InstallerTests(unittest.TestCase):
             self.assertTrue((target / "alpha" / "new.txt").exists())
             with self.assertRaises(ValueError):
                 install.install(source, target, ["beta"])
+
+    def test_additive_install_keeps_existing_selection(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = fixture(root); target = root / "skills"
+            install.install(source, target)
+            data = bundle.read_json(source / "toolkit.json")
+            data["skills"].append({"name": "gamma", "requires": []})
+            dump(source / "toolkit.json", data)
+            (source / "skills/gamma").mkdir()
+            (source / "skills/gamma/SKILL.md").write_text("# Synthetic new module\n", encoding="utf-8")
+            install.install(source, target)
+            self.assertEqual(set(install.receipt_for(target)["installed"]), {"alpha", "beta", "gamma"})
+            self.assertTrue(install.verify(target)["ok"])
+            self.assertFalse((root / "pc98-toolkit-backups").exists())
     def test_failed_receipt_write_rolls_back(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -167,7 +182,7 @@ class PublicBundleTests(unittest.TestCase):
     def test_public_structure_and_licenses(self):
         result = validate.validate(ROOT)
         self.assertTrue(result["ok"], result["problems"])
-        self.assertEqual(result["skills"], 12)
+        self.assertEqual(result["skills"], 13)
         self.assertTrue((ROOT / "tests" / "fixtures" / "fonts" / "boutique9" / "BoutiqueBitmap9x9.ttf").is_file())
     def test_release_is_reproducible_complete_and_detects_tampering(self):
         with tempfile.TemporaryDirectory() as temp:
