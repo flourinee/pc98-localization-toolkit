@@ -65,7 +65,7 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 
 | 技能 | 主要用途 |
 |---|---|
-| [build-pc98-disk-toolchain](skills/build-pc98-disk-toolchain/SKILL.md) | HDI/FDI 容器、IPL1 分区与 FAT12/16 文件提取、回插 |
+| [build-pc98-disk-toolchain](skills/build-pc98-disk-toolchain/SKILL.md) | HDI/FDI 提取、回插、动态簇分配与 HDI 按需扩容 |
 | [build-pc98-ne-toolchain](skills/build-pc98-ne-toolchain/SKILL.md) | PC-98 Windows/Win16 NE 分段、资源、字符串表与回插 |
 | [reverse-pc98-ida](skills/reverse-pc98-ida/SKILL.md) | IDA 逆向、加载器、解释器与消费者证据 |
 | [build-pc98-text-toolchain](skills/build-pc98-text-toolchain/SKILL.md) | 文本主清单、提取／回导、语义重定位 |
@@ -83,6 +83,8 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 每次运行技能先确认本次动作及相关参数；已有会话选择直接复用，四个共享技能沿用上游结果。[十模块配置和详细用法](docs/run-options.md)提供独立配置、默认值、代码绑定与运行条件。用 `python skills/pc98-runtime/pc98_options.py init --out-dir work/options` 复制配置。
 
 翻译和构建总控共用 `translation_options`，支持本机 OpenAI 兼容模型生成候选，以及检查漏译、导出补译 CSV 和冲突校验回写主线。校对子代理必须阅读全文和完整术语表，初翻与校对均以忠实、可靠、准确为首要标准。见[详细用法](skills/translate-pc98-text/references/gap-exchange-and-local-model.md)。
+
+HDI 打包支持按文件与目录需求自动分配空间，容量不足时扩充末尾 FAT 卷和镜像。启用方式及独立读回验证见[动态扩容说明](skills/build-pc98-disk-toolchain/references/hdi-growth.md)。
 
 ## 配置与证据范围
 

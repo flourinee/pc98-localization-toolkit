@@ -11,18 +11,19 @@ def checksum(name):
     return value
 
 
-def fat_image(kind="fdi", bits=12, logical=512, physical=None, partitioned=None, declared_includes_header=False):
+def fat_image(kind="fdi", bits=12, logical=512, physical=None, partitioned=None, declared_includes_header=False, cluster_sectors=1):
     physical = physical or logical
     partitioned = kind == "hdi" if partitioned is None else partitioned
     if bits == 16:
         cylinders, heads, sectors = 80, 2, 64
+        cylinders *= cluster_sectors
     else:
         cylinders, heads, sectors = (80, 2, 18) if physical == 512 else (77, 2, 8)
     disk_bytes = cylinders * heads * sectors * physical
     start = heads * sectors * physical if partitioned else 0
     total = (disk_bytes - start) // logical
     root_count = 64
-    spf = ((total + 2) * bits + 8 * logical - 1) // (8 * logical)
+    spf = ((total // cluster_sectors + 2) * bits + 8 * logical - 1) // (8 * logical)
     root_sectors = (root_count * 32 + logical - 1) // logical
     fat_start = start + logical
     root_start = fat_start + 2 * spf * logical
@@ -31,7 +32,9 @@ def fat_image(kind="fdi", bits=12, logical=512, physical=None, partitioned=None,
     disk[start:start + logical] = bytes(logical)
     disk[start:start + 3] = b"\xeb\x3c\x90"
     disk[start + 3:start + 11] = b"TESTPC98"
-    struct.pack_into("<HBHBHHBHHHII", disk, start + 11, logical, 1, 1, 2, root_count, total, 0xF8 if partitioned else 0xF0, spf, sectors, heads, 0, 0)
+    struct.pack_into("<HBHBHHBHHHII", disk, start + 11, logical, cluster_sectors, 1, 2, root_count,
+                     total if total <= 0xFFFF else 0, 0xF8 if partitioned else 0xF0, spf, sectors, heads, 0,
+                     total if total > 0xFFFF else 0)
     if logical >= 512:
         disk[start + 510:start + 512] = b"\x55\xaa"
     disk[start + logical - 2:start + logical] = b"\x55\xaa"
@@ -59,7 +62,8 @@ def fat_image(kind="fdi", bits=12, logical=512, physical=None, partitioned=None,
         record = bytearray(32); record[:11] = name; record[11] = attr
         struct.pack_into("<HHHI", record, 22, 0x1234, 0x5678, cluster, length)
         return record
-    hello = b"A" * logical + b"second!"
+    cluster_bytes = logical * cluster_sectors
+    hello = b"A" * cluster_bytes + b"second!"
     japanese_name = "日本".encode("cp932").ljust(8, b" ") + b"TXT"
     alias = b"LONGNA~1TXT"
     lfn = bytearray([255]) * 32
@@ -72,10 +76,10 @@ def fat_image(kind="fdi", bits=12, logical=512, physical=None, partitioned=None,
     for index, record in enumerate(records):
         disk[root_start + index * 32:root_start + (index + 1) * 32] = record
     def cluster(number):
-        return data_start + (number - 2) * logical
-    disk[cluster(2):cluster(2) + logical] = hello[:logical]
-    disk[cluster(4):cluster(4) + 7] = hello[logical:]
-    disk[cluster(3):cluster(3) + logical] = bytes(logical)
+        return data_start + (number - 2) * cluster_bytes
+    disk[cluster(2):cluster(2) + cluster_bytes] = hello[:cluster_bytes]
+    disk[cluster(4):cluster(4) + 7] = hello[cluster_bytes:]
+    disk[cluster(3):cluster(3) + cluster_bytes] = bytes(cluster_bytes)
     for index, record in enumerate([entry(b".          ", 3, 0, 0x10), entry(b"..         ", 0, 0, 0x10), entry(japanese_name, 5, 6)]):
         disk[cluster(3) + index * 32:cluster(3) + (index + 1) * 32] = record
     disk[cluster(5):cluster(5) + 6] = b"JAPANE"
@@ -95,6 +99,7 @@ def fat_image(kind="fdi", bits=12, logical=512, physical=None, partitioned=None,
     struct.pack_into("<8I", header, 0, 0, 0, header_size, disk_bytes + (header_size if declared_includes_header else 0), physical, sectors, heads, cylinders)
     raw = bytes(header + disk) + b"OPAQUE_TRAILER"
     facts = {"kind": kind, "bits": bits, "logical": logical, "physical": physical, "start": start,
+             "cluster_bytes": cluster_bytes,
              "fat_start": fat_start, "fat_bytes": len(fat), "root_start": root_start, "data_start": data_start,
              "cylinders": cylinders, "heads": heads, "sectors": sectors,
              "files": {"HELLO.TXT": hello, "EMPTY.DAT": b"", "SUB/日本.TXT": b"JAPANE", "LONGNA~1.TXT": b"LONG"}}

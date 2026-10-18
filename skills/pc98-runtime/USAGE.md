@@ -64,6 +64,8 @@ python skills/pc98-runtime/pc98_options.py check-action --config work/options/pr
 
 开启一个功能不会替代 `actions` 的具体范围选择；两者都必须允许对应动作。双字库输出仍由项目适配器实现；项目清单用两个独立阶段要求两套产物。内置工具不会把中性字形冒充 NP2/DOSBox-X 格式，也不会因为开关为 true 就发明游戏音乐或 CG 的编码器。
 
+HDI 自动分配／扩容由磁盘模块的 allocation_policy=resize-chain、capacity_policy=grow-hdi 控制，max_image_bytes 约束完整输出大小。build_hdi_image 选择是否构建 HDI，容量策略决定如何使用目标模板。总控复用磁盘模块的已确认值，按输出报告的新容量与分区模式验收。见[动态扩容用法](../build-pc98-disk-toolchain/references/hdi-growth.md)。
+
 ## 创建十份独立配置
 
 以下命令在仓库根目录运行，Windows PowerShell 与 Linux 均可使用。安装后将 `skills` 换成安装目录。目录须为新目录；工具不会覆盖已有配置。

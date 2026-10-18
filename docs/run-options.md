@@ -20,6 +20,8 @@
 | 调试 | [defaults.json](../skills/debug-pc98-dosbox-x/config/defaults.json) | [选项说明](../skills/debug-pc98-dosbox-x/references/options.md) |
 | 构建发行版 | [defaults.json](../skills/build-pc98-release/config/defaults.json) | [选项说明](../skills/build-pc98-release/references/options.md) |
 
+HDI 自动扩容在磁盘配置中设 allocation_policy=resize-chain、capacity_policy=grow-hdi，并以 max_image_bytes 限制输出大小。它先复用空闲／释放簇，不足时扩大末尾卷和镜像；总控沿用该配置。见[HDI 动态容量](../skills/build-pc98-disk-toolchain/references/hdi-growth.md)。
+
 首次复制：
 
 ```sh

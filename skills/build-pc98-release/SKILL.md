@@ -74,3 +74,5 @@ Read [references/handoff-contract.md](references/handoff-contract.md) for artifa
 首步确认 build_hdi_image（默认 false）。启用时记录目标 HDI 模板、已确认卷、文件映射及源哈希，依次完成 hdi_template、hdi_build、hdi_verify。模板阶段先用磁盘工具链提取并证明无编辑往返；构建阶段在模板文件系统内替换/添加项目产物，不能通过改 FDI 后缀或复制几个标记文件冒充 HDI。
 
 模板或映射未提供时先补齐实际输入，不擅自格式化新盘或分发 DOS 系统文件。hdi_verify 始终执行静态 FAT、容量、文件读回和无关区保持检查。允许动态检查时，playtest 等待 hdi_verify，并使用最终 HDI 的哈希；关闭时只报告静态通过、启动未验证。恢复原始目录/FDI、正常文件补丁或单独磁盘任务时不自动启用 HDI 发行分支。
+
+需要自动分配并按需扩大 HDI 时，复用磁盘模块的 allocation_policy=resize-chain、capacity_policy=grow-hdi 和 max_image_bytes。hdi_build 接收[动态扩容](../build-pc98-disk-toolchain/references/hdi-growth.md)的容量／布局报告，hdi_verify 按实际输出分区模式与新几何复核，不能套用模板的旧容量。原 FAT 类型上限或非末尾卷阻止直接扩容时，使用项目已验证模板迁移，不能默默转换格式。

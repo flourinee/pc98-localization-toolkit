@@ -27,4 +27,6 @@ Each primary skill owns config/defaults.json, config/options.json and references
 
 The disk skill preserves linear HDI/FDI container bytes and edits explicitly selected FAT12/16 volumes. IPL1 CHS and FAT logical-sector sizes are distinct. The release coordinator controls optional HDI construction with build_hdi_image and retains native-boot verification as a separate scope.
 
+The grow-hdi capacity policy plans allocation across the full change set and expands a terminal HDI volume when necessary. It retains the FAT type, cluster size and cluster numbers, records layout relocations, and updates the BPB/container/IPL1 capacity fields. Fixed-capacity mode remains the default. Independent PyFat readback is a development check; project boot/runtime evidence remains separate.
+
 The NE skill is the PC-98 Windows 3.x/Win16 branch. It identifies the secondary executable signature, reports segmented loader metadata, and exports or conservatively rebuilds Windows NE RT_STRING blocks. It preserves code/data segments and fixups; runtime selectors and GDI font selection are distinct from DOS real-mode addresses and CGROM replacement.

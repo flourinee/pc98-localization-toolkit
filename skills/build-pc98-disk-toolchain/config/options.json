@@ -45,7 +45,7 @@
     "max_image_bytes": {
       "type": "integer",
       "default": 536870912,
-      "description": "最大输入镜像字节数；实现使用内存副本，可按实际内存调整。",
+      "description": "最大输入及自动扩容后的镜像字节数；实现使用内存副本，可按实际内存调整。",
       "used_by": "全部命令 → --max-image-bytes",
       "minimum": 32
     },
@@ -109,6 +109,16 @@
       "choices": [
         "preserve-chain",
         "resize-chain"
+      ]
+    },
+    "capacity_policy": {
+      "type": "string",
+      "default": "fixed",
+      "description": "fixed 保持容量；grow-hdi 配合 resize-chain 按文件与目录需求扩大末尾 HDI FAT 卷及镜像，受 max_image_bytes 限制。",
+      "used_by": "pack → --capacity-policy",
+      "choices": [
+        "fixed",
+        "grow-hdi"
       ]
     },
     "allow_structure_changes": {
@@ -189,6 +199,7 @@
         "filename_encoding": "filename_encoding",
         "no_edit": "no_edit",
         "allocation_policy": "allocation_policy",
+        "capacity_policy": "capacity_policy",
         "allow_structure_changes": "allow_structure_changes"
       },
       "context": {
@@ -218,7 +229,7 @@
   "shared": {},
   "invariants": [
     "输入镜像只读；输出使用新目录，不挂载物理盘。",
-    "固定保留镜像头、分区表、引导区、几何与非修改范围；不自动修复损坏的 FAT。",
+    "fixed 保留头部、分区、BPB 和几何；grow-hdi 仅按报告调整容量字段和末尾卷布局，保留引导代码、其他分区、原簇号及不透明尾部，不自动修复损坏的 FAT。",
     "FAT 镜像副本、目录与簇链必须一致；明确报告孤立/坏簇，保留其分配。",
     "静态验收不能证明可启动或原生游戏兼容；未知文件系统/保护格式使用项目适配器。"
   ]

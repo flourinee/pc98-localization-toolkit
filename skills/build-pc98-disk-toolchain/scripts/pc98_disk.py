@@ -9,6 +9,7 @@ import tempfile
 
 from disk_formats import DiskError, parse_image, read_image, partitions, select_volume, sha
 from fat_volume import FatVolume, components
+from hdi_growth import allocation_requirements, grow_to_fit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args, read_json
@@ -114,9 +115,10 @@ def split(image, out_dir):
     return {"ok": True, "source": image.info(), "scope": "container parts only; these are not extracted game files"}
 
 
-def emit_image(out_dir, image, rebuilt, report):
+def emit_image(out_dir, image, rebuilt, report, container=None):
     parse_image(rebuilt, image.format)
-    if len(rebuilt) != len(image.raw) or rebuilt[:image.header_size] != image.header or rebuilt[image.header_size + image.disk_size:] != image.trailer:
+    container = container or image
+    if len(rebuilt) != len(container.raw) or rebuilt[:container.header_size] != container.header or rebuilt[container.header_size + container.disk_size:] != container.trailer:
         raise DiskError("container geometry/header/trailer unexpectedly changed")
     report.update(source_sha256=sha(image.raw), output_sha256=sha(rebuilt), output_bytes=len(rebuilt),
                   no_edit_identity=rebuilt == image.raw, native_boot_verified=False)
@@ -176,7 +178,14 @@ def untouched_equal(before, after, ranges):
     return before[end:] == after[end:]
 
 
-def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="preserve-chain", allow_structure_changes=False, no_edit=False):
+def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="preserve-chain", allow_structure_changes=False,
+         no_edit=False, capacity_policy="fixed", max_image_bytes=512 * 1024 * 1024):
+    if capacity_policy not in ("fixed", "grow-hdi"):
+        raise DiskError("unknown capacity policy")
+    if capacity_policy == "grow-hdi" and (image.format != "hdi" or allocation_policy != "resize-chain"):
+        raise DiskError("grow-hdi requires an HDI image and allocation_policy=resize-chain")
+    if capacity_policy == "grow-hdi" and (type(max_image_bytes) is not int or max_image_bytes < len(image.raw)):
+        raise DiskError("base image exceeds max_image_bytes")
     workspace = Path(workspace).resolve()
     if Path(out_dir).resolve().is_relative_to(workspace / "files"):
         raise DiskError("output must stay outside exported input files")
@@ -228,6 +237,19 @@ def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="pres
             raise DiskError("unlisted workspace file; declare additions in the change plan")
     if no_edit and (replacements or any(plan.values())):
         raise DiskError("no-edit operation has content or directory changes")
+    container = image
+    growth = {"changed": False}
+    if capacity_policy == "grow-hdi":
+        requirements = allocation_requirements(fs, replacements, additions, plan["mkdir"], plan["delete"])
+        growth["requirements"] = requirements
+        expanded = grow_to_fit(image, fs, requirements, max_image_bytes)
+        if expanded:
+            container, fs, growth = expanded
+    # Work on a fresh volume so a rejected plan cannot contaminate a caller's next attempt.
+    fs = FatVolume(container.disk, fs.region, fs.encoding)
+    if allocation_policy == "resize-chain":
+        # Reclaim requested shrinkage before growing another file on an otherwise full volume.
+        replacements.sort(key=lambda item: (len(item[1]) + fs.cluster_bytes - 1) // fs.cluster_bytes > len(fs.find(item[0])["clusters"]))
     for name in plan["delete"]:
         key = tuple(p.casefold() for p in components(name))
         fs.delete(name); wanted.pop(key)
@@ -243,16 +265,18 @@ def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="pres
         raise DiskError("rebuilt filesystem/file readback differs from the requested files")
     if set(verified.directories) != wanted_dirs:
         raise DiskError("rebuilt directory set differs from the explicit request")
-    if not untouched_equal(image.disk, fs.data, fs.writes):
+    if not untouched_equal(container.disk, fs.data, fs.writes):
         raise DiskError("bytes outside declared FAT/data/directory writes changed")
-    rebuilt = image.header + bytes(fs.data) + image.trailer
+    rebuilt = container.header + bytes(fs.data) + container.trailer
     if no_edit and rebuilt != image.raw:
         raise DiskError("no-edit filesystem rebuild is not byte-identical")
     report = {"ok": True, "operation": "pack", "filesystem": verified.info(), "volume": fs.region,
               "replaced": [name for name, _ in replacements], "added": [name for name, _ in additions],
               "deleted": plan["delete"], "created_directories": plan["mkdir"], "allocation_policy": allocation_policy,
+              "capacity_policy": capacity_policy, "growth": growth,
+              "preservation_mode": "declared-layout-relocations" if growth["changed"] else "absolute-offsets",
               "unrelated_bytes_preserved": True, "scope": "FAT12/16 structure, file readback and untouched-byte preservation; native boot/loader behavior requires separate evidence"}
-    return emit_image(out_dir, image, rebuilt, report)
+    return emit_image(out_dir, image, rebuilt, report, container)
 
 
 def main():
@@ -279,6 +303,7 @@ def main():
         if command == "pack":
             p.add_argument("--changes", type=Path)
             p.add_argument("--allocation-policy", choices=["preserve-chain", "resize-chain"], default="preserve-chain")
+            p.add_argument("--capacity-policy", choices=["fixed", "grow-hdi"], default="fixed")
             p.add_argument("--allow-structure-changes", action=argparse.BooleanOptionalAction, default=False)
     args = configured_args(parser, SKILL, "pc98_disk.py")
     try:
@@ -296,7 +321,8 @@ def main():
                 report = extract(image, fs, args.out_dir, args.export_layout)
             elif args.command == "pack":
                 report = pack(image, fs, args.workspace, args.out_dir, changes=args.changes, allocation_policy=args.allocation_policy,
-                              allow_structure_changes=args.allow_structure_changes, no_edit=args.no_edit)
+                              allow_structure_changes=args.allow_structure_changes, no_edit=args.no_edit,
+                              capacity_policy=args.capacity_policy, max_image_bytes=args.max_image_bytes)
             else:
                 report = {"ok": True, "source": image.info(), "volume": fs.region, "filesystem": fs.info(),
                           "native_boot_verified": False, "scope": "referenced FAT chains/directories and mirrored FATs; unreferenced allocations are preserved and reported"}

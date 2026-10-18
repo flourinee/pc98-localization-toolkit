@@ -4,6 +4,8 @@ Ten PC-98 workflow skills, four bundled shared skills, and runnable Python tools
 
 See the [Chinese guide](README.md) for module links and complete examples.
 
+HDI packing supports dynamic cluster allocation and optional growth of the terminal FAT12/16 volume and image, including FAT tables and directory capacity. It preserves cluster identities and verifies complete file readback with an independent FAT reader in tests. See the [growth configuration and limits](skills/build-pc98-disk-toolchain/references/hdi-growth.md).
+
 ## Quick start
 
 Python 3.11+ is required. CI targets Windows/Linux and Python 3.11/3.13.

@@ -21,6 +21,7 @@
     "filename_encoding": "cp932",
     "export_layout": "tree",
     "allocation_policy": "preserve-chain",
+    "capacity_policy": "fixed",
     "allow_structure_changes": false,
     "no_edit": false
   },

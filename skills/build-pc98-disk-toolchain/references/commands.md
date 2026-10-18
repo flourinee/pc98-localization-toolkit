@@ -38,6 +38,8 @@ python scripts/pc98_disk.py pack --image original.fdi --workspace work/disk --ou
 
 resize-chain 保留已有簇前缀，按低簇号确定性分配空闲簇；缩短时释放不再需要的簇但保留其原数据。新分配的簇清零后写入内容。既有文件的名字、属性、时间戳和长文件名记录保持；大小及必要的簇号会更新。固定 FAT12/16 根目录满时拒绝添加，不改变 BPB 或根目录布局。子目录满时可为显式新增操作扩充簇链。
 
+上述回插默认 capacity_policy=fixed。HDI 需要按文件与目录需求自动扩容时，加 `--capacity-policy grow-hdi` 并保留 `--allocation-policy resize-chain`；空间不足时更新末尾卷和容器容量，根目录容量也纳入规划。配置、边界和验收见[动态扩容](hdi-growth.md)。
+
 ## 新增、删除与目录创建
 
 修改提取时生成的 changes.json，例如：
@@ -75,4 +77,4 @@ split 保存 header.bin、disk.bin、trailer.bin 及身份清单。join 需要�
 
 项目索引中设置 `run_options.build_hdi_image=true`，或在发行技能配置中设置同名选项。总控使用目标 **HDI 模板**提取工作区，将构建文件按项目映射替换或通过 changes.json 新增，再调用 pack 和 verify。来自 FDI 的文件可以作为 add 的输入；清单身份仍属于目标 HDI 模板，不能直接拿 FDI 的清单回插另一张 HDI。
 
-未提供模板或目标卷时先明确输入，不自动格式化磁盘、扩容或分发 DOS 系统文件。HDI 开关默认 false；关闭时不额外构建 HDI。allow_runtime_checks 决定是否对最终镜像启动模拟器，静态 FAT／文件读回检查始终执行。
+未提供模板或目标卷时先明确输入，不自动格式化磁盘或分发 DOS 系统文件。扩容须选择 grow-hdi 模式并复用已确认的容量上限；HDI 开关默认 false，关闭时不额外构建 HDI。allow_runtime_checks 决定是否对最终镜像启动模拟器，静态 FAT／文件读回检查始终执行。

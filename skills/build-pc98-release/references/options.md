@@ -42,6 +42,8 @@
 
 - `context.hdi_template`：目标 HDI 模板镜像，以内容哈希绑定确认；开启 build_hdi_image 后，构建前必须提供模板和磁盘模块的目标卷设置。
 
+HDI 簇分配、容量策略和大小上限配置在磁盘模块：allocation_policy=resize-chain、capacity_policy=grow-hdi 启用按需扩容，max_image_bytes 约束完整输出大小。总控传递该模块的已确认配置并登记扩容报告，详见[HDI 动态容量](../../build-pc98-disk-toolchain/references/hdi-growth.md)。
+
 - `context.stages_file`：自定义阶段依赖图。
 - `context.font_profile`：多来源字体源码与各自许可。
 
