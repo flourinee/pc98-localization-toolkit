@@ -96,8 +96,11 @@ def install(source, target, requested=(), replace=False, dry_run=False):
         if destination.exists() and (not receipt or name not in receipt["installed"]) and not replace:
             raise ValueError(f"existing unmanaged skill: {name}; --replace discards its current contents")
     source_inventories = {name: inventory(source / "skills" / name) for name in selected}
+    updated = [name for name in selected if not (target / name).is_dir() or
+               inventory(target / name) != source_inventories[name]]
     git_state = source_git(source)
-    result = {"operation": "install", "target": str(target), "version": data["version"], "source_git": git_state, "skills": skills, "resources": resources, "dry_run": dry_run}
+    result = {"operation": "install", "target": str(target), "version": data["version"], "source_git": git_state,
+              "skills": skills, "resources": resources, "updated_components": updated, "dry_run": dry_run}
     if dry_run:
         return result
     transaction = transaction_dir(target)
@@ -108,12 +111,12 @@ def install(source, target, requested=(), replace=False, dry_run=False):
     keep_recovery = False
     try:
         stage.mkdir()
-        for name in selected:
+        for name in updated:
             shutil.copytree(source / "skills" / name, stage / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
             if inventory(stage / name) != source_inventories[name]:
                 raise ValueError(f"staged copy differs: {name}")
         target.mkdir(parents=True, exist_ok=True)
-        for name in selected:
+        for name in updated:
             destination = inside(target / name, target)
             saved = inside(transaction / "previous" / name, transaction)
             if destination.exists():

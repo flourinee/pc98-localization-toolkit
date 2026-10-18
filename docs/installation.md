@@ -2,7 +2,7 @@
 
 ## Python environment
 
-Create an isolated Python 3.11+ environment. requirements.txt pins runtime/build dependencies; requirements-dev.txt adds the real compressed-audio decoder used by tests. The installer itself uses only the standard library.
+Create an isolated Python 3.11+ environment. requirements.txt pins runtime/build dependencies; requirements-dev.txt adds the compressed-audio decoder and independent FAT reader used by tests. The installer itself uses only the standard library.
 
 The repository is the canonical source. Installing creates deployment copies rather than moving development files into a user profile.
 
@@ -32,6 +32,7 @@ Develop and commit changes in this repository. Recover a source version using Gi
 - Existing unmanaged directories or edited installed files require --replace, which discards those deployment copies. Move desired edits into the repository and commit them first.
 - Receipt v2 records installed hashes and the source Git commit plus dirty state when installing from a Git checkout. A source ZIP has no Git metadata. It contains no executable skill instructions.
 - Clean managed installations can be updated. Adding skills/dependencies is supported during update; removing installed skills requires uninstalling first.
+- Updates compare file hashes and only stage/replace changed components, leaving unchanged directories in place. The result lists updated_components, and the receipt still records the entire selected deployment and current source commit. This avoids failing on an unchanged directory held open by another application.
 - verify checks deployed files against their recorded hashes.
 - uninstall removes the managed deployment. It refuses local modifications by default; --force explicitly discards them. It does not restore old directory copies.
 - Replacement/removal uses temporary staging beside the target. Completed operations and successful rollbacks remove that staging. If rollback itself fails, the error identifies the retained transaction files for recovery.

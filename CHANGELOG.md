@@ -5,6 +5,7 @@
 - Integrate the PC-98 Win16 NE toolchain with ten module configs and the existing faithful-translation follow-up guidance.
 - Add opt-in HDI growth with whole-plan allocation, FAT/root-directory resizing, preserved cluster identities and bounded container/IPL1 updates.
 - Verify grown FAT12/16 volumes with an independent reader, including directory growth, sector-size differences and 16/32-bit volume totals.
+- Skip unchanged components during installation updates so an open, unmodified skill directory does not block synchronization; retain full receipts and rollback for changed components.
 
 - Add missing-translation scans, fingerprinted gap CSV exports and conflict-checked atomic writeback to the selected text master.
 - Add optional loopback OpenAI-compatible drafting with shared translation/release configuration, bounded requests and pending-only candidates.

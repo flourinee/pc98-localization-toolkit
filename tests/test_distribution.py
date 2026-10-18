@@ -108,6 +108,43 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(set(install.receipt_for(target)["installed"]), {"alpha", "beta", "gamma"})
             self.assertTrue(install.verify(target)["ok"])
             self.assertFalse((root / "pc98-toolkit-backups").exists())
+
+    def test_update_skips_unchanged_locked_components_and_noop_replacement(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = fixture(root); target = root / "skills"
+            install.install(source, target)
+            (source / "skills/alpha/new.txt").write_text("new", encoding="utf-8")
+            rename = Path.rename
+            def reject_unchanged(path, destination):
+                if path.resolve() == (target / "beta").resolve() or Path(destination).resolve() == (target / "beta").resolve():
+                    raise OSError("unchanged beta is open in another program")
+                return rename(path, destination)
+            with patch.object(Path, "rename", reject_unchanged):
+                result = install.install(source, target)
+            self.assertEqual(result["updated_components"], ["alpha"])
+            self.assertEqual((target / "alpha/new.txt").read_text(), "new")
+            self.assertTrue(install.verify(target)["ok"])
+            with patch.object(Path, "rename", side_effect=OSError("no component should move")):
+                result = install.install(source, target)
+            self.assertEqual(result["updated_components"], [])
+            self.assertTrue(install.verify(target)["ok"])
+            self.assertEqual(list(root.glob(".pc98-install-*")), [])
+
+    def test_failed_incremental_receipt_restores_changed_components_and_previous_receipt(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = fixture(root); target = root / "skills"
+            install.install(source, target)
+            previous = (target / install.RECEIPT).read_bytes()
+            (source / "skills/alpha/new.txt").write_text("new", encoding="utf-8")
+            with patch.object(install, "write_json", side_effect=OSError("simulated receipt failure")):
+                with self.assertRaises(OSError):
+                    install.install(source, target)
+            self.assertEqual((target / install.RECEIPT).read_bytes(), previous)
+            self.assertFalse((target / "alpha/new.txt").exists())
+            self.assertTrue(install.verify(target)["ok"])
+            self.assertEqual(list(root.glob(".pc98-install-*")), [])
     def test_failed_receipt_write_rolls_back(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
