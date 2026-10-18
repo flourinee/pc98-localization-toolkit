@@ -2,6 +2,8 @@
 
 十个 PC-98 技能现在以选项确认作为第一步，复用当前会话的明确选择，并为剩余选项集中询问。四个共享技能继承调用方的确认结果。
 
+翻译还有不可关闭的前置条件：[游戏原文必须全部提取](../skills/build-pc98-text-toolchain/references/full-extraction-gate.md)。提取证据缺失、过期或有遗漏时，全部翻译活动标记 blocked；本地模型、子代理和跳过校对选项都不例外。
+
 完整的格式、优先级、首步确认、plan/profile 绑定、命令示例和兼容说明见 [配置用法](../skills/pc98-runtime/USAGE.md)。该说明也会随技能安装。
 
 首步新增七项集中选择：[同时构建 NP2/DOSBox-X 字库、翻译子代理、跳过复译与校对、允许动态检查、构建音乐、提取 CG、构建 HDI 映像](../skills/pc98-runtime/USAGE.md#七项首步运行开关)。它们位于[项目配置示例](../run-options.example.json)的 `run_options`，并覆盖各技能的同名设置；动态检查开关不影响静态验证。

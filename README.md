@@ -80,6 +80,8 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 
 ## 运行选项与首步确认
 
+所有翻译活动必须等待全游戏原文完整提取并核验。此前统一标记 blocked，覆盖主执行者、子代理、本地模型、术语译名、初翻／校对及补译回写；详见[完整提取前置条件](skills/build-pc98-text-toolchain/references/full-extraction-gate.md)。
+
 每次运行技能先确认本次动作及相关参数；已有会话选择直接复用，四个共享技能沿用上游结果。[十模块配置和详细用法](docs/run-options.md)提供独立配置、默认值、代码绑定与运行条件。用 `python skills/pc98-runtime/pc98_options.py init --out-dir work/options` 复制配置。
 
 翻译和构建总控共用 `translation_options`，支持本机 OpenAI 兼容模型生成候选，以及检查漏译、导出补译 CSV 和冲突校验回写主线。校对子代理必须阅读全文和完整术语表，初翻与校对均以忠实、可靠、准确为首要标准。见[详细用法](skills/translate-pc98-text/references/gap-exchange-and-local-model.md)。

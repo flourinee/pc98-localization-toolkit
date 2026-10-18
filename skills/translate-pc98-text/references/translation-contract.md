@@ -2,6 +2,8 @@
 
 Tools share the validated text master and effective-value resolver. Generic tools retain their default columns; PC-98 auditing explicitly projects translation_draft/final.
 
+All PC-98 translation activities require verified extraction of the entire game's original text. Missing, stale or incomplete extraction evidence means blocked/full-source-extraction-incomplete for terminology decisions, drafting, polishing, semantic review, gap translation, delegation/model calls and translation writeback. Apply the [full-extraction contract](../../build-pc98-text-toolchain/references/full-extraction-gate.md) before using the workflows below. A valid master or full-context snapshot only covers supplied rows and does not itself establish whole-game extraction.
+
 ## Terminology JSON
 
 ```json

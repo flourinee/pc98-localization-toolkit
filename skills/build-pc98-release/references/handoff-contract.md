@@ -7,7 +7,7 @@
 | `baseline` | original inventory, hashes, disk-capacity report |
 | `unpack` | unpacked executable, layer log, OEP evidence |
 | `engine_spec` | opcode/token specification, address evidence, event schema |
-| `extract` | text CSV, controls, stream manifest, coverage report |
+| `extract` | complete source inventory, frozen full original-text manifest/index, controls, stream manifest, current extraction coverage report with no unresolved text sources |
 | `terminology` | reviewed terminology table and character bible |
 | `translate` | completed first-pass CSV |
 | `polish` | polished CSV and accuracy/punctuation report |
@@ -20,6 +20,9 @@
 Register artifacts by role, not only by filename. Recommended roles include `original_executable`, `original_disk`, `unpacked_executable`, `engine_spec`, `text_csv`, `controls`, `stream_manifest`, `terminology`, `translation_first`, `translation_final`, `font_format_spec`, `font_map`, `font_adapter`, `native_font_local`, `parser_report`, `event_trace_report`, `playtest_report`, `rebuilt_disk`, and `gpl_font_release`. Register a neutral WQY interchange only when that project deliberately builds one.
 
 ## Handoff rules
+
+- Before full original-text extraction is verified, mark every translation activity blocked with reason full-source-extraction-incomplete, including terminology decisions, draft/polish/review, model/subagent work, gap handoff and translation writeback. Follow the [full-extraction gate](../../build-pc98-text-toolchain/references/full-extraction-gate.md); a partial CSV or no-edit roundtrip is insufficient.
+- Register source_inventory, source_text_manifest and extraction_coverage separately from mutable translation artifacts. Extraction evidence follows original-source identity and adapter changes; ordinary translation edits alone do not reopen extraction. New or unresolved original text reblocks all translation activities.
 
 - Treat each registered SHA-256 as immutable. Register a new role/revision after a material change.
 - Record the source artifact roles used to generate every derived artifact in its metadata.
@@ -35,8 +38,16 @@ python scripts/project_manifest.py init --manifest work/localization-project.jso
 python scripts/project_manifest.py add-artifact --manifest work/localization-project.json `
   --role text_csv --path work/text.csv --source engine_spec
 python scripts/project_manifest.py set-stage --manifest work/localization-project.json `
-  --stage extract --status complete --evidence text_csv --evidence stream_manifest
+  --stage translate --status blocked
+python scripts/project_manifest.py add-artifact --manifest work/localization-project.json `
+  --role source_inventory --path work/source-inventory.json
+python scripts/project_manifest.py add-artifact --manifest work/localization-project.json `
+  --role source_text_manifest --path work/source-text-manifest.json --source source_inventory --source engine_spec
+python scripts/project_manifest.py add-artifact --manifest work/localization-project.json `
+  --role extraction_coverage --path work/extraction-coverage.json --source source_inventory --source source_text_manifest
+python scripts/project_manifest.py set-stage --manifest work/localization-project.json `
+  --stage extract --status complete --evidence source_inventory --evidence source_text_manifest --evidence extraction_coverage --evidence stream_manifest
 python scripts/project_manifest.py verify --manifest work/localization-project.json
 ```
 
-`verify` checks registered file hashes, dependency order, evidence roles, and schema version. It does not replace engine-specific parser, emulator, or licensing review.
+Run the extract completion command only after inspecting and satisfying the full-extraction evidence. Then release only the tasks blocked by this prerequisite, retaining other blockers. `verify` checks registered file hashes, dependency order, evidence roles, and schema version. It does not discover omitted game text or replace engine-specific parser, emulator, or licensing review.

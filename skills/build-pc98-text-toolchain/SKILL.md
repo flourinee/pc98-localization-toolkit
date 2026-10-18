@@ -14,6 +14,12 @@ description: "构建 PC-98 文本主清单、CSV 视图、无损提取与游戏�
 
 Build the extractor and packer from the recovered engine parser. Do not begin from a guessed text encoding.
 
+## 完整提取前，翻译全部阻塞
+
+游戏原文必须全部提取并完成覆盖核验，才能开始任何翻译。读取[完整提取前置条件](references/full-extraction-gate.md)：先建立全游戏来源清单，覆盖正文、分支、UI、姓名、片尾、EXE/DLL 固定文字和图像内文字；未知记录可能含文字、漏文或未处理来源尚未排除时，全部翻译任务标记 blocked，原因 full-source-extraction-incomplete。不得先翻译已提取章节，也不得通过试译、本地模型、子代理或跳过校对绕过。
+
+完整性报告必须绑定当前源身份、适配器版本与完整原文索引。已选文件的字节覆盖或无编辑往返不代表全游戏原文已提取；只有核对所有来源、关闭全部原文缺口后才向翻译及总控交接完成。期间继续原文盘点、逆向、提取和静态验证。
+
 ## Required Artifacts
 
 - `text-manifest.json`: canonical versioned source, record, context and translation data.
@@ -27,7 +33,7 @@ The text CSV must retain at least `id`, `file`, `offset`, `length`, `raw_hex`, `
 ## Workflow
 
 1. Read the interpreter specification and implement token rules in exact engine precedence.
-2. Parse every byte. Export editable text separately, but keep all records in the stream manifest so reconstruction is lossless.
+2. Inventory every source and parse every byte of each relevant resource. Export all original text before translating any of it; keep all records in the stream manifest so reconstruction is lossless. Unresolved potentially textual data keeps translation blocked.
 3. Validate each CSV row against source bytes. Reject overlap, unsafe paths, raw-length mismatches, and duplicate IDs.
 4. Implement encoding with a stable Unicode-to-engine map. Never reassign an existing character code when appending new glyphs.
 5. Reserve every opcode, macro, expression prefix, terminator, escape, and special byte sequence before allocating font codes.

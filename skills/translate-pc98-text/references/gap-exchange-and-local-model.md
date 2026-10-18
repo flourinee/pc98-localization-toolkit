@@ -2,6 +2,8 @@
 
 ## 范围与判定
 
+先满足[全游戏原文完整提取](../../build-pc98-text-toolchain/references/full-extraction-gate.md)这一固定条件。缺少、过期或不完整时，全部翻译、补译交接、模型请求和译文回写标记 blocked（full-source-extraction-incomplete）；即使导出批次有效、本地服务可用或只有少量缺项，也不能先处理。只读扫描可记录当前已知范围，但不得把“当前主清单无漏译”当成“全游戏原文已提取”。
+
 主线是命令中明确传入的 pc98-text-manifest-v2 主清单，不从最新目录名推断。工具尊重 scope、locked 与按顺序提供的覆盖层；覆盖层控制的行不会被直接写进主清单。缺少有效终稿属于待处理项；只有初稿的行标为 draft-only。同原文或含假名仅是疑似项，姓名、引用、拟声词和批准术语可能需要保留，不能自动重写。
 
 下列命令在技能目录执行；从仓库根运行时补 skills/translate-pc98-text/ 前缀。示例展示基础参数，运行技能时另传 --config 和 --confirmation。已明确要求回写即可执行 import，--check 是可选的只读预检，不新增一轮用户许可。

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Require complete, current extraction of all original game text before any translation activity; record blocked tasks until source coverage is verified, including native UI, branches and image text.
+- Preserve and integrate the local NE guidance for dual DOS/Win16 consumers, native UI resources, display-specific encodings and combined patch evidence.
+
 - Integrate the PC-98 Win16 NE toolchain with ten module configs and the existing faithful-translation follow-up guidance.
 - Add opt-in HDI growth with whole-plan allocation, FAT/root-directory resizing, preserved cluster identities and bounded container/IPL1 updates.
 - Verify grown FAT12/16 volumes with an independent reader, including directory growth, sector-size differences and 16/32-bit volume totals.

@@ -20,6 +20,8 @@ Existing [handoff roles](handoff-contract.md) and [resume/release discipline](re
 
 ## Configured run selection
 
+The skill workflow requires full original-text extraction before any translation activity. Initialize or reconcile terminology/translate/polish/review and related custom tasks as blocked until source_inventory, source_text_manifest and extraction_coverage establish complete, current coverage. Reblock on new or stale source evidence; do not invalidate extraction merely because a translation column changed. This is a fixed prerequisite even when review/runtime checks are omitted. See the [full-extraction gate](../../build-pc98-text-toolchain/references/full-extraction-gate.md). The manifest utility tracks the recorded states and hashes; the skill executor must verify the semantic completeness of the extraction report before changing those states.
+
 With --config, init records the seven high-level run options in project.run_options. build_both_emulator_fonts adds font_np2 and font_dosbox_x between neutral font construction and downstream validation/packing. build_music adds music_rebuild/audio_verify; extract_cg adds cg_extract/cg_verify. These are required evidence stages for project-provided adapters, not built-in game builders. A music workflow requires build_music=true.
 
 skip_second_pass_and_review omits polish/review. Otherwise configured localization includes both stages; translation_subagents selects actors without manufacturing review evidence. allow_runtime_checks=false omits playtest/native_verify while retaining parser, image, font and audio static checks. Omitted stages are recorded in project.omitted_checks and the read-only verify result. ready and --require-complete concern the selected stages only.

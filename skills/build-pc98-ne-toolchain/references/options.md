@@ -13,6 +13,8 @@
 
 本模块不新增全局运行开关。`context` 留空；源文件和清单使用自身 SHA-256 绑定，不能拿同名旧清单回插另一版本。
 
+编码选项只用于本次 `export-strings` / `rebuild-strings` 的 STRINGTABLE。同一文件其他菜单、对话框、硬编码消息和游戏画布可有不同编码，由项目适配器逐条绑定消费者；不新增一个全 EXE 转码开关。DOS／NE 共用资源的版本关系、字形码表和各显示路径属于项目规格，不由这里的默认值推断。
+
 使用模板 [defaults.json](../config/defaults.json) 与参数表 [options.json](../config/options.json)。`show` 查看实际参数，确认记录沿用本次真实会话选择。脚本追加 `--config FILE --confirmation FILE`；`--show-options` 只预览，不生成业务输出。
 
 NE 参数不决定翻译代理、复译或本地模型选择；这些继续继承翻译模块。正文忠实性和内容复核遵循 [翻译技能](../../translate-pc98-text/SKILL.md)。

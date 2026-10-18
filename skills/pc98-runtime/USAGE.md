@@ -11,6 +11,8 @@
 
 配置选择不扩大任务授权：例如启用 IDB 标注、外部交接或发行操作，仍须有当前任务的相应授权。哈希、无损写回、未知记录、控制语义和许可检查没有关闭开关。跳过语义校对或动态原生验证时如实记录覆盖范围。
 
+全游戏原文必须全部提取并通过来源／覆盖核验，之后才可开展翻译。未满足时，所有术语译名、初翻、复译、校对、补译、交接和回写活动标记 blocked（full-source-extraction-incomplete），禁止翻译子代理及本地模型请求。它是[固定前置条件](../build-pc98-text-toolchain/references/full-extraction-gate.md)，不新增开关，也不能由 skip_second_pass_and_review、translation_backend、translation_subagents 或 allow_runtime_checks 豁免。现有配置的执行计划只说明选定角色和动作，不证明提取已完成。
+
 ## 七项首步运行开关
 
 项目索引现在支持 `run_options`，首步优先确认与本次任务相关的开关。用户任务已明确的值直接复用，例如“只做初翻，不调用子代理”已经确定两个翻译开关。以下是模板默认值，不代表本次已获得用户选择或执行授权：

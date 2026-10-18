@@ -2,6 +2,8 @@
 
 pc98-text-manifest-v2 is the sole master, with adapter_id and a nonempty files array. Each file has safe relative file, original size/sha256 and ordered records. Each record retains a globally unique id, kind, original byte offset/length/raw_hex and adapter metadata. Raw records must reconstruct the source hash exactly. Bit-addressed consumers retain their bit units/bases in metadata; never relabel them as byte coverage.
 
+Master validity establishes the consistency of the supplied records, not complete discovery of game text. Before any translation, satisfy the [full-extraction gate](full-extraction-gate.md): reconcile every game source, native UI and image-text record, and close all potentially textual unknowns. Keep every translation activity blocked until this evidence is current. Bind extraction evidence to immutable source records, source hashes and adapter revision, excluding editable translation fields.
+
 Text additionally contains original_text, translation_draft, translation_final, notes and scope. Scopes: editable, structural, resource_key, empty, out_of_scope. Exclusions require scope_reason; empty cannot hide nonempty source. Retain codec, speaker, scene, byte_limit and consumer evidence. Locked records cannot be edited through a CSV view.
 
 ## Commands

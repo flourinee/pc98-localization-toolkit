@@ -14,6 +14,8 @@ description: "恢复和回插 PC-98 索引图像，保留调色板、透明色�
 
 依据实际加载器恢复索引图片、压缩流和绘制元数据。新逆向使用 [PC-98 IDA 逆向](../reverse-pc98-ida/SKILL.md)；已验证的编解码继续由项目适配器实现。
 
+图像内文字也是全游戏原文的一部分。按[完整提取前置条件](../build-pc98-text-toolchain/references/full-extraction-gate.md)保留原资源、文字定位、哈希及核实后的原文记录；全量提取未完成前，图片文字翻译、润色、校对和译文绘制／回插全部标记 blocked。原图提取、解码、文字盘点和无编辑验证可以继续，不能以“只改图片”为由先翻译。
+
 先确认 `extract_cg`。true 才安排 CG 提取与导出，调用项目提取器前用配置工具 `check-action --action export` 核对条件；false 时不额外导出 CG，但可按任务比较或回插已有素材。`allow_runtime_checks=false` 保留离线解码、回插往返、索引／调色板／透明色／像素检查，跳过实际启动游戏或原生消费者的验证并如实标记未验证。
 
 ## 无损编辑与回插
