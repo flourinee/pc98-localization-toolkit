@@ -12,6 +12,7 @@ import sys
 import tempfile
 
 from translation_context import tm, source_projection, make_context, validate_context
+import gap_handoff
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args, read_json
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "localize-game-text-two-pass/scripts"))
@@ -65,10 +66,13 @@ def write_csv(path, rows):
         writer.writeheader(); writer.writerows(rows)
 
 
-def export_batch(manifest, terminology, out_dir, *, overrides=(), include_suspects=False, target_field="translation_final"):
+def export_batch(manifest, terminology, out_dir, *, overrides=(), include_suspects=False, target_field="translation_final",
+                 project_name=None, handoff_notes=None, handoff_options=None):
     if target_field not in ("translation_draft", "translation_final"):
         raise ValueError("unsupported writeback field")
-    data = tm.load(manifest); terms = read_json(terminology)
+    raw_manifest = Path(manifest).read_bytes()
+    data = tm.validate(json.loads(raw_manifest.decode("utf-8-sig"))); terms = read_json(terminology)
+    handoff, documents = gap_handoff.prepare(project_name, handoff_notes, manifest, terminology, overrides, handoff_options, tm.digest)
     report = scan(data, overrides)
     by_id = {r["id"]: (f, r) for f, r in tm.text_records(data)}
     selected = [r for r in report["missing"] + (report["suspects"] if include_suspects else []) if not r["blocked"]]
@@ -84,10 +88,14 @@ def export_batch(manifest, terminology, out_dir, *, overrides=(), include_suspec
         rows.append({**fixed, "translation": record[target_field] or record["translation_draft"], "decision": "pending", "comment": ""})
     context = make_context(data, terms, overrides)
     meta = {"format": FORMAT, "source_fingerprint": tm.fingerprint(source_projection(data)),
-            "manifest_sha256_at_export": tm.digest(Path(manifest).read_bytes()), "target_field": target_field,
+            "manifest_sha256_at_export": tm.digest(raw_manifest), "target_field": target_field,
             "terminology_fingerprint": tm.fingerprint(terms), "override_layers": layers(overrides),
             "full_context_sha256": tm.digest(json_bytes(context)), "records": snapshots,
             "scope": "Only accept rows are applied; exporting or generating a candidate is not review approval."}
+    documents["scan.json"] = json_bytes(report)
+    documents["HANDOFF.md"] = gap_handoff.render(handoff, meta, context, report)
+    handoff["documents"] = {name: tm.digest(content) for name, content in documents.items()}
+    meta["handoff"] = handoff
     meta["batch_id"] = tm.fingerprint(meta)
     out_dir = Path(out_dir).resolve()
     if out_dir.exists():
@@ -97,11 +105,13 @@ def export_batch(manifest, terminology, out_dir, *, overrides=(), include_suspec
         staged = Path(temp) / "batch"; staged.mkdir()
         (staged / "batch.json").write_bytes(json_bytes(meta))
         (staged / "full-context.json").write_bytes(json_bytes(context))
-        (staged / "scan.json").write_bytes(json_bytes(report))
+        for name, content in documents.items():
+            (staged / name).write_bytes(content)
         write_csv(staged / "translations.csv", rows)
         staged.rename(out_dir)
     return {"ok": True, "batch_id": meta["batch_id"], "exported": len(rows), "missing": len(report["missing"]),
-            "blocked": [r for r in report["missing"] + report["suspects"] if r["blocked"]], "out_dir": str(out_dir)}
+            "blocked": [r for r in report["missing"] + report["suspects"] if r["blocked"]], "out_dir": str(out_dir),
+            "handoff": str(out_dir / "HANDOFF.md"), "project_name": project_name}
 
 
 def load_batch(folder):
@@ -111,6 +121,8 @@ def load_batch(folder):
         raise ValueError("gap batch identity differs")
     if meta.get("target_field") not in ("translation_draft", "translation_final"):
         raise ValueError("unsupported writeback field")
+    if "handoff" in meta:
+        gap_handoff.verify(folder, meta["handoff"], tm.digest)
     context_path = folder / "full-context.json"
     if tm.digest(context_path.read_bytes()) != meta["full_context_sha256"]:
         raise ValueError("full-text context changed after export")
@@ -267,6 +279,8 @@ def main():
             p.add_argument("--out-dir", type=Path, required=True)
             p.add_argument("--include-suspects", action=argparse.BooleanOptionalAction, default=False)
             p.add_argument("--target-field", choices=["translation_draft", "translation_final"], default="translation_final")
+            p.add_argument("--project-name", help="Project label for this handoff, not a source-identity override")
+            p.add_argument("--handoff-notes", type=Path, help="Optional UTF-8 project instructions copied into this batch")
         if name in ("import", "review-context"):
             p.add_argument("--batch", type=Path, required=True); p.add_argument("--csv", type=Path, required=True)
         if name == "import":
@@ -275,7 +289,8 @@ def main():
     a = configured_args(parser, "translate-pc98-text", "translation_gaps.py")
     try:
         if a.command == "scan": result = scan(tm.load(a.manifest), a.overrides)
-        elif a.command == "export": result = export_batch(a.manifest, a.terminology, a.out_dir, overrides=a.overrides, include_suspects=a.include_suspects, target_field=a.target_field)
+        elif a.command == "export": result = export_batch(a.manifest, a.terminology, a.out_dir, overrides=a.overrides, include_suspects=a.include_suspects,
+            target_field=a.target_field, project_name=a.project_name, handoff_notes=a.handoff_notes, handoff_options=a.pc98_options)
         elif a.command == "import": result = import_batch(a.manifest, a.batch, a.csv, a.terminology, overrides=a.overrides, placeholder_regex=a.placeholder_regex, check=a.check)
         else: result = review_context(a.manifest, a.batch, a.csv, a.terminology, a.out, a.overrides)
         print(json.dumps(result, ensure_ascii=False, indent=2))

@@ -18,6 +18,8 @@ Record what was read and decided, not just that a checkpoint advanced:
 
 Report unique rows and action counts separately. An item may have several issues, an accepted local correction, and an unresolved runtime question. A complete locator inventory is not a complete bilingual export. Rules, candidate scans, imported historical comments, actual rereading, and emulator execution have different coverage.
 
+For restricted-content exclusions and their reassessment, use the separate [branch-level scope ledger](restricted-content-scope-review.md). Its source/context decisions do not satisfy bilingual review fields below. A supplied `out_of_scope` flag is not evidence that the exclusion was semantically justified; the ledger checker does not adjudicate scope.
+
 Frozen checkpoints remain historical. On resume, compare fingerprints against the current master. Review a changed value again or mark the old evidence stale. Run live checks against the latest applicable layer; do not require an old checkpoint's live inputs to equal an intentionally newer master.
 
 ## Sentence-level reconciliation
@@ -27,6 +29,8 @@ When the user asks for individual sentences, whole-row equality does not satisfy
 Handle quotes, parentheses, cross-line clauses, merged Chinese sentences, repetitions inside one row, and unequal source/target sentence counts. Treat automatic splits and fuzzy matches as candidates. Apply reviewed, non-overlapping replacements to the frozen value (for example in descending offset order), then verify each final span and reread the affected scene. Preserve meaningful branch, speaker, referent, and knowledge-state differences; do not select a winner by majority vote.
 
 ## Reversible exchange and application
+
+For PC-98 gap exports, use the batch's generated HANDOFF.md and optional project-notes.md alongside its CSV, full-context snapshot and terminology. The handoff identifies one project/source/batch and records its selected review settings; it does not establish extraction completeness, reading or approval. Preserve its bound documents and return only permitted CSV edits plus actual review evidence. The PC-98 commands and configuration are described in [project gap handoff](../../translate-pc98-text/references/project-gap-handoff.md).
 
 Prepare an exchange with stable IDs, source/target fingerprints, the current value, allowed edit columns, approved terminology with scope, and visible control annotations. Keep a lossless representation of raw control characters separately. Displaying U+001F as `␟` or `<0x1F>` is an exchange convention, not engine text; decode it only through the documented adapter.
 

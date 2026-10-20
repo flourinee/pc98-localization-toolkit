@@ -247,6 +247,13 @@
         "translation_draft",
         "translation_final"
       ]
+    },
+    "gap_project_name": {
+      "type": "string",
+      "default": null,
+      "nullable": true,
+      "description": "本项目补译交接说明中的项目名称；未提供时使用主清单文件名和指纹标识，不猜测游戏名。",
+      "used_by": "translation_gaps.py export → --project-name / HANDOFF.md"
     }
   },
   "tools": {

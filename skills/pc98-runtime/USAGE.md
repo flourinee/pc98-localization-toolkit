@@ -174,6 +174,8 @@ plan/profile 通过 `context` 绑定，记录路径、文件哈希和 JSON 内�
 
 补译流程提供 scan、export、review-context 和 import。它用源身份、术语版本和逐行基线将导出的 CSV 与主清单绑定，只有 accept 行回写；冲突整批拒绝，其他主线修改保留。构建总控的配置化汉化流程在字库前安排 translation_gaps 静态关卡。完整命令、全部配置及全文审校证据格式见[漏译、回写与本地模型用法](../translate-pc98-text/references/gap-exchange-and-local-model.md)。
 
+补译导出自动附当前项目的 HANDOFF.md。translation_options.gap_project_name 供总控与翻译共用；可选 context.handoff_notes 在翻译模块绑定项目补充说明，CLI 仍传 --handoff-notes 同一文件。交接说明使用实际来源与统计，继承所选审校设置，不复制模型端点或 API 密钥。见[单项目交接](../translate-pc98-text/references/project-gap-handoff.md)。
+
 ## 四个共享技能继承
 
 | 共享技能 | 确认来源 | 继承内容 |

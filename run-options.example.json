@@ -36,6 +36,7 @@
     "local_max_response_bytes": 4194304,
     "local_json_mode": true,
     "gap_include_suspects": false,
-    "gap_target_field": "translation_final"
+    "gap_target_field": "translation_final",
+    "gap_project_name": null
   }
 }

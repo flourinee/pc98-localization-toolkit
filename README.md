@@ -88,6 +88,8 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 
 HDI 打包支持按文件与目录需求自动分配空间，容量不足时扩充末尾 FAT 卷和镜像。启用方式及独立读回验证见[动态扩容说明](skills/build-pc98-disk-toolchain/references/hdi-growth.md)。
 
+导出未翻译项时自动附项目专用 HANDOFF.md，可加入项目名称和补充说明；来源、导出范围、审校设置和回写要求随批次绑定。见[交接用法](skills/translate-pc98-text/references/project-gap-handoff.md)。
+
 ## 配置与证据范围
 
 复制 config.example.json 为被 Git 忽略的 config.local.json，填写自己的工具路径，再执行：

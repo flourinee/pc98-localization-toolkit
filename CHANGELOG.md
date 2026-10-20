@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Generate a project-specific HANDOFF.md for every gap export, with optional hash-bound notes, actual scope/settings and writeback instructions; retain legacy batch reading.
+- Merge current branch-level content-scope review guidance while keeping source classification separate from blocked translation and bilingual review.
+
 - Require complete, current extraction of all original game text before any translation activity; record blocked tasks until source coverage is verified, including native UI, branches and image text.
 - Preserve and integrate the local NE guidance for dual DOS/Win16 consumers, native UI resources, display-specific encodings and combined patch evidence.
 

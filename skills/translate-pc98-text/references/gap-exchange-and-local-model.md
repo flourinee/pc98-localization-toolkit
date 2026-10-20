@@ -21,6 +21,10 @@ scan 的退出码 1 表示仍有缺少终稿的条目；疑似项单列。export
 - translations.csv：只编辑 translation、decision、comment 三列；decision 为 pending/accept/skip，默认 pending。
 - full-context.json：主清单全文、现有译文、完整术语表和控制／分支上下文，不只是漏译行。
 - scan.json：全部缺项、疑似项和范围排除。
+- HANDOFF.md：按当前项目和批次生成的交接说明，包含身份、范围、操作与回写要求。
+- project-notes.md：仅在提供 --handoff-notes 时复制的项目补充说明。
+
+项目名称使用 --project-name 或配置 gap_project_name；总控可以通过 translation_options.gap_project_name 统一传入。项目备注通过翻译配置的 context.handoff_notes 绑定。交接说明、扫描报告和备注均绑定批次指纹，修改要求时重新导出。完整示例见[单项目交接](project-gap-handoff.md)。
 
 gap_target_field / --target-field 默认 translation_final，可选择 translation_draft。终稿列表示实际构建用文本，不等于已经校对。不要改 ID、原文、场景、原值或指纹列；保留全部导出行，未处理的保持 pending，明确不采用的写 skip。
 

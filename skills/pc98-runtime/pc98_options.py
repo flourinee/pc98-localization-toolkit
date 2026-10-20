@@ -22,7 +22,7 @@ RUN_OPTION_KEYS = (
 TRANSLATION_OPTION_KEYS = (
     "translation_backend", "target_language", "local_api_base", "local_model", "local_api_key_env",
     "local_temperature", "local_max_tokens", "local_timeout_seconds", "local_retries", "local_batch_items",
-    "local_max_input_chars", "local_max_response_bytes", "local_json_mode", "gap_include_suspects", "gap_target_field",
+    "local_max_input_chars", "local_max_response_bytes", "local_json_mode", "gap_include_suspects", "gap_target_field", "gap_project_name",
 )
 
 

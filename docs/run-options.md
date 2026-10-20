@@ -24,6 +24,8 @@
 
 HDI 自动扩容在磁盘配置中设 allocation_policy=resize-chain、capacity_policy=grow-hdi，并以 max_image_bytes 限制输出大小。它先复用空闲／释放簇，不足时扩大末尾卷和镜像；总控沿用该配置。见[HDI 动态容量](../skills/build-pc98-disk-toolchain/references/hdi-growth.md)。
 
+补译导出会自动生成项目专用 HANDOFF.md。项目名可在 translation_options.gap_project_name 统一配置，补充说明在翻译模块 context.handoff_notes 绑定；详见[单项目交接](../skills/translate-pc98-text/references/project-gap-handoff.md)。
+
 首次复制：
 
 ```sh

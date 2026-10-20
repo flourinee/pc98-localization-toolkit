@@ -35,6 +35,10 @@ PC-98 上的 Windows 3.x／Win16 游戏属于本工具链的 NE 分支。识别 
 
 配置化汉化流程在字库／打包之前增加 translation_gaps 静态关卡。缺少终稿须补译或给出有依据的范围排除；疑似同原文不自动改写。主线回写后更新 text_manifest 产物哈希，已有字体、打包及相关审校证据按依赖失效；导出、本地模型调用成功或两列文本都有值都不代表审校完成。
 
+导出未翻译项时，把当前项目名称传入 gap_project_name，沿用已确认运行设置，并交付自动生成的 HANDOFF.md。项目补充要求通过翻译模块的 context.handoff_notes／--handoff-notes 绑定；交接说明仅对应当前主清单和批次，写明范围、阻塞项及回写步骤。参见[单项目补译交接](../translate-pc98-text/references/project-gap-handoff.md)。
+
+遇到受限内容、成批排除或用户要求重审范围时，先执行[分支细化审核](../localize-game-text-two-pass/references/restricted-content-scope-review.md)。按实际分支和完整语义单元逐条判定，不以整页/整路线或人物年龄统一排除。范围分类是源文取证，允许在翻译前置条件未满足时继续；它不生成译文、不解除翻译阻塞，也不自动启用被关闭的代理或动态检查。将最终范围、未决项和源指纹登记到当前主线，恢复项保留真实待译状态；旧译文、历史发行包和新补译进度分别核算。
+
 ## Release Gates
 
 - Preserve original hashes and never overwrite originals.

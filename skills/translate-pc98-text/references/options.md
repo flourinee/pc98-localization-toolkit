@@ -31,10 +31,11 @@
 | `local_json_mode` | `true` | boolean | 请求服务返回 JSON 对象；即使关闭此请求参数，也严格检查返回结构。 | local_model.py → --json-mode |
 | `gap_include_suspects` | `false` | boolean | 补译导出是否包含同原文/残留假名等疑似项；默认只导出缺少终稿的可编辑项。 | translation_gaps.py export → --include-suspects |
 | `gap_target_field` | `"translation_final"` | translation_draft / translation_final | 补译回写字段；终稿列表示构建用文本，不代表已经校对。 | translation_gaps.py export → --target-field |
+| `gap_project_name` | `null` | string，可为空值 | 当前项目的交接名称；未提供时用主清单文件名与指纹标识，不猜测游戏名。 | translation_gaps.py export → --project-name / HANDOFF.md |
 
 ## 项目参数
 
-本技能没有额外 plan/profile 绑定。输入主清单和输出路径仍由具体命令指定。
+可选 context.handoff_notes 绑定本项目的 UTF-8 补充交接说明，必须与 export 的 --handoff-notes 指向同一文件；导出复制为 project-notes.md。输入主清单和输出路径仍由具体命令指定。HANDOFF.md 自动随补译包生成，不增加开关；见[单项目交接](project-gap-handoff.md)。
 
 context 路径相对本技能配置文件解析，确认记录保存内容及哈希。项目明确值优先于表中的默认值；把实际 plan/profile 一起展示，不能只询问默认值。更改后更新确认记录；不把历史同名文件当作当前证据。
 

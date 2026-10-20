@@ -37,6 +37,7 @@
 | `local_json_mode` | `true` | boolean | 请求服务返回 JSON 对象；即使关闭此请求参数，也严格检查返回结构。 | local_model.py → --json-mode |
 | `gap_include_suspects` | `false` | boolean | 补译导出是否包含同原文/残留假名等疑似项；默认只导出缺少终稿的可编辑项。 | translation_gaps.py export → --include-suspects |
 | `gap_target_field` | `"translation_final"` | translation_draft / translation_final | 补译回写字段；终稿列表示构建用文本，不代表已经校对。 | translation_gaps.py export → --target-field |
+| `gap_project_name` | `null` | string，可为空值 | 当前项目的补译交接名称，通过 translation_options 与翻译模块共用。 | translation_gaps.py export → --project-name / HANDOFF.md |
 
 ## 项目参数
 

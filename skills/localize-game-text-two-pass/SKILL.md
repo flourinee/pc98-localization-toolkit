@@ -1,6 +1,6 @@
 ---
 name: localize-game-text-two-pass
-description: Translate and review game scripts in contextual batches with separate accuracy and character-aware polish passes. Use for terminology, branch-aware sentence consistency, review provenance, human handoff, punctuation, and encoded text budgets.
+description: Translate and review game scripts in contextual batches with separate accuracy and character-aware polish passes. Use for terminology, branch-aware sentence consistency, restricted-content scope review, review provenance, human handoff, punctuation, and encoded text budgets.
 ---
 
 # Two-Pass Game Localization
@@ -10,7 +10,7 @@ description: Translate and review game scripts in contextual batches with separa
 
 仅当由 PC-98 模块调用时，接收调用者已确认的选项、有效参数和 plan/profile 上下文，不重复询问同一选择。存在新参数或矛盾时只补充确认该部分；未启用的功能不自动执行。独立用于其他平台时保持原工作流，不要求 PC-98 配置。
 
-PC-98 调用必须先满足[全游戏原文已全部提取](../build-pc98-text-toolchain/references/full-extraction-gate.md)这一固定前置条件。证据缺失、过期或有漏文时，术语译名、初翻、复译、语义校对、补译、交接和回写等翻译活动全部标记 blocked（full-source-extraction-incomplete），不启动主执行者翻译、子代理或本地模型；只能继续原文提取与覆盖核验。部分 CSV、章节、全文快照和跳过校对开关均不能解除阻塞。上游必须提供已核对的完整提取证据，而非仅声称“已有文本”。
+PC-98 调用必须先满足[全游戏原文已全部提取](../build-pc98-text-toolchain/references/full-extraction-gate.md)这一固定前置条件。证据缺失、过期或有漏文时，术语译名、初翻、复译、译文语义校对、补译、翻译交接和译文回写等翻译活动全部标记 blocked（full-source-extraction-incomplete），不启动主执行者翻译、翻译子代理或本地模型；可继续原文提取、覆盖核验及不生成译文的源文范围分类。部分 CSV、章节、全文快照和跳过校对开关均不能解除翻译阻塞。上游必须提供已核对的完整提取证据，而非仅声称“已有文本”。
 
 PC-98 的 `translation_subagents` 同时控制初翻与校对子代理；关闭后由主执行者工作。`skip_second_pass_and_review=true` 覆盖下方默认两遍流程：只执行初翻和静态技术检查，跳过复译、润色与语义校对，不伪造完成记录。关闭动态检查只禁止游戏／原驱动／模拟器验证，保留静态检查及可逆交接。已确认的上游选择直接继承。
 
@@ -25,6 +25,8 @@ Translate and review the requested scope yourself unless the user has chosen ano
 - Preserve stable IDs and source bytes. Record source and effective-translation fingerprints for review and import. Keep user edits and accepted later revisions when resuming.
 
 ## Required Passes
+
+When restricted content is encountered, bulk exclusions are proposed, or old exclusions are disputed, first read [branch-level scope review](references/restricted-content-scope-review.md). Follow actual branches and complete semantic spans; do not inherit an exclusion from a whole page, nearby scene, or unrelated character. Keep source-scope review separate from translation review, preserve the user's selected review/runtime settings, and retain per-ID decisions and unresolved evidence.
 
 1. **Context preparation:** read all source text, control-rendered punctuation metadata, scene order, speaker identities, branches, and the reviewed terminology table. Build character voice notes and scene summaries.
 2. **First-pass translation:** translate in scene-sized batches. Preserve facts, intent, relationships, uncertainty, register, and line function. Apply the approved terminology exactly unless the source clearly uses a variant.
