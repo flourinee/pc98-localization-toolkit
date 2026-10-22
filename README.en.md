@@ -2,6 +2,8 @@
 
 Ten PC-98 workflow skills, four bundled shared skills, and runnable Python tools for lossless text handling, evidence-backed translation, asset validation, fonts and source releases.
 
+The locally modified IDA-MCP 0.8.1 source is included as a separate GPL-3.0-only program in [components/ida-mcp](components/ida-mcp/README.md), with upstream provenance, tests and plugin packaging. See [installation and offline verification](docs/ida-mcp.md). The skill installer does not install or restart that plugin, and the toolkit's GPLv2 license does not relicense it.
+
 See the [Chinese guide](README.md) for module links and complete examples.
 
 HDI packing supports dynamic cluster allocation and optional growth of the terminal FAT12/16 volume and image, including FAT tables and directory capacity. It preserves cluster identities and verifies complete file readback with an independent FAT reader in tests. See the [growth configuration and limits](skills/build-pc98-disk-toolchain/references/hdi-growth.md).

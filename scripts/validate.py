@@ -14,7 +14,7 @@ import yaml
 
 from bundle import ROOT, ROOT_FILES, SOURCE_DIRS, load_bundle, read_json, sha256, source_files
 
-TEXT_SUFFIXES = {".py", ".md", ".txt", ".json", ".yaml", ".yml", ".toml"}
+TEXT_SUFFIXES = {".py", ".md", ".txt", ".json", ".yaml", ".yml", ".toml", ".conf", ".ini", ".c", ".h"}
 PRIVATE_PATH = re.compile(r"(?i)(?:[a-z]:[\\/]+Users[\\/]+[A-Za-z0-9_. -]+|/(?:Users|home)/[A-Za-z0-9_.-]+|\.codex[\\/]+(?:tmp|skill-backups)[\\/])")
 CREDENTIAL = re.compile(r"\b(?:ghp_|github_pat_|sk-proj-)[A-Za-z0-9_]{20,}")
 FORBIDDEN = {".exe", ".dll", ".idb", ".i64", ".hdi", ".fdi", ".d88", ".pyc"}
@@ -149,6 +149,8 @@ def validate(root=ROOT, check_git=True):
             parts = Path(name).parts
             if parts[0] not in SOURCE_DIRS and name not in ROOT_FILES:
                 problems.append(f"unexpected tracked file: {name}")
+            if Path(name).suffix.lower() in FORBIDDEN:
+                problems.append(f"excluded artifact is tracked: {name}")
             if any(p in {".venv", ".artifacts", "__pycache__", "dist", "work", "runs", "outputs"} for p in parts):
                 problems.append(f"local artifact is tracked: {name}")
     return {"ok": not problems, "skills": len(names), "source_files": len(files), "third_party_files": len(protected), "problems": problems}

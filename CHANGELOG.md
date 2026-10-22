@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Include the locally modified IDA-MCP 0.8.1 source as an independent GPL-3.0-only component, preserving upstream provenance, local tests and plugin packaging.
+- Add isolated offline IDA-MCP verification and exclude runtime logs, caches, databases and generated native samples from component source packages.
+
 - Generate a project-specific HANDOFF.md for every gap export, with optional hash-bound notes, actual scope/settings and writeback instructions; retain legacy batch reading.
 - Merge current branch-level content-scope review guidance while keeping source classification separate from blocked translation and bilingual review.
 

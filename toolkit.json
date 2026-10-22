@@ -118,5 +118,13 @@
         "build-pc98-ne-toolchain"
       ]
     }
+  ],
+  "source_components": [
+    {
+      "name": "ida-mcp",
+      "path": "components/ida-mcp",
+      "license": "GPL-3.0-only",
+      "installation": "separate IDA plugin; not deployed or launched by the skill installer"
+    }
   ]
 }

@@ -228,6 +228,12 @@ class PublicBundleTests(unittest.TestCase):
             second = build_release.build(ROOT, root / "two")
             self.assertEqual(first["sha256"], second["sha256"])
             self.assertTrue(build_release.verify(first["archive"])["ok"])
+            with zipfile.ZipFile(first["archive"]) as archive:
+                prefix = bundle.load_bundle(ROOT)["name"] + "-" + bundle.load_bundle(ROOT)["version"] + "/"
+                self.assertEqual(archive.read(prefix + "components/ida-mcp/ida_mcp.py"), (ROOT / "components/ida-mcp/ida_mcp.py").read_bytes())
+                self.assertEqual(archive.read(prefix + "components/ida-mcp/LICENSE"), (ROOT / "components/ida-mcp/LICENSE").read_bytes())
+                manifest = json.loads(archive.read(prefix + "SOURCE_MANIFEST.json"))
+                self.assertEqual(manifest["source_components"][0]["license"], "GPL-3.0-only")
             changed = root / "changed.zip"
             with zipfile.ZipFile(first["archive"]) as source, zipfile.ZipFile(changed, "w") as output:
                 for info in source.infolist():

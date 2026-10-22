@@ -61,6 +61,19 @@
           "bytes": 185
         }
       ]
+    },
+    {
+      "id": "ida-mcp-local-variant",
+      "license": "GPL-3.0-only",
+      "source_url": "https://github.com/Captain-AI-Hub/IDA-MCP",
+      "version": "0.8.1, upstream 51537db72f5f792c57983ff4badae58f63a8e06a with local changes; see components/ida-mcp/UPSTREAM.json and LOCAL_CHANGES.md",
+      "files": [
+        {
+          "path": "components/ida-mcp/LICENSE",
+          "sha256": "230184f60bae2feaf244f10a8bac053c8ff33a183bcc365b4d8b876d2b7f4809",
+          "bytes": 35823
+        }
+      ]
     }
   ],
   "license_copies": [

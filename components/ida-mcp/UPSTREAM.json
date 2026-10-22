@@ -1,0 +1,48 @@
+{
+  "format": "pc98-source-component-v1",
+  "component": "ida-mcp",
+  "license": "GPL-3.0-only",
+  "upstream": {
+    "repository": "https://github.com/Captain-AI-Hub/IDA-MCP",
+    "version": "0.8.1",
+    "revision": "51537db72f5f792c57983ff4badae58f63a8e06a"
+  },
+  "imported_date": "2026-10-22",
+  "variant": "pc98-toolkit-local-modifications",
+  "local_modified_files": [
+    "ida_mcp.py",
+    "ida_mcp/api_python.py",
+    "ida_mcp/instance_registry.py",
+    "ida_mcp/protocol_guard.py",
+    "ida_mcp/proxy/_state.py",
+    "ida_mcp/proxy/lifecycle.py",
+    "ida_mcp/registry.py",
+    "ida_mcp/registry_routes.py",
+    "ida_mcp/sync.py",
+    "ida_mcp/utils.py",
+    "test/test_lifecycle.py"
+  ],
+  "local_added_files": [
+    "USAGE.zh-CN.md",
+    "test/test_gateway_routes.py",
+    "test/test_instance_registry.py",
+    "test/test_launch_safety.py",
+    "test/test_multi_instance.py",
+    "test/test_plugin_entry.py",
+    "test/test_protocol_guard.py",
+    "test/test_python_execution.py",
+    "test/test_sync.py",
+    "test/test_utils.py",
+    "test/windows_detached_probe.py"
+  ],
+  "excluded_generated_files": [
+    "test/samples/complex.exe",
+    "test/samples/simple.exe"
+  ],
+  "packaging_changes": [
+    "Normalize source text to LF; preserve LICENSE bytes.",
+    "Replace machine-specific documentation paths and synthetic user-home fixtures with portable examples.",
+    "Record local modifications and include their notices in plugin packages.",
+    "Add an explicit offline test runner; live IDA integration tests remain separate."
+  ]
+}

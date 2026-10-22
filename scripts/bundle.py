@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 
@@ -15,7 +16,25 @@ ROOT_FILES = {
     "requirements.txt", "requirements-dev.txt", "config.example.json",
     "toolkit.json", "third_party.json", "run-options.example.json",
 }
-SOURCE_DIRS = {".github", "skills", "scripts", "tests", "examples", "docs", "LICENSES"}
+SOURCE_DIRS = {".github", "skills", "scripts", "tests", "examples", "docs", "LICENSES", "components"}
+COMPONENT_TRANSIENT_DIRS = {".git", ".artifacts", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "dist", "build"}
+COMPONENT_ARTIFACT_SUFFIXES = {".exe", ".dll", ".idb", ".i64", ".id0", ".id1", ".id2", ".nam", ".til", ".zip", ".pyc", ".pyo"}
+
+
+def component_source_files(directory: Path):
+    """Source components may produce native test outputs; keep them out of releases."""
+    for parent, directories, names in os.walk(directory):
+        for name in directories:
+            if (Path(parent) / name).is_symlink():
+                raise ValueError("component source cannot follow directory links")
+        directories[:] = sorted(name for name in directories if name not in COMPONENT_TRANSIENT_DIRS and
+                                not name.startswith(".venv") and not name.endswith(".egg-info"))
+        for name in sorted(names):
+            path = Path(parent) / name
+            if path.is_symlink():
+                raise ValueError("component source cannot follow file links")
+            if path.suffix.lower() not in COMPONENT_ARTIFACT_SUFFIXES and name not in {".env", "config.local.json"} and not name.startswith(".env."):
+                yield path
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -46,7 +65,11 @@ def inventory(folder: Path) -> dict[str, str]:
 def source_files(root: Path) -> list[Path]:
     result = []
     for child in sorted(root.iterdir()):
-        if child.name in SOURCE_DIRS:
+        if child.name == "components":
+            if child.is_symlink():
+                raise ValueError("source components cannot be a symbolic link")
+            candidates = list(component_source_files(child))
+        elif child.name in SOURCE_DIRS:
             candidates = [child, *sorted(child.rglob('*'))]
         elif child.name in ROOT_FILES:
             candidates = [child]
@@ -99,6 +122,16 @@ def load_bundle(root: Path):
         directory = root / "skills" / name
         if not directory.is_dir() or (directory / "SKILL.md").exists():
             raise ValueError("resources must exist without an extra skill entrypoint")
+    components = data.get("source_components", [])
+    if len({item["name"] for item in components}) != len(components):
+        raise ValueError("duplicate source component")
+    for item in components:
+        if not NAME.fullmatch(item["name"]) or item.get("path") != "components/" + item["name"]:
+            raise ValueError("invalid source component path")
+        directory = root / item["path"]
+        provenance = read_json(directory / "UPSTREAM.json")
+        if provenance.get("component") != item["name"] or provenance.get("license") != item.get("license") or not (directory / "LICENSE").is_file():
+            raise ValueError("source component provenance/license mismatch")
     if (root / "VERSION").read_text(encoding="ascii").strip() != data["version"]:
         raise ValueError("VERSION and toolkit.json disagree")
     return data

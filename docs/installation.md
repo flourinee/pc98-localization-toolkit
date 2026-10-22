@@ -6,6 +6,8 @@ Create an isolated Python 3.11+ environment. requirements.txt pins runtime/build
 
 The repository is the canonical source. Installing creates deployment copies rather than moving development files into a user profile.
 
+The independent IDA-MCP source component is included in components/ida-mcp and source releases. It is not a skill and is installed separately into the user's selected IDA; ordinary skill installation leaves existing IDA plugins and gateway processes alone. See [IDA-MCP setup](ida-mcp.md) for its license, local package and isolated offline tests.
+
 ## Targets and selection
 
 install.py uses --target when supplied. Otherwise it reads CODEX_HOME/skills, falling back to the user's .codex/skills directory. It never changes CODEX_HOME or installs Python packages globally.

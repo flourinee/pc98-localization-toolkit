@@ -2,7 +2,9 @@
 
 ## Environment profile
 
-This document records the standalone IDA-MCP 0.8.1 API profile. Revalidate live schemas, readiness and input identity when using another version. IDA and its gateway are external dependencies, not bundled executables.
+This document records the standalone IDA-MCP 0.8.1 API profile with local fixes. Revalidate live schemas, readiness and input identity when using another version. The toolkit repository includes this local variant's source in components/ida-mcp, with separate GPL-3.0-only licensing and provenance. IDA itself remains external; the skill installer does not install or restart the gateway plugin.
+
+From that component directory, scripts/package_hcli.py builds a local HCLI package and scripts/hcli_install.py installs it for the selected IDA. The local package carries its modification notices. run_offline_tests.py runs an explicit offline test list in a temporary copy; its success does not prove a real IDA database was analyzed. Resolve the source checkout or installed CLI through the current project configuration rather than assuming this component exists beside an installed skill.
 
 Resolve the IDA executable, its own Python interpreter and gateway CLI from the user's configuration. In the repository, config.example.json documents ida.executable, ida.python, ida.cli and ida.gateway_url; scripts/doctor.py can check supplied paths without launching them. Installed skills should use the corresponding project configuration instead of assuming a repository path.
 

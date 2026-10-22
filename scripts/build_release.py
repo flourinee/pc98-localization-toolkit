@@ -30,6 +30,8 @@ def build(root, output, force=False):
     manifest = {
         "format": "pc98-toolkit-source-v1", "name": data["name"], "version": data["version"],
         "license": data["license"],
+        "license_scope": "Original toolkit code; independent source components and third-party assets retain their own licenses.",
+        "source_components": data.get("source_components", []),
         "files": [{"path": name, "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()} for name, content in sorted(blobs.items())],
     }
     blobs["SOURCE_MANIFEST.json"] = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")

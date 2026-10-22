@@ -1,6 +1,6 @@
 # PC-98 Localization Toolkit
 
-面向 PC-98 汉化与资源重建的 **9 个专用技能、4 个共享技能和可直接运行的 Python 工具**。源码与技能说明采用 GPL-2.0-only；字体及上游文档保留各自许可。
+面向 PC-98 汉化与资源重建的 **10 个专用技能、4 个共享技能和可直接运行的 Python 工具**，另含自建 IDA-MCP 的完整源码组件。工具集原创代码与技能说明采用 GPL-2.0-only；独立 IDA-MCP 组件采用 GPL-3.0-only，字体及上游文档保留各自许可。
 
 [English overview](README.en.md) · [安装与卸载](docs/installation.md) · [模块与数据流](docs/architecture.md) · [版本迁移](docs/migration.md) · [发行流程](docs/releasing.md)
 
@@ -8,7 +8,8 @@
 
 - Python 3.11 或更高；CI 配置覆盖 Windows/Linux 与 Python 3.11/3.13。
 - 普通解析、检查、字库和合成示例可独立运行。
-- 实际逆向／实机验证另需用户自己的 IDA、IDA-MCP、DOSBox-X、游戏输入及对应适配器。它们不随仓库分发。
+- 自建 IDA-MCP 源码位于 [components/ida-mcp](components/ida-mcp/README.md)，保留本地修订、测试和许可；安装与离线验证见 [使用说明](docs/ida-mcp.md)。
+- 实际逆向／实机验证另需用户自己的 IDA、DOSBox-X、游戏输入及对应适配器；IDA 插件另行安装。
 - 仓库自带许可完整且哈希固定的 WQY 源字体和第二字体测试素材，不依赖个人技能目录。
 
 ## 快速开始
@@ -114,6 +115,8 @@ python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.2.0.zi
 ## 许可
 
 项目代码、技能说明、原创文档与合成示例：**GPL-2.0-only**，见 [LICENSE](LICENSE) 和 [NOTICE.md](NOTICE.md)。
+
+独立 IDA-MCP 组件及其本地修改：**GPL-3.0-only**，见组件的 [LICENSE](components/ida-mcp/LICENSE) 和 [来源记录](components/ida-mcp/UPSTREAM.json)。它通过单独进程和 MCP 与技能配合，根许可证不替换该组件许可证。
 
 WQY 字体：GPL-2.0-only WITH Font-exception-2.0。第二测试字体保留完整的上游复合声明，其中包含 OFL-1.1 来源。详见 [第三方声明](THIRD_PARTY_NOTICES.md) 与 [来源哈希](third_party.json)。根许可证不替换字体许可。
 

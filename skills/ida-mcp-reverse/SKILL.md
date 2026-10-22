@@ -16,6 +16,8 @@ Use the IDA database as the primary source of truth and preserve an address-leve
 
 This bundle documents the standalone IDA-MCP gateway API profile verified against version 0.8.1. The default example endpoint is `http://127.0.0.1:11338/mcp`; confirm the implementation and endpoint in the target environment. Read [references/standalone-gateway.md](references/standalone-gateway.md) for configurable paths, profiled tool schemas, response decoding, resources, and recovery commands.
 
+The toolkit Git repository includes the locally modified gateway source at components/ida-mcp, with its own GPL-3.0-only license, UPSTREAM.json and LOCAL_CHANGES.md. This is a separate plugin installation, not a new skill. Installing these skill files does not update a running IDA plugin. Use the component's local package when the task requires this variant; an upstream latest-release URL does not contain its local fixes.
+
 Discover the live tool inventory before using examples. A running chat can retain the old tool schemas after configuration changes. Do not send old `regions`, `queries`, or `addrs` argument shapes to new tools merely because their names look familiar. Use the installed CLI when the chat's MCP tool inventory is stale, and report that limitation.
 
 ## Workflow

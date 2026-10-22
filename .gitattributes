@@ -6,6 +6,9 @@
 *.bin -text
 *.BIN -text
 LICENSE -text -whitespace
+components/ida-mcp/LICENSE -text -whitespace
+# Retain upstream runtime whitespace to keep local changes comparable.
+components/ida-mcp/ida_mcp/** whitespace=-blank-at-eol,-blank-at-eof
 LICENSES/** -text -whitespace
 skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/** -text -whitespace -whitespace
 tests/fixtures/fonts/** -text -whitespace
