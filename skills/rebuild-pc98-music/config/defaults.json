@@ -18,7 +18,8 @@
     "tail_seconds": 0,
     "fade_seconds": 0,
     "max_full_scale_samples": 0,
-    "ffmpeg": null
+    "ffmpeg": null,
+    "enable_project_vcs": false
   },
   "context": {}
 }

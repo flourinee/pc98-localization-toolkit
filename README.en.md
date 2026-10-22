@@ -47,3 +47,9 @@ Translation and release coordination share typed `translation_options`, includin
 Every translation activity must remain blocked until all original game text has been extracted and source coverage verified, including branches, native UI and image text. This prerequisite also applies to agents, local models and gap writeback; review/runtime options cannot waive it. See the [full-extraction gate](skills/build-pc98-text-toolchain/references/full-extraction-gate.md).
 
 Gap exports include a project-specific HANDOFF.md with source identity, scope, review settings and writeback instructions. Optional project notes are copied and bound to that batch; old v1 batches remain readable. See [project handoff usage](skills/translate-pc98-text/references/project-gap-handoff.md).
+
+The opt-in enable_project_vcs switch reuses or initializes Git/local SVN for each project. All enabled project updates use explicit file checkpoints rather than old-file backups; see [setup and history](skills/build-pc98-release/references/project-version-control.md).
+
+text_csv_layout=minimal provides exactly ID, original offset, draft, second-pass and final translation columns, with companion identity and gap-decision files. See [five-column exchange](skills/build-pc98-text-toolchain/references/minimal-csv.md).
+
+Static acceptance requires a current [OP report](skills/build-pc98-text-toolchain/references/op-static-audit.md) for final consumer bytes: text must not become commands, and source controls, operands, ordering and semantic targets must remain intact. Missing/stale evidence blocks unified static success and localization release readiness even when runtime or review is omitted.

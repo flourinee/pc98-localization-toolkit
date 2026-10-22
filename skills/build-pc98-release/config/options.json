@@ -245,6 +245,7 @@
       "used_by": "translation_gaps.py export → --target-field",
       "choices": [
         "translation_draft",
+        "translation_second",
         "translation_final"
       ]
     },
@@ -254,6 +255,33 @@
       "nullable": true,
       "description": "本项目补译交接说明中的项目名称；未提供时使用主清单文件名和指纹标识，不猜测游戏名。",
       "used_by": "translation_gaps.py export → --project-name / HANDOFF.md"
+    },
+    "enable_project_vcs": {
+      "type": "boolean",
+      "default": false,
+      "description": "为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。",
+      "used_by": "project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py"
+    },
+    "project_vcs_backend": {
+      "type": "string",
+      "default": "auto",
+      "choices": [
+        "auto",
+        "git",
+        "svn"
+      ],
+      "description": "auto 复用已有仓库或优先 Git；新建 SVN 需 svn 和 svnadmin，使用本地仓库。",
+      "used_by": "project_vcs.py / project_manifest.py init"
+    },
+    "text_csv_layout": {
+      "type": "string",
+      "default": "full",
+      "choices": [
+        "full",
+        "minimal"
+      ],
+      "description": "minimal 仅导出 id、offset、初翻、二次翻译、最终文本五列；身份/冲突指纹与补译采用决定保存在配套文件。",
+      "used_by": "text_manifest.py export/import / translation_gaps.py export / 交接说明"
     }
   },
   "tools": {
@@ -311,6 +339,21 @@
       "context": {
         "profile": "font_profile"
       }
+    },
+    "project_vcs.py:init": {
+      "action": "project",
+      "arguments": {
+        "enabled": "enable_project_vcs",
+        "backend": "project_vcs_backend"
+      },
+      "context": {}
+    },
+    "project_vcs.py:checkpoint": {
+      "action": "project",
+      "arguments": {
+        "backend": "project_vcs_backend"
+      },
+      "context": {}
     }
   },
   "context": {
@@ -329,6 +372,7 @@
   },
   "shared": {},
   "invariants": [
+    "最终编码文本必须通过 OP 解析与源控制符一致性检查；缺失、失败或过期的报告不算静态完成，运行／审校开关不豁免。",
     "游戏原文全部提取且完整性证据有效前，所有翻译活动标记 blocked（full-source-extraction-incomplete）；任何运行开关均不豁免。",
     "输入变化使相关下游证据失效；verify 保持只读。",
     "最终产物保留适用的静态安装、重复应用、拒绝未知输入和恢复验收；被选项跳过的动态或语义检查明确列出，不标成已完成。",

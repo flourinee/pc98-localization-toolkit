@@ -189,9 +189,11 @@ def generate(folder, csv_path, out_dir, *, backend="local-openai", base="http://
             if row["id"] in translated:
                 result = translated[row["id"]]
                 row["translation"] = result["translation"]
+                if "_phases" in row:
+                    row["_phases"][meta["target_field"]] = result["translation"]
                 row["comment"] = "\n".join(filter(None, [row["comment"], *result["uncertainties"]]))
                 row["decision"] = "pending"
-        write_csv(out_dir / "translations.csv", output)
+        write_csv(out_dir / "translations.csv", output, meta)
         status.update(status="complete", translated=len(translated), output_sha256=tm.digest((out_dir / "translations.csv").read_bytes()))
     except Exception as failure:
         status.update(status="failed", error=str(failure))

@@ -12,12 +12,16 @@ from pathlib import Path, PurePosixPath
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args
+from pc98_options import configured_args, project_vcs_enabled
 
 FORMAT = 'pc98-text-manifest-v2'
-EDITABLE = ('translation_draft', 'translation_final', 'notes')
+TRANSLATION_FIELDS = ('translation_draft', 'translation_second', 'translation_final')
+LEGACY_EDITABLE = ('translation_draft', 'translation_final', 'notes')
+EDITABLE = TRANSLATION_FIELDS + ('notes',)
 FIXED = ('id', 'file', 'offset', 'length', 'raw_hex', 'codec', 'original_text', 'speaker', 'scene', 'scope', 'byte_limit')
 FIELDS = FIXED + EDITABLE + ('source_fingerprint', 'translation_fingerprint')
+MINIMAL_FIELDS = ('id', 'offset') + TRANSLATION_FIELDS
+MINIMAL_FORMAT = 'pc98-minimal-text-view-v1'
 SCOPES = {'editable', 'structural', 'resource_key', 'empty', 'out_of_scope'}
 
 def digest(data):
@@ -57,7 +61,7 @@ def atomic_json(path, data, *, expected=None, backup=False):
             prior = path.read_bytes()
             if digest(prior) != expected:
                 raise ValueError('manifest changed before replacement')
-            if backup:
+            if backup and not project_vcs_enabled(path):
                 path.with_name(path.name + '.bak').write_bytes(prior)
         os.replace(temporary, path)
     finally:
@@ -69,6 +73,18 @@ def text_records(data):
         for record in entry['records']:
             if record['kind'] == 'text':
                 yield entry, record
+
+
+def source_projection(data):
+    """Immutable source identity; mutable translations/import history are excluded."""
+    validate(data)
+    source = copy.deepcopy(data)
+    source.pop('translation_imports', None)
+    source.setdefault('context', {})
+    for _, record in text_records(source):
+        for key in EDITABLE:
+            record.pop(key, None)
+    return source
 
 def validate(data, source_root=None):
     if not isinstance(data, dict) or data.get('format') != FORMAT:
@@ -101,9 +117,11 @@ def validate(data, source_root=None):
             cursor += len(raw)
             raw_file.extend(raw)
             if record['kind'] == 'text':
-                for field in ('original_text',) + EDITABLE:
+                for field in ('original_text',) + LEGACY_EDITABLE:
                     if not isinstance(record.get(field), str):
                         raise ValueError(f'{identifier}: missing string {field}')
+                if 'translation_second' in record and not isinstance(record['translation_second'], str):
+                    raise ValueError(f'{identifier}: invalid second-pass text')
                 scope = record.get('scope')
                 if scope not in SCOPES or (scope != 'editable' and not record.get('scope_reason')):
                     raise ValueError(f'{identifier}: invalid scope/reason')
@@ -143,34 +161,65 @@ def row_for(entry, record):
     row = {field: str(record.get(field, '')) for field in FIXED + EDITABLE}
     row.update(file=entry['file'], offset=f"0x{record['offset']:X}", length=str(record['length']))
     row['source_fingerprint'] = fingerprint({'file_sha256': entry['sha256'], 'record': {k: v for k, v in record.items() if k not in EDITABLE}})
-    row['translation_fingerprint'] = fingerprint({k: record[k] for k in EDITABLE})
+    row['translation_fingerprint'] = fingerprint({k: record.get(k, '') for k in EDITABLE})
     return row
 
-def export_views(data, csv_path, controls_path):
+def minimal_identity_path(csv_path):
+    return Path(str(csv_path) + '.identity.json')
+
+
+def export_views(data, csv_path, controls_path, layout='full'):
     validate(data)
+    if layout not in ('full', 'minimal'):
+        raise ValueError('CSV layout must be full or minimal')
+    outputs = [Path(csv_path).resolve(), Path(controls_path).resolve()]
+    if layout == 'minimal':outputs.append(minimal_identity_path(csv_path).resolve())
+    if len(set(outputs)) != len(outputs):raise ValueError('CSV, controls and identity sidecar must be distinct')
+    views = [row_for(e, r) for e, r in text_records(data)]
     for path in (csv_path, controls_path):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
     with Path(csv_path).open('w', encoding='utf-8-sig', newline='') as handle:
-        writer = csv.DictWriter(handle, fieldnames=FIELDS)
+        fields = MINIMAL_FIELDS if layout == 'minimal' else FIELDS
+        writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
-        writer.writerows(row_for(e, r) for e, r in text_records(data))
+        writer.writerows({key: row[key] for key in fields} for row in views)
+    if layout == 'minimal':
+        identity = {'format': MINIMAL_FORMAT, 'source_fingerprint': fingerprint(source_projection(data)),
+                    'records': [{key: row[key] for key in ('id','offset','source_fingerprint','translation_fingerprint')} for row in views]}
+        identity['fingerprint'] = fingerprint(identity)
+        atomic_json(minimal_identity_path(csv_path), identity, backup=False)
     controls = {'format': 'pc98-controls-v1', 'adapter_id': data['adapter_id'], 'files': []}
     for entry in data['files']:
         controls['files'].append({**{k: entry[k] for k in ('file', 'size', 'sha256')}, 'records': [r for r in entry['records'] if r['kind'] != 'text']})
     atomic_json(controls_path, controls)
 
-def import_view(data, csv_path):
+def import_view(data, csv_path, layout='full'):
     result = copy.deepcopy(validate(data))
+    if layout not in ('full', 'minimal'):
+        raise ValueError('CSV layout must be full or minimal')
     expected = {r['id']: (e, r) for e, r in text_records(result)}
     with Path(csv_path).open(encoding='utf-8-sig', newline='') as handle:
         reader = csv.DictReader(handle)
         if len(reader.fieldnames or []) != len(set(reader.fieldnames or [])):
             raise ValueError('duplicate CSV columns')
-        if set(FIELDS) - set(reader.fieldnames or []):
+        headers = set(reader.fieldnames or [])
+        if layout == 'minimal' and headers != set(MINIMAL_FIELDS):
+            raise ValueError('minimal CSV must contain exactly id, offset, draft, second and final')
+        if layout == 'full' and set(FIELDS) - {'translation_second'} - headers:
             raise ValueError('not a complete fingerprinted CSV view')
         rows = list(reader)
         if any(None in row or any(v is None for v in row.values()) for row in rows):
             raise ValueError('CSV row width differs from header')
+    frozen = {}
+    if layout == 'minimal':
+        identity = read_json(minimal_identity_path(csv_path))
+        if identity.get('format') != MINIMAL_FORMAT or identity.get('fingerprint') != fingerprint({k:v for k,v in identity.items() if k != 'fingerprint'}):
+            raise ValueError('minimal CSV identity sidecar is invalid')
+        if identity.get('source_fingerprint') != fingerprint(source_projection(data)):
+            raise ValueError('minimal CSV source/adapter/context is stale')
+        frozen = {row['id']: row for row in identity['records']}
+        if len(frozen) != len(identity['records']) or set(frozen) != set(expected):
+            raise ValueError('minimal CSV identity set differs')
     seen = set()
     for row in rows:
         identifier = row['id']
@@ -179,14 +228,26 @@ def import_view(data, csv_path):
         seen.add(identifier)
         entry, record = expected[identifier]
         current = row_for(entry, record)
-        if any(row[k] != current[k] for k in FIXED + ('source_fingerprint', 'translation_fingerprint')):
-            raise ValueError(f'changed identity or stale translation: {identifier}')
-        if (record['scope'] != 'editable' or record.get('locked')) and any(row[k] != current[k] for k in EDITABLE):
+        if layout == 'minimal':
+            if row['offset'] != frozen[identifier]['offset'] or any(frozen[identifier][key] != current[key] for key in ('offset','source_fingerprint','translation_fingerprint')):
+                raise ValueError(f'changed identity or stale translation: {identifier}')
+            edits = TRANSLATION_FIELDS
+        else:
+            if any(row[k] != current[k] for k in FIXED + ('source_fingerprint',)):
+                raise ValueError(f'changed identity or stale translation: {identifier}')
+            fingerprints = {current['translation_fingerprint']}
+            if 'translation_second' not in headers and not record.get('translation_second'):
+                fingerprints.add(fingerprint({key:record[key] for key in LEGACY_EDITABLE}))
+            if row['translation_fingerprint'] not in fingerprints:
+                raise ValueError(f'changed identity or stale translation: {identifier}')
+            edits = tuple(key for key in EDITABLE if key in headers)
+        if (record['scope'] != 'editable' or record.get('locked')) and any(row[k] != current[k] for k in edits):
             raise ValueError(f'locked/non-editable text: {identifier}')
-        for field in EDITABLE:
+        for field in edits:
             if row[field] is None:
                 raise ValueError(f'truncated row: {identifier}')
-            record[field] = row[field]
+            if field != 'translation_second' or row[field] or field in record:
+                record[field] = row[field]
     if seen != set(expected):
         raise ValueError('CSV view ID set differs from manifest')
     return validate(result)
@@ -256,8 +317,8 @@ def main():
     sub = parser.add_subparsers(dest='command', required=True)
     p = sub.add_parser('create'); p.add_argument('--input', type=Path, required=True); p.add_argument('--source-root', type=Path, required=True); p.add_argument('--out', type=Path, required=True)
     p = sub.add_parser('migrate'); p.add_argument('--manifest', type=Path, required=True); p.add_argument('--csv', type=Path, required=True); p.add_argument('--controls', type=Path, required=True); p.add_argument('--source-root', type=Path, required=True); p.add_argument('--first-field', default='translation_draft'); p.add_argument('--final-field', default='translation_final'); p.add_argument('--out', type=Path, required=True)
-    p = sub.add_parser('export'); p.add_argument('--manifest', type=Path, required=True); p.add_argument('--csv', type=Path, required=True); p.add_argument('--controls', type=Path, required=True)
-    p = sub.add_parser('import'); p.add_argument('--manifest', type=Path, required=True); p.add_argument('--csv', type=Path, required=True); p.add_argument('--out', type=Path, required=True)
+    p = sub.add_parser('export'); p.add_argument('--manifest', type=Path, required=True); p.add_argument('--csv', type=Path, required=True); p.add_argument('--controls', type=Path, required=True); p.add_argument('--csv-layout',choices=['full','minimal'],default='full')
+    p = sub.add_parser('import'); p.add_argument('--manifest', type=Path, required=True); p.add_argument('--csv', type=Path, required=True); p.add_argument('--out', type=Path, required=True); p.add_argument('--csv-layout',choices=['full','minimal'],default='full')
     p = sub.add_parser('verify'); p.add_argument('--manifest', type=Path, required=True); p.add_argument('--source-root', type=Path)
     args = configured_args(parser, "build-pc98-text-toolchain", "text_manifest.py")
     try:
@@ -267,18 +328,20 @@ def main():
             result = migrate(read_json(args.manifest), args.csv, read_json(args.controls), args.source_root, args.first_field, args.final_field)
         elif args.command == 'import':
             before = digest(args.manifest.read_bytes())
-            result = import_view(load(args.manifest), args.csv)
+            result = import_view(load(args.manifest), args.csv, args.csv_layout)
         elif args.command == 'export':
-            if len({p.resolve() for p in (args.manifest, args.csv, args.controls)}) != 3:
+            paths = [args.manifest, args.csv, args.controls] + ([minimal_identity_path(args.csv)] if args.csv_layout == 'minimal' else [])
+            if len({p.resolve() for p in paths}) != len(paths):
                 raise ValueError('manifest and views must be distinct paths')
-            export_views(load(args.manifest), args.csv, args.controls)
+            export_views(load(args.manifest), args.csv, args.controls, args.csv_layout)
             print('exported views'); return 0
         else:
             load(args.manifest, args.source_root); print('manifest_valid=ok'); return 0
         same = args.command == 'import' and args.out.resolve() == args.manifest.resolve()
         if args.out.exists() and not same:
             raise FileExistsError('use a new output path')
-        atomic_json(args.out, result, expected=before if same else None, backup=same)
+        atomic_json(args.out, result, expected=before if same else None,
+                    backup=same and not args.pc98_options.get('enable_project_vcs', False))
         print(f'wrote {args.out}')
         return 0
     except (ValueError, KeyError, TypeError, OSError) as error:

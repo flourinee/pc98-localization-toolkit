@@ -7,7 +7,8 @@
     "allow_runtime_checks": true,
     "build_music": false,
     "extract_cg": false,
-    "build_hdi_image": false
+    "build_hdi_image": false,
+    "enable_project_vcs": false
   },
   "skills": {
     "build-pc98-disk-toolchain": "skills/build-pc98-disk-toolchain/config/defaults.json",
@@ -37,6 +38,7 @@
     "local_json_mode": true,
     "gap_include_suspects": false,
     "gap_target_field": "translation_final",
-    "gap_project_name": null
+    "gap_project_name": null,
+    "text_csv_layout": "full"
   }
 }

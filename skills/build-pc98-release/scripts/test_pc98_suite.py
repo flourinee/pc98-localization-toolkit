@@ -25,6 +25,7 @@ engine=module('engine_adapter','build-pc98-text-toolchain','engine_adapter.py')
 terms=module('terminology','translate-pc98-text','terminology.py')
 context=module('prepare_context','translate-pc98-text','prepare_context.py')
 unified=module('audit_translation','translate-pc98-text','audit_translation.py')
+op_audit=module('audit_ops','build-pc98-text-toolchain','audit_ops.py')
 images=module('indexed_compare','rebuild-pc98-images','indexed_compare.py')
 audio=module('audit_audio','rebuild-pc98-music','audit_audio.py')
 fonts=module('build_font_interchange','build-pc98-fonts','build_font_interchange.py')
@@ -61,6 +62,25 @@ def term_data():
     return {'format':'pc98-terminology-v1','version':'1','terms':[{'id':'captain','source':'Alpha','approved_translation':'Beta','status':'approved'}]}
 def review(row):
     return {'id':row['id'],'source_sha256':tm.digest(row['original_text'].encode()),'translation_sha256':tm.digest(row['translation_final'].encode()),'coverage':'full','first_pass_reviewed':True,'second_pass_reviewed':True,'accuracy':'pass','terminology':'pass','voice':'pass','context_refs':['scene'],'pending_actions':[],'translation_agent':'translator-1','review_agent':'reviewer-2'}
+
+def make_op_report(root,data,encoding='shift_jis',overrides=()):
+    """Build and replay real synthetic consumer bytes, rather than fabricating passing flags."""
+    adapter_path=Path(__file__).with_name('op_test_fixture.py')
+    profile=dump(root/'op-profile.json',{'format':op_audit.PROFILE_FORMAT,'adapter_id':data['adapter_id'],'encoding':encoding,
+        'adapter':{'path':str(adapter_path),'sha256':tm.digest(adapter_path.read_bytes())},
+        'op_spec':{'path':str(adapter_path),'sha256':tm.digest(adapter_path.read_bytes())}})
+    master=dump(root/'op-master.json',data)
+    rebuilt=root/'op-rebuilt';rebuilt.mkdir(exist_ok=True)
+    factory=op_audit.load_factory(adapter_path)
+    effective={row['id']:row for row in op_audit.effective_projection(data,overrides)}
+    for entry in data['files']:
+        adapter=factory({'encoding':encoding},entry)
+        output=rebuilt/entry['file'];output.parent.mkdir(parents=True,exist_ok=True)
+        original=(root/entry['file']).read_bytes()
+        output.write_bytes(adapter.rebuild(original,{row['offset']:effective[row['id']]['text'] for row in entry['records'] if row['kind']=='text'}))
+    result=op_audit.audit(master,root,rebuilt,profile,overrides)
+    if not result['ok']:raise AssertionError(result)
+    return dump(root/'op-audit.json',result)
 
 class TextTests(unittest.TestCase):
     def setUp(self):
@@ -165,7 +185,7 @@ class TranslationTests(unittest.TestCase):
             root=Path(temp);data=fixture(root);row=data['files'][0]['records'][1]
             row.update(translation_draft='队长',translation_final='队长')
             glossary=term_data();glossary['terms'][0]['approved_translation']='队长'
-            result=unified.audit(dump(root/'master.json',data),dump(root/'terms.json',glossary),dump(root/'ledger.json',[review(row)]),encoding='utf-8')
+            result=unified.audit(dump(root/'master.json',data),dump(root/'terms.json',glossary),dump(root/'ledger.json',[review(row)]),encoding='utf-8',op_report=make_op_report(root,data,'utf-8'))
             self.assertTrue(result['ok'],result)
             self.assertEqual(result['settings']['target_encoding'],'utf-8')
             self.assertNotIn('path',result['review_evidence']['inputs']['csv'])
@@ -185,7 +205,7 @@ class TranslationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);data=fixture(root);row=data['files'][0]['records'][1];row.update(translation_draft='Beta',translation_final='Beta')
             master=dump(root/'master.json',data);glossary=dump(root/'terms.json',term_data());ledger=dump(root/'ledger.json',[review(row)])
-            result=unified.audit(master,glossary,ledger);self.assertTrue(result['ok'],result)
+            result=unified.audit(master,glossary,ledger,op_report=make_op_report(root,data));self.assertTrue(result['ok'],result)
             stale=review(row);stale['translation_sha256']='0'*64;dump(ledger,[stale])
             result=unified.audit(master,glossary,ledger);self.assertFalse(result['review_evidence']['integrity_ok'])
             current=review(row);current['review_agent']=current['translation_agent'];dump(ledger,[current])
@@ -247,6 +267,10 @@ class ProjectTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);manifest=root/'project.json'
             data=projects.create('test',dependencies={'base':[],'a':['base'],'b':['base']})
+            master=fixture(root);op_path=make_op_report(root,master)
+            projects.add_artifact(data,manifest,'text_manifest',root/'op-master.json')
+            projects.add_artifact(data,manifest,'rebuilt_stream',root/'op-rebuilt/F0.BIN',['text_manifest'])
+            projects.add_artifact(data,manifest,'op_static_report',op_path,['text_manifest','rebuilt_stream'])
             for role in ('base','a','b'):
                 path=root/(role+'.txt');path.write_text(role)
                 projects.add_artifact(data,manifest,role,path,[] if role=='base' else ['base'])
@@ -270,6 +294,17 @@ class ProjectTests(unittest.TestCase):
             self.assertEqual(upgraded['artifacts']['original']['path'],str(source.resolve()))
     def test_music_workflow_independent_of_translation(self):
         data=projects.create('music','music');self.assertNotIn('translate',data['stages'])
+
+    def test_completed_legacy_history_migrates_without_claiming_new_op_validation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);source=root/'input';source.write_text('original')
+            old={'format':projects.LEGACY,'project':{'name':'old'},'artifacts':{'original':{'path':'input','bytes':8,'sha256':projects.sha256(source),'sources':[]}},
+                 'stages':{name:{'status':'complete','evidence':['original']} for name in projects.DEPENDENCIES}}
+            migrated=projects.migrate(old,root/'old.json')
+            self.assertTrue(all(stage['status']=='stale' for stage in migrated['stages'].values()))
+            self.assertFalse(projects.verify(migrated,root/'new.json')['ready'])
+            old['stages']['unpack']['status']='pending'
+            with self.assertRaises(ValueError):projects.migrate(old,root/'old.json')
 
 class FontReleaseTests(unittest.TestCase):
     def fixture_font(self,root,multi=False):

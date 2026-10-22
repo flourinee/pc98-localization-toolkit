@@ -91,6 +91,12 @@ HDI 打包支持按文件与目录需求自动分配空间，容量不足时扩�
 
 导出未翻译项时自动附项目专用 HANDOFF.md，可加入项目名称和补充说明；来源、导出范围、审校设置和回写要求随批次绑定。见[交接用法](skills/translate-pc98-text/references/project-gap-handoff.md)。
 
+新增运行开关 `enable_project_vcs`（默认 false）：启用后为每个工程复用／建立 Git 或本地 SVN，文件更新只用版本历史，不备份旧文件。总控可选 `project_vcs_backend=auto|git|svn`，详见[初始化与提交用法](skills/build-pc98-release/references/project-version-control.md)。
+
+`translation_options.text_csv_layout=minimal` 导出恰好五列：ID、原始偏移、初翻、二次翻译、最终文本。身份指纹与补译采用决定由配套文件保留；见[最小 CSV 使用说明](skills/build-pc98-text-toolchain/references/minimal-csv.md)。
+
+静态验收必须检查最终编码文本是否被解释为 OP，并与源控制符逐项比较。翻译审计及汉化发行门槛要求当前有效的 OP 报告；关闭动态检查或跳过校对均不豁免，见[适配器与验收命令](skills/build-pc98-text-toolchain/references/op-static-audit.md)。
+
 ## 配置与证据范围
 
 复制 config.example.json 为被 Git 忽略的 config.local.json，填写自己的工具路径，再执行：

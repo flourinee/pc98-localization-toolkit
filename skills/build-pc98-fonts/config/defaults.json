@@ -39,7 +39,8 @@
     "legacy_fields": [],
     "all_json_strings": false,
     "map_encoding": null,
-    "legacy_collect_selection": "cjk"
+    "legacy_collect_selection": "cjk",
+    "enable_project_vcs": false
   },
   "context": {}
 }

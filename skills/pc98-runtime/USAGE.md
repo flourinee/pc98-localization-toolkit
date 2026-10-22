@@ -13,7 +13,7 @@
 
 全游戏原文必须全部提取并通过来源／覆盖核验，之后才可开展翻译。未满足时，所有术语译名、初翻、复译、校对、补译、交接和回写活动标记 blocked（full-source-extraction-incomplete），禁止翻译子代理及本地模型请求。它是[固定前置条件](../build-pc98-text-toolchain/references/full-extraction-gate.md)，不新增开关，也不能由 skip_second_pass_and_review、translation_backend、translation_subagents 或 allow_runtime_checks 豁免。现有配置的执行计划只说明选定角色和动作，不证明提取已完成。
 
-## 七项首步运行开关
+## 八项首步运行开关
 
 项目索引现在支持 `run_options`，首步优先确认与本次任务相关的开关。用户任务已明确的值直接复用，例如“只做初翻，不调用子代理”已经确定两个翻译开关。以下是模板默认值，不代表本次已获得用户选择或执行授权：
 
@@ -25,7 +25,8 @@
   "allow_runtime_checks": true,
   "build_music": false,
   "extract_cg": false,
-  "build_hdi_image": false
+  "build_hdi_image": false,
+  "enable_project_vcs": false
 }
 ```
 
@@ -38,10 +39,11 @@
 | `build_music` | 项目加入音乐重建及音频验收 | 不额外构建音乐；仍可检查已有音频 |
 | `extract_cg` | 项目加入 CG 提取及图像验收 | 不额外导出 CG；仍可比较或按任务回插已有素材 |
 | `build_hdi_image` | 发行流程加入 HDI 模板核验、构建与静态验收 | 不额外构建 HDI；独立磁盘操作和 FDI 构建不受此开关限制 |
+| `enable_project_vcs` | 为工程复用／建立 Git 或本地 SVN，所有工程文件更新使用版本库且不备份旧文件 | 不自动建库，沿用项目原有版本／恢复策略 |
 
 这些键也在对应技能的独立配置中提供。优先级为：参数表默认值 → 技能配置 `options` → 项目索引中明确写出的 `run_options`。项目索引未写的键仍用本模块配置；写出的键统一覆盖对应模块，`show` 在 `project_overrides` 中列明来源，并用 `execution_plan` 列出实际启用／禁用的动作。修改项目级开关会使受影响模块的确认失效，其他模块仍可复用。
 
-`init` 只把已选模块支持的开关放入项目索引；十模块模板包含全部七项。旧项目索引不含 `run_options` 时仍可读取。请在一个位置修改本次选择，避免在项目层和模块层设置相反值。
+`init` 只把已选模块支持的开关放入项目索引；十模块模板包含全部八项。旧项目索引不含 `run_options` 时仍可读取。请在一个位置修改本次选择，避免在项目层和模块层设置相反值。
 
 翻译两个开关的组合如下：
 
@@ -53,6 +55,8 @@
 | false | true | 主执行者初翻并做静态检查 |
 
 跳过校对时，审计允许不提供 ledger，返回 `completion_scope=mechanical-only` 和 `review_complete=false`；退出成功只说明所选静态检查通过。非跳过模式仍核验真实审校记录与当前文本指纹。`translation_final` 是实际采用的构建文本，不是审校完成证明；工具不自动复制初稿或补填审校身份。
+
+固定 OP 校验读取最终编码消费者流，逐项检查文本解析边界和源控制符、参数、顺序、目标。翻译统一审计的 ok 和 static_checks_complete 只有在当前 --op-report／op_report 有效时才可通过；null 或过期报告均为未验证。旧 CLI、最小 CSV 和跳过校对模式都不豁免。见[OP 校验用法](../build-pc98-text-toolchain/references/op-static-audit.md)。
 
 动态检查关闭后，Python 数据校验、离线编解码、Pillow 像素检查、FFmpeg 音频文件验收、容量和哈希检查照常执行；它们不运行目标游戏。需要启动目标程序的构建步骤不能借“构建”绕过限制，应列为受阻。不要把未运行的原生验证标记为通过。
 
@@ -68,6 +72,8 @@ python skills/pc98-runtime/pc98_options.py check-action --config work/options/pr
 
 HDI 自动分配／扩容由磁盘模块的 allocation_policy=resize-chain、capacity_policy=grow-hdi 控制，max_image_bytes 约束完整输出大小。build_hdi_image 选择是否构建 HDI，容量策略决定如何使用目标模板。总控复用磁盘模块的已确认值，按输出报告的新容量与分区模式验收。见[动态扩容用法](../build-pc98-disk-toolchain/references/hdi-growth.md)。
 
+启用工程版本管理时，总控选择 project_vcs_backend=auto|git|svn，显式指定 --project-root，并在每次更新前后提交本次明确文件。auto 优先复用已有仓库，新工程优先 Git；SVN 新建需要 svn 与 svnadmin。初始化不是基线提交，缺少环境或提交失败必须如实报告。配置、脚本、文本、字库、报告和构建产物都遵守不备份旧文件的策略；不可变原始输入与必要的临时事务暂存继续保留。详见[工程版本管理](../build-pc98-release/references/project-version-control.md)。建议把工程运行配置放在工程自己的 options/ 内并纳入该工程的版本库。
+
 ## 创建十份独立配置
 
 以下命令在仓库根目录运行，Windows PowerShell 与 Linux 均可使用。安装后将 `skills` 换成安装目录。目录须为新目录；工具不会覆盖已有配置。
@@ -82,7 +88,7 @@ python skills/pc98-runtime/pc98_options.py init --out-dir work/options
 python skills/pc98-runtime/pc98_options.py init --skill rebuild-pc98-images --out-dir work/image-options
 ```
 
-项目索引引用独立配置文件，用 run_options 统一指定七项开关，用 translation_options 统一指定翻译后端和补译参数；模块自己的其他参数仍相互独立。仓库根目录的 `run-options.example.json` 展示完整索引，但它引用仓库默认模板，仅用于查看，不要直接改已安装模板。
+项目索引引用独立配置文件，用 run_options 统一指定八项开关，用 translation_options 统一指定翻译后端和补译参数；模块自己的其他参数仍相互独立。仓库根目录的 `run-options.example.json` 展示完整索引，但它引用仓库默认模板，仅用于查看，不要直接改已安装模板。
 
 例如 `work/image-options/rebuild-pc98-images.json`：
 
@@ -155,7 +161,7 @@ plan/profile 通过 `context` 绑定，记录路径、文件哈希和 JSON 内�
 
 ## 翻译后端与补译配置
 
-`translation_options` 是可选的具名参数组，不是布尔开关组。它只覆盖 `translate-pc98-text` 和 `build-pc98-release` 支持的同名设置，不向字体等无关模块注入参数。旧项目索引没有该组仍可读取。`init` 选到翻译或发行模块时生成该组；修改后端或模型等参数会使这两个消费模块的旧确认失效，无关模块可以复用。
+`translation_options` 是可选的具名参数组，不是布尔开关组。它覆盖 `translate-pc98-text` 和 `build-pc98-release` 支持的同名设置；text_csv_layout 还覆盖文本模块，不向字体等无关模块注入参数。旧项目索引没有该组仍可读取。`init` 选到翻译或发行模块时生成该组；修改后端或模型等参数会使这两个消费模块的旧确认失效，无关模块可以复用。
 
 ```json
 "translation_options": {
@@ -164,9 +170,12 @@ plan/profile 通过 `context` 绑定，记录路径、文件哈希和 JSON 内�
   "local_api_base": "http://127.0.0.1:1234/v1",
   "local_model": "填写本地服务实际提供的模型 ID",
   "gap_include_suspects": false,
-  "gap_target_field": "translation_final"
+  "gap_target_field": "translation_final",
+  "text_csv_layout": "minimal"
 }
 ```
+
+text_csv_layout 默认 full；minimal 的 CSV 恰好五列：id、offset、translation_draft、translation_second、translation_final。主清单视图附 CSV.identity.json；补译使用 batch.json 保存冻结身份，decisions.json 保存采用决定。最小格式不替代全文与术语表；详见[导出／回导说明](../build-pc98-text-toolchain/references/minimal-csv.md)。gap_target_field 可选三个阶段，本地模型只填写选定阶段的候选，不制造其他阶段成果。
 
 默认后端是 agent。local-openai 使用本机 OpenAI 兼容 `/chat/completions`，支持 LM Studio、vLLM 和 Ollama 的兼容接口。仅选择本地后端时才需确认 API 基址、模型 ID、可选密钥环境变量和调用预算。温度、超时和重试是数值参数，JSON 模式是布尔值，模型 ID 与地址是字符串；类型和范围见[翻译参数表](../translate-pc98-text/references/options.md)。不会自动下载模型、启动服务或切换到云端。
 
@@ -177,6 +186,8 @@ plan/profile 通过 `context` 绑定，记录路径、文件哈希和 JSON 内�
 补译导出自动附当前项目的 HANDOFF.md。translation_options.gap_project_name 供总控与翻译共用；可选 context.handoff_notes 在翻译模块绑定项目补充说明，CLI 仍传 --handoff-notes 同一文件。交接说明使用实际来源与统计，继承所选审校设置，不复制模型端点或 API 密钥。见[单项目交接](../translate-pc98-text/references/project-gap-handoff.md)。
 
 ## 四个共享技能继承
+
+以下共享技能都继承调用方的 enable_project_vcs，无需另行询问；启用时工程文件更新只留 Git／SVN 历史，不生成旧文件副本。共享翻译还继承 text_csv_layout；其他平台独立使用时保留原有字段和版本管理规则。
 
 | 共享技能 | 确认来源 | 继承内容 |
 |---|---|---|

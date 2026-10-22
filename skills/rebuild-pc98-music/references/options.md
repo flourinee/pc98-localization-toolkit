@@ -19,6 +19,7 @@
 | `fade_seconds` | `0` | 0..不限 | 淡出声明的默认秒数，已包含在预期总时长。 | audit_audio.py → 每轨默认 |
 | `max_full_scale_samples` | `0` | 0..不限 | 允许的满幅采样计数；放宽值仍须保留削波复核依据。 | audit_audio.py → 每轨默认 |
 | `ffmpeg` | `null` | string | FFmpeg 可执行文件；null 使用 PATH 搜索。 | audit_audio.py → --ffmpeg |
+| `enable_project_vcs` | `false` | boolean | 为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。 | project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py |
 
 ## 项目参数
 
@@ -41,4 +42,6 @@ context 路径相对本技能配置文件解析，确认记录保存内容及哈
 
 旧命令行不传 --config 时保留原有参数语义。技能执行使用 --config 与 --confirmation；--show-options 只预览而不执行。显式 CLI 若与配置绑定值冲突会拒绝，先修改配置并确认变化。未绑定的输入／输出路径仍使用各工具 --help 中的参数。
 
-项目索引的 `run_options` 可统一设置本表中的七项高层开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。先确认这些开关，再确认当前动作需要的细项，避免在子模块重复询问。参见[七项开关](../../pc98-runtime/USAGE.md#七项首步运行开关)。
+项目索引的 `run_options` 可统一设置本表中的八项高层开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。先确认这些开关，再确认当前动作需要的细项，避免在子模块重复询问。参见[八项开关](../../pc98-runtime/USAGE.md#八项首步运行开关)。
+
+启用 enable_project_vcs 时，沿用总控建立的工程 Git／SVN 仓库；更新工程文件前后提交明确文件，不创建旧文件备份。缺少版本库或提交失败时先解决，不伪称已留存历史。见[工程版本管理](../../build-pc98-release/references/project-version-control.md)。

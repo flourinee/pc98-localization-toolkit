@@ -111,8 +111,9 @@ class WorkflowSwitchTests(unittest.TestCase):
 
     def test_skip_review_requires_no_ledger_but_keeps_mechanical_failures(self):
         master, terms, ledger = self.translation_inputs()
+        op_report=suite.make_op_report(self.root,options.read_json(master))
         ledger.unlink()
-        path = self.config("translate-pc98-text", {"skip_second_pass_and_review": True, "translation_subagents": False})
+        path = self.config("translate-pc98-text", {"skip_second_pass_and_review": True, "translation_subagents": False,"op_report":str(op_report)})
         receipt = self.confirmation(path)
         report = self.root / "audit.json"
         script = SKILLS / "translate-pc98-text/scripts/audit_translation.py"
@@ -124,14 +125,14 @@ class WorkflowSwitchTests(unittest.TestCase):
         self.assertEqual(result["review_evidence"]["status"], "skipped_by_request")
         self.assertNotIn("audit_review_ledger.py", [entry["name"] for entry in result["tools"]])
         self.assertFalse(ledger.exists())
-        path = self.config("translate-pc98-text", {"skip_second_pass_and_review": True, "max_total_bytes": 0})
+        path = self.config("translate-pc98-text", {"skip_second_pass_and_review": True, "max_total_bytes": 0,"op_report":str(op_report)})
         receipt = self.confirmation(path, "budget.json")
         cli(script, "--manifest", master, "--terminology", terms, "--report", self.root / "failed.json", "--config", path, "--confirmation", receipt, expected=1)
         self.assertFalse(options.read_json(self.root / "failed.json")["mechanical"]["ok"])
 
     def test_no_subagents_allows_real_main_review_and_preserves_identity_gaps(self):
         master, terms, ledger = self.translation_inputs(same_actor=True)
-        result = suite.unified.audit(master, terms, ledger, translation_subagents=False)
+        result = suite.unified.audit(master, terms, ledger, translation_subagents=False,op_report=suite.make_op_report(self.root,options.read_json(master)))
         self.assertTrue(result["ok"], result)
         self.assertTrue(result["review_complete"])
         self.assertFalse(result["independent_review_complete"])

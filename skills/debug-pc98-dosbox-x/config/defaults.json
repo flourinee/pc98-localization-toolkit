@@ -38,7 +38,8 @@
       "runtime_address",
       "timestamp",
       "timestamp_ms"
-    ]
+    ],
+    "enable_project_vcs": false
   },
   "context": {}
 }

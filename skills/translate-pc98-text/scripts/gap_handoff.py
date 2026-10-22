@@ -7,7 +7,7 @@ import re
 
 HANDOFF_FORMAT = "pc98-project-gap-handoff-v1"
 SETTING_KEYS = ("target_language", "translation_backend", "translation_subagents", "skip_second_pass_and_review",
-                "allow_runtime_checks", "encoding", "placeholder_regex", "max_total_bytes")
+                "allow_runtime_checks", "encoding", "placeholder_regex", "max_total_bytes", "text_csv_layout", "enable_project_vcs")
 
 
 def code(value):
@@ -42,6 +42,7 @@ def prepare(project_name, notes, manifest, terminology, overrides, options, dige
 
 def render(info, meta, context, report):
     settings = info["settings"]
+    minimal = meta.get("csv_layout", "full") == "minimal"
     name = code(info["project_name"]) if info["project_name"] else "未指定项目名（以以下主清单身份为准）"
     rows = meta["records"]
     reasons = Counter(row["fixed"]["reason"] for row in rows)
@@ -57,7 +58,8 @@ def render(info, meta, context, report):
              f"- 全文快照包含 {len(context['full_text'])} 条原文记录；本批导出 {len(rows)} 条，涉及 {scenes} 个文件／场景组合。",
              f"- 当前主清单扫描：缺少终稿 {len(report['missing'])} 条，疑似项 {len(report['suspects'])} 条，范围排除 {len(report['excluded'])} 条。",
              f"- 锁定或覆盖层控制的缺项／疑似项共 {len(blocked)} 条，未纳入可直接回写行；详见 scan.json。",
-             f"- 本批回写字段：{code(meta['target_field'])}。终稿列表示采用的构建文本，不代表已校对。"]
+             ("- 本批为五列最小 CSV：id、offset、translation_draft、translation_second、translation_final；采用行会回写三个翻译阶段。" if minimal else
+              f"- 本批回写字段：{code(meta['target_field'])}。") + "终稿列表示采用的构建文本，不代表已校对。"]
     if reasons:
         lines.append("- 导出原因：" + "；".join(f"{code(reason)} {count} 条" for reason, count in sorted(reasons.items())) + "。")
     else:
@@ -72,11 +74,14 @@ def render(info, meta, context, report):
               "全游戏原文必须已经全部提取且覆盖证据有效。该脚本只知道传入主清单，生成本包不证明全量提取、范围审核、授权或审校已完成。证据未满足时，所有翻译活动保持 blocked / full-source-extraction-incomplete；只能做原文与来源的必要核对。",
               "已存在范围分类时复核其当前版本，不能按整页或角色标签扩大排除，也不能把未决项自动恢复。存在不能复制进全文快照的记录时，停止使用普通全量快照包，改由项目适配器提供仅允许原文及定位型交接；不能把引用型索引冒充完整全文。", "",
               "## 文件与编辑规则", "",
-              "- [translations.csv](translations.csv)：只编辑 translation、decision、comment。保留全部行和固定列，尤其 ID、原文、场景、原值与指纹。",
+              ("- [translations.csv](translations.csv)：只编辑 translation_draft、translation_second、translation_final；保留全部行，id 和原始 offset 不可改。源身份及基线保存在 batch.json。" if minimal else
+               "- [translations.csv](translations.csv)：只编辑 translation、decision、comment。保留全部行和固定列，尤其 ID、原文、场景、原值与指纹。"),
               "- [full-context.json](full-context.json)：全部已提供原文、现有译文、完整术语表和分支／控制上下文。不得以本批选中行或摘要替代全文阅读。",
               "- [batch.json](batch.json)：批次身份、基线和回写目标；不要修改。",
               "- [scan.json](scan.json)：缺项、疑似项、锁定／覆盖层阻塞及排除清单；不要修改。",
               "- HANDOFF.md 及项目补充说明均有指纹绑定；需要修改交接要求时重新导出新批次。"]
+    if minimal:
+        lines.append("- [decisions.json](decisions.json)：仅编辑各 ID 的 decision、comment；保留 batch_id、全部 ID 和记录集合。返回时与最小 CSV 放在同一目录；采用决定不放进五列 CSV。")
     if "notes_source" in info:
         lines.append("- [project-notes.md](project-notes.md)：本项目提供的背景、用语和待核对事项。它不替代提取、范围或审校证据。")
     else:
@@ -100,7 +105,8 @@ def render(info, meta, context, report):
     review_step = ("2. 按所选跳过校对流程完成静态检查，采用的初稿保留 draft-only/unreviewed；不补造语义校对记录。" if settings.get("skip_second_pass_and_review") is True else
                    "2. 按项目选择执行校对时，主执行者先用 review-context 将候选放入当前完整上下文，核对范围及审校证据；只将明确采用的行设为 accept。")
     lines += ["", "## 返回与回写", "",
-              "1. 在同一批次的 translations.csv 中填写候选和逐条决定，保留未处理行；有审校时一并返回真实账本及其引用的上下文证据。",
+              ("1. 返回同批次的五列 translations.csv 和 decisions.json，保留全部行；有审校时一并返回真实账本及其引用的上下文证据。" if minimal else
+               "1. 在同一批次的 translations.csv 中填写候选和逐条决定，保留未处理行；有审校时一并返回真实账本及其引用的上下文证据。"),
               review_step,
               "3. 使用当前主清单、当前术语表和原顺序覆盖层运行 import --check。源、术语、覆盖层或待写行基线变化时停止并协调，不手工改指纹。",
               "4. 预检通过后执行 import。只应用 accept；pending/skip 保持主线，其他行的新修改保留。同批同结果可幂等重入。",

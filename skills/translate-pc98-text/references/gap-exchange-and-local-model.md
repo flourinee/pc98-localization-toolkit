@@ -26,7 +26,7 @@ scan 的退出码 1 表示仍有缺少终稿的条目；疑似项单列。export
 
 项目名称使用 --project-name 或配置 gap_project_name；总控可以通过 translation_options.gap_project_name 统一传入。项目备注通过翻译配置的 context.handoff_notes 绑定。交接说明、扫描报告和备注均绑定批次指纹，修改要求时重新导出。完整示例见[单项目交接](project-gap-handoff.md)。
 
-gap_target_field / --target-field 默认 translation_final，可选择 translation_draft。终稿列表示实际构建用文本，不等于已经校对。不要改 ID、原文、场景、原值或指纹列；保留全部导出行，未处理的保持 pending，明确不采用的写 skip。
+gap_target_field / --target-field 默认 translation_final，可选择 translation_draft 或 translation_second。终稿列表示实际构建用文本，不等于已经校对。不要改 ID、原文、场景、原值或指纹列；保留全部导出行，未处理的保持 pending，明确不采用的写 skip。
 
 ## 回写主线
 
@@ -106,3 +106,9 @@ python scripts/translation_gaps.py review-context --manifest work/text-manifest.
 路径相对账本文件所在目录。保留原文／最终译文指纹、实际 translation_agent/review_agent、逐句结论和未解决事项。主执行者处理意见后若改动了候选，须重新核对并重绑最终文本；不靠复制这几个字段伪造阅读或校对。
 
 配置执行的 audit_translation.py 要求全文阅读证据，核对快照的完整源身份、全部行、完整术语表及被审校文本。历史账本缺少这些字段时标为缺口；不自动补填。旧的无配置 CLI/API 保持兼容，并分别报告全文证据，不宣称满足新要求。用户明确跳过复译／校对时保留 mechanical-only，不能出现“已阅读全文校对通过”的伪记录。
+
+## 五列交接与固定静态验收
+
+项目索引 translation_options.text_csv_layout=minimal（默认 full）作用于文本视图与补译导出。minimal 仅含 id、offset、translation_draft、translation_second、translation_final；补译的 decision/comment 放在返回 CSV 同目录的 decisions.json。源信息和指纹保存在 batch.json，完整原文与术语仍随 full-context.json 提供。accept 才回写三个阶段，pending/skip 保留主线。本地模型只写 gap_target_field 选择的阶段并保持 pending；第二遍跳过时不填充 translation_second。详见[完整导出与回导命令](../../build-pc98-text-toolchain/references/minimal-csv.md)。
+
+启用 enable_project_vcs 后，所有工程文件更新前后提交到 Git／SVN，不生成旧文件备份。重建后还须提供 --op-report，检查最终编码不会被解释为 OP，且源控制符、参数、顺序与目标一致；缺少或过期时统一审计不通过。关闭动态检查、跳过校对和最小 CSV 都不关闭此要求。见[OP 验收](../../build-pc98-text-toolchain/references/op-static-audit.md)。

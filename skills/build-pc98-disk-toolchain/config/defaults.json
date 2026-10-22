@@ -23,7 +23,8 @@
     "allocation_policy": "preserve-chain",
     "capacity_policy": "fixed",
     "allow_structure_changes": false,
-    "no_edit": false
+    "no_edit": false,
+    "enable_project_vcs": false
   },
   "context": {}
 }

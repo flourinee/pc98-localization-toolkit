@@ -18,6 +18,8 @@ Use the bundled `assets/common` library with the verified WQY preset or an expli
 
 `allow_runtime_checks=false` 时继续执行字形像素、码位、容器和离线往返检查，跳过启动模拟器或原生消费者的验证并标为未验证。若某个构建步骤本身必须启动目标程序，先报告该步骤受阻，不绕过已确认的运行限制。格式与转换仍由已验证的项目适配器提供。
 
+码表候选检查之后，必须使用该码表编码最终文本并执行[OP 静态验收](../build-pc98-text-toolchain/references/op-static-audit.md)：确认文字未被解释为其他 OP，源控制符及目标保持一致。报告绑定实际码表和最终消费者流；码表变化使相关证据失效，动态检查开关不豁免。启用 `enable_project_vcs` 时，字库配置、码表、适配器等工程文件更新使用 Git／SVN 提交，不创建旧版本备份，见[工程版本管理](../build-pc98-release/references/project-version-control.md)。
+
 ## Workflow
 
 1. Reverse the target font system: dimensions, bpp, bit/row/plane order, glyph ordering, code lookup, headers, compression, checksums, and protected native glyphs.

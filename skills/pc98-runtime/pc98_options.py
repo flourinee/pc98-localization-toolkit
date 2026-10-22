@@ -15,14 +15,27 @@ SKILLS = Path(__file__).resolve().parent.parent
 CONFIG_FORMAT = "pc98-skill-options-v1"
 PROJECT_FORMAT = "pc98-project-options-v1"
 RECEIPT_FORMAT = "pc98-options-confirmation-v1"
+PROJECT_VCS_STATE = ".pc98-vcs.json"
+
+
+def project_vcs_enabled(path):
+    """A project-local state marker also applies to legacy file-writing callers."""
+    for parent in Path(path).resolve().parents:
+        marker = parent / PROJECT_VCS_STATE
+        if marker.exists():
+            state = read_json(marker)
+            if state.get("format") != "pc98-project-vcs-v1" or type(state.get("enabled")) is not bool:
+                raise ValueError("invalid project version-control state marker")
+            return state["enabled"]
+    return False
 RUN_OPTION_KEYS = (
     "build_both_emulator_fonts", "translation_subagents", "skip_second_pass_and_review",
-    "allow_runtime_checks", "build_music", "extract_cg", "build_hdi_image",
+    "allow_runtime_checks", "build_music", "extract_cg", "build_hdi_image", "enable_project_vcs",
 )
 TRANSLATION_OPTION_KEYS = (
     "translation_backend", "target_language", "local_api_base", "local_model", "local_api_key_env",
     "local_temperature", "local_max_tokens", "local_timeout_seconds", "local_retries", "local_batch_items",
-    "local_max_input_chars", "local_max_response_bytes", "local_json_mode", "gap_include_suspects", "gap_target_field", "gap_project_name",
+    "local_max_input_chars", "local_max_response_bytes", "local_json_mode", "gap_include_suspects", "gap_target_field", "gap_project_name", "text_csv_layout",
 )
 
 
@@ -62,6 +75,10 @@ def execution_plan(entry):
         plan["static_checks"] = "required"
     if "build_hdi_image" in values:
         plan["hdi_image"] = "build-and-verify" if values["build_hdi_image"] else "not-requested"
+    if "enable_project_vcs" in values:
+        plan["project_version_control"] = {"enabled": values["enable_project_vcs"],
+            "backend": values.get("project_vcs_backend", "project-selected"),
+            "file_history": "git-or-svn-only" if values["enable_project_vcs"] else "project-policy"}
     return plan
 
 

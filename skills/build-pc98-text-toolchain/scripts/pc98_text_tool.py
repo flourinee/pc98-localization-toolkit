@@ -263,7 +263,11 @@ def command_audit(args: argparse.Namespace) -> int:
     mapping = load_map(args.map)
     reserved = load_reserved(args.reserved_hex, args.reserved_json)
     checked, problems = audit_rows(rows, args.field, mapping, args.encoding, reserved)
-    report = {"rows": len(rows), "translations_checked": checked, "problems": problems, "ok": not problems}
+    if not reserved:
+        problems.append("OP specification is absent: an empty reserved-code set cannot pass collision screening")
+    report = {"rows": len(rows), "translations_checked": checked, "problems": problems, "ok": not problems,
+              "scope": "Reserved-byte candidate screening only; audit_ops.py must verify actual parser consumption and source controls.",
+              "op_static_verified": False}
     write_report(args.report, report)
     print(json.dumps(report, ensure_ascii=False))
     return 1 if problems else 0

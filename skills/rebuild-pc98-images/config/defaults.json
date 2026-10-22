@@ -12,7 +12,8 @@
     "allow_runtime_checks": true,
     "compression": "preserve",
     "previews": true,
-    "png_compress_level": 6
+    "png_compress_level": 6,
+    "enable_project_vcs": false
   },
   "context": {}
 }

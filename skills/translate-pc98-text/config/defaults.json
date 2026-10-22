@@ -38,7 +38,10 @@
     "local_json_mode": true,
     "gap_include_suspects": false,
     "gap_target_field": "translation_final",
-    "gap_project_name": null
+    "gap_project_name": null,
+    "op_report": null,
+    "enable_project_vcs": false,
+    "text_csv_layout": "full"
   },
   "context": {}
 }

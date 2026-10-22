@@ -53,6 +53,15 @@
                 },
                 "raw_hex": {
                   "type": "string"
+                },
+                "translation_draft": {
+                  "type": "string"
+                },
+                "translation_second": {
+                  "type": "string"
+                },
+                "translation_final": {
+                  "type": "string"
                 }
               }
             }

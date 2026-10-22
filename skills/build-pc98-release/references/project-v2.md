@@ -4,7 +4,7 @@ init/add-artifact/set-stage/verify retain their flag meanings. init adds --workf
 
 Artifacts keep path,bytes,sha256,sources and snapshot source_hashes. Stages carry depends_on,status,evidence,input_hashes. Completion captures evidence, upstream evidence and transitive artifact sources. Cycles and unknown dependencies fail. Changed registered roles keep old entries in artifact_history.
 
-Changed inputs invalidate affected completed downstream stages, retaining their evidence and a reason. Unrelated results remain complete. verify is read-only: ok means consistent, ready additionally requires all stages complete. Use --require-complete for delivery. These flags do not prove native execution, bilingual review or rights.
+Changed inputs invalidate affected completed downstream stages, retaining their evidence and a reason. Unrelated results remain complete. verify is read-only: ok means consistent, ready additionally requires all stages complete. Use --require-complete for delivery. Localization readiness additionally requires current OP evidence even for a custom graph. These flags do not prove native execution, bilingual review or rights.
 
 ```powershell
 python scripts/project_manifest.py init --manifest work/project.json --name GAME --workflow localization
@@ -22,7 +22,7 @@ Existing [handoff roles](handoff-contract.md) and [resume/release discipline](re
 
 The skill workflow requires full original-text extraction before any translation activity. Initialize or reconcile terminology/translate/polish/review and related custom tasks as blocked until source_inventory, source_text_manifest and extraction_coverage establish complete, current coverage. Reblock on new or stale source evidence; do not invalidate extraction merely because a translation column changed. This is a fixed prerequisite even when review/runtime checks are omitted. See the [full-extraction gate](../../build-pc98-text-toolchain/references/full-extraction-gate.md). The manifest utility tracks the recorded states and hashes; the skill executor must verify the semantic completeness of the extraction report before changing those states.
 
-With --config, init records the seven high-level run options in project.run_options. build_both_emulator_fonts adds font_np2 and font_dosbox_x between neutral font construction and downstream validation/packing. build_music adds music_rebuild/audio_verify; extract_cg adds cg_extract/cg_verify. These are required evidence stages for project-provided adapters, not built-in game builders. A music workflow requires build_music=true.
+With --config, init records the eight high-level run options in project.run_options. build_both_emulator_fonts adds font_np2 and font_dosbox_x between neutral font construction and downstream validation/packing. build_music adds music_rebuild/audio_verify; extract_cg adds cg_extract/cg_verify. These are required evidence stages for project-provided adapters, not built-in game builders. A music workflow requires build_music=true.
 
 skip_second_pass_and_review omits polish/review. Otherwise configured localization includes both stages; translation_subagents selects actors without manufacturing review evidence. allow_runtime_checks=false omits playtest/native_verify while retaining parser, image, font and audio static checks. Omitted stages are recorded in project.omitted_checks and the read-only verify result. ready and --require-complete concern the selected stages only.
 
@@ -35,3 +35,13 @@ After an accepted gap import, register the new text_manifest hash and refresh th
 Custom graphs preserve unknown stages and named dependency relationships; operators must classify unknown stages before executing them under a runtime restriction. Feature additions require the relevant baseline, font and release anchors. Existing manifests are not silently rewritten when a config changes. Direct CLI/API calls without config retain the earlier default graphs.
 
 The disk workflow selects baseline → disk_extract → disk_pack → disk_verify → release. build_hdi_image adds hdi_template, hdi_build and hdi_verify to the selected workflow. hdi_build waits for available static resource checks; playtest, when enabled, waits for hdi_verify and must use the final image hash. The target HDI template and its selected volume are project inputs, not an embedded DOS distribution.
+
+## Mandatory OP evidence and project history
+
+For localization, register text_manifest, op_static_report and every rebuilt consumer stream covered by the report. The [OP validator](../../build-pc98-text-toolchain/references/op-static-audit.md) checks source/effective-final identities, encoding/map/parser/spec dependencies and actual file hashes. Missing, failed or stale evidence blocks parser_verify, op_verify and release completion; completed custom graphs cannot become ready without it. Original outer containers must be linked to decoded streams through project decoder/readback evidence. Asset-only workflows keep their own scope.
+
+v1 migration preserves historical stages as stale when new OP evidence is absent, while still rejecting old integrity errors. Reattach current evidence before completing stages; do not relabel historical tests.
+
+With enable_project_vcs=true, init uses --project-root (default: the manifest directory) and project_vcs_backend=auto|git|svn to reuse or create project history. It records actual availability in project.version_control and .pc98-vcs.json; it does not commit all project files. Checkpoint explicit files before and after updates and make no old-file backups. Existing projects may use project_vcs.py init. verify remains read-only. See [Git/SVN usage](project-version-control.md).
+
+translation_options.text_csv_layout selects full or minimal exchange for text and gap exports. The master retains separate draft, second-pass and final values; a populated column is not review evidence. See [five-column usage](../../build-pc98-text-toolchain/references/minimal-csv.md).

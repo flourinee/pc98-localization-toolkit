@@ -12,6 +12,7 @@ sys.path.insert(0, str(SIBLINGS / 'build-pc98-text-toolchain' / 'scripts'))
 from text_manifest import load, read_json, effective_records, atomic_json, digest
 from terminology import audit_terms
 from translation_context import audit_full_read
+from audit_ops import validate_report as validate_op_report
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
@@ -25,7 +26,7 @@ def run_check(script, args):
     result['exit_code'] = process.returncode
     return result
 
-def audit(manifest, terminology, ledger=None, *, overrides=(), font_map=None, placeholder_regex=None, max_total_bytes=None, encoding="shift_jis", translation_subagents=True, skip_second_pass_and_review=False, require_full_read=False):
+def audit(manifest, terminology, ledger=None, *, overrides=(), font_map=None, placeholder_regex=None, max_total_bytes=None, encoding="shift_jis", translation_subagents=True, skip_second_pass_and_review=False, require_full_read=False, op_report=None):
     if not skip_second_pass_and_review and ledger is None:
         raise ValueError('review mode requires --ledger; use the confirmed skip option for a mechanical-only audit')
     data = load(manifest)
@@ -75,13 +76,14 @@ def audit(manifest, terminology, ledger=None, *, overrides=(), font_map=None, pl
                 records = [json.loads(line) for line in raw_ledger.splitlines() if line.strip()]
         independent = {r.get('id'): bool(r.get('translation_agent') and r.get('review_agent') and r['translation_agent'] != r['review_agent']) for r in records}
         missing = [r['id'] for r in rows if r['scope'] == 'editable' and not independent.get(r['id'])]
-    paths = [manifest, terminology, *overrides] + ([ledger] if not skip_second_pass_and_review else []) + ([font_map] if font_map else [])
+    paths = [manifest, terminology, *overrides] + ([ledger] if not skip_second_pass_and_review else []) + ([font_map] if font_map else []) + ([op_report] if op_report else [])
     reviewed = not skip_second_pass_and_review and review.get('coverage_complete', False)
     full_read = ({'ok': False, 'status': 'skipped_by_request', 'missing': [], 'invalid': []} if skip_second_pass_and_review else
                  audit_full_read(data, read_json(terminology), records, ledger))
     mechanical_ok = terms['ok'] and mechanical.get('ok', False)
+    ops = validate_op_report(op_report, data, overrides, encoding=encoding, font_map=font_map)
     selected_review_ok = skip_second_pass_and_review or (reviewed and (not translation_subagents or not missing) and (not require_full_read or full_read['ok']))
-    return {'format': 'pc98-translation-audit-v1', 'inputs': [{'path': str(Path(p).resolve()), 'sha256': digest(Path(p).read_bytes())} for p in paths] + full_read.get('inputs', []),
+    return {'format': 'pc98-translation-audit-v1', 'inputs': [{'path': str(Path(p).resolve()), 'sha256': digest(Path(p).read_bytes())} for p in paths] + full_read.get('inputs', []) + ops.get('inputs', []),
             'settings': {'target_encoding': encoding, 'placeholder_regex': placeholder_regex, 'max_total_bytes': max_total_bytes, 'override_order': [str(Path(p).resolve()) for p in overrides], 'translation_subagents': translation_subagents, 'skip_second_pass_and_review': skip_second_pass_and_review, 'require_full_read': require_full_read},
             'tools': [{'name': p.name, 'sha256': digest(p.read_bytes())} for p in [Path(__file__), Path(__file__).with_name('terminology.py'), Path(__file__).with_name('translation_context.py'), generic / 'audit_localization.py'] + ([] if skip_second_pass_and_review else [generic / 'audit_review_ledger.py'])],
             'terminology': terms, 'mechanical': mechanical, 'review_evidence': review, 'independent_review_missing': missing,
@@ -90,13 +92,15 @@ def audit(manifest, terminology, ledger=None, *, overrides=(), font_map=None, pl
             'full_read_evidence': full_read, 'full_read_required': require_full_read and not skip_second_pass_and_review,
             'independent_review_required': translation_subagents and not skip_second_pass_and_review,
             'completion_scope': 'mechanical-only' if skip_second_pass_and_review else 'independent-review' if translation_subagents else 'main-agent-review',
-            'ok': mechanical_ok and selected_review_ok, 'scope_note': 'ok covers the selected checks only. Skipped review is never review completion; semantic approval and runtime validation remain separate.'}
+            'op_static': ops, 'static_checks_complete': mechanical_ok and ops['ok'],
+            'ok': mechanical_ok and selected_review_ok and ops['ok'], 'scope_note': 'OP replay and source-control preservation are mandatory static checks. Skipped review is never review completion; semantic approval and runtime validation remain separate.'}
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     for flag in ('manifest', 'terminology', 'report'):
         p.add_argument('--' + flag, type=Path, required=True)
     p.add_argument('--ledger', type=Path)
+    p.add_argument('--op-report', type=Path)
     p.add_argument('--overrides', type=Path, action='append', default=[])
     p.add_argument('--map', type=Path)
     p.add_argument('--encoding', default='shift_jis')
@@ -106,10 +110,10 @@ def main():
     p.add_argument('--skip-second-pass-and-review', action=argparse.BooleanOptionalAction, default=False)
     a = configured_args(p, "translate-pc98-text", "audit_translation.py")
     try:
-        inputs = [a.manifest, a.terminology, *a.overrides] + ([a.ledger] if a.ledger else []) + ([a.map] if a.map else [])
+        inputs = [a.manifest, a.terminology, *a.overrides] + ([a.ledger] if a.ledger else []) + ([a.map] if a.map else []) + ([a.op_report] if a.op_report else [])
         if a.report.resolve() in {x.resolve() for x in inputs}:
             raise ValueError('report must differ from inputs')
-        report = audit(a.manifest, a.terminology, a.ledger, overrides=a.overrides, font_map=a.map, placeholder_regex=a.placeholder_regex, max_total_bytes=a.max_total_bytes, encoding=a.encoding, translation_subagents=a.translation_subagents, skip_second_pass_and_review=a.skip_second_pass_and_review, require_full_read=bool(a.pc98_options))
+        report = audit(a.manifest, a.terminology, a.ledger, overrides=a.overrides, font_map=a.map, placeholder_regex=a.placeholder_regex, max_total_bytes=a.max_total_bytes, encoding=a.encoding, translation_subagents=a.translation_subagents, skip_second_pass_and_review=a.skip_second_pass_and_review, require_full_read=bool(a.pc98_options), op_report=a.op_report)
         if a.report.resolve() in {Path(item['path']).resolve() for item in report['inputs']}:
             raise ValueError('report must differ from inputs, including full-read context files')
         atomic_json(a.report, report)

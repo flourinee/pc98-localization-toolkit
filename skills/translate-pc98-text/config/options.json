@@ -202,6 +202,7 @@
       "used_by": "translation_gaps.py export → --target-field",
       "choices": [
         "translation_draft",
+        "translation_second",
         "translation_final"
       ]
     },
@@ -211,6 +212,30 @@
       "nullable": true,
       "description": "本项目补译交接说明中的项目名称；未提供时使用主清单文件名和指纹标识，不猜测游戏名。",
       "used_by": "translation_gaps.py export → --project-name / HANDOFF.md"
+    },
+    "op_report": {
+      "type": "string",
+      "nullable": true,
+      "default": null,
+      "path": true,
+      "description": "当前最终编码数据的 OP 静态验收报告；缺失或过期时整体验收不通过。",
+      "used_by": "audit_translation.py → --op-report"
+    },
+    "enable_project_vcs": {
+      "type": "boolean",
+      "default": false,
+      "description": "为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。",
+      "used_by": "project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py"
+    },
+    "text_csv_layout": {
+      "type": "string",
+      "default": "full",
+      "choices": [
+        "full",
+        "minimal"
+      ],
+      "description": "minimal 仅导出 id、offset、初翻、二次翻译、最终文本五列；身份/冲突指纹与补译采用决定保存在配套文件。",
+      "used_by": "text_manifest.py export/import / translation_gaps.py export / 交接说明"
     }
   },
   "tools": {
@@ -237,7 +262,8 @@
         "placeholder_regex": "placeholder_regex",
         "max_total_bytes": "max_total_bytes",
         "translation_subagents": "translation_subagents",
-        "skip_second_pass_and_review": "skip_second_pass_and_review"
+        "skip_second_pass_and_review": "skip_second_pass_and_review",
+        "op_report": "op_report"
       },
       "context": {}
     },
@@ -254,7 +280,8 @@
         "overrides": "overrides",
         "include_suspects": "gap_include_suspects",
         "target_field": "gap_target_field",
-        "project_name": "gap_project_name"
+        "project_name": "gap_project_name",
+        "csv_layout": "text_csv_layout"
       },
       "context": {
         "handoff_notes": "handoff_notes"
@@ -325,13 +352,16 @@
       "target_language",
       "gap_include_suspects",
       "gap_target_field",
-      "gap_project_name"
+      "gap_project_name",
+      "enable_project_vcs",
+      "text_csv_layout"
     ]
   },
   "invariants": [
+    "最终编码文本必须通过 OP 解析与源控制符一致性检查；缺失、失败或过期的报告不算静态完成，运行／审校开关不豁免。",
     "游戏原文全部提取且完整性证据有效前，所有翻译活动标记 blocked（full-source-extraction-incomplete）；任何运行开关均不豁免。",
     "场景和分支分组使用已确认上下文，不以固定行数代替。",
-    "PC-98 固定使用 translation_draft / translation_final；旧列名在文本迁移中映射。",
+    "PC-98 使用 translation_draft / translation_second / translation_final；旧项目二次译文可为空，旧列名显式映射。",
     "按选项真实记录已执行的翻译与校对阶段；跳过不等于完成，同一执行者不能伪装成独立校对。",
     "初翻与校对都必须忠实、可靠、准确；通读全文和完整术语表后逐句对照，不擅自增删事实或消除歧义。",
     "本地模型仅产出待处理候选；回写保持源/当前译文身份，导入不伪造全文阅读或审校证据。"

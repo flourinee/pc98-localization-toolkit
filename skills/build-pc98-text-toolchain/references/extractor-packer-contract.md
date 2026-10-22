@@ -2,7 +2,7 @@
 
 ## CSV schema
 
-Use UTF-8 with a header. Recommended fields:
+Use UTF-8 with a header. The default full view retains the following fields; the optional [five-column view](minimal-csv.md) moves immutable identity into its sidecar and master:
 
 | Column | Meaning |
 | --- | --- |
@@ -14,7 +14,8 @@ Use UTF-8 with a header. Recommended fields:
 | `codec` | original decoder or literal-region kind |
 | `original_text` | decoded source including visible punctuation |
 | `translation_draft` | first-pass translation |
-| `translation_final` | polished, approved translation |
+| `translation_second` | actual second-pass translation; empty if not performed |
+| `translation_final` | selected build text; review approval requires separate current evidence |
 | `speaker` / `scene` | contextual metadata when recoverable |
 | `notes` | ambiguity, macro adjacency, size, or QA notes |
 
@@ -81,6 +82,8 @@ Audit at four levels:
 3. **Encoded-stream parsing:** pass each encoded translation through the real interpreter tokenizer. Confirm every intended glyph is consumed as one text unit and no control record appears.
 4. **Whole-file parsing:** rebuild and compare the complete ordered control sequence. This catches boundary changes between text and neighboring control bytes.
 
+Use [audit_ops.py](op-static-audit.md) on actual final consumer streams. Reserved-byte scanning alone is only candidate screening; an empty reserved set cannot establish safety. Controls must match source identities, OP variants, operands, order and semantic targets; unknown records stay byte-identical. Declared structural relocations require their own exact validator. Runtime/review switches never disable these checks.
+
 A byte pair that is a legal Shift-JIS/JIS slot can still be unsafe if the game interpreter tests its first byte as a command before testing the text lead-byte range.
 
 ## Punctuation and macros
@@ -95,7 +98,7 @@ Extract visible punctuation from literal text. For control-emitted punctuation, 
 - no-edit output is byte-identical;
 - map is stable and collision-free;
 - encoded translations reparse as intended text;
-- ordered control semantics are unchanged unless reviewed; declared address relocations resolve to the same semantic target and other parameters remain unchanged;
+- ordered control semantics are unchanged; only declared and validated structural relocations are allowed, with the same semantic targets and all other parameters preserved;
 - critical timed/animated scenes pass emulator tests;
 - final files and archives fit established engine/storage limits; a disk-image capacity claim requires the actual image and filesystem checks;
 - release report records hashes, sizes, tool revision, map revision, and test results.

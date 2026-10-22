@@ -18,7 +18,9 @@
     "legacy_final_field": "translation_final",
     "font_map": null,
     "reserved_hex": [],
-    "reserved_json": null
+    "reserved_json": null,
+    "enable_project_vcs": false,
+    "text_csv_layout": "full"
   },
   "context": {}
 }

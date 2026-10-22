@@ -13,11 +13,11 @@
 | `polish` | polished CSV and accuracy/punctuation report |
 | `font` | recovered font specification, stable map, native adapter, coverage/collision report, local font hash |
 | `pack` | rebuilt resources/archive/disk image and size report |
-| `parser_verify` | no-edit identity and rebuilt parser/event comparison |
+| `parser_verify` | current op_static_report for every registered final consumer stream, no-edit identity, text/OP boundary and source-control comparison |
 | `playtest` | scene regression matrix and observed results |
 | `release` | final hashes, contents manifest, licenses, release notes |
 
-Register artifacts by role, not only by filename. Recommended roles include `original_executable`, `original_disk`, `unpacked_executable`, `engine_spec`, `text_csv`, `controls`, `stream_manifest`, `terminology`, `translation_first`, `translation_final`, `font_format_spec`, `font_map`, `font_adapter`, `native_font_local`, `parser_report`, `event_trace_report`, `playtest_report`, `rebuilt_disk`, and `gpl_font_release`. Register a neutral WQY interchange only when that project deliberately builds one.
+Register artifacts by role, not only by filename. Recommended roles include `original_executable`, `original_disk`, `unpacked_executable`, `engine_spec`, `text_manifest`, `op_static_report`, `rebuilt_stream:<name>`, `text_csv`, `controls`, `stream_manifest`, `terminology`, `translation_first`, `translation_second`, `translation_final`, `font_format_spec`, `font_map`, `font_adapter`, `native_font_local`, `parser_report`, `event_trace_report`, `playtest_report`, `rebuilt_disk`, and `gpl_font_release`. Register a neutral WQY interchange only when that project deliberately builds one.
 
 ## Handoff rules
 
@@ -27,7 +27,7 @@ Register artifacts by role, not only by filename. Recommended roles include `ori
 - Treat each registered SHA-256 as immutable. Register a new role/revision after a material change.
 - Record the source artifact roles used to generate every derived artifact in its metadata.
 - Store paths relative to the project manifest when possible.
-- Do not mark a stage complete without at least one registered evidence role.
+- Do not mark a stage complete without at least one registered evidence role. Localization additionally requires current OP evidence and all covered streams, regardless of runtime/review switches; see [OP acceptance](../../build-pc98-text-toolchain/references/op-static-audit.md).
 - Reopen a completed downstream stage when an upstream parser, translation, map, or font changes.
 - Keep original files and locally mixed game assets outside public release directories.
 

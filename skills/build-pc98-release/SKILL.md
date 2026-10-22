@@ -14,11 +14,13 @@ description: "协调 PC-98 汉化或资源重建项目，管理依赖清单、�
 
 Use a single project manifest as the handoff contract between phases. On a resumed project, reconcile it with current inputs, accepted revisions, and release evidence before advancing a stage.
 
+首步同时确认 `enable_project_vcs` 和适用的 `project_vcs_backend=auto|git|svn`。启用时通过 `project_manifest.py init --project-root ...` 或 `project_vcs.py init` 为工程复用／建立版本库；所有工程文件更新前后提交明确文件，不建立旧文件备份。按[版本管理用法](references/project-version-control.md)处理已有仓库、不可用环境及本地 SVN；`verify` 不初始化、不提交、不改文件。
+
 **翻译前置条件固定为全游戏原文已全部提取并核验。** 初始化或续做时按[完整提取规则](../build-pc98-text-toolchain/references/full-extraction-gate.md)核对 source_inventory、source_text_manifest 和 extraction_coverage。证据缺失、过期或有缺口时，将 terminology、translate、polish、review 及所有补译、交接、回写等翻译任务标记 blocked，原因 full-source-extraction-incomplete；原文盘点归入 extract。主执行者／子代理／本地模型都不能边提取边翻译，任何运行开关都不豁免。extract 只有在全量覆盖证据核实后才能 complete，再按依赖解除阻塞。
 
 翻译后端和补译设置由本技能配置或项目索引 `translation_options` 提供，与翻译技能共用 translation_backend、local_api_base、local_model、请求预算、目标语言和补译字段等选项。选择本地后端不自动跳过校对；译者和校对者都必须忠实、可靠、准确，校对子代理必须先阅读全文和完整术语表。
 
-首步集中确认项目索引 `run_options` 中的七项开关，并将有效值传给各模块，见[七项运行开关](../pc98-runtime/USAGE.md#七项首步运行开关)。它们决定双模拟器字库、翻译代理、复译／校对、动态检查、音乐和 CG 的任务范围；不因默认 actions 较宽而启用关闭的功能。
+首步集中确认项目索引 `run_options` 中的八项开关，并将有效值传给各模块，见[八项运行开关](../pc98-runtime/USAGE.md#八项首步运行开关)。它们决定双模拟器字库、翻译代理、复译／校对、动态检查、音乐、CG、HDI 及工程版本管理的范围；不因默认 actions 较宽而启用关闭的功能。
 
 ## Workflow
 
@@ -45,6 +47,7 @@ PC-98 上的 Windows 3.x／Win16 游戏属于本工具链的 NE 分支。识别 
 - Require complete parser coverage and explicit unknown records.
 - Require blank-translation byte identity.
 - Require stable control/event traces except reviewed intentional changes.
+- Require a current [OP static report](../build-pc98-text-toolchain/references/op-static-audit.md) for final consumer streams: text must parse as intended text, and source OPs, operands, order and semantic targets must remain intact except validated structural relocation. Register `text_manifest`, `op_static_report` and every covered rebuilt stream. Missing, failed or stale evidence blocks static completion and localization readiness, including custom graphs and skipped runtime/review modes.
 - Require static terminology, punctuation, placeholder, and byte-budget audits. Perform character-voice and bilingual review according to the confirmed review scope; list omitted semantic checks explicitly.
 - Require stable font codes, collision-free parsing, and glyph coverage.
 - When runtime checks are enabled, require emulator regression results for timed scenes, branches, save/load, names, UI, endings, and credits. Otherwise record them as omitted, and limit completion claims to the selected scope.
@@ -68,6 +71,8 @@ Read [references/handoff-contract.md](references/handoff-contract.md) for artifa
 读 [项目清单 v2](references/project-v2.md)。`project_manifest.py init --workflow localization|music|images|font|disk` 为不同任务建立依赖；自定义阶段使用 `--stages-file`。输入或证据变化使受影响的下游失效，`verify` 只读，最终完成使用 `--require-complete` 核验。
 
 配置初始化会根据开关加入双字库、音乐、CG 分支，或移除不运行的复译／校对与动态检查阶段；`project.run_options` 和 `omitted_checks` 保存实际范围。`ready` / `--require-complete` 只表示所选阶段完成，不把跳过的检查当作通过。原有项目保留既有图和历史证据，修改范围时明确更新项目计划，不能用一份新配置把旧清单的范围悄悄改掉。自定义图保留未知阶段，需要对这些阶段逐项确认是否涉及被禁用的动态执行。
+
+项目索引 `translation_options.text_csv_layout` 可选 full／minimal，并传给文本及翻译模块。minimal 只有 `id,offset,translation_draft,translation_second,translation_final`；源身份由配套文件保留，补译决定放在 decisions.json。总控沿用该布局与三个真实阶段，不把列有值当成完成二次翻译或审校，见[五列 CSV 用法](../build-pc98-text-toolchain/references/minimal-csv.md)。
 
 文本整体容量检查迁到 `scripts/audit_capacity.py`。音乐重建与图像重建分别路由到 [音乐](../rebuild-pc98-music/SKILL.md) 和 [图像](../rebuild-pc98-images/SKILL.md)。HDI/FDI 容器和常见 FAT 文件提取／回插交给 [磁盘工具链](../build-pc98-disk-toolchain/SKILL.md)；未知磁盘格式、游戏资源构建器和安装器继续由项目提供。
 

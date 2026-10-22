@@ -13,14 +13,7 @@ CONTEXT_FORMAT = "pc98-full-review-context-v1"
 
 
 def source_projection(data):
-    tm.validate(data)
-    source = copy.deepcopy(data)
-    source.pop("translation_imports", None)
-    source.setdefault("context", {})
-    for _, record in tm.text_records(source):
-        for key in tm.EDITABLE:
-            record.pop(key)
-    return source
+    return tm.source_projection(data)
 
 
 def make_context(data, terminology, overrides=(), candidates=None):
@@ -35,6 +28,7 @@ def make_context(data, terminology, overrides=(), candidates=None):
     for row in rows:
         full.append({"id": row["id"], "file": row["file"], "original_text": row["original_text"],
                      "translation_draft": stored[row["id"]]["translation_draft"], "translation_final": stored[row["id"]]["translation_final"],
+                     "translation_second": stored[row["id"]].get("translation_second", ""),
                      "effective_text": row["effective_text"], "reviewed_text": proposed.get(row["id"], row["effective_text"]),
                      "candidate_supplied": row["id"] in proposed, "speaker": row.get("speaker", ""),
                      "scene": row.get("scene", ""), "scope": row["scope"],
@@ -81,6 +75,10 @@ def validate_context(snapshot, data=None, terminology=None):
             raise ValueError("review full-text source identity/order differs")
         if any(not isinstance(row.get(k), str) for k in ("translation_draft", "translation_final", "effective_text", "reviewed_text")):
             raise ValueError("review context lacks exact translation text")
+        if "translation_second" in row and not isinstance(row["translation_second"], str):
+            raise ValueError("review context second-pass text must be a string")
+        if 'candidate_phases' in row and (not isinstance(row['candidate_phases'],dict) or set(row['candidate_phases']) != set(tm.TRANSLATION_FIELDS) or any(not isinstance(value,str) for value in row['candidate_phases'].values())):
+            raise ValueError('review context candidate phases are incomplete or invalid')
         if row.get("metadata") != original.get("metadata", {}) or row.get("source_fields") != {k: v for k, v in original.items() if k != "raw_hex"}:
             raise ValueError("review source qualifiers differ")
     return snapshot

@@ -30,7 +30,7 @@ Build the extractor and packer from the recovered engine parser. Do not begin fr
 - `stream_manifest.json`: the complete ordered interleaving of text, control, expression, literal, and unknown records.
 - an extractor, packer, parser-boundary verifier, collision audit, and no-edit round-trip test.
 
-The text CSV must retain at least `id`, `file`, `offset`, `length`, `raw_hex`, `codec`, and `original_text`. Add `translation_draft`, `translation_final`, `speaker`, `scene`, and notes when known. Offsets and lengths always describe the original file; the packer reconstructs output in source order.
+The full CSV retains source identity, bytes and context alongside `translation_draft`, `translation_second`, `translation_final` and notes. Select `text_csv_layout=minimal` for exactly `id,offset,translation_draft,translation_second,translation_final`; the master and companion identity file retain source data and conflict checks. Read [the five-column contract](references/minimal-csv.md) before export/import. Offsets and lengths always describe the original file; the packer reconstructs output in source order.
 
 ## Workflow
 
@@ -45,7 +45,7 @@ The text CSV must retain at least `id`, `file`, `offset`, `length`, `raw_hex`, `
 9. Prove that a blank/no-edit translation rebuild is byte-identical, then prove that translated files preserve ordered control records and parser boundaries.
 10. Emit an engine-adapter revision and a full-disk capacity report with the release evidence.
 
-Use `scripts/pc98_text_tool.py` for CSV/source validation and reserved-code auditing. Standalone `pack-spans` is retired; all rebuilding uses a verified engine adapter.
+Use `scripts/pc98_text_tool.py` for full CSV/source validation and reserved-code candidate screening. It cannot establish OP safety. Run `scripts/audit_ops.py` on every final consumer stream as specified in [OP static acceptance](references/op-static-audit.md): encoded text must remain text, and all source controls, parameters, ordering and semantic targets must match. Missing, failed or stale evidence blocks static completion even when runtime checks or review are disabled. Standalone `pack-spans` is retired; all rebuilding uses a verified engine adapter.
 Use `scripts/engine_adapter.py` as the parser/rebuilder interface and `scripts/export_stream_records.py` to turn adapter records into separated CSV/control/manifest artifacts.
 Use `../build-pc98-release/scripts/audit_capacity.py` to compare original/rebuilt trees and enforce byte, allocation-unit, and maximum-growth limits before building the disk image.
 
@@ -58,5 +58,7 @@ When text lives in EXE slots, pointer tables, compressed archives, or several ru
 先读 [版本化主清单契约](references/manifest-v2.md)。CSV 和控制表均由主清单派生，回导检查完整 ID 集、源身份和导出时的译文指纹。旧三件套必须显式迁移，不覆盖旧输入。
 
 复杂写回使用 `Reference`、`StructuralFixup` 与 `validate_fixup`：原生消费者确定稳定目标身份，适配器独立证明每项地址／长度／校验字段修正。未知记录始终逐字节保留；声明不等于验证通过。
+
+启用 `enable_project_vcs` 时，主清单、工具和其他工程文件更新前后按[工程版本管理](../build-pc98-release/references/project-version-control.md)提交明确文件，不创建旧文件备份；保留不可变原始输入。禁用该开关的旧接口维持原恢复语义。
 
 输入为 HDI/FDI 时，先通过 [PC-98 磁盘工具链](../build-pc98-disk-toolchain/SKILL.md) 得到经过验证的盘内文件；文本工具不直接把磁盘扇区当脚本。写回后交回磁盘模块组装并复核实际文件系统容量。

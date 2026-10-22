@@ -108,6 +108,10 @@ class EngineAdapter(ABC):
         """Override for every indexed/aliased consumer, using stable semantic targets."""
         return []
 
+    def reference_target_ids(self, data: bytes) -> set[str]:
+        """Override for external targets only with hash-bound consumer evidence."""
+        return {token.metadata['id'] for token in self.parse(data) if isinstance(token.metadata.get('id'), str)}
+
     def validate_fixup(self, original: bytes, rebuilt: bytes, before: Token,
                        after: Token, fixup: StructuralFixup) -> None:
         """Prove address/length/checksum corrections from inputs; never a blanket allow."""
@@ -131,7 +135,11 @@ class EngineAdapter(ABC):
             identity = before.metadata.get("id")
             if identity != after.metadata.get("id"):
                 raise AdapterError("control record identity changed")
+            if before.metadata.get("opcode") != after.metadata.get("opcode"):
+                raise AdapterError("control opcode/variant changed")
             if before.raw == after.raw:
+                if dict(before.metadata) != dict(after.metadata):
+                    raise AdapterError("control operands/semantics changed with identical raw bytes")
                 continue
             if before.kind == "unknown":
                 raise AdapterError("unknown records must remain byte-identical")
@@ -143,13 +151,112 @@ class EngineAdapter(ABC):
         if used != set(declarations):
             raise AdapterError("unused fixup declaration")
         old_refs, new_refs = self.references(original), self.references(rebuilt)
-        for refs in (old_refs, new_refs):
+        for stream, refs in ((original, old_refs), (rebuilt, new_refs)):
             if len({(r.record_id, r.field) for r in refs}) != len(refs):
                 raise AdapterError("duplicate semantic reference identity")
             if any(not r.target_id or not r.record_id or not r.field for r in refs):
                 raise AdapterError("incomplete semantic reference")
+            if any(r.target_id not in self.reference_target_ids(stream) for r in refs):
+                raise AdapterError("reference target has no validated record identity")
         if {(r.record_id, r.field): r for r in old_refs} != {(r.record_id, r.field): r for r in new_refs}:
             raise AdapterError("reference no longer reaches the same semantic target")
+
+    def protected_text_controls(self, text: str, token: Token) -> tuple[str, ...]:
+        """Retain literal C0/DEL controls; override to include proved inline op syntax."""
+        return tuple(char for char in text if ord(char) < 32 or ord(char) == 127)
+
+    def audit_rebuild(self, original: bytes, rebuilt: bytes, translations: Mapping[int, str], *,
+                      fixups: tuple[StructuralFixup, ...] = ()) -> dict[str, Any]:
+        """Verify actual text consumption and the complete original control sequence.
+
+        Inputs are final consumer byte streams, after decoding any outer container.
+        Text-record encoders include their framing; explicit structural fixups account
+        for changed non-text sizes. Adjacent text records may be split/merged by the
+        tokenizer, but a parsed token cannot cross an expected text/control boundary.
+        """
+        errors: list[dict[str, Any]] = []
+        checks = {"encoded_text": False, "controls": False, "no_edit_roundtrip": False}
+        try:
+            source_tokens = self.parse(original)
+            target_tokens = self.parse(rebuilt)
+        except (AdapterError, ValueError, IndexError, KeyError) as error:
+            return {"ok": False, "checks": checks, "problems": [{"check": "parse", "error": str(error)}]}
+        try:
+            no_edit_result = self.rebuild(original, {})
+            EngineAdapter.verify_rebuild(self, original, no_edit_result, no_edit=True)
+            if type(self).verify_rebuild is not EngineAdapter.verify_rebuild:
+                self.verify_rebuild(original, no_edit_result, no_edit=True)
+            checks["no_edit_roundtrip"] = True
+        except (AdapterError, ValueError, IndexError, KeyError) as error:
+            errors.append({"check": "no_edit_roundtrip", "error": str(error)})
+        try:
+            EngineAdapter.verify_rebuild(self, original, rebuilt, fixups=fixups)
+            if type(self).verify_rebuild is not EngineAdapter.verify_rebuild:
+                self.verify_rebuild(original, rebuilt, fixups=fixups)
+            checks["controls"] = True
+        except (AdapterError, ValueError, IndexError, KeyError) as error:
+            errors.append({"check": "controls", "error": str(error)})
+        text_offsets = {token.offset for token in source_tokens if token.kind == "text"}
+        if any(type(offset) is not int or offset not in text_offsets or not isinstance(value, str)
+               for offset, value in translations.items()):
+            errors.append({"check": "encoded_text", "error": "translation keys must identify original text tokens"})
+            return {"ok": False, "checks": checks, "problems": errors}
+        declarations = {item.record_id: item for item in fixups}
+        runs: list[dict[str, Any]] = []
+        cursor = 0
+        for token in source_tokens:
+            try:
+                text = translations.get(token.offset, "") or token.text
+                if token.kind == "text":
+                    if self.protected_text_controls(token.text, token) != self.protected_text_controls(text, token):
+                        raise AdapterError("inline control sequence differs from source")
+                    raw = self.encode_text(text, token) if translations.get(token.offset) else token.raw
+                    if not isinstance(raw, bytes) or not raw:
+                        raise AdapterError("text encoder must return nonempty bytes")
+                else:
+                    fixup = declarations.get(token.metadata.get("id"))
+                    raw = fixup.after if fixup else token.raw
+                if token.kind == "text" and runs and runs[-1]["kind"] == "text":
+                    runs[-1]["raw"] += raw
+                    runs[-1]["text"] += text
+                    runs[-1]["length"] += len(raw)
+                    runs[-1]["source_offsets"].append(token.offset)
+                else:
+                    runs.append({"kind": token.kind, "offset": cursor, "length": len(raw), "raw": raw,
+                                 "text": text if token.kind == "text" else "", "source_offsets": [token.offset]})
+                cursor += len(raw)
+            except (AdapterError, ValueError, IndexError, KeyError) as error:
+                errors.append({"check": "encoded_text", "source_offset": token.offset, "error": str(error)})
+                return {"ok": False, "checks": checks, "problems": errors}
+        if cursor != len(rebuilt):
+            errors.append({"check": "encoded_text", "error": "rebuilt size differs from encoded record/fixup layout",
+                           "expected": cursor, "actual": len(rebuilt)})
+        index = 0
+        for run in runs:
+            start, stop = run["offset"], run["offset"] + run["length"]
+            observed = []
+            while index < len(target_tokens) and target_tokens[index].offset < stop:
+                observed.append(target_tokens[index]); index += 1
+            location = {"check": "encoded_text", "source_offsets": run["source_offsets"], "rebuilt_offset": start}
+            if not observed or observed[0].offset != start or observed[-1].offset + observed[-1].length != stop:
+                errors.append({**location, "error": "parser crossed an intended text/control boundary"})
+                continue
+            if run["kind"] == "text":
+                if any(token.kind != "text" for token in observed):
+                    errors.append({**location, "error": "encoded text was interpreted as an OP or other non-text record",
+                                   "parsed_kinds": [token.kind for token in observed]})
+                elif b"".join(token.raw for token in observed) != run["raw"]:
+                    errors.append({**location, "error": "final encoded text bytes differ from the selected translation/encoder"})
+                elif "".join(token.text for token in observed) != run["text"]:
+                    errors.append({**location, "error": "encoded text decodes differently under the actual parser"})
+            elif len(observed) != 1 or observed[0].kind != run["kind"]:
+                errors.append({**location, "error": "original non-text record lost its intended boundary"})
+        checks["encoded_text"] = not any(item["check"] == "encoded_text" for item in errors)
+        return {"ok": all(checks.values()), "checks": checks, "problems": errors,
+                "source_controls": sum(token.kind != "text" for token in source_tokens),
+                "rebuilt_controls": sum(token.kind != "text" for token in target_tokens),
+                "source_text_records": len(text_offsets), "text_runs_checked": sum(run["kind"] == "text" for run in runs),
+                "structural_fixups": [item.record_id for item in fixups]}
 
 
 class DemoAdapter(EngineAdapter):

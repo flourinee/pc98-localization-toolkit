@@ -59,3 +59,7 @@ class SyntheticAdapter(EngineAdapter):
             raise AdapterError("only the end-reference operand may change")
         if struct.unpack_from("<H", after.raw, 4)[0] != len(rebuilt) - 1 or rebuilt[-1] != 0:
             raise AdapterError("end-reference does not target the final terminator")
+
+
+def create_adapter(profile, file_entry):
+    return SyntheticAdapter()

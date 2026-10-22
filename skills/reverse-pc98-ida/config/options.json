@@ -64,6 +64,12 @@
         "file",
         "runtime"
       ]
+    },
+    "enable_project_vcs": {
+      "type": "boolean",
+      "default": false,
+      "description": "为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。",
+      "used_by": "project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py"
     }
   },
   "tools": {},
@@ -79,7 +85,8 @@
       "connection",
       "evidence_reuse",
       "address_view",
-      "allow_runtime_checks"
+      "allow_runtime_checks",
+      "enable_project_vcs"
     ]
   },
   "invariants": [

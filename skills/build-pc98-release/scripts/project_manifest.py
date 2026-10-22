@@ -12,6 +12,9 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args, RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS
+from project_vcs import ensure as ensure_project_vcs
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'build-pc98-text-toolchain/scripts'))
+import audit_ops as op_static
 
 FORMAT='pc98-localization-project-v2'
 LEGACY='pc98-localization-project-v1'
@@ -127,7 +130,7 @@ def selected_dependencies(dependencies, workflow, options, custom=False):
         dependencies[name] = list(dict.fromkeys(dependencies[name]))
     return selected, omitted
 
-def create(name,workflow='localization',dependencies=None,run_options=None):
+def create(name,workflow='localization',dependencies=None,run_options=None,project_root=None,svn_repository=None):
     custom = dependencies is not None
     dependencies=copy.deepcopy(dependencies if dependencies is not None else WORKFLOWS[workflow])
     if not dependencies:raise ManifestError('empty stage graph')
@@ -138,6 +141,10 @@ def create(name,workflow='localization',dependencies=None,run_options=None):
     if run_options is not None:
         project.update(run_options=selected,omitted_checks=omitted,completion_scope='selected-stages-only')
         project['translation_options'] = {k: run_options[k] for k in TRANSLATION_OPTION_KEYS if k in run_options}
+    if run_options is not None and 'enable_project_vcs' in run_options:
+        if run_options['enable_project_vcs'] and project_root is None:raise ManifestError('enabled project VCS requires project_root')
+        if project_root is not None:
+            project['version_control']=ensure_project_vcs(project_root,run_options['enable_project_vcs'],run_options.get('project_vcs_backend','auto'),svn_repository)
     return {'format':FORMAT,'project':project,'artifacts':{},'artifact_history':[],'stages':{key:{'depends_on':deps,'status':'pending','evidence':[],'input_hashes':{},'updated_utc':None} for key,deps in dependencies.items()}}
 def evidence_roles(data,stage,evidence=None):
     roles=set(evidence if evidence is not None else data['stages'][stage].get('evidence',[]))
@@ -170,6 +177,28 @@ def current_hashes(data,manifest):
                 if actual.get(dep)!=expected:
                     problems.append(f'{role}: source {dep} changed')
     return actual,problems
+
+def op_gate(data,manifest):
+    if data.get('project',{}).get('workflow','localization')!='localization':
+        return {'required':False,'ok':True,'status':'not-a-text-localization-workflow'}
+    roles=data['artifacts']
+    if 'text_manifest' not in roles or 'op_static_report' not in roles:
+        return {'required':True,'ok':False,'status':'unverified','problems':['register text_manifest and op_static_report before static completion']}
+    try:
+        master=op_static.tm.load(resolve_artifact(manifest,roles['text_manifest']['path']))
+        path=resolve_artifact(manifest,roles['op_static_report']['path'])
+        report=op_static.read_json(path)
+        inputs=report.get('inputs',[])
+        overrides=[entry['path'] for entry in sorted((item for item in inputs if item['role']=='override'),key=lambda item:item['order'])]
+        font_map=next((item['path'] for item in inputs if item['role']=='font_map'),None)
+        state=op_static.validate_report(path,master,overrides,encoding=report.get('encoding'),font_map=font_map)
+        if state['ok']:
+            registered={(resolve_artifact(manifest,entry['path']).resolve(),str(entry['sha256']).lower()) for entry in roles.values()}
+            if any((Path(entry['path']).resolve(),entry['sha256']) not in registered for entry in inputs if entry['role']=='rebuilt'):
+                raise ManifestError('register every rebuilt consumer stream covered by the OP report')
+        return {'required':True,**state}
+    except (OSError,ValueError,KeyError,TypeError) as error:
+        return {'required':True,'ok':False,'status':'unverified','problems':[str(error)]}
 def verify(data,manifest):
     validate_graph(graph(data));validate_graph({k:v.get('sources',[]) for k,v in data['artifacts'].items()})
     actual,problems=current_hashes(data,manifest)
@@ -198,7 +227,14 @@ def verify(data,manifest):
         for name,deps in graph(data).items():
             if name not in stale and any(dep in stale for dep in deps) and data['stages'][name]['status'] in ('complete','in_progress'):
                 stale[name]='upstream evidence invalid';changed=True
-    return {'format':data['format'],'artifacts':len(data['artifacts']),'stages':len(data['stages']),'problems':problems,'stale_stages':stale,'ok':not problems and not stale,'ready':not problems and not stale and all(v['status']=='complete' for v in data['stages'].values()),'omitted_checks':data.get('project',{}).get('omitted_checks',[]),'scope_note':'Hash, dependency and evidence consistency for selected stages only; omitted checks are not completed checks. Stage flags do not establish semantic, native or licensing approval.'}
+    ops=op_gate(data,manifest)
+    complete=all(v['status']=='complete' for v in data['stages'].values())
+    if ops['required'] and not ops['ok']:
+        for name in ('parser_verify','op_verify','release'):
+            if name in data['stages'] and data['stages'][name]['status']=='complete':stale.setdefault(name,'OP static evidence missing, failed or stale')
+    return {'format':data['format'],'artifacts':len(data['artifacts']),'stages':len(data['stages']),'problems':problems,'stale_stages':stale,
+            'ok':not problems and not stale and (not complete or ops['ok']),'ready':not problems and not stale and complete and ops['ok'],
+            'op_static':ops,'omitted_checks':data.get('project',{}).get('omitted_checks',[]),'scope_note':'Hash, dependency and mandatory OP evidence for selected stages; omitted review/runtime checks are not completed checks. Project adapters must bind decoded streams to final containers.'}
 def invalidate(data,manifest):
     result=verify(data,manifest)
     for name,reason in result['stale_stages'].items():
@@ -229,6 +265,8 @@ def set_stage(data,manifest,name,status,evidence):
         if not evidence:raise ManifestError('complete requires evidence')
         for dep in graph(data)[name]:
             if data['stages'][dep]['status']!='complete' or dep in report['stale_stages']:raise ManifestError(f'dependency {dep} is incomplete/stale')
+        if name in ('parser_verify','op_verify','release') and report['op_static']['required'] and not report['op_static']['ok']:
+            raise ManifestError('OP static checks are unverified; cannot complete this stage')
     roles=evidence_roles(data,name,evidence)
     actual,problems=current_hashes(data,manifest)
     if status=='complete' and any(any(p.startswith(r+':') for p in problems) for r in roles):
@@ -240,7 +278,8 @@ def set_stage(data,manifest,name,status,evidence):
 def migrate(data,manifest):
     if data['format']!=LEGACY:raise ManifestError('migration requires v1')
     report=verify(data,manifest)
-    if not report['ok']:raise ManifestError('legacy integrity failed: '+str(report))
+    if report['problems'] or any(reason!='OP static evidence missing, failed or stale' for reason in report['stale_stages'].values()):
+        raise ManifestError('legacy integrity failed: '+str(report))
     result=copy.deepcopy(data);result['format']=FORMAT;result['artifact_history']=[]
     for role,entry in result['artifacts'].items():
         entry['path']=str(resolve_artifact(manifest,entry['path']).resolve())
@@ -254,6 +293,7 @@ def migrate(data,manifest):
 def main():
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest='command',required=True)
     q=sub.add_parser('init');q.add_argument('--manifest',type=Path,required=True);q.add_argument('--name',required=True);q.add_argument('--workflow',choices=WORKFLOWS,default='localization');q.add_argument('--stages-file',type=Path);q.add_argument('--force',action='store_true')
+    q.add_argument('--project-root',type=Path);q.add_argument('--svn-repository',type=Path)
     q=sub.add_parser('add-artifact');q.add_argument('--manifest',type=Path,required=True);q.add_argument('--role',required=True);q.add_argument('--path',type=Path,required=True);q.add_argument('--source',action='append',default=[])
     q=sub.add_parser('set-stage');q.add_argument('--manifest',type=Path,required=True);q.add_argument('--stage',required=True);q.add_argument('--status',choices=sorted(STATUSES),required=True);q.add_argument('--evidence',action='append',default=[])
     q=sub.add_parser('verify');q.add_argument('--manifest',type=Path,required=True);q.add_argument('--require-complete',action='store_true')
@@ -263,7 +303,7 @@ def main():
         if a.command=='init':
             if a.manifest.exists() and not a.force:raise FileExistsError(a.manifest)
             dependencies=json.loads(a.stages_file.read_text(encoding='utf-8-sig')) if a.stages_file else None
-            data=create(a.name,a.workflow,dependencies,a.pc98_options or None);atomic_json(a.manifest,data)
+            data=create(a.name,a.workflow,dependencies,a.pc98_options or None,a.project_root or a.manifest.parent,a.svn_repository);atomic_json(a.manifest,data)
         else:
             data=load(a.manifest)
             if a.command=='verify':

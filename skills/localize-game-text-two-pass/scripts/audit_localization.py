@@ -136,6 +136,8 @@ def main() -> int:
                 continue
             if Counter(pattern.findall(original)) != Counter(pattern.findall(final)):
                 problems.append({"id": row_id, "kind": "placeholder_mismatch"})
+            if [c for c in original if ord(c) < 32 or ord(c) == 127] != [c for c in final if ord(c) < 32 or ord(c) == 127]:
+                problems.append({"id": row_id, "kind": "literal_control_sequence_mismatch"})
             for source, approved in terms:
                 if source in original and approved not in final:
                     problems.append({"id": row_id, "kind": "terminology", "source": source, "expected": approved})

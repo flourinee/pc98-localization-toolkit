@@ -14,7 +14,8 @@
     "connection": "existing-evidence",
     "evidence_reuse": true,
     "native_probes": false,
-    "address_view": "all"
+    "address_view": "all",
+    "enable_project_vcs": false
   },
   "context": {}
 }

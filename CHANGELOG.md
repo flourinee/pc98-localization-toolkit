@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Require hash-bound final-byte OP acceptance: actual text consumption, source controls and semantic targets, with mandatory gates in translation and localization release verification.
+- Add opt-in project Git/local SVN initialization and explicit checkpoints; enabled project updates do not make old-file backups.
+- Add a legacy-compatible second translation phase and exact five-column CSV views/gap exchange with identity sidecars and separate accept/pending/skip decisions.
+
 - Include the locally modified IDA-MCP 0.8.1 source as an independent GPL-3.0-only component, preserving upstream provenance, local tests and plugin packaging.
 - Add isolated offline IDA-MCP verification and exclude runtime logs, caches, databases and generated native samples from component source packages.
 

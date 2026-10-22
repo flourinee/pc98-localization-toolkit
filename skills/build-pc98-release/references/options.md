@@ -36,8 +36,13 @@
 | `local_max_response_bytes` | `4194304` | 1..不限 | 单次 HTTP 响应字节上限。 | local_model.py → --max-response-bytes |
 | `local_json_mode` | `true` | boolean | 请求服务返回 JSON 对象；即使关闭此请求参数，也严格检查返回结构。 | local_model.py → --json-mode |
 | `gap_include_suspects` | `false` | boolean | 补译导出是否包含同原文/残留假名等疑似项；默认只导出缺少终稿的可编辑项。 | translation_gaps.py export → --include-suspects |
-| `gap_target_field` | `"translation_final"` | translation_draft / translation_final | 补译回写字段；终稿列表示构建用文本，不代表已经校对。 | translation_gaps.py export → --target-field |
+| `gap_target_field` | `"translation_final"` | translation_draft / translation_second / translation_final | 补译回写字段；终稿列表示构建用文本，不代表已经校对。 | translation_gaps.py export → --target-field |
 | `gap_project_name` | `null` | string，可为空值 | 当前项目的补译交接名称，通过 translation_options 与翻译模块共用。 | translation_gaps.py export → --project-name / HANDOFF.md |
+| `enable_project_vcs` | `false` | boolean | 为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。 | project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py |
+| `project_vcs_backend` | `"auto"` | auto / git / svn | auto 复用已有仓库或优先 Git；新建 SVN 需 svn 和 svnadmin，使用本地仓库。 | project_vcs.py / project_manifest.py init |
+| `text_csv_layout` | `"full"` | full / minimal | minimal 仅导出 id、offset、初翻、二次翻译、最终文本五列；身份/冲突指纹与补译采用决定保存在配套文件。 | text_manifest.py export/import / translation_gaps.py export / 交接说明 |
+
+project_vcs_backend 只在 enable_project_vcs 启用时选择；初始化使用显式 --project-root，避免只管理 work 子目录。op_static_report 是汉化项目必需的产物角色，不是可关闭的检查选项。最小 CSV 布局经 translation_options 传给文本和翻译模块。
 
 ## 项目参数
 
@@ -60,11 +65,14 @@ context 路径相对本技能配置文件解析，确认记录保存内容及哈
 - `audit_capacity.py` → capacity
 - `package_gpl_release.py:verify` → verify-sources
 - `package_gpl_release.py:package` → package-sources
+- `project_vcs.py:init` → project
+- `project_vcs.py:checkpoint` → project
 
 表中标为“工作流”的设置由执行技能的代理或项目适配器消费，不宣称内置通用执行器。未选动作不自动启动；任务只完成部分阶段时如实报告完成范围。对共享技能传递已确认值及 context，不重复确认。
 
 ## 固定要求
 
+- 最终编码文本必须通过 OP 解析与源控制符一致性检查；缺失、失败或过期的报告不算静态完成，运行／审校开关不豁免。
 - 游戏原文全部提取且完整性证据有效前，所有翻译活动标记 blocked（full-source-extraction-incomplete）；任何运行开关均不豁免。
 - 输入变化使相关下游证据失效；verify 保持只读。
 - 最终产物保留适用的静态安装、重复应用、拒绝未知输入和恢复验收；被选项跳过的动态或语义检查明确列出，不标成已完成。
@@ -75,4 +83,6 @@ context 路径相对本技能配置文件解析，确认记录保存内容及哈
 
 旧命令行不传 --config 时保留原有参数语义。技能执行使用 --config 与 --confirmation；--show-options 只预览而不执行。显式 CLI 若与配置绑定值冲突会拒绝，先修改配置并确认变化。未绑定的输入／输出路径仍使用各工具 --help 中的参数。
 
-项目索引的 `run_options` 可统一设置本表中的七项高层开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。先确认这些开关，再确认当前动作需要的细项，避免在子模块重复询问。参见[七项开关](../../pc98-runtime/USAGE.md#七项首步运行开关)。
+项目索引的 `run_options` 可统一设置本表中的八项高层开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。先确认这些开关，再确认当前动作需要的细项，避免在子模块重复询问。参见[八项开关](../../pc98-runtime/USAGE.md#八项首步运行开关)。
+
+启用 enable_project_vcs 时，沿用总控建立的工程 Git／SVN 仓库；更新工程文件前后提交明确文件，不创建旧文件备份。缺少版本库或提交失败时先解决，不伪称已留存历史。见[工程版本管理](../../build-pc98-release/references/project-version-control.md)。

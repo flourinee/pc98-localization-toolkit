@@ -80,11 +80,19 @@ def run(output, skills=None):
     invocations = []
     translate = skills / "translate-pc98-text" / "scripts"
     invocations.append(command(translate / "prepare_context.py", "--manifest", output / "text-manifest.json", "--out", output / "context.json"))
-    invocations.append(command(translate / "audit_translation.py", "--manifest", output / "text-manifest.json", "--terminology", example / "terminology.json", "--ledger", output / "reviews.json", "--encoding", "utf-8", "--report", output / "translation-audit.json"))
     rebuilt = adapter.rebuild(original, {row["offset"]: row["translation_final"] for _, row in text.text_records(master)})
     fixups = () if original[:6] == rebuilt[:6] else (engine.StructuralFixup("header", original[:6], rebuilt[:6], "synthetic end-reference relocation"),)
     adapter.verify_rebuild(original, rebuilt, fixups=fixups)
     (output / "SCENE.rebuilt.bin").write_bytes(rebuilt)
+    profile = {"format": "pc98-op-audit-profile-v1", "adapter_id": adapter.adapter_id, "encoding": "utf-8",
+        "adapter": {"path": str(example / "adapter.py"), "sha256": sha256(example / "adapter.py")},
+        "op_spec": {"path": str(example / "README.md"), "sha256": sha256(example / "README.md")},
+        "rebuilt_paths": {"SCENE.BIN": "SCENE.rebuilt.bin"},
+        "fixups": {"SCENE.BIN": [{"record_id": item.record_id, "before_hex": item.before.hex(), "after_hex": item.after.hex(), "reason": item.reason} for item in fixups]}}
+    write_json(output / "op-profile.json", profile)
+    invocations.append(command(text_scripts / "audit_ops.py", "--manifest", output / "text-manifest.json", "--source-root", example / "original",
+        "--rebuilt-root", output, "--profile", output / "op-profile.json", "--report", output / "op-audit.json"))
+    invocations.append(command(translate / "audit_translation.py", "--manifest", output / "text-manifest.json", "--terminology", example / "terminology.json", "--ledger", output / "reviews.json", "--encoding", "utf-8", "--op-report", output / "op-audit.json", "--report", output / "translation-audit.json"))
     font = skills / "build-pc98-fonts"
     invocations.append(command(font / "scripts" / "collect_effective_chars.py", "--manifest", output / "text-manifest.json", "--out", output / "required-chars.json"))
     invocations.append(command(font / "assets" / "common" / "fontmap_tool.py", "build-map", "--chars", output / "required-chars.json", "--profile", example / "font-layout.json", "--out", output / "font-map.json"))
@@ -96,12 +104,15 @@ def run(output, skills=None):
     data = project.create("Synthetic PX98 example", dependencies=graph)
     artifacts = [
         ("baseline", original_file, []), ("extract", output / "text-manifest.initial.json", ["baseline"]),
-        ("translate", output / "text-manifest.json", ["extract"]), ("font", output / "glyphs" / "glyphs.json", ["translate"]),
-        ("pack", output / "SCENE.rebuilt.bin", ["translate"]), ("verify", output / "translation-audit.json", ["font", "pack"]),
+        ("translate", output / "text-manifest.json", ["extract"]), ("text_manifest", output / "text-manifest.json", ["extract"]),
+        ("font", output / "glyphs" / "glyphs.json", ["translate"]), ("pack", output / "SCENE.rebuilt.bin", ["translate"]),
+        ("op_static_report", output / "op-audit.json", ["text_manifest", "pack"]),
+        ("verify", output / "translation-audit.json", ["font", "pack", "op_static_report"]),
     ]
     for role, path, sources in artifacts:
         project.add_artifact(data, manifest_path, role, path, sources)
-        project.set_stage(data, manifest_path, role, "complete", [role])
+        if role in data['stages']:
+            project.set_stage(data, manifest_path, role, "complete", [role])
     project.atomic_json(manifest_path, data)
     verification = project.verify(data, manifest_path)
     if not verification["ready"] or sha256(original_file) != original_hash:

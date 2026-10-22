@@ -60,16 +60,28 @@ def scan(data, overrides=()):
             "scope": "Empty final/fallback is missing; identical text and kana are review candidates, not proof of mistranslation."}
 
 
-def write_csv(path, rows):
+def write_csv(path, rows, meta=None):
+    minimal = meta is not None and meta.get("csv_layout", "full") == "minimal"
     with Path(path).open("x", encoding="utf-8-sig", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=FIELDS)
-        writer.writeheader(); writer.writerows(rows)
+        writer = csv.DictWriter(handle, fieldnames=tm.MINIMAL_FIELDS if minimal else FIELDS)
+        writer.writeheader()
+        if minimal:
+            writer.writerows({"id": row["id"], "offset": row["_offset"], **row["_phases"]} for row in rows)
+        else:
+            writer.writerows({key: row[key] for key in FIELDS} for row in rows)
+    if minimal:
+        decisions = {"format": "pc98-gap-decisions-v1", "batch_id": meta["batch_id"],
+                     "decisions": [{"id": row["id"], "decision": row["decision"], "comment": row["comment"]} for row in rows]}
+        with Path(path).with_name("decisions.json").open("xb") as handle:
+            handle.write(json_bytes(decisions))
 
 
 def export_batch(manifest, terminology, out_dir, *, overrides=(), include_suspects=False, target_field="translation_final",
-                 project_name=None, handoff_notes=None, handoff_options=None):
-    if target_field not in ("translation_draft", "translation_final"):
+                 project_name=None, handoff_notes=None, handoff_options=None, csv_layout="full"):
+    if target_field not in tm.TRANSLATION_FIELDS:
         raise ValueError("unsupported writeback field")
+    if csv_layout not in ("full", "minimal"):
+        raise ValueError("CSV layout must be full or minimal")
     raw_manifest = Path(manifest).read_bytes()
     data = tm.validate(json.loads(raw_manifest.decode("utf-8-sig"))); terms = read_json(terminology)
     handoff, documents = gap_handoff.prepare(project_name, handoff_notes, manifest, terminology, overrides, handoff_options, tm.digest)
@@ -84,10 +96,11 @@ def export_batch(manifest, terminology, out_dir, *, overrides=(), include_suspec
                  "speaker": str(record.get("speaker", "")), "reason": item["reason"], "original_text": record["original_text"],
                  "current_draft": record["translation_draft"], "current_final": record["translation_final"],
                  "source_fingerprint": view["source_fingerprint"], "baseline_fingerprint": view["translation_fingerprint"]}
-        snapshots.append({"fixed": fixed, "baseline": {key: record[key] for key in tm.EDITABLE}})
-        rows.append({**fixed, "translation": record[target_field] or record["translation_draft"], "decision": "pending", "comment": ""})
+        snapshots.append({"fixed": fixed, "offset": view["offset"], "baseline": {key: record.get(key, "") for key in tm.EDITABLE}})
+        rows.append({**fixed, "translation": record.get(target_field, "") or record["translation_draft"], "decision": "pending", "comment": "",
+                     "_offset": view["offset"], "_phases": {key: record.get(key, "") for key in tm.TRANSLATION_FIELDS}})
     context = make_context(data, terms, overrides)
-    meta = {"format": FORMAT, "source_fingerprint": tm.fingerprint(source_projection(data)),
+    meta = {"format": FORMAT, "csv_layout": csv_layout, "source_fingerprint": tm.fingerprint(source_projection(data)),
             "manifest_sha256_at_export": tm.digest(raw_manifest), "target_field": target_field,
             "terminology_fingerprint": tm.fingerprint(terms), "override_layers": layers(overrides),
             "full_context_sha256": tm.digest(json_bytes(context)), "records": snapshots,
@@ -107,7 +120,7 @@ def export_batch(manifest, terminology, out_dir, *, overrides=(), include_suspec
         (staged / "full-context.json").write_bytes(json_bytes(context))
         for name, content in documents.items():
             (staged / name).write_bytes(content)
-        write_csv(staged / "translations.csv", rows)
+        write_csv(staged / "translations.csv", rows, meta)
         staged.rename(out_dir)
     return {"ok": True, "batch_id": meta["batch_id"], "exported": len(rows), "missing": len(report["missing"]),
             "blocked": [r for r in report["missing"] + report["suspects"] if r["blocked"]], "out_dir": str(out_dir),
@@ -119,7 +132,7 @@ def load_batch(folder):
     meta = read_json(folder / "batch.json")
     if meta.get("format") != FORMAT or meta.get("batch_id") != tm.fingerprint({k: v for k, v in meta.items() if k != "batch_id"}):
         raise ValueError("gap batch identity differs")
-    if meta.get("target_field") not in ("translation_draft", "translation_final"):
+    if meta.get("target_field") not in tm.TRANSLATION_FIELDS or meta.get("csv_layout", "full") not in ("full", "minimal"):
         raise ValueError("unsupported writeback field")
     if "handoff" in meta:
         gap_handoff.verify(folder, meta["handoff"], tm.digest)
@@ -136,14 +149,31 @@ def load_batch(folder):
 
 
 def read_csv(path, meta):
+    minimal = meta.get("csv_layout", "full") == "minimal"
     with Path(path).open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
         fields = reader.fieldnames or []
-        if len(fields) != len(set(fields)) or set(fields) != set(FIELDS):
+        if len(fields) != len(set(fields)) or set(fields) != set(tm.MINIMAL_FIELDS if minimal else FIELDS):
             raise ValueError("gap CSV columns differ or are duplicated")
         rows = list(reader)
     snapshots = {r["fixed"]["id"]: r for r in meta["records"]}
+    decisions = {}
+    if minimal:
+        document = read_json(Path(path).with_name("decisions.json"))
+        if document.get("format") != "pc98-gap-decisions-v1" or document.get("batch_id") != meta["batch_id"]:
+            raise ValueError("minimal CSV decisions belong to another batch")
+        if not isinstance(document.get("decisions"), list):
+            raise ValueError("minimal decisions must be a list")
+        for decision in document["decisions"]:
+            if not isinstance(decision, dict) or set(decision) != {"id", "decision", "comment"} or not isinstance(decision["comment"], str):
+                raise ValueError("invalid minimal CSV decision")
+            if decision["id"] in decisions or decision["id"] not in snapshots:
+                raise ValueError("duplicate/unknown decision ID")
+            decisions[decision["id"]] = decision
+        if set(decisions) != set(snapshots):
+            raise ValueError("minimal CSV decision ID set differs")
     seen = set()
+    returned = []
     for row in rows:
         if None in row or any(v is None for v in row.values()):
             raise ValueError("truncated gap CSV row")
@@ -151,13 +181,19 @@ def read_csv(path, meta):
         if identifier in seen or identifier not in snapshots:
             raise ValueError("duplicate or unknown returned ID")
         seen.add(identifier)
+        if minimal:
+            if row["offset"] != snapshots[identifier]["offset"]:
+                raise ValueError("minimal CSV original offset changed")
+            row = {**snapshots[identifier]["fixed"], **decisions[identifier], "translation": row[meta["target_field"]],
+                   "_offset": row["offset"], "_phases": {key: row[key] for key in tm.TRANSLATION_FIELDS}}
         if any(row[key] != snapshots[identifier]["fixed"][key] for key in FIXED):
             raise ValueError("returned source/context/baseline fields changed: " + identifier)
         if row["decision"] not in ("pending", "accept", "skip"):
             raise ValueError("decision must be pending, accept or skip")
+        returned.append(row)
     if seen != set(snapshots):
         raise ValueError("returned ID set differs; retain pending/skip rows rather than dropping them")
-    return rows
+    return returned
 
 
 def guard_text(source, translation, placeholder_regex=None):
@@ -202,22 +238,31 @@ def merge(data, meta, rows, *, overrides=(), terminology, placeholder_regex=None
         try:
             if record["scope"] != "editable" or record.get("locked") or effective[identifier]["effective_source"] not in ("translation_final", "original_text"):
                 raise ValueError("locked, excluded or override-controlled row")
-            guard_text(record["original_text"], row["translation"], placeholder_regex)
-            after = {**snapshot["baseline"], field: row["translation"]}
+            candidates = row.get("_phases", {field: row["translation"]})
+            if set(candidates) - set(tm.TRANSLATION_FIELDS) or any(not isinstance(value, str) for value in candidates.values()):
+                raise ValueError("invalid translation phase values")
+            for value in candidates.values():
+                if value or "_phases" not in row:
+                    guard_text(record["original_text"], value, placeholder_regex)
+            baseline = {key: snapshot["baseline"].get(key, "") for key in tm.EDITABLE}
+            after = {**baseline, **candidates}
             after_fingerprint = tm.fingerprint(after)
-            if view["translation_fingerprint"] != snapshot["fixed"]["baseline_fingerprint"]:
+            if view["translation_fingerprint"] != tm.fingerprint(baseline):
+                legacy_after = tm.fingerprint({key: after[key] for key in snapshot["baseline"]})
                 found = any(h.get("batch_id") == meta["batch_id"] and any(
-                    item.get("id") == identifier and item.get("after_fingerprint") == after_fingerprint
+                    item.get("id") == identifier and item.get("after_fingerprint") in (after_fingerprint, legacy_after)
                     for item in h.get("rows", [])) for h in history)
                 if found and view["translation_fingerprint"] == after_fingerprint:
                     already.append(identifier); continue
                 raise ValueError("mainline translation/notes changed since export")
-            if record[field] == row["translation"]:
+            if all(record.get(key, "") == value for key, value in candidates.items()):
                 already.append(identifier); continue
-            record[field] = row["translation"]
+            for key, value in candidates.items():
+                if key != 'translation_second' or value or key in record:
+                    record[key] = value
             changed.append({"id": identifier, "before_fingerprint": snapshot["fixed"]["baseline_fingerprint"],
                             "after_fingerprint": after_fingerprint, "translation_sha256": tm.digest(row["translation"].encode("utf-8")),
-                            "comment": row["comment"]})
+                            "comment": row["comment"], "phase_sha256": {key: tm.digest(value.encode("utf-8")) for key, value in candidates.items()}})
         except ValueError as error:
             conflicts.append({"id": identifier, "error": str(error)})
     if conflicts:
@@ -250,15 +295,23 @@ def review_context(manifest, folder, csv_path, terminology, out, overrides=()):
     data = tm.load(manifest); terms = read_json(terminology)
     meta, _ = load_batch(folder); rows = read_csv(csv_path, meta)
     current = bind_current(data, meta, overrides, terms)
+    snapshots = {row["fixed"]["id"]: row for row in meta["records"]}
+    by_id = {row["id"]: row for row in rows if row["decision"] != "skip"}
     candidates = {}
-    for row in rows:
-        if row["decision"] == "skip" or not row["translation"].strip():
-            continue
+    for row in by_id.values():
         file, record = current[row["id"]]
-        if tm.row_for(file, record)["translation_fingerprint"] != row["baseline_fingerprint"] and record[meta["target_field"]] != row["translation"]:
+        baseline = {key: snapshots[row["id"]]["baseline"].get(key, "") for key in tm.EDITABLE}
+        after = {**baseline, **row.get("_phases", {meta["target_field"]: row["translation"]})}
+        if tm.row_for(file, record)["translation_fingerprint"] not in (tm.fingerprint(baseline), tm.fingerprint(after)):
             raise ValueError("candidate baseline is stale: " + row["id"])
-        candidates[row["id"]] = row["translation"]
+        if row["translation"].strip():
+            candidates[row["id"]] = row["translation"]
     snapshot = make_context(data, terms, overrides, candidates)
+    for entry in snapshot["full_text"]:
+        candidate = by_id.get(entry["id"])
+        if candidate and "_phases" in candidate:
+            entry["candidate_phases"] = candidate["_phases"]
+    snapshot["snapshot_fingerprint"] = tm.fingerprint({key:value for key,value in snapshot.items() if key != "snapshot_fingerprint"})
     out = Path(out)
     if out.exists():
         raise FileExistsError("use a new review context path")
@@ -278,7 +331,8 @@ def main():
         if name == "export":
             p.add_argument("--out-dir", type=Path, required=True)
             p.add_argument("--include-suspects", action=argparse.BooleanOptionalAction, default=False)
-            p.add_argument("--target-field", choices=["translation_draft", "translation_final"], default="translation_final")
+            p.add_argument("--target-field", choices=list(tm.TRANSLATION_FIELDS), default="translation_final")
+            p.add_argument("--csv-layout", choices=["full", "minimal"], default="full")
             p.add_argument("--project-name", help="Project label for this handoff, not a source-identity override")
             p.add_argument("--handoff-notes", type=Path, help="Optional UTF-8 project instructions copied into this batch")
         if name in ("import", "review-context"):
@@ -290,7 +344,7 @@ def main():
     try:
         if a.command == "scan": result = scan(tm.load(a.manifest), a.overrides)
         elif a.command == "export": result = export_batch(a.manifest, a.terminology, a.out_dir, overrides=a.overrides, include_suspects=a.include_suspects,
-            target_field=a.target_field, project_name=a.project_name, handoff_notes=a.handoff_notes, handoff_options=a.pc98_options)
+            target_field=a.target_field, project_name=a.project_name, handoff_notes=a.handoff_notes, handoff_options=a.pc98_options, csv_layout=a.csv_layout)
         elif a.command == "import": result = import_batch(a.manifest, a.batch, a.csv, a.terminology, overrides=a.overrides, placeholder_regex=a.placeholder_regex, check=a.check)
         else: result = review_context(a.manifest, a.batch, a.csv, a.terminology, a.out, a.overrides)
         print(json.dumps(result, ensure_ascii=False, indent=2))

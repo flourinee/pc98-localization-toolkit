@@ -76,6 +76,22 @@
       "used_by": "pc98_text_tool.py audit → --reserved-json",
       "nullable": true,
       "path": true
+    },
+    "enable_project_vcs": {
+      "type": "boolean",
+      "default": false,
+      "description": "为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。",
+      "used_by": "project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py"
+    },
+    "text_csv_layout": {
+      "type": "string",
+      "default": "full",
+      "choices": [
+        "full",
+        "minimal"
+      ],
+      "description": "minimal 仅导出 id、offset、初翻、二次翻译、最终文本五列；身份/冲突指纹与补译采用决定保存在配套文件。",
+      "used_by": "text_manifest.py export/import / translation_gaps.py export / 交接说明"
     }
   },
   "tools": {
@@ -94,12 +110,16 @@
     },
     "text_manifest.py:export": {
       "action": "export",
-      "arguments": {},
+      "arguments": {
+        "csv_layout": "text_csv_layout"
+      },
       "context": {}
     },
     "text_manifest.py:import": {
       "action": "import",
-      "arguments": {},
+      "arguments": {
+        "csv_layout": "text_csv_layout"
+      },
       "context": {}
     },
     "text_manifest.py:verify": {
@@ -109,7 +129,9 @@
     },
     "export_stream_records.py": {
       "action": "extract",
-      "arguments": {},
+      "arguments": {
+        "csv_layout": "text_csv_layout"
+      },
       "context": {}
     },
     "pc98_text_tool.py:validate": {
@@ -127,11 +149,24 @@
         "reserved_json": "reserved_json"
       },
       "context": {}
+    },
+    "audit_ops.py": {
+      "action": "audit",
+      "arguments": {},
+      "context": {
+        "profile": "op_profile"
+      }
     }
   },
-  "context": {},
+  "context": {
+    "op_profile": {
+      "json": true,
+      "description": "源身份、实际编码、字体码表、OP 规格及项目解析器版本绑定的静态验收计划。"
+    }
+  },
   "shared": {},
   "invariants": [
+    "最终编码流必须通过实际解析器的文本/OP 边界检测，并逐项核对源控制符、参数、顺序和目标；缺少证据不能通过静态验收。",
     "游戏原文全部提取且完整性证据有效前，所有翻译活动标记 blocked（full-source-extraction-incomplete）；任何运行开关均不豁免。",
     "原字节、完整稳定 ID、未知记录与源顺序始终保留。",
     "复杂写回验证目标身份、控制语义及无编辑逐字节一致。",

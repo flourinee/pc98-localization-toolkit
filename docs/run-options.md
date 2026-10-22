@@ -6,13 +6,14 @@
 
 完整的格式、优先级、首步确认、plan/profile 绑定、命令示例和兼容说明见 [配置用法](../skills/pc98-runtime/USAGE.md)。该说明也会随技能安装。
 
-首步新增七项集中选择：[同时构建 NP2/DOSBox-X 字库、翻译子代理、跳过复译与校对、允许动态检查、构建音乐、提取 CG、构建 HDI 映像](../skills/pc98-runtime/USAGE.md#七项首步运行开关)。它们位于[项目配置示例](../run-options.example.json)的 `run_options`，并覆盖各技能的同名设置；动态检查开关不影响静态验证。
+首步新增八项集中选择：[同时构建 NP2/DOSBox-X 字库、翻译子代理、跳过复译与校对、允许动态检查、构建音乐、提取 CG、构建 HDI 映像、工程 Git/SVN 版本管理](../skills/pc98-runtime/USAGE.md#八项首步运行开关)。它们位于[项目配置示例](../run-options.example.json)的 `run_options`，并覆盖各技能的同名设置；动态检查开关不影响静态验证。
 
 翻译和构建总控还共用 `translation_options`：选择 agent 或本机 OpenAI 兼容模型，配置模型、地址、调用预算及补译回写字段。使用本地模型时，每次提供全文和完整术语，结果保留为待审候选。校对子代理必须阅读全文与术语表，初翻和校对均以忠实、可靠、准确为首要标准。见[补译导出／主线回写与本地模型详细用法](../skills/translate-pc98-text/references/gap-exchange-and-local-model.md)。
 
 | 模块 | 可复制配置 | 参数与启用条件 |
 |---|---|---|
 | HDI/FDI 磁盘 | [defaults.json](../skills/build-pc98-disk-toolchain/config/defaults.json) | [选项说明](../skills/build-pc98-disk-toolchain/references/options.md) |
+| Win16 NE | [defaults.json](../skills/build-pc98-ne-toolchain/config/defaults.json) | [选项说明](../skills/build-pc98-ne-toolchain/references/options.md) |
 | IDA 逆向 | [defaults.json](../skills/reverse-pc98-ida/config/defaults.json) | [选项说明](../skills/reverse-pc98-ida/references/options.md) |
 | 文本提取 | [defaults.json](../skills/build-pc98-text-toolchain/config/defaults.json) | [选项说明](../skills/build-pc98-text-toolchain/references/options.md) |
 | 音乐重建 | [defaults.json](../skills/rebuild-pc98-music/config/defaults.json) | [选项说明](../skills/rebuild-pc98-music/references/options.md) |
@@ -46,3 +47,9 @@ Paths inside a skill config are relative to that config, while CLI artifact path
 The machine configuration checked by `doctor.py` remains separate. Game codecs, native renderers, driver execution, chip synthesis and release installers remain project-provided. Correctness constraints are not optional toggles.
 
 The optional project-level `translation_options` group shares typed backend, model-budget and gap-exchange settings between translation and release coordination. `local-openai` calls an explicitly selected loopback OpenAI-compatible service; it generates pending candidates and never approves or merges them automatically. Reviewers must read the full source, existing translations and complete glossary before checking the delivery scope. Both translation and review prioritize faithful, reliable and accurate meaning. Gap CSV import verifies source, glossary and row baselines before atomically merging accepted rows into the designated master. See the [detailed workflow](../skills/translate-pc98-text/references/gap-exchange-and-local-model.md).
+
+启用 run_options.enable_project_vcs 后，总控检测／建立 Git 或本地 SVN（options.project_vcs_backend=auto|git|svn），工程文件更新只留版本库历史，不备份旧文件。初始化后须提交修改前基线，详见[用法](../skills/build-pc98-release/references/project-version-control.md)。
+
+translation_options.text_csv_layout=minimal 提供 ID、原始偏移、初翻、二次翻译、最终文本五列视图，完整身份在配套文件中，详见[格式与回导](../skills/build-pc98-text-toolchain/references/minimal-csv.md)。translation_options 与文本模块也共享此布局。
+
+[OP 静态校验](../skills/build-pc98-text-toolchain/references/op-static-audit.md)是固定验收要求：必须解析最终编码流并比较源控制符。翻译配置 op_report 为空、过期或不完整时不能报告静态完成；允许动态检查和跳过校对的开关都不豁免。
