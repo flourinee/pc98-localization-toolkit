@@ -1,4 +1,4 @@
 interface:
   display_name: "PC-98 Win16 NE 工具链"
-  short_description: "分析 Win16 NE 资源与 GDI 字库，适配 DOS／Windows 共用文本及原生界面"
-  default_prompt: "使用 $build-pc98-ne-toolchain 分析这个 PC-98 Win16 游戏的 NE 资源、原生界面和字库；如需同时支持 DOS，核对共用资源与两版消费者，并沿用已选运行检查范围。"
+  short_description: "分析 Win16 NE 资源、原生文字与 GDI 字库，审计重定位和补丁，诊断运行兼容性"
+  default_prompt: "使用 $build-pc98-ne-toolchain 分析这个 Win16 游戏的 NE 资源、原生界面和字库，按需离线审计重定位与补丁；兼容性问题先核对实际运行环境，并沿用已选运行检查范围。"

@@ -31,6 +31,8 @@ target OS=2 为 Windows，4 为 Windows/386；1 为 OS/2。未确认的 target O
 
 入口表按 bundle 组织：count=0 结束，segment=0 跳过空序号；固定段每项 3 字节，movable bundle（segment=FF）每项 6 字节并带段号/偏移。模块引用是**从 1 开始**的索引；其值是相对导入名称表的 Pascal 字符串偏移。不要从另一版 KERNEL/USER/GDI 复制 ordinal 名称。
 
+`inspect` 保留 fixup 表项原字段；需要展开链式源位置、核对 additive 加数和符号目标时使用 `audit-relocations`。源位置、表记录和调用点数量不同，不能只比较表项数量。完整约束见 [代码补丁审计](ne-code-patch-audit.md)。
+
 运行时 selector 由保护模式加载器分配，可动/可丢弃段、自动数据段、段锁定及远指针都影响地址有效性。IDA 线性地址要通过当前加载器的段映射换算，不能沿用 DOS 实模式 `segment * 16 + offset`。
 
 ## Windows 资源

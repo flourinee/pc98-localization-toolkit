@@ -29,6 +29,8 @@ python scripts/ne_tool.py rebuild-strings --input ORIGINAL.EXE --manifest string
 
 `source_encoding`/`target_encoding` 只作用于当前 STRINGTABLE 操作，不是整个 NE 文件的全局代码页。不同消费者的菜单、自绘标签和固定消息由各自适配器编码。没有 `RT_STRING` 或导出零行，不代表程序没有待翻译界面。
 
+无 RT_STRING 或排查固定提示漏文时，可用 `scan-native-strings` 生成有界 NUL 候选，不能代替模板解析或完整性核验。用法和扫描限制见 [运行诊断](win16-runtime-diagnostics.md#原生界面漏文与编码)。涉及代码改动时，另用 [重定位与补丁审计](ne-code-patch-audit.md)，不要把资源回读结果当作 ABI 证明。
+
 ## 容量、追加与验证
 
 默认 `in-place` 仅在旧内容及连续零填充范围内改写；未解释的非零尾部保持原位置。资源不够大时会明确失败，不覆盖相邻资源或段。

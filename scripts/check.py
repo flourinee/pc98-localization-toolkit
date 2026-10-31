@@ -35,6 +35,7 @@ def check(report):
     python = [sys.executable, "-X", "utf8", "-B"]
     tests = [
         ("pc98-integration", ["-m", "unittest", "discover", "-s", "skills/build-pc98-release/scripts", "-p", "test_pc98_suite.py", "-v"]),
+        ("ne-audits", ["-m", "unittest", "discover", "-s", "skills/build-pc98-ne-toolchain/tests", "-p", "test_ne_tools.py", "-v"]),
         ("review-ledger", ["-m", "unittest", "discover", "-s", "skills/localize-game-text-two-pass/scripts", "-p", "test_audit_review_ledger.py", "-v"]),
         ("font-canvas", ["-m", "unittest", "discover", "-s", "skills/compose-native-font-canvas/scripts", "-p", "test_font_canvas.py", "-v"]),
         ("distribution", ["-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py", "-v"]),

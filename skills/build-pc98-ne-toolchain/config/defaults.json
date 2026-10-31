@@ -10,7 +10,9 @@
     "source_encoding": null,
     "target_encoding": null,
     "allocation_policy": "in-place",
-    "enable_project_vcs": false
+    "enable_project_vcs": false,
+    "scan_min_chars": 2,
+    "scan_max_candidates": 100000
   },
   "context": {}
 }

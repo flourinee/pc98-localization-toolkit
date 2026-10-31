@@ -13,7 +13,10 @@
         "inspect",
         "extract-resources",
         "export-strings",
-        "rebuild-strings"
+        "rebuild-strings",
+        "scan-native-strings",
+        "audit-relocations",
+        "audit-patch"
       ]
     },
     "allow_runtime_checks": {
@@ -25,7 +28,7 @@
     "max_file_bytes": {
       "type": "integer",
       "default": 67108864,
-      "description": "读取输入文件的最大字节数。",
+      "description": "读取每个输入文件的最大字节数；audit-patch 同时约束原文件、修改文件和清单。",
       "used_by": "全部命令 → --max-file-bytes",
       "minimum": 64
     },
@@ -33,7 +36,7 @@
       "type": "string",
       "default": null,
       "description": "按实际源文和客体环境选择；null 不猜测。",
-      "used_by": "export-strings → --encoding",
+      "used_by": "export-strings / scan-native-strings → --encoding",
       "nullable": true
     },
     "target_encoding": {
@@ -58,6 +61,22 @@
       "default": false,
       "description": "为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。",
       "used_by": "project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py"
+    },
+    "scan_min_chars": {
+      "type": "integer",
+      "default": 2,
+      "minimum": 1,
+      "maximum": 4096,
+      "description": "NUL 字串候选的最小 Unicode 字符数；过滤项仍记录，不能据此确认全量提取。",
+      "used_by": "scan-native-strings → --min-chars"
+    },
+    "scan_max_candidates": {
+      "type": "integer",
+      "default": 100000,
+      "minimum": 1,
+      "maximum": 1000000,
+      "description": "候选数量上限；达到上限时报告未处理范围并以非零状态结束。",
+      "used_by": "scan-native-strings → --max-candidates"
     }
   },
   "tools": {
@@ -89,6 +108,30 @@
         "max_file_bytes": "max_file_bytes",
         "target_encoding": "target_encoding",
         "allocation": "allocation_policy"
+      },
+      "context": {}
+    },
+    "ne_tool.py:scan-native-strings": {
+      "action": "scan-native-strings",
+      "arguments": {
+        "max_file_bytes": "max_file_bytes",
+        "encoding": "source_encoding",
+        "min_chars": "scan_min_chars",
+        "max_candidates": "scan_max_candidates"
+      },
+      "context": {}
+    },
+    "ne_tool.py:audit-relocations": {
+      "action": "audit-relocations",
+      "arguments": {
+        "max_file_bytes": "max_file_bytes"
+      },
+      "context": {}
+    },
+    "ne_tool.py:audit-patch": {
+      "action": "audit-patch",
+      "arguments": {
+        "max_file_bytes": "max_file_bytes"
       },
       "context": {}
     }
