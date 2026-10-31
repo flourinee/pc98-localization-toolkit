@@ -32,6 +32,7 @@ fonts=module('build_font_interchange','build-pc98-fonts','build_font_interchange
 sources=module('font_sources','build-pc98-fonts','font_sources.py')
 collector=module('collect_effective_chars','build-pc98-fonts','collect_effective_chars.py')
 projects=module('project_manifest','build-pc98-release','project_manifest.py')
+import pc98_options as run_options
 from common.pc98_font import FontLayout,build_font_map,load_font_map,FontToolError
 
 def dump(path,data):
@@ -305,6 +306,154 @@ class ProjectTests(unittest.TestCase):
             self.assertFalse(projects.verify(migrated,root/'new.json')['ready'])
             old['stages']['unpack']['status']='pending'
             with self.assertRaises(ValueError):projects.migrate(old,root/'old.json')
+
+class FontDeploymentTests(unittest.TestCase):
+    def config(self, root, skill, values=None, context=None):
+        path=root/(skill+'.json')
+        dump(path,{'format':run_options.CONFIG_FORMAT,'skill':skill,'options':values or {},'context':context or {}})
+        return path
+
+    def test_legacy_mode_and_dual_emulator_graph(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            path=self.config(root,'build-pc98-fonts',{'actions':['build']})
+            entry=run_options.resolve(path)['build-pc98-fonts']
+            self.assertEqual(entry['options']['font_deployment'],'emulator')
+            self.assertEqual(entry['execution_plan']['emulator_font_targets'],['project-selected-target'])
+        single=projects.create('old','font',run_options={})
+        self.assertEqual(single['stages']['font_verify']['depends_on'],['font'])
+        dual=projects.create('dual','font',run_options={'build_both_emulator_fonts':True})
+        self.assertEqual(set(dual['stages']['font_verify']['depends_on']),{'font_np2','font_dosbox_x'})
+        self.assertNotIn('font_embedded',dual['stages'])
+
+    def test_embedded_static_build_keeps_required_downstream_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=self.config(Path(tmp),'build-pc98-fonts',{'font_deployment':'embedded','allow_runtime_checks':False})
+            entry=run_options.resolve(path)['build-pc98-fonts']
+            self.assertEqual(entry['execution_plan']['emulator_font_targets'],[])
+            self.assertEqual(entry['execution_plan']['runtime_checks'],'skipped-by-request')
+        data=projects.create('embedded','localization',run_options={'font_deployment':'embedded','allow_runtime_checks':False})
+        self.assertEqual(data['stages']['font_embedded']['depends_on'],['font'])
+        self.assertEqual(data['stages']['pack']['depends_on'],['font_embedded'])
+        self.assertEqual(data['stages']['parser_verify']['depends_on'],['pack'])
+        self.assertNotIn('playtest',data['stages'])
+        self.assertIn('playtest',data['project']['omitted_checks'])
+        self.assertNotIn('font_np2',data['stages'])
+        self.assertNotIn('font_dosbox_x',data['stages'])
+
+    def test_shared_selection_overrides_both_modules_and_binds_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);profile=root/'deployment.json';dump(profile,{'resource':'GAME.FNT','adapter':'project-owned'})
+            self.config(root,'build-pc98-fonts',{'font_deployment':'emulator'}, {'deployment_profile':profile.name})
+            self.config(root,'build-pc98-release',{'font_deployment':'emulator'}, {'deployment_profile':profile.name})
+            project=root/'options.json'
+            dump(project,{'format':run_options.PROJECT_FORMAT,
+                          'skills':{s:s+'.json' for s in ('build-pc98-fonts','build-pc98-release')},
+                          'run_options':{'font_deployment':'embedded','allow_runtime_checks':False}})
+            entries=run_options.resolve(project)
+            for entry in entries.values():
+                self.assertEqual(entry['options']['font_deployment'],'embedded')
+                self.assertEqual(entry['context']['deployment_profile']['settings']['resource'],'GAME.FNT')
+            receipt=root/'fixture-confirmation.json'
+            dump(receipt,{'format':run_options.RECEIPT_FORMAT,'decision':'Synthetic test fixture only','skills':entries})
+            run_options.verify_confirmation(entries,receipt)
+            dump(profile,{'resource':'CHANGED.FNT','adapter':'project-owned'})
+            with self.assertRaisesRegex(ValueError,'changed options/context'):
+                run_options.verify_confirmation(run_options.resolve(project),receipt)
+
+    def test_invalid_values_and_conflicting_outputs_fail_before_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for value in (True,None,'both','invalid',1):
+                with self.subTest(value=value):
+                    path=self.config(Path(tmp),'build-pc98-fonts',{'font_deployment':value})
+                    with self.assertRaises(ValueError):run_options.resolve(path)
+            path=self.config(Path(tmp),'build-pc98-fonts',{'font_deployment':'embedded','build_both_emulator_fonts':True})
+            with self.assertRaisesRegex(ValueError,'build_both_emulator_fonts'):run_options.resolve(path)
+        with self.assertRaisesRegex(projects.ManifestError,'build_both_emulator_fonts'):
+            projects.create('bad','font',run_options={'font_deployment':'embedded','build_both_emulator_fonts':True})
+        for values in ({'font_deployment':False},{'font_deployment':'both'},{'allow_runtime_checks':'false'},{'unknown':True}):
+            with self.subTest(values=values),self.assertRaises(ValueError):run_options.validate_run_options(values)
+
+    def test_custom_consumers_and_unrelated_workflows(self):
+        graph={'baseline':[],'font':['baseline'],'font_check':['font'],'other':['baseline'],'release':['font_check','other']}
+        data=projects.create('custom','font',dependencies=graph,run_options={'font_deployment':'embedded'})
+        self.assertEqual(data['stages']['font_check']['depends_on'],['font_embedded'])
+        self.assertEqual(data['stages']['other']['depends_on'],['baseline'])
+        self.assertEqual(graph['font_check'],['font'])
+        disk=projects.create('disk','disk',run_options={'font_deployment':'embedded'})
+        self.assertNotIn('font_embedded',disk['stages'])
+        invalid={'baseline':[],'font':['baseline'],'font_embedded':['baseline'],'release':['font_embedded']}
+        with self.assertRaises(projects.ManifestError):
+            projects.create('bad','font',dependencies=invalid,run_options={'font_deployment':'embedded'})
+        invalid['font_embedded']=['font']
+        with self.assertRaises(projects.ManifestError):projects.create('bad','font',dependencies=invalid,run_options={})
+        invalid={'baseline':[],'font':['baseline'],'font_np2':['font'],'release':['font_np2']}
+        with self.assertRaises(projects.ManifestError):
+            projects.create('bad','font',dependencies=invalid,run_options={'font_deployment':'embedded'})
+
+    def test_cli_configuration_and_project_stage_selection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            path=self.config(root,'build-pc98-fonts',{'actions':['build'],'font_deployment':'embedded'})
+            output=root/'not-built'
+            result=run(SKILLS/'build-pc98-fonts/scripts/build_wqy_interchange.py',
+                       '--map',root/'not-read.json','--out-dir',output,'--config',path,'--show-options')
+            shown=json.loads(result.stdout)
+            self.assertFalse(shown['execution'])
+            self.assertEqual(shown['effective']['options']['font_deployment'],'embedded')
+            self.assertFalse(output.exists())
+            release=self.config(root,'build-pc98-release',{'actions':['project'],'workflow':'font','font_deployment':'embedded','allow_runtime_checks':False})
+            receipt=root/'fixture-confirmation.json'
+            dump(receipt,{'format':run_options.RECEIPT_FORMAT,'decision':'Synthetic test fixture only','skills':run_options.resolve(release)})
+            manifest=root/'manifest.json'
+            run(SKILLS/'build-pc98-release/scripts/project_manifest.py','init','--manifest',manifest,
+                '--name','fixture','--config',release,'--confirmation',receipt)
+            data=json.loads(manifest.read_text('utf-8'))
+            self.assertEqual(data['project']['run_options']['font_deployment'],'embedded')
+            self.assertEqual(data['stages']['font_verify']['depends_on'],['font_embedded'])
+
+    def test_embedded_prerequisites_keep_neutral_glyph_dependencies(self):
+        graph={'baseline':[],'font':['baseline'],'glyph_coverage':['font'],
+               'index':['font','glyph_coverage'],'font_embedded':['font','index'],
+               'pack':['font','font_embedded'],'font_verify':['font'],'release':['pack','font_verify']}
+        data=projects.create('embedded prerequisites','font',dependencies=graph,
+                             run_options={'font_deployment':'embedded','allow_runtime_checks':False})
+        self.assertEqual(data['stages']['glyph_coverage']['depends_on'],['font'])
+        self.assertEqual(data['stages']['index']['depends_on'],['font','glyph_coverage'])
+        self.assertEqual(data['stages']['font_embedded']['depends_on'],['font','index'])
+        self.assertEqual(data['stages']['pack']['depends_on'],['font_embedded'])
+        self.assertEqual(data['stages']['font_verify']['depends_on'],['font_embedded'])
+        self.assertEqual(graph['pack'],['font','font_embedded'])
+
+    def test_embedded_custom_graph_requires_explicit_deployment_without_config(self):
+        graph={'baseline':[],'font':['baseline'],'font_embedded':['font'],'release':['font_embedded']}
+        with self.assertRaisesRegex(projects.ManifestError,'explicit font_deployment'):
+            projects.create('undeclared','font',dependencies=graph)
+        legacy=projects.create('legacy','font',dependencies={'baseline':[],'font':['baseline'],'release':['font']})
+        self.assertNotIn('font_embedded',legacy['stages'])
+
+    def test_embedded_resource_update_invalidates_only_dependent_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);manifest=root/'project.json'
+            graph={'baseline':[],'font':['baseline'],'font_verify':['font'],
+                   'audio':['baseline'],'release':['font_verify','audio']}
+            data=projects.create('embedded invalidation','font',dependencies=graph,
+                                 run_options={'font_deployment':'embedded'})
+            paths={}
+            for stage in ('baseline','font','font_embedded','font_verify','audio','release'):
+                path=root/(stage+'.bin');path.write_bytes(stage.encode());paths[stage]=path
+                deps=data['stages'][stage]['depends_on']
+                projects.add_artifact(data,manifest,stage,path,deps)
+                projects.set_stage(data,manifest,stage,'complete',[stage])
+            self.assertTrue(projects.verify(data,manifest)['ready'])
+            paths['font_embedded'].write_bytes(b'changed game font and loader')
+            projects.add_artifact(data,manifest,'font_embedded',paths['font_embedded'],['font'])
+            for stage in ('font_embedded','font_verify','release'):
+                self.assertEqual(data['stages'][stage]['status'],'stale')
+            for stage in ('baseline','font','audio'):
+                self.assertEqual(data['stages'][stage]['status'],'complete')
+            self.assertFalse(projects.verify(data,manifest)['ready'])
+
 
 class FontReleaseTests(unittest.TestCase):
     def fixture_font(self,root,multi=False):

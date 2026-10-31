@@ -37,6 +37,8 @@ description: "在 DOSBox-X 中隔离调试 PC-98 游戏，比较字体、图像�
 
 需要核验颜色、字库或画面时，读 [display-evidence.md](references/display-evidence.md)。区分图形显存、文字显存、显示页和访问页；文字层重建图应明确标注。
 
+项目采用游戏内置字库时，按[内置字库验收](../build-pc98-fonts/references/embedded-fonts.md#验收与交付)检查实际资源读取与字模结果，并比较普通环境字体和已证实生效的差异字体。重点覆盖缓存污染、字模指针生命周期、窗口背景、读档／场景重载及各独立显示路径；不能因生成中性点阵或一张正确截图就宣称不依赖定制 ROM。
+
 需要判断汉化是否影响数值、事件或结局，或把定点测试推进为连贯路线时，读 [state-and-route-comparison.md](references/state-and-route-comparison.md)。固定初始状态与随机种子，比较条件、状态写入和资源调用；可见文本相同不能代替这些检查。
 
 ## 隔离运行工具

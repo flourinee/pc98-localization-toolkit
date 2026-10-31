@@ -22,6 +22,8 @@ Use a single project manifest as the handoff contract between phases. On a resum
 
 首步集中确认项目索引 `run_options` 中的八项开关，并将有效值传给各模块，见[八项运行开关](../pc98-runtime/USAGE.md#八项首步运行开关)。它们决定双模拟器字库、翻译代理、复译／校对、动态检查、音乐、CG、HDI 及工程版本管理的范围；不因默认 actions 较宽而启用关闭的功能。
 
+含字库工作时同步 `run_options.font_deployment=emulator|embedded`，默认保持模拟器字体流程。`embedded` 将 `font_embedded` 加入字体构建与后续打包／验收之间，登记游戏自带资源、目录及必要的加载／取字补丁；具体构建由项目适配器实现。按[内置字库契约](../build-pc98-fonts/references/embedded-fonts.md)交接，不把中性点阵或组件测试当成完整运行验收。
+
 ## Workflow
 
 PC-98 上的 Windows 3.x／Win16 游戏属于本工具链的 NE 分支。识别 MZ 的二级签名后，NE 程序先交给 [NE 工具链](../build-pc98-ne-toolchain/SKILL.md)，再衔接本文的文本、翻译与发行阶段。Windows GDI 字库和保护模式 selector 不套用 DOS CGROM 与实模式地址规则；PE/LE/LX 另选匹配适配器，不能只按文件后缀或 Windows 年代判断。

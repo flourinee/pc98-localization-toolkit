@@ -11,7 +11,7 @@ from pathlib import Path
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args, RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS
+from pc98_options import configured_args, RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS, validate_run_options
 from project_vcs import ensure as ensure_project_vcs
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'build-pc98-text-toolchain/scripts'))
 import audit_ops as op_static
@@ -57,8 +57,10 @@ def validate_graph(nodes):
 def selected_dependencies(dependencies, workflow, options, custom=False):
     """Select stages without claiming that omitted checks were performed."""
     selected = {key: options[key] for key in RUN_OPTION_KEYS if key in options}
-    if any(type(v) is not bool for v in selected.values()):
-        raise ManifestError('run options must be booleans')
+    try:
+        validate_run_options(selected)
+    except ValueError as error:
+        raise ManifestError(str(error)) from error
     omitted = []
     def remove(name, record=True):
         if name not in dependencies:
@@ -82,7 +84,29 @@ def selected_dependencies(dependencies, workflow, options, custom=False):
         dependencies['native_verify'] = ['image_verify']
     if not selected.get('allow_runtime_checks', True):
         remove('playtest'); remove('native_verify')
-    if selected.get('build_both_emulator_fonts', False):
+    deployment = selected.get('font_deployment', 'emulator')
+    if deployment == 'embedded':
+        if {'font_np2','font_dosbox_x'} & dependencies.keys():
+            raise ManifestError('emulator font stages conflict with font_deployment=embedded')
+        if 'font_embedded' in dependencies and 'font' not in dependencies['font_embedded']:
+            raise ManifestError('font_embedded requires the font stage as an input')
+        if 'font' in dependencies:
+            dependencies.setdefault('font_embedded', ['font'])
+            # Preparation stages may consume neutral glyphs and feed the adapter.
+            # Redirecting those inputs would create a cycle through font_embedded.
+            prerequisites = set()
+            def collect_prerequisites(stage):
+                for parent in dependencies[stage]:
+                    if parent not in prerequisites:
+                        prerequisites.add(parent)
+                        collect_prerequisites(parent)
+            collect_prerequisites('font_embedded')
+            for name in list(dependencies):
+                if name != 'font_embedded' and name not in prerequisites and 'font' in dependencies[name]:
+                    dependencies[name] = ['font_embedded' if v == 'font' else v for v in dependencies[name]]
+    elif custom and 'font_embedded' in dependencies:
+        raise ManifestError('font_embedded requires font_deployment=embedded')
+    elif selected.get('build_both_emulator_fonts', False):
         if 'font' not in dependencies:
             raise ManifestError('dual emulator fonts require a declared font stage')
         for stage in ('font_np2','font_dosbox_x'):
@@ -135,6 +159,8 @@ def create(name,workflow='localization',dependencies=None,run_options=None,proje
     dependencies=copy.deepcopy(dependencies if dependencies is not None else WORKFLOWS[workflow])
     if not dependencies:raise ManifestError('empty stage graph')
     validate_graph(dependencies)
+    if run_options is None and 'font_embedded' in dependencies:
+        raise ManifestError('font_embedded requires explicit font_deployment=embedded in run_options')
     selected, omitted = selected_dependencies(dependencies,workflow,run_options,custom) if run_options is not None else ({}, [])
     validate_graph(dependencies)
     project = {'name':name,'created_utc':now(),'workflow':workflow}

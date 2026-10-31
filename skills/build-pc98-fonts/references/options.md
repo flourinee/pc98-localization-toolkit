@@ -7,7 +7,8 @@
 | 配置键 | 默认值 | 类型或范围 | 作用与选择依据 | 消费位置 |
 |---|---|---|---|---|
 | `actions` | `["collect", "map", "build", "canvas", "verify", "inspect", "encode", "decode"]` | collect / map / build / canvas / verify / inspect / encode / decode | 本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。 | 技能工作流与工具执行条件 |
-| `build_both_emulator_fonts` | `false` | boolean | 同时构建 NP2 与 DOSBox-X 字库；false 仅保留项目原定目标，不猜测其格式。 | 字库工作流 / project_manifest.py 的 font_np2、font_dosbox_x 阶段 |
+| `font_deployment` | `"emulator"` | emulator / embedded | emulator 构建项目选择的模拟器字体；embedded 构建游戏自带资源并接入加载／取字接口，见[内置字库](embedded-fonts.md)。 | 技能工作流 / execution_plan / project_manifest.py 的 font_embedded 阶段 |
+| `build_both_emulator_fonts` | `false` | boolean | 仅用于 emulator；true 同时构建 NP2 与 DOSBox-X 字体，false 沿用单个项目目标。不能与 embedded 同时启用。 | 字库工作流 / project_manifest.py 的 font_np2、font_dosbox_x 阶段 |
 | `allow_runtime_checks` | `true` | boolean | 允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。 | 动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择 |
 | `encoding` | `"shift_jis"` | string | 原生回退编码。 | collect_effective_chars.py / fontmap_tool.py collect |
 | `selection` | `"cjk"` | cjk / unencodable / all | 选择需自定义槽的字符；不省略原文保留槽审计。 | collect_effective_chars.py / fontmap_tool.py collect |
@@ -42,6 +43,7 @@
 - `context.font_profile`：多来源字体及逐字选择；source 显式值覆盖配置的默认值。
 - `context.layout_profile`：已恢复的原生布局和稳定码位范围。
 - `context.canvas_recipe`：画布尺寸、行距、排布和切片参数，供共享画板使用。
+- `context.deployment_profile`：项目字体部署规格，绑定码域／模式、资源与字模布局、取字 ABI／缓冲生命周期、内存方案和验收方法；具体格式由项目定义。字体与总控绑定同一规格，引用的程序／资源／适配器另登记哈希依赖，见[内置接口](embedded-fonts.md#取字接口与绘制缓冲)。
 
 context 路径相对本技能配置文件解析，确认记录保存内容及哈希。项目明确值优先于表中的默认值；把实际 plan/profile 一起展示，不能只询问默认值。更改后更新确认记录；不把历史同名文件当作当前证据。
 
@@ -70,6 +72,6 @@ context 路径相对本技能配置文件解析，确认记录保存内容及哈
 
 旧命令行不传 --config 时保留原有参数语义。技能执行使用 --config 与 --confirmation；--show-options 只预览而不执行。显式 CLI 若与配置绑定值冲突会拒绝，先修改配置并确认变化。未绑定的输入／输出路径仍使用各工具 --help 中的参数。
 
-项目索引的 `run_options` 可统一设置本表中的八项高层开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。先确认这些开关，再确认当前动作需要的细项，避免在子模块重复询问。参见[八项开关](../../pc98-runtime/USAGE.md#八项首步运行开关)。
+项目索引的 `run_options` 可统一设置 `font_deployment` 及适用的布尔开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。复用当前选择，避免在子模块重复询问。参见[公共选项](../../pc98-runtime/USAGE.md#八项首步运行开关)。
 
 启用 enable_project_vcs 时，沿用总控建立的工程 Git／SVN 仓库；更新工程文件前后提交明确文件，不创建旧文件备份。缺少版本库或提交失败时先解决，不伪称已留存历史。见[工程版本管理](../../build-pc98-release/references/project-version-control.md)。

@@ -12,6 +12,7 @@
 | `translate` | completed first-pass CSV |
 | `polish` | polished CSV and accuracy/punctuation report |
 | `font` | recovered font specification, stable map, native adapter, coverage/collision report, local font hash |
+| `font_embedded` | game-owned resource/index, source/map metadata, deployment profile with provider/buffer/memory contracts, project adapter, static coverage/integrity reports, and a hash-bound loader/provider patch if needed |
 | `pack` | rebuilt resources/archive/disk image and size report |
 | `parser_verify` | current op_static_report for every registered final consumer stream, no-edit identity, text/OP boundary and source-control comparison |
 | `playtest` | scene regression matrix and observed results |
@@ -29,6 +30,7 @@ Register artifacts by role, not only by filename. Recommended roles include `ori
 - Store paths relative to the project manifest when possible.
 - Do not mark a stage complete without at least one registered evidence role. Localization additionally requires current OP evidence and all covered streams, regardless of runtime/review switches; see [OP acceptance](../../build-pc98-text-toolchain/references/op-static-audit.md).
 - Reopen a completed downstream stage when an upstream parser, translation, map, or font changes.
+- For embedded fonts, register actual resources, adapter/patch and reports with source dependencies. Packing evidence must show that the final archive/image contains what the loader opens. Keep static correctness, observed rendering and independence from customized emulator fonts separate; the latter requires an effective changed-font comparison within the declared coverage.
 - Keep original files and locally mixed game assets outside public release directories.
 
 ## Commands

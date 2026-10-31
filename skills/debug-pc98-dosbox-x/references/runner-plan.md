@@ -51,6 +51,10 @@ Path('probe-plan.json').write_text(json.dumps(plan, indent=2), encoding='utf-8')
 
 运行后检查 `run-report.json` 和 `emulator.log`。报告记录输入、字库、配置、模拟器和输出哈希、运行时长及退出原因。`ok=true` 仅表示运行器取得了合格取证文件并确认加载日志，不表示剧情条件或画面正确。`glyph_bytes_verified=false` 表示本工具没有替你比较字库端口回读。
 
+## 内置字库项目
+
+`font_deployment=embedded` 不会改变此运行器的计划格式。游戏自带点阵／索引与补丁程序列入 `inputs`；`font` 仍需一个显式、哈希匹配的普通环境字体。检验独立性时另用不同字形的诊断字体重复同场景，并证明该字体在未接入路径或端口回读中确实生效，再比较目标字形。此工具不接受 `font.mode=none`，也不证明自动字体搜索环境；这类项目实验使用已确认的独立执行器。完整覆盖与证据边界见[内置字库验收](../../build-pc98-fonts/references/embedded-fonts.md#验收与交付)。
+
 ## 对比工具
 
 `compare_vram.py` 默认读取两个目录中的 `CGVRAM.BIN`、`CGPAL.BIN`；文件名可由 `--vram-name`、`--palette-name` 指定。仅接受已确认的标准四平面 640×400 无滚动布局。

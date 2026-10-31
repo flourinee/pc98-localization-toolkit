@@ -73,7 +73,7 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 | [rebuild-pc98-music](skills/rebuild-pc98-music/SKILL.md) | 驱动／音源方法与音频成品验证 |
 | [rebuild-pc98-images](skills/rebuild-pc98-images/SKILL.md) | 索引图像回插与像素／调色板比较 |
 | [translate-pc98-text](skills/translate-pc98-text/SKILL.md) | 术语、初翻／本地模型、全文校对、漏译导出与回写 |
-| [build-pc98-fonts](skills/build-pc98-fonts/SKILL.md) | 稳定码表、多来源字体和原生容器适配 |
+| [build-pc98-fonts](skills/build-pc98-fonts/SKILL.md) | 稳定码表、多来源点阵、模拟器或游戏内置字库适配 |
 | [debug-pc98-dosbox-x](skills/debug-pc98-dosbox-x/SKILL.md) | 隔离调试、显存、状态与路线对照 |
 | [build-pc98-release](skills/build-pc98-release/SKILL.md) | 项目依赖、容量、来源包及最终验收 |
 
@@ -84,6 +84,8 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 所有翻译活动必须等待全游戏原文完整提取并核验。此前统一标记 blocked，覆盖主执行者、子代理、本地模型、术语译名、初翻／校对及补译回写；详见[完整提取前置条件](skills/build-pc98-text-toolchain/references/full-extraction-gate.md)。
 
 每次运行技能先确认本次动作及相关参数；已有会话选择直接复用，四个共享技能沿用上游结果。[十模块配置和详细用法](docs/run-options.md)提供独立配置、默认值、代码绑定与运行条件。用 `python skills/pc98-runtime/pc98_options.py init --out-dir work/options` 复制配置。
+
+`run_options.font_deployment` 选择 `emulator`（兼容旧配置的默认值）或 `embedded`（游戏自带点阵资源）。内置方式复用点阵生成工具，由项目实现资源加载与取字适配；它与双模拟器外部字库构建互斥，不自动改变字体来源、码值或动态验证选择。取字接口、缓存／分段内存、差异字体验证及最终包验收见[内置字库经验与用法](skills/build-pc98-fonts/references/embedded-fonts.md)。
 
 翻译和构建总控共用 `translation_options`，支持本机 OpenAI 兼容模型生成候选，以及检查漏译、导出补译 CSV 和冲突校验回写主线。校对子代理必须阅读全文和完整术语表，初翻与校对均以忠实、可靠、准确为首要标准。见[详细用法](skills/translate-pc98-text/references/gap-exchange-and-local-model.md)。
 

@@ -27,10 +27,20 @@
         "decode"
       ]
     },
+    "font_deployment": {
+      "type": "string",
+      "default": "emulator",
+      "description": "字库部署方式：emulator 生成项目选择的模拟器字体；embedded 生成游戏自带点阵资源并由项目适配器接入加载/取字。",
+      "used_by": "技能工作流 / pc98_options.py execution_plan / project_manifest.py 的 font_embedded 阶段",
+      "choices": [
+        "emulator",
+        "embedded"
+      ]
+    },
     "build_both_emulator_fonts": {
       "type": "boolean",
       "default": false,
-      "description": "同时构建 NP2 与 DOSBox-X 字库；false 仅保留项目原定目标，不猜测其格式。",
+      "description": "仅用于 font_deployment=emulator；同时构建 NP2 与 DOSBox-X 字库。false 沿用项目的单个模拟器目标；不能与 embedded 同时启用。",
       "used_by": "字库工作流 / project_manifest.py 的 font_np2、font_dosbox_x 阶段"
     },
     "allow_runtime_checks": {
@@ -367,6 +377,10 @@
     "canvas_recipe": {
       "json": true,
       "description": "画布尺寸、行距、排布和切片参数，供共享画板使用。"
+    },
+    "deployment_profile": {
+      "json": true,
+      "description": "项目字体部署规格：显示路径、资源/索引格式、加载与内存方案、适配器和验收产物；不提供通用引擎补丁。"
     }
   },
   "shared": {

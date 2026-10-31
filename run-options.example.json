@@ -1,6 +1,7 @@
 {
   "format": "pc98-project-options-v1",
   "run_options": {
+    "font_deployment": "emulator",
     "build_both_emulator_fonts": false,
     "translation_subagents": true,
     "skip_second_pass_and_review": false,

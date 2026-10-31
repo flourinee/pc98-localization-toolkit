@@ -19,6 +19,7 @@
 
 ```json
 "run_options": {
+  "font_deployment": "emulator",
   "build_both_emulator_fonts": false,
   "translation_subagents": true,
   "skip_second_pass_and_review": false,
@@ -29,6 +30,8 @@
   "enable_project_vcs": false
 }
 ```
+
+除下面八项布尔开关外，`run_options.font_deployment` 接受 `emulator`（默认）或 `embedded`，统一覆盖字库和发行模块。`embedded` 选择游戏自带字库及项目加载／取字适配，执行计划的 `emulator_font_targets` 为空；它不能与 `build_both_emulator_fonts=true` 同时使用。缺省字段保持旧模拟器字体流程，不改变字形来源或运行检查开关。详见[内置字库](../build-pc98-fonts/references/embedded-fonts.md)。
 
 | 开关 | 启用后的行为 | 关闭后的行为 |
 |---|---|---|
@@ -43,7 +46,7 @@
 
 这些键也在对应技能的独立配置中提供。优先级为：参数表默认值 → 技能配置 `options` → 项目索引中明确写出的 `run_options`。项目索引未写的键仍用本模块配置；写出的键统一覆盖对应模块，`show` 在 `project_overrides` 中列明来源，并用 `execution_plan` 列出实际启用／禁用的动作。修改项目级开关会使受影响模块的确认失效，其他模块仍可复用。
 
-`init` 只把已选模块支持的开关放入项目索引；十模块模板包含全部八项。旧项目索引不含 `run_options` 时仍可读取。请在一个位置修改本次选择，避免在项目层和模块层设置相反值。
+`init` 只把已选模块支持的设置放入项目索引；包含字库或发行模块时同时写入 `font_deployment`。旧项目索引不含 `run_options` 或新字段时仍可读取。请在一个位置修改本次选择，避免在项目层和模块层设置相反值。
 
 翻译两个开关的组合如下：
 

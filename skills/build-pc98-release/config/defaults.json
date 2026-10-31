@@ -11,6 +11,7 @@
       "install-check",
       "restore-check"
     ],
+    "font_deployment": "emulator",
     "build_both_emulator_fonts": false,
     "translation_subagents": true,
     "skip_second_pass_and_review": false,

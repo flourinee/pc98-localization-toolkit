@@ -31,12 +31,28 @@ def project_vcs_enabled(path):
 RUN_OPTION_KEYS = (
     "build_both_emulator_fonts", "translation_subagents", "skip_second_pass_and_review",
     "allow_runtime_checks", "build_music", "extract_cg", "build_hdi_image", "enable_project_vcs",
+    "font_deployment",
 )
+FONT_DEPLOYMENTS = ("emulator", "embedded")
 TRANSLATION_OPTION_KEYS = (
     "translation_backend", "target_language", "local_api_base", "local_model", "local_api_key_env",
     "local_temperature", "local_max_tokens", "local_timeout_seconds", "local_retries", "local_batch_items",
     "local_max_input_chars", "local_max_response_bytes", "local_json_mode", "gap_include_suspects", "gap_target_field", "gap_project_name", "text_csv_layout",
 )
+
+
+def validate_run_options(values):
+    """The legacy switches remain booleans; font deployment is an enum."""
+    if not isinstance(values, dict) or set(values) - set(RUN_OPTION_KEYS):
+        raise ValueError("run_options contains unknown settings")
+    for key, value in values.items():
+        if key == "font_deployment":
+            if not isinstance(value, str) or value not in FONT_DEPLOYMENTS:
+                raise ValueError("font_deployment must be emulator or embedded")
+        elif type(value) is not bool:
+            raise ValueError(f"{key}: expected boolean")
+    if values.get("font_deployment", "emulator") == "embedded" and values.get("build_both_emulator_fonts", False):
+        raise ValueError("font_deployment=embedded conflicts with build_both_emulator_fonts=true; build the two deployment modes separately")
 
 
 def action_problem(entry, action):
@@ -60,8 +76,12 @@ def execution_plan(entry):
     values = entry["options"]
     blocked = {action: problem for action in values["actions"] if (problem := action_problem(entry, action))}
     plan = {"enabled_actions": [a for a in values["actions"] if a not in blocked], "disabled_actions": blocked}
+    deployment = values.get("font_deployment", "emulator")
+    if "font_deployment" in values:
+        plan["font_deployment"] = deployment
     if "build_both_emulator_fonts" in values:
-        plan["emulator_font_targets"] = ["np2", "dosbox-x"] if values["build_both_emulator_fonts"] else ["project-selected-target"]
+        plan["emulator_font_targets"] = ([] if deployment == "embedded" else
+                                         ["np2", "dosbox-x"] if values["build_both_emulator_fonts"] else ["project-selected-target"])
     if "translation_subagents" in values:
         actor = "subagent" if values["translation_subagents"] else "main-agent"
         backend = values.get("translation_backend", "agent")
@@ -158,6 +178,7 @@ def resolve_one(path, skills_root=SKILLS, project_options=None):
         if definition.get("path") and value is not None:
             value = [str((path.parent / v).resolve()) for v in value] if isinstance(value, list) else str((path.parent / value).resolve())
         effective[key] = value
+    validate_run_options({key: value for key, value in effective.items() if key in RUN_OPTION_KEYS})
     for key, value in context.items():
         if not isinstance(value, str) or not value:
             raise ValueError(f"context.{key} requires a file path")
@@ -186,8 +207,7 @@ def resolve(path, skills_root=SKILLS, selected=None):
     if raw.get("format") != PROJECT_FORMAT or set(raw) - {"format", "skills", "run_options", "translation_options"} or not isinstance(raw.get("skills"), dict) or not raw["skills"]:
         raise ValueError("expected a skill config or nonempty pc98-project-options-v1")
     run_options = raw.get("run_options", {})
-    if not isinstance(run_options, dict) or set(run_options) - set(RUN_OPTION_KEYS) or any(type(v) is not bool for v in run_options.values()):
-        raise ValueError("run_options accepts only the documented boolean switches")
+    validate_run_options(run_options)
     translation_options = raw.get("translation_options", {})
     if not isinstance(translation_options, dict) or set(translation_options) - set(TRANSLATION_OPTION_KEYS):
         raise ValueError("translation_options contains unknown settings")

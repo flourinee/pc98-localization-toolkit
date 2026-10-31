@@ -50,4 +50,6 @@ For native component harnesses, text-consumer attribution, unused resource strin
 
 需要新二进制证据时使用 [通用 IDA 技能](../ida-mcp-reverse/SKILL.md) 的当前网关、显式实例端口、身份与地址规则。复用哈希匹配的既有分析；原版、IDB、解包层和地址证据须可追溯。文本实现交给 [文本工具链](../build-pc98-text-toolchain/SKILL.md)，运行比较交给调试模块。
 
+为游戏内置字库提供证据时，沿[取字接口契约](../build-pc98-fonts/references/embedded-fonts.md#取字接口与绘制缓冲)追踪“脚本码／转换→取字→字模缓冲→绘制”，逐调用者记录图形层／硬件文本层、码域／显示模式、字模布局、ABI 和缓冲是否被修改。核对加载时机、缓存生命周期、BSS／堆／栈与实际内存预留；追加到 EXE 文件不证明载荷运行时安全。将这些事实交给字体模块的部署规格，不把某个引擎的地址、段差或 16×16 布局推广为通用默认。
+
 `allow_runtime_checks=false` 时仅进行静态逆向、IDB 分析和既有证据核对；即使 native_probes=true 也不启动原生探针，实际动态验证记为未执行。

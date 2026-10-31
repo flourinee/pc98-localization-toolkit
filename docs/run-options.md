@@ -8,6 +8,8 @@
 
 首步新增八项集中选择：[同时构建 NP2/DOSBox-X 字库、翻译子代理、跳过复译与校对、允许动态检查、构建音乐、提取 CG、构建 HDI 映像、工程 Git/SVN 版本管理](../skills/pc98-runtime/USAGE.md#八项首步运行开关)。它们位于[项目配置示例](../run-options.example.json)的 `run_options`，并覆盖各技能的同名设置；动态检查开关不影响静态验证。
 
+同组另有枚举 `font_deployment=emulator|embedded`，只统一字体与发行模块；省略时使用 emulator。embedded 必须搭配 build_both_emulator_fonts=false，使用游戏资源与项目加载／取字适配；需要两种部署成品时分别构建。实际模拟器兼容性仍按运行范围验证，不能从目标列表为空推断已经通过。配置与接口细节见[内置字库](../skills/build-pc98-fonts/references/embedded-fonts.md)。
+
 翻译和构建总控还共用 `translation_options`：选择 agent 或本机 OpenAI 兼容模型，配置模型、地址、调用预算及补译回写字段。使用本地模型时，每次提供全文和完整术语，结果保留为待审候选。校对子代理必须阅读全文与术语表，初翻和校对均以忠实、可靠、准确为首要标准。见[补译导出／主线回写与本地模型详细用法](../skills/translate-pc98-text/references/gap-exchange-and-local-model.md)。
 
 | 模块 | 可复制配置 | 参数与启用条件 |

@@ -1,6 +1,6 @@
 ---
 name: build-pc98-fonts
-description: "为 PC-98 构建稳定码表、多来源点阵字形与原生字体适配，验证原生像素、保留槽和姓名渲染；源码打包交给发行模块。"
+description: "为 PC-98 构建稳定码表、多来源点阵及模拟器字库或游戏内置字库，适配资源加载与取字接口，验证原生像素、保留槽和姓名渲染；源码打包交给发行模块。"
 ---
 
 # PC-98 字库构建
@@ -14,7 +14,11 @@ description: "为 PC-98 构建稳定码表、多来源点阵字形与原生字�
 
 Use the bundled `assets/common` library with the verified WQY preset or an explicit multi-source profile. Discover each game's native font layout and container before rendering; never assume a fixed character set, glyph count, cell size, bit layout, or target component format.
 
-先确认 `build_both_emulator_fonts`：true 同时安排 NP2 和 DOSBox-X 两个独立目标，共用稳定码表和中性字形，各自使用项目适配器输出并记录产物哈希；false 只保留项目原定目标，未指定时确认单个目标，不擅自选格式。不能把一个 BMP 改名后宣称两个模拟器均已支持。发行项目清单为双目标建立 `font_np2` 和 `font_dosbox_x` 阶段，任一缺少证据都不算双目标完成。
+先确定 `font_deployment`，复用用户或项目已明确的选择。`emulator` 为兼容旧配置的默认方式，生成项目选择的模拟器字体；`embedded` 生成游戏自带点阵资源，并由项目适配器接入资源加载及取字接口。部署方式与字形来源分别选择，不自动改变码表、字体来源或全角／半角宽度。选择内置方式时读[游戏内置字库](references/embedded-fonts.md)；中性 `glyphs.bin` 本身不代表游戏已能读取它。
+
+内置适配先证明实际取字码域、字模排列、调用约定与缓冲生命周期；绘制效果不得改坏共享缓存。字符覆盖从最终消费者及动态替换核对，不能只覆盖新捐赠槽。运行验收区分资源／补丁静态正确、实际显示正确和不依赖定制 ROM，并用已证实生效的差异字体检验最后一项；相关边界与回归场景见上述参考。
+
+`font_deployment=emulator` 时再确定 `build_both_emulator_fonts`：true 同时安排 NP2 和 DOSBox-X 两个独立目标，共用稳定码表和中性字形，各自使用项目适配器输出并记录产物哈希；false 只保留项目原定目标，未指定时确认单个目标，不擅自选格式。不能把一个 BMP 改名后宣称两个模拟器均已支持。发行项目清单为双目标建立 `font_np2` 和 `font_dosbox_x` 阶段。`embedded` 使用 `font_embedded` 阶段，不能同时设置 `build_both_emulator_fonts=true`；需要两种部署成品时分别构建，运行兼容性按实际模拟器逐项验收。
 
 `allow_runtime_checks=false` 时继续执行字形像素、码位、容器和离线往返检查，跳过启动模拟器或原生消费者的验证并标为未验证。若某个构建步骤本身必须启动目标程序，先报告该步骤受阻，不绕过已确认的运行限制。格式与转换仍由已验证的项目适配器提供。
 
@@ -22,13 +26,19 @@ Use the bundled `assets/common` library with the verified WQY preset or an expli
 
 ## Workflow
 
+### WQY 字形风格一致性
+
+采用 WQY 方案时，主表覆盖的全部普通文字字位统一从 WQY 生成，包括已有原生 Shift-JIS 编码的汉字、假名、标点和拉丁字符；不能只替换新增捐赠槽而沿用模板中的日文字形。稳定字码、原文语义保护与字形来源是不同约束：保留编码和字符含义不等于保留旧像素。除非用户明确选择其他来源方案，不混入原生日文字形。
+
+构建前逐字核验 WQY 覆盖；普通文字缺字不得静默回退到日文字库、自制字形或空框。特殊字符允许使用游戏原生字形，须以明确的字符／字码白名单记录来源和像素；此例外不能扩展到普通汉字、假名或拉丁文字。可使用有来源和许可记录的其他 WQY 字体补齐，并记录字号及像素证据；仍无法覆盖时报告具体缺字。游戏专用外字、控制图块及未纳入主表的区域单列审计，不擅自猜测语义或宣称全 ROM 已统一。验收必须比较每个普通主表字位与声明的 WQY 来源像素，原生码位也须覆盖；特殊字符按白名单比对原生来源。仅验证新槽或模板未变不足以通过。
+
 1. Reverse the target font system: dimensions, bpp, bit/row/plane order, glyph ordering, code lookup, headers, compression, checksums, and protected native glyphs.
 2. Collect required characters from that game's final translations, UI, names, credits, and alternate branches. Do not reuse another project's character list.
 3. Build or stably extend the Unicode-to-engine map with a game-specific layout profile. Preserve previous assignments within that project.
 4. Reserve active native glyphs and exclude opcodes, macros, terminators, expression prefixes, and unsafe byte sequences.
 5. Audit active original text against the proposed map. A reused Japanese code cannot remain active with its old meaning.
 6. Render masks from each declared source with parameters proven for the target. Use `native-mask` only when the source strike and recovered geometry match.
-7. Convert neutral masks with a game-specific subclass of `scripts/font_container_adapter.py`; inject into a user-supplied template only for local use.
+7. Convert neutral masks with a game-specific adapter: in `emulator` mode, implement the selected emulator container; in `embedded` mode, implement the game's resource/index format and necessary loader/provider integration. Reuse `scripts/font_container_adapter.py` where its interface fits. A user-supplied mixed template is for local use.
 8. Verify map coverage, adapter round trips, rendering, protected cells, native container integrity, and parser-safe text.
 9. Hand source profiles and evidence to [the release module](../build-pc98-release/SKILL.md). Keep local mixed fonts separate from pure-source artifacts.
 

@@ -7,7 +7,8 @@
 | 配置键 | 默认值 | 类型或范围 | 作用与选择依据 | 消费位置 |
 |---|---|---|---|---|
 | `actions` | `["project", "capacity", "verify-sources", "package-sources", "build", "install-check", "restore-check"]` | project / capacity / verify-sources / package-sources / build / install-check / restore-check | 本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。 | 技能工作流与工具执行条件 |
-| `build_both_emulator_fonts` | `false` | boolean | 同时构建 NP2 与 DOSBox-X 字库；false 仅保留项目原定目标，不猜测其格式。 | 字库工作流 / project_manifest.py 的 font_np2、font_dosbox_x 阶段 |
+| `font_deployment` | `"emulator"` | emulator / embedded | emulator 使用模拟器字体；embedded 使用游戏自带资源及项目加载／取字适配，与字库模块保持一致。 | 项目工作流 / project_manifest.py 的 font_embedded 阶段 |
+| `build_both_emulator_fonts` | `false` | boolean | 仅用于 emulator；true 构建 NP2 和 DOSBox-X 两套外部字体，不能与 embedded 同时启用。 | 字库工作流 / project_manifest.py 的 font_np2、font_dosbox_x 阶段 |
 | `translation_subagents` | `true` | boolean | 同时控制初翻和校对子代理；false 全部由主执行者完成，不自动调用翻译或校对子代理。 | 翻译执行计划 / 共享翻译交接 / audit_translation.py |
 | `skip_second_pass_and_review` | `false` | boolean | 跳过二次翻译、润色及语义校对，仍执行术语、占位符、编码和容量等静态检查；不生成已审校声明。 | 翻译工作流 / audit_translation.py / 项目阶段选择 |
 | `allow_runtime_checks` | `true` | boolean | 允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。 | 动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择 |
@@ -52,6 +53,7 @@ HDI 簇分配、容量策略和大小上限配置在磁盘模块：allocation_po
 
 - `context.stages_file`：自定义阶段依赖图。
 - `context.font_profile`：多来源字体源码与各自许可。
+- `context.deployment_profile`：与字库模块共用的资源、加载／取字接口、缓冲／内存和验收规格。确认绑定该 JSON 的哈希；其引用的最终程序、资源、码表和适配器仍须分别登记产物及来源依赖。
 
 context 路径相对本技能配置文件解析，确认记录保存内容及哈希。项目明确值优先于表中的默认值；把实际 plan/profile 一起展示，不能只询问默认值。更改后更新确认记录；不把历史同名文件当作当前证据。
 

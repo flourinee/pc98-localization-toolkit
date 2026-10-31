@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Integrate emulator/embedded font deployment selection, keeping the emulator default and rejecting incompatible dual external-font outputs.
+- Document provider ABI/layout, mutable glyph buffers, complete code coverage, segmented memory, effective diagnostic-font comparisons and final-package acceptance for embedded fonts; preserve the installed WQY source-consistency guidance.
+- Preserve embedded deployment preparation dependencies in custom graphs and require an explicit deployment mode for new embedded stages; test downstream invalidation without disturbing unrelated evidence.
+- Synchronize existing Win16 native-string/relocation/patch-audit tools and version-scoped runtime guidance, and include their offline suite in the repository checks.
+
 - Require hash-bound final-byte OP acceptance: actual text consumption, source controls and semantic targets, with mandatory gates in translation and localization release verification.
 - Add opt-in project Git/local SVN initialization and explicit checkpoints; enabled project updates do not make old-file backups.
 - Add a legacy-compatible second translation phase and exact five-column CSV views/gap exchange with identity sidecars and separate accept/pending/skip decisions.
