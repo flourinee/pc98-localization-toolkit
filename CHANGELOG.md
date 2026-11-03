@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix Windows IDA-MCP offline CI cleanup by isolating registry-test HTTP requests and health probes; fail on unmocked gateway networking or daemon launches.
 - Integrate emulator/embedded font deployment selection, keeping the emulator default and rejecting incompatible dual external-font outputs.
 - Document provider ABI/layout, mutable glyph buffers, complete code coverage, segmented memory, effective diagnostic-font comparisons and final-package acceptance for embedded fonts; preserve the installed WQY source-consistency guidance.
 - Preserve embedded deployment preparation dependencies in custom graphs and require an explicit deployment mode for new embedded stages; test downstream invalidation without disturbing unrelated evidence.

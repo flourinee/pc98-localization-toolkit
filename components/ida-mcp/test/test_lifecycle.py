@@ -45,6 +45,22 @@ def isolated_gateway_state(monkeypatch):
     monkeypatch.setattr(instance_registry, "_last_reap_ts", [0.0])
 
 
+@pytest.fixture
+def isolated_proxy_selection(monkeypatch, isolated_gateway_state):
+    """Model selection requests in memory without starting a gateway."""
+    def current_instance(path):
+        assert path == "/current_instance"
+        return {"port": instance_registry._current_instance_port}
+
+    def clear_selection(path, body, timeout=None):
+        assert path == "/select_instance"
+        assert body == {"clear": True}
+        return {"status": "ok"}
+
+    monkeypatch.setattr(proxy_state, "http_get", current_instance)
+    monkeypatch.setattr(proxy_state, "http_post", clear_selection)
+
+
 class _DummySocketConnection:
     def __enter__(self):
         return self
@@ -800,6 +816,16 @@ class TestLifecycleClose:
 class TestRegistryStartup:
     """网关启动与注册的回归测试。"""
 
+    @pytest.fixture(autouse=True)
+    def reject_live_gateway_io(self, monkeypatch):
+        """Missing mocks must fail before accessing a real gateway or daemon."""
+        def unexpected_io(*args, **kwargs):
+            pytest.fail("Offline registry test attempted unmocked gateway I/O")
+
+        monkeypatch.setattr(registry, "_spawn_detached", unexpected_io)
+        monkeypatch.setattr(registry.urllib.request, "urlopen", unexpected_io)
+        monkeypatch.setattr(registry.socket, "create_connection", unexpected_io)
+
     def test_config_exposes_gateway_switch(self):
         fake_config = {"enable_gateway": True}
         with patch("ida_mcp.config.load_config", return_value=fake_config):
@@ -1210,7 +1236,7 @@ class TestRegistryStartup:
         assert current.json()["port"] == 10002
 
     def test_choose_port_prefers_healthy_instance_over_quarantined_or_unhealthy(
-        self, monkeypatch
+        self, monkeypatch, isolated_proxy_selection
     ):
         """自动选择应先避开隔离/不健康实例。"""
         monkeypatch.setattr(
@@ -1230,7 +1256,7 @@ class TestRegistryStartup:
         assert proxy_state.choose_port() == 10001
 
     def test_choose_port_prefers_10000_among_equally_healthy_instances(
-        self, monkeypatch
+        self, monkeypatch, isolated_proxy_selection
     ):
         """同等健康度下仍应优先历史默认端口 10000。"""
         monkeypatch.setattr(
@@ -1244,7 +1270,7 @@ class TestRegistryStartup:
 
         assert proxy_state.choose_port() == 10000
 
-    def test_choose_port_prefers_selected_instance(self, monkeypatch):
+    def test_choose_port_prefers_selected_instance(self, monkeypatch, isolated_proxy_selection):
         monkeypatch.setattr(instance_registry, "_current_instance_port", 10002)
         monkeypatch.setattr(
             proxy_state,
@@ -1257,7 +1283,7 @@ class TestRegistryStartup:
 
         assert proxy_state.choose_port() == 10002
 
-    def test_choose_port_clears_missing_selected_instance(self, monkeypatch):
+    def test_choose_port_clears_missing_selected_instance(self, monkeypatch, isolated_proxy_selection):
         monkeypatch.setattr(instance_registry, "_current_instance_port", 10002)
         monkeypatch.setattr(
             proxy_state,
@@ -1270,7 +1296,7 @@ class TestRegistryStartup:
         assert proxy_state.choose_port() == 10001
         assert instance_registry._current_instance_port is None
 
-    def test_forward_uses_selected_instance_when_port_omitted(self, monkeypatch):
+    def test_forward_uses_selected_instance_when_port_omitted(self, monkeypatch, isolated_proxy_selection):
         seen: dict[str, object] = {}
         monkeypatch.setattr(instance_registry, "_current_instance_port", 10002)
         monkeypatch.setattr(
@@ -1295,7 +1321,7 @@ class TestRegistryStartup:
         assert result == {"input_file": "selected.exe"}
         assert seen["body"]["port"] == 10002
 
-    def test_choose_port_excludes_non_ready_instances(self, monkeypatch):
+    def test_choose_port_excludes_non_ready_instances(self, monkeypatch, isolated_proxy_selection):
         monkeypatch.setattr(
             proxy_state,
             "get_instances",
@@ -1350,7 +1376,7 @@ class TestRegistryStartup:
         assert instance["main_thread_stale"] is True
         assert response.status_code == 504
 
-    def test_choose_port_excludes_stale_main_thread_instances(self, monkeypatch):
+    def test_choose_port_excludes_stale_main_thread_instances(self, monkeypatch, isolated_proxy_selection):
         monkeypatch.setattr(
             proxy_state,
             "get_instances",
@@ -1486,9 +1512,10 @@ class TestRegistryStartup:
                                 registry.ensure_registry_server(startup_timeout=0.1)
                                 is False
                             )
+                            status = registry.get_registry_server_status()
 
         assert mock_spawn.call_count == 0
-        status = registry.get_registry_server_status()
+        assert status["alive"] is False
         assert "already listening" in status.get("last_error", "")
 
     def test_resolve_python_executable_from_exec_prefix(self):

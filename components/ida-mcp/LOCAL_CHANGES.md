@@ -19,6 +19,7 @@ The imported test additions cover those behaviors using fake IDA modules and sim
 - Replace personal machine paths in the Chinese usage guide and synthetic user-home paths in test fixtures with portable examples.
 - Include this notice, provenance and Chinese usage in HCLI packages, so the local variant is identifiable after installation.
 - Provide run_offline_tests.py in the full source checkout with an explicit test selection. It works on a temporary source copy and never selects tests requiring a live IDA gateway or database. Development tests are available in the source checkout, not the installed HCLI plugin payload.
+- Isolate proxy-selection HTTP requests and gateway health probes in registry unit tests. Reject unmocked gateway networking and daemon launches so offline tests cannot leave a process holding the temporary source directory open on Windows.
 - Keep the C sample sources and compiler flags; omit their generated EXE files. The optional live integration tests require samples built by the user and a disposable, explicitly selected IDA environment.
 
 IDA, IDAPython, game inputs, IDBs, real tokens, machine settings and execution logs are not part of this source component. Native installation is a separate operation from installing the toolkit's skills. Installing or updating skill instructions does not update or restart an existing IDA plugin.
