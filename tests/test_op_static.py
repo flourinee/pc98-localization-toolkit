@@ -10,7 +10,7 @@ import unittest
 from test_run_options import SKILLS, cli, dump, options
 sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
 import test_pc98_suite as suite
-from engine_adapter import EngineAdapter, Token, StructuralFixup
+from engine_adapter import AdapterError, EngineAdapter, Reference, Token, StructuralFixup
 
 
 class ByteAdapter(EngineAdapter):
@@ -37,6 +37,34 @@ class ByteAdapter(EngineAdapter):
 
 
 class OpAdapterTests(unittest.TestCase):
+    def test_reference_targets_are_computed_once_per_stream_and_not_cached_across_calls(self):
+        class CountingAdapter(EngineAdapter):
+            parse_count = 0
+            broken = False
+
+            def parse(self, data):
+                self.parse_count += 1
+                return super().parse(data)
+
+            def decode_next(self, data, offset, state):
+                return Token('text', offset, 1, data[offset:offset + 1], text=chr(data[offset]),
+                             metadata={'id': str(offset)})
+
+            def encode_text(self, text, token):
+                return text.encode('ascii')
+
+            def references(self, data):
+                return [Reference(str(i), 'target', 'missing' if self.broken else str(i)) for i in range(len(data))]
+
+        adapter = CountingAdapter()
+        for count in (10, 1000):
+            adapter.parse_count = 0
+            adapter.verify_rebuild(b'A' * count, b'A' * count)
+            self.assertEqual(adapter.parse_count, 4)
+        adapter.broken = True
+        with self.assertRaisesRegex(AdapterError, 'validated record identity'):
+            adapter.verify_rebuild(b'A', b'A')
+
     def test_opcode_codepoint_and_cross_character_sequence_are_rejected(self):
         for mapping, translation in (({"甲": b"\xf0\x02"}, "甲"), ({"甲": b"\xaa", "乙": b"\xbb"}, "甲乙")):
             adapter = ByteAdapter(mapping)

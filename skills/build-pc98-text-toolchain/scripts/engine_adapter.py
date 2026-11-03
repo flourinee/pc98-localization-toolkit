@@ -156,7 +156,8 @@ class EngineAdapter(ABC):
                 raise AdapterError("duplicate semantic reference identity")
             if any(not r.target_id or not r.record_id or not r.field for r in refs):
                 raise AdapterError("incomplete semantic reference")
-            if any(r.target_id not in self.reference_target_ids(stream) for r in refs):
+            targets = self.reference_target_ids(stream) if refs else set()
+            if any(r.target_id not in targets for r in refs):
                 raise AdapterError("reference target has no validated record identity")
         if {(r.record_id, r.field): r for r in old_refs} != {(r.record_id, r.field): r for r in new_refs}:
             raise AdapterError("reference no longer reaches the same semantic target")
