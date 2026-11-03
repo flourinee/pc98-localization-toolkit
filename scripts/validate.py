@@ -19,7 +19,7 @@ PRIVATE_PATH = re.compile(r"(?i)(?:[a-z]:[\\/]+Users[\\/]+[A-Za-z0-9_. -]+|/(?:U
 CREDENTIAL = re.compile(r"\b(?:ghp_|github_pat_|sk-proj-)[A-Za-z0-9_]{20,}")
 FORBIDDEN = {".exe", ".dll", ".idb", ".i64", ".hdi", ".fdi", ".d88", ".pyc"}
 
-def validate(root=ROOT, check_git=True):
+def validate(root=ROOT, check_git=True, source_manifest=None):
     root = Path(root).resolve()
     problems = []
     data = load_bundle(root)
@@ -100,7 +100,7 @@ def validate(root=ROOT, check_git=True):
         protected.add(relative)
         if sha256(path) != entry["sha256"] or path.stat().st_size != entry["bytes"]:
             problems.append(f"third-party source hash/size mismatch: {relative}")
-    files = source_files(root)
+    files = source_files(root, source_manifest=source_manifest)
     if "Version 2, June 1991" not in (root / "LICENSE").read_text(encoding="utf-8"):
         problems.append("root GPL v2 license missing")
     for path in files:

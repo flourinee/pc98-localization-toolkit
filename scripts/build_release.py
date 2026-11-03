@@ -9,12 +9,16 @@ import json
 from pathlib import Path
 import zipfile
 
-from bundle import ROOT, load_bundle, sha256, source_files
+from bundle import ROOT, load_bundle, sha256, source_files, source_git, read_json
 from validate import validate
 
-def build(root, output, force=False):
+def build(root, output, force=False, *, source_manifest=None):
     root, output = Path(root).resolve(), Path(output).resolve()
-    check = validate(root)
+    git_state = source_git(root)
+    if git_state and git_state['dirty']:
+        raise ValueError('source release requires committed tracked files')
+    files = source_files(root, source_manifest=source_manifest, require_manifest=True)
+    check = validate(root, source_manifest=source_manifest)
     if not check["ok"]:
         raise ValueError("source validation failed: " + "; ".join(check["problems"]))
     data = load_bundle(root)
@@ -26,12 +30,22 @@ def build(root, output, force=False):
     sums = output / "SHA256SUMS"
     if not force and (archive.exists() or sums.exists()):
         raise FileExistsError("release output exists; choose a new directory or pass --force")
-    blobs = {path.relative_to(root).as_posix(): path.read_bytes() for path in source_files(root)}
+    blobs = {path.relative_to(root).as_posix(): path.read_bytes() for path in files}
+    if git_state and source_git(root) != git_state:
+        raise ValueError('source checkout changed during release collection')
+    if not git_state:
+        explicit = read_json(Path(source_manifest) if source_manifest else root / 'SOURCE_MANIFEST.json')
+        for item in explicit['files']:
+            content = blobs[item['path']]
+            if len(content) != item['bytes'] or hashlib.sha256(content).hexdigest() != item['sha256']:
+                raise ValueError('source changed during release collection: ' + item['path'])
+        git_state = explicit.get('source_git')
     manifest = {
         "format": "pc98-toolkit-source-v1", "name": data["name"], "version": data["version"],
         "license": data["license"],
         "license_scope": "Original toolkit code; independent source components and third-party assets retain their own licenses.",
         "source_components": data.get("source_components", []),
+        "source_git": git_state,
         "files": [{"path": name, "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()} for name, content in sorted(blobs.items())],
     }
     blobs["SOURCE_MANIFEST.json"] = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
@@ -96,6 +110,7 @@ def main():
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
     parser.add_argument("--force", action="store_true")
+    parser.add_argument('--source-manifest', type=Path, help='Explicit hashed file inventory for a source tree without Git')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--verify", type=Path)
     mode.add_argument("--verify-dir", type=Path)
@@ -118,7 +133,7 @@ def main():
                 results.append(verify(folder / name))
             report = {'ok': True, 'archives': results}
         else:
-            report = verify(args.verify) if args.verify else build(args.root, args.out, args.force)
+            report = verify(args.verify) if args.verify else build(args.root, args.out, args.force, source_manifest=args.source_manifest)
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
     except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile) as error:

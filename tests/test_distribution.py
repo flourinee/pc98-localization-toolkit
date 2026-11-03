@@ -4,6 +4,7 @@ import copy
 import json
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 import tempfile
 import unittest
@@ -224,8 +225,18 @@ class PublicBundleTests(unittest.TestCase):
     def test_release_is_reproducible_complete_and_detects_tampering(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            first = build_release.build(ROOT, root / "one")
-            second = build_release.build(ROOT, root / "two")
+            checkout = root / 'source'
+            for path in bundle.source_files(ROOT):
+                destination = checkout / path.relative_to(ROOT)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, destination)
+            bundle.git_command(checkout, 'init', '-q')
+            bundle.git_command(checkout, 'add', '.')
+            bundle.git_command(checkout, '-c', 'user.name=Toolkit Test', '-c', 'user.email=test@example.invalid',
+                               '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Test source snapshot')
+            (checkout / 'scripts/untracked-review.py').write_text('local output', encoding='utf-8')
+            first = build_release.build(checkout, root / "one")
+            second = build_release.build(checkout, root / "two")
             self.assertEqual(first["sha256"], second["sha256"])
             self.assertTrue(build_release.verify(first["archive"])["ok"])
             with zipfile.ZipFile(first["archive"]) as archive:
@@ -234,6 +245,16 @@ class PublicBundleTests(unittest.TestCase):
                 self.assertEqual(archive.read(prefix + "components/ida-mcp/LICENSE"), (ROOT / "components/ida-mcp/LICENSE").read_bytes())
                 manifest = json.loads(archive.read(prefix + "SOURCE_MANIFEST.json"))
                 self.assertEqual(manifest["source_components"][0]["license"], "GPL-3.0-only")
+                self.assertEqual(manifest['source_git'], bundle.source_git(checkout))
+                self.assertNotIn(prefix + 'scripts/untracked-review.py', archive.namelist())
+                archive.extractall(root / 'extracted')
+            extracted = root / 'extracted' / prefix.rstrip('/')
+            repacked = build_release.build(extracted, root / 'repacked')
+            self.assertEqual(first['sha256'], repacked['sha256'])
+            (checkout / 'README.md').write_text('uncommitted edit', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'committed tracked'):
+                build_release.build(checkout, root / 'dirty')
+            self.assertFalse((root / 'dirty').exists())
             changed = root / "changed.zip"
             with zipfile.ZipFile(first["archive"]) as source, zipfile.ZipFile(changed, "w") as output:
                 for info in source.infolist():

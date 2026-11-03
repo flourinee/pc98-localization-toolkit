@@ -14,6 +14,10 @@ Git commits and version tags are the source-history record. Each GitHub Release 
 
 ## Optional reproducible source ZIP
 
+From a Git checkout, release collection uses only tracked files and requires all tracked changes to be committed. Untracked files are never release inputs. `SOURCE_MANIFEST.json` records the source commit as well as each member's size and SHA-256. Build output does not make a dirty checkout eligible for release.
+
+Without Git, rebuilding a custom source ZIP requires its existing `SOURCE_MANIFEST.json`, or an explicit `--source-manifest FILE` with the same `pc98-toolkit-source-v1` format and hashed `files` inventory. The builder verifies every listed input and rejects changed, missing, duplicate or unsafe paths. GitHub automatic archives remain usable by the validator, installer and examples; to create a custom ZIP from one, provide a reviewed inventory or use the corresponding Git checkout.
+
 Use this workflow for offline delivery, a per-file manifest and separate checksums, or release-tool verification. Routine edits, skill installation and version recovery use Git and do not require a source archive.
 
 1. Build two archives into separate directories and compare their SHA-256 values.

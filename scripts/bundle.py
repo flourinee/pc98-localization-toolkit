@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -62,7 +63,61 @@ def inventory(folder: Path) -> dict[str, str]:
             result[path.relative_to(folder).as_posix()] = sha256(path)
     return result
 
-def source_files(root: Path) -> list[Path]:
+def git_command(root: Path, *args: str):
+    env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+    return subprocess.run(['git', '-C', str(root), *args], env=env, capture_output=True, check=True)
+
+
+def source_git(root: Path):
+    root = Path(root).resolve()
+    if not (root / '.git').exists():
+        return None
+    top = git_command(root, 'rev-parse', '--show-toplevel').stdout.decode('utf-8').strip()
+    if Path(top).resolve() != root:
+        raise ValueError('source must be the actual Git checkout root')
+    return {'revision': git_command(root, 'rev-parse', '--verify', 'HEAD').stdout.decode('ascii').strip(),
+            'dirty': bool(git_command(root, 'status', '--porcelain', '--untracked-files=no').stdout)}
+
+
+def listed_source_files(root: Path, names) -> list[Path]:
+    result, seen = [], set()
+    for name in names:
+        if not isinstance(name, str) or not name or '\\' in name or ':' in name:
+            raise ValueError('unsafe source inventory path')
+        parts = name.split('/')
+        if any(part in ('', '.', '..') for part in parts) or name in seen:
+            raise ValueError('unsafe/duplicate source inventory path: ' + name)
+        seen.add(name)
+        if parts[0] not in SOURCE_DIRS and name not in ROOT_FILES:
+            raise ValueError('unexpected source inventory path: ' + name)
+        path = root.joinpath(*parts)
+        if not path.resolve().is_relative_to(root.resolve()) or any(p.is_symlink() for p in (path, *path.parents) if p != root):
+            raise ValueError('source inventory cannot follow links: ' + name)
+        if not path.is_file():
+            raise ValueError('missing source inventory file: ' + name)
+        result.append(path)
+    return sorted(result)
+
+
+def source_files(root: Path, *, source_manifest=None, require_manifest=False) -> list[Path]:
+    root = Path(root)
+    if (root / '.git').exists():
+        names = git_command(root, 'ls-files', '-z').stdout.decode('utf-8').split('\0')
+        return listed_source_files(root, (name for name in names if name))
+    manifest = Path(source_manifest) if source_manifest else root / 'SOURCE_MANIFEST.json'
+    if manifest.is_file():
+        data = read_json(manifest)
+        if data.get('format') != 'pc98-toolkit-source-v1' or not isinstance(data.get('files'), list) or not data['files']:
+            raise ValueError('invalid explicit source manifest')
+        files = listed_source_files(root, [entry['path'] for entry in data['files']])
+        for entry in data['files']:
+            path = root / entry['path']
+            if sha256(path) != entry['sha256'] or path.stat().st_size != entry['bytes']:
+                raise ValueError('source manifest hash/size mismatch: ' + entry['path'])
+        return files
+    if require_manifest:
+        raise ValueError('source release requires a Git checkout or an explicit SOURCE_MANIFEST.json (--source-manifest)')
+    # Layout validation and installation still support GitHub source archives.
     result = []
     for child in sorted(root.iterdir()):
         if child.name == "components":
