@@ -1,16 +1,16 @@
 # 运行选项
 
-十个 PC-98 技能现在以选项确认作为第一步，复用当前会话的明确选择，并为剩余选项集中询问。四个共享技能继承调用方的确认结果。
+开工前集中询问主要关键契约项，复用当前会话已有确认；常规参数与实现方法由执行者自主决定。共享技能继承有效交接。翻译忠实可靠，正式打包前通过适用静态校验；确认文件是可选的选择快照。
 
 翻译还有不可关闭的前置条件：[游戏原文必须全部提取](../skills/build-pc98-text-toolchain/references/full-extraction-gate.md)。提取证据缺失、过期或有遗漏时，全部翻译活动标记 blocked；本地模型、子代理和跳过校对选项都不例外。
 
-完整的格式、优先级、首步确认、plan/profile 绑定、命令示例和兼容说明见 [配置用法](../skills/pc98-runtime/USAGE.md)。该说明也会随技能安装。
+完整的格式、优先级、执行契约、plan/profile 绑定、命令示例和兼容说明见 [配置用法](../skills/pc98-runtime/USAGE.md)。该说明也会随技能安装。
 
-首步新增八项集中选择：[同时构建 NP2/DOSBox-X 字库、翻译子代理、跳过复译与校对、允许动态检查、构建音乐、提取 CG、构建 HDI 映像、工程 Git/SVN 版本管理](../skills/pc98-runtime/USAGE.md#八项首步运行开关)。它们位于[项目配置示例](../run-options.example.json)的 `run_options`，并覆盖各技能的同名设置；动态检查开关不影响静态验证。
+按任务相关性选择八项开关：[同时构建 NP2/DOSBox-X 字库、翻译子代理、跳过复译与校对、允许动态检查、构建音乐、提取 CG、构建 HDI 映像、工程 Git/SVN 版本管理](../skills/pc98-runtime/USAGE.md#八项运行开关)。它们位于[项目配置示例](../run-options.example.json)的 `run_options`，并覆盖各技能的同名设置；动态检查开关不影响静态验证。
 
 同组另有枚举 `font_deployment=emulator|embedded`，只统一字体与发行模块；省略时使用 emulator。embedded 必须搭配 build_both_emulator_fonts=false，使用游戏资源与项目加载／取字适配；需要两种部署成品时分别构建。实际模拟器兼容性仍按运行范围验证，不能从目标列表为空推断已经通过。配置与接口细节见[内置字库](../skills/build-pc98-fonts/references/embedded-fonts.md)。
 
-翻译和构建总控还共用 `translation_options`：选择 agent 或本机 OpenAI 兼容模型，配置模型、地址、调用预算及补译回写字段。使用本地模型时，每次提供全文和完整术语，结果保留为待审候选。校对子代理必须阅读全文与术语表，初翻和校对均以忠实、可靠、准确为首要标准。见[补译导出／主线回写与本地模型详细用法](../skills/translate-pc98-text/references/gap-exchange-and-local-model.md)。
+翻译和构建总控还共用 `translation_options`：选择 agent 或本机 OpenAI 兼容模型，配置模型、地址、调用预算及补译回写字段。使用本地模型时，每次提供全文和完整术语，结果保留为待审候选。执行者自主安排上下文阅读与复核，初翻和校对均以忠实、可靠、准确为首要标准。见[补译导出／主线回写与本地模型详细用法](../skills/translate-pc98-text/references/gap-exchange-and-local-model.md)。
 
 | 模块 | 可复制配置 | 参数与启用条件 |
 |---|---|---|
@@ -40,15 +40,15 @@ python skills/pc98-runtime/pc98_options.py show --config work/options/project.js
 
 ## English usage summary
 
-Each PC-98 skill has an independent defaults file, typed option catalog and reference. Start by selecting the actions relevant to the task and presenting their effective settings, including explicit plan/profile overrides. Reuse choices already stated in the current session; ask once for unresolved choices. Templates and elapsed time are not confirmation.
+Each skill owns defaults, typed options and references. The executor selects task-relevant settings using user intent, project configuration and defaults. Ask the user about the key task contract before work, reusing choices already confirmed in this session. Translation remains faithful and reliable; packaging requires passing static validation of current inputs.
 
-The runtime `show` command is read-only. After the user has chosen settings, `confirm --decision` records the real instruction in a new confirmation file. It is a provenance record, not an authorization token. Configured tools require `--config` and `--confirmation`, reject changed settings and reject conflicting bound CLI values. `--show-options` previews a tool invocation without executing it. Legacy CLI/API calls remain compatible when no config is supplied.
+The runtime show command previews effective settings. --config runs without a receipt; explicitly supplied --confirmation is verified and rejects stale settings. confirm and verify remain available for real user-choice snapshots. inherit and check-action also accept receipt-free execution. Existing CLI bindings still reject conflicting values.
 
 Paths inside a skill config are relative to that config, while CLI artifact paths remain relative to the working directory. Explicit per-track, source-profile or probe-plan values override corresponding defaults; their JSON files must be registered in `context` and are hashed in the confirmation. Changing one skill does not invalidate an unrelated skill's confirmed settings. Shared skills receive the matching `inherit` output and do not repeat the same questions; their non-PC-98 use remains unchanged.
 
 The machine configuration checked by `doctor.py` remains separate. Game codecs, native renderers, driver execution, chip synthesis and release installers remain project-provided. Correctness constraints are not optional toggles.
 
-The optional project-level `translation_options` group shares typed backend, model-budget and gap-exchange settings between translation and release coordination. `local-openai` calls an explicitly selected loopback OpenAI-compatible service; it generates pending candidates and never approves or merges them automatically. Reviewers must read the full source, existing translations and complete glossary before checking the delivery scope. Both translation and review prioritize faithful, reliable and accurate meaning. Gap CSV import verifies source, glossary and row baselines before atomically merging accepted rows into the designated master. See the [detailed workflow](../skills/translate-pc98-text/references/gap-exchange-and-local-model.md).
+The optional project-level `translation_options` group shares typed backend, model-budget and gap-exchange settings between translation and release coordination. `local-openai` calls an explicitly selected loopback OpenAI-compatible service; it generates pending candidates and never approves or merges them automatically. Reviewers choose sufficient context and methods for current delivery coverage. require_two_pass, require_independent_review and require_full_read explicitly select extra method checks; all default to false. Both translation and review prioritize faithful, reliable and accurate meaning. Gap CSV import verifies source, glossary and row baselines before atomically merging accepted rows into the designated master. See the [detailed workflow](../skills/translate-pc98-text/references/gap-exchange-and-local-model.md).
 
 启用 run_options.enable_project_vcs 后，总控检测／建立 Git 或本地 SVN（options.project_vcs_backend=auto|git|svn），工程文件更新只留版本库历史，不备份旧文件。初始化后须提交修改前基线，详见[用法](../skills/build-pc98-release/references/project-version-control.md)。
 

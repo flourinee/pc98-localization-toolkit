@@ -6,32 +6,32 @@ description: "协调 PC-98 汉化或资源重建项目，管理依赖清单、�
 # PC-98 构建发行版
 
 
-## 第一步：确认本次运行选项
+## 执行契约
 
-先读[本技能选项](references/options.md)和[配置用法](../pc98-runtime/USAGE.md)，确定本次 actions、有效参数及 plan/profile 覆盖值。复用当前会话已明确的选择；其余相关选项集中询问一次，明确后再执行。默认模板不是用户确认，未启用功能的选项无需询问。
+依据[执行契约与配置](../pc98-runtime/USAGE.md)，复用用户任务、项目配置及有效上游交接，自主选择常规参数、工具和顺序。开工前集中询问主要关键契约项，当前会话已确认的项直接沿用；常规实现参数自主决定。翻译忠实可靠，正式打包前通过适用静态校验。参数说明见[本技能选项](references/options.md)。
 
-用本技能的 [config/defaults.json](config/defaults.json) 建立项目配置，以 show 核对并保存真实选择的确认记录。脚本执行传 --config 与 --confirmation；只读准备可先做。配置或计划变化时只补充受影响的未确认选择，匹配的共享技能沿用结果。原字节、控制语义等数据保真检查始终保留；由开关跳过的语义或动态检查明确记录为未完成。
+配置执行使用 `--config`；`--confirmation` 是可选的选择快照。交付说明实际产物、验证范围和未决事项，方法与批次由执行者安排。
 
 Use a single project manifest as the handoff contract between phases. On a resumed project, reconcile it with current inputs, accepted revisions, and release evidence before advancing a stage.
 
-首步同时确认 `enable_project_vcs` 和适用的 `project_vcs_backend=auto|git|svn`。启用时通过 `project_manifest.py init --project-root ...` 或 `project_vcs.py init` 为工程复用／建立版本库；所有工程文件更新前后提交明确文件，不建立旧文件备份。按[版本管理用法](references/project-version-control.md)处理已有仓库、不可用环境及本地 SVN；`verify` 不初始化、不提交、不改文件。
+按任务选择 `enable_project_vcs` 和适用的 `project_vcs_backend=auto|git|svn`。启用时通过 `project_manifest.py init --project-root ...` 或 `project_vcs.py init` 为工程复用／建立版本库；所有工程文件更新前后提交明确文件，不建立旧文件备份。按[版本管理用法](references/project-version-control.md)处理已有仓库、不可用环境及本地 SVN；`verify` 不初始化、不提交、不改文件。
 
-**翻译前置条件固定为全游戏原文已全部提取并核验。** 初始化或续做时按[完整提取规则](../build-pc98-text-toolchain/references/full-extraction-gate.md)核对 source_inventory、source_text_manifest 和 extraction_coverage。证据缺失、过期或有缺口时，将 terminology、translate、polish、review 及所有补译、交接、回写等翻译任务标记 blocked，原因 full-source-extraction-incomplete；原文盘点归入 extract。主执行者／子代理／本地模型都不能边提取边翻译，任何运行开关都不豁免。extract 只有在全量覆盖证据核实后才能 complete，再按依赖解除阻塞。
+翻译采用[完整提取契约](../build-pc98-text-toolchain/references/full-extraction-gate.md)：文本模块负责全量提取和覆盖结论，总控复用当前有效的交接与项目依赖。结论缺失、源版本变化或发现遗漏时回到相关提取任务，补齐后继续翻译。
 
-翻译后端和补译设置由本技能配置或项目索引 `translation_options` 提供，与翻译技能共用 translation_backend、local_api_base、local_model、请求预算、目标语言和补译字段等选项。选择本地后端不自动跳过校对；译者和校对者都必须忠实、可靠、准确，校对子代理必须先阅读全文和完整术语表。
+翻译后端和补译设置由本技能配置或项目索引 `translation_options` 提供，与翻译技能共用 translation_backend、local_api_base、local_model、请求预算、目标语言和补译字段等选项。选择本地后端不自动跳过校对；译者和校对者都必须忠实、可靠、准确，执行者自主组织上下文和复核；显式方法要求随配置传递。
 
-首步集中确认项目索引 `run_options` 中的八项开关，并将有效值传给各模块，见[八项运行开关](../pc98-runtime/USAGE.md#八项首步运行开关)。它们决定双模拟器字库、翻译代理、复译／校对、动态检查、音乐、CG、HDI 及工程版本管理的范围；不因默认 actions 较宽而启用关闭的功能。
+按本次任务选择项目索引 `run_options` 中的八项开关，并将有效值传给各模块，见[八项运行开关](../pc98-runtime/USAGE.md#八项运行开关)。它们决定双模拟器字库、翻译代理、复译／校对、动态检查、音乐、CG、HDI 及工程版本管理的范围；不因默认 actions 较宽而启用关闭的功能。
 
 含字库工作时同步 `run_options.font_deployment=emulator|embedded`，默认保持模拟器字体流程。`embedded` 将 `font_embedded` 加入字体构建与后续打包／验收之间，登记游戏自带资源、目录及必要的加载／取字补丁；具体构建由项目适配器实现。按[内置字库契约](../build-pc98-fonts/references/embedded-fonts.md)交接，不把中性点阵或组件测试当成完整运行验收。
 
-## Workflow
+## Approach
 
 PC-98 上的 Windows 3.x／Win16 游戏属于本工具链的 NE 分支。识别 MZ 的二级签名后，NE 程序先交给 [NE 工具链](../build-pc98-ne-toolchain/SKILL.md)，再衔接本文的文本、翻译与发行阶段。Windows GDI 字库和保护模式 selector 不套用 DOS CGROM 与实模式地址规则；PE/LE/LX 另选匹配适配器，不能只按文件后缀或 Windows 年代判断。
 
 1. Inspect the existing manifest, tools, tests, masters, overrides, and release lineage. Initialize `localization-project.json` with `scripts/project_manifest.py init` only for a new project. Register immutable originals and hashes; preserve the user's current edits.
 2. Use `$ida-mcp-reverse` when new binary analysis is needed. Reuse matching unpack/analysis evidence, or unpack remaining layers and record the analyzed binary/IDB revision. Do not restart completed analysis solely because the task resumed.
 3. Use `$reverse-pc98-ida` to produce the interpreter specification and event-trace model.
-4. Use `$build-pc98-text-toolchain` to inventory all game sources and extract all original text, including native UI and image text. Verify complete source coverage and byte-identical no-edit rebuilding. Keep every translation activity blocked until this full extraction gate passes.
+4. Use `$build-pc98-text-toolchain` to inventory all game sources and extract all original text, including native UI and image text. Verify complete source coverage and byte-identical no-edit rebuilding. The extraction owner establishes completeness; downstream stages reuse its current handoff.
 5. Use `$translate-pc98-text` to prepare full text/glossary context, apply approved terminology, translate with the selected agent/local backend, review as configured, and audit current text. Scan missing translations, export a bound gap batch when needed, and merge accepted results into the designated mainline master with conflict checks.
 6. Use `$build-pc98-fonts` to reverse the target font format, extend the project map, implement the native adapter, build/verify the local font, then pass its source profile to this release module.
 7. Rebuild the requested deliverable: resource directory, overlay patch, or disk image. Reparse rebuilt scripts, compare semantic controls and relocated targets, enforce actual format/storage limits, and play-test affected scenes. Use `$debug-pc98-dosbox-x` for isolated PC-98 runtime evidence; route image text or compressed assets to the applicable asset/codec skills only when needed.
@@ -43,7 +43,9 @@ PC-98 上的 Windows 3.x／Win16 游戏属于本工具链的 NE 分支。识别 
 
 遇到受限内容、成批排除或用户要求重审范围时，先执行[分支细化审核](../localize-game-text-two-pass/references/restricted-content-scope-review.md)。按实际分支和完整语义单元逐条判定，不以整页/整路线或人物年龄统一排除。范围分类是源文取证，允许在翻译前置条件未满足时继续；它不生成译文、不解除翻译阻塞，也不自动启用被关闭的代理或动态检查。将最终范围、未决项和源指纹登记到当前主线，恢复项保留真实待译状态；旧译文、历史发行包和新补译进度分别核算。
 
-## Release Gates
+## Release contract
+
+正式打包前，当前候选产物通过适用的静态验收。先重建候选资源并完成文本 OP、控制语义、字体、容量与来源检查，再组装交付包；报告绑定实际待打包输入。检查不通过时修复候选，变更后只重验受影响范围。
 
 - Preserve original hashes and never overwrite originals.
 - Require complete parser coverage and explicit unknown records.
@@ -84,7 +86,7 @@ Read [references/handoff-contract.md](references/handoff-contract.md) for artifa
 
 ## 可选 HDI 发行镜像
 
-首步确认 build_hdi_image（默认 false）。启用时记录目标 HDI 模板、已确认卷、文件映射及源哈希，依次完成 hdi_template、hdi_build、hdi_verify。模板阶段先用磁盘工具链提取并证明无编辑往返；构建阶段在模板文件系统内替换/添加项目产物，不能通过改 FDI 后缀或复制几个标记文件冒充 HDI。
+按任务选择 build_hdi_image（默认 false）。启用时记录目标 HDI 模板、已确认卷、文件映射及源哈希，依次完成 hdi_template、hdi_build、hdi_verify。模板阶段先用磁盘工具链提取并证明无编辑往返；构建阶段在模板文件系统内替换/添加项目产物，不能通过改 FDI 后缀或复制几个标记文件冒充 HDI。
 
 模板或映射未提供时先补齐实际输入，不擅自格式化新盘或分发 DOS 系统文件。hdi_verify 始终执行静态 FAT、容量、文件读回和无关区保持检查。允许动态检查时，playtest 等待 hdi_verify，并使用最终 HDI 的哈希；关闭时只报告静态通过、启动未验证。恢复原始目录/FDI、正常文件补丁或单独磁盘任务时不自动启用 HDI 发行分支。
 

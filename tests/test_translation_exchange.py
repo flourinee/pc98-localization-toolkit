@@ -215,7 +215,7 @@ class ExchangeTests(ExchangeFixture):
         row = data["files"][0]["records"][1]
         row.update(translation_draft="Beta", translation_final="Beta")
         dump(self.master, data)
-        config = dump(self.root / "config.json", {"format": options.CONFIG_FORMAT, "skill": "translate-pc98-text", "options": {"op_report":str(suite.make_op_report(self.root,data))}, "context": {}})
+        config = dump(self.root / "config.json", {"format": options.CONFIG_FORMAT, "skill": "translate-pc98-text", "options": {"require_full_read": True, "op_report":str(suite.make_op_report(self.root,data))}, "context": {}})
         receipt = dump(self.root / "confirmed.json", {"format": options.RECEIPT_FORMAT, "decision": "Synthetic test choice", "skills": options.resolve(config)})
         scripts = SKILLS / "translate-pc98-text/scripts"
         snapshot = self.root / "full-context.json"

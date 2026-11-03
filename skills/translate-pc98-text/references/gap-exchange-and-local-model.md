@@ -75,11 +75,11 @@ python scripts/local_model.py --batch work/gaps --csv work/gaps/translations.csv
 
 成功后输出 translations.csv 和请求／响应指纹记录，所有新候选仍为 pending。失败保留 run.json 说明已完成请求和失败原因，不生成可当作整批完成的 CSV。敏感 API 密钥不写入日志。local_json_mode=false 仅省略请求的 response_format 字段，返回 JSON 的结构校验仍执行。
 
-translation_subagents 控制执行协调和校对角色；本地后端由主执行者或初翻子代理调用，本地模型不是独立校对者。未跳过校对时，后续依然由已选主执行者／独立校对子代理进行对照校对。allow_runtime_checks 控制游戏／模拟器动态验证，不禁止已选择的本地翻译请求。
+translation_subagents 允许执行者按需安排子代理，false 由主执行者工作；独立校对仅由 require_independent_review 明确要求。模型候选沿用同一质量契约。allow_runtime_checks 控制游戏／模拟器验证，不控制已选择的本地翻译请求。
 
 ## 全文阅读与校对证据
 
-初翻和校对都先通读全文及完整现行术语表，要求忠实、可靠、准确。不得为流畅增删信息、编造关系、改变否定／数值、夸大或弱化语气；有歧义先保留并提出问题。校对子代理应独立对照原文，不接受“这些译文应该都正确”等预设结论。逐项核对事实、指代、人物关系、情态、术语作用域、分支和控制效果，说明修改依据和未解决事项。
+翻译与校对交付忠实、准确且上下文一致的文本，保留原文事实、关系、否定、数量、语气和歧义。执行者自主组织阅读与复核，覆盖交付行及受影响上下文。显式选择全文阅读时使用以下快照和方法记录。
 
 普通任务准备全文快照：
 
@@ -93,7 +93,7 @@ python scripts/prepare_full_context.py --manifest work/text-manifest.json --term
 python scripts/translation_gaps.py review-context --manifest work/text-manifest.json --batch work/gaps --csv work/local-draft/translations.csv --terminology work/terms.json --out work/candidate-review-context.json
 ```
 
-快照包含未被导出的其他文本和全部术语。对每批校对，子代理都必须先阅读全文；可分页读完，但不能用摘要、抽样、CSV 的选中行或仅命中的术语替代。准备／传入快照不等于完成阅读，更不证明译文准确。真正读完后，在原有逐行审校记录上加入：
+快照包含未被导出的其他文本和全部术语，可用于跨场景理解及显式全文阅读。实际完成全文与术语阅读后，可在审校记录中加入：
 
 ```json
 {
@@ -105,7 +105,7 @@ python scripts/translation_gaps.py review-context --manifest work/text-manifest.
 
 路径相对账本文件所在目录。保留原文／最终译文指纹、实际 translation_agent/review_agent、逐句结论和未解决事项。主执行者处理意见后若改动了候选，须重新核对并重绑最终文本；不靠复制这几个字段伪造阅读或校对。
 
-配置执行的 audit_translation.py 要求全文阅读证据，核对快照的完整源身份、全部行、完整术语表及被审校文本。历史账本缺少这些字段时标为缺口；不自动补填。旧的无配置 CLI/API 保持兼容，并分别报告全文证据，不宣称满足新要求。用户明确跳过复译／校对时保留 mechanical-only，不能出现“已阅读全文校对通过”的伪记录。
+audit_translation.py 的配置调用和直接调用均默认不要求全文阅读证明。require_full_read=true 时核验快照的源身份、术语和审校候选；其他情况下单独报告方法信息，质量覆盖按当前文本和结论计算。跳过审校时保持 mechanical-only。
 
 ## 五列交接与固定静态验收
 

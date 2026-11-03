@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 import sys
-from .options import configured_args, RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS, validate_run_options
+from .options import configured_args, RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS, validate_run_options, validate_review_options
 from .project_vcs import ensure as ensure_project_vcs
 from . import audit_ops as op_static
 
@@ -102,6 +102,7 @@ def selected_dependencies(dependencies, workflow, options, custom=False):
     selected = {key: options[key] for key in RUN_OPTION_KEYS if key in options}
     try:
         validate_run_options(selected)
+        validate_review_options(options)
     except ValueError as error:
         raise ManifestError(str(error)) from error
     omitted = []
@@ -117,7 +118,9 @@ def selected_dependencies(dependencies, workflow, options, custom=False):
         remove('polish'); remove('review')
         omitted.extend(name for name in ('polish','review') if workflow == 'localization' and name not in omitted)
     elif workflow == 'localization' and not custom:
-        dependencies['review'] = ['polish']
+        if not options.get('require_two_pass', False):
+            remove('polish')
+        dependencies['review'] = ['polish'] if 'polish' in dependencies else ['translate']
         dependencies['font'] = ['review']
     if workflow == 'localization' and not custom:
         dependencies['translation_gaps'] = list(dependencies['font'])

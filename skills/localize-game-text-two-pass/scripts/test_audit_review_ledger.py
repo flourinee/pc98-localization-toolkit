@@ -78,7 +78,7 @@ class ReviewLedgerTests(unittest.TestCase):
 
     def test_unproved_full_coverage_and_not_applicable_rejected(self):
         current = row()
-        for update in ({"second_pass_reviewed": False}, {"context_refs": []}, {"first_pass_reviewed": "true"},
+        for update in ({"context_refs": []}, {"first_pass_reviewed": "true"},
                        {"voice": "not_applicable"}, {"accuracy": "not_applicable"}):
             with self.subTest(update=update):
                 self.assertFalse(tool.audit([current], [review(current, **update)])["integrity_ok"])

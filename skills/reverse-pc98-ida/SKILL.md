@@ -6,11 +6,11 @@ description: "针对 PC-98 引擎进行 IDA 逆向、脱壳、解释器及消费
 # Reverse PC-98 Game Engine
 
 
-## 第一步：确认本次运行选项
+## 执行契约
 
-先读[本技能选项](references/options.md)和[配置用法](../pc98-runtime/USAGE.md)，确定本次 actions、有效参数及 plan/profile 覆盖值。复用当前会话已明确的选择；其余相关选项集中询问一次，明确后再执行。默认模板不是用户确认，未启用功能的选项无需询问。
+依据[执行契约与配置](../pc98-runtime/USAGE.md)，复用用户任务、项目配置及有效上游交接，自主选择常规参数、工具和顺序。开工前集中询问主要关键契约项，当前会话已确认的项直接沿用；常规实现参数自主决定。翻译忠实可靠，正式打包前通过适用静态校验。参数说明见[本技能选项](references/options.md)。
 
-用本技能的 [config/defaults.json](config/defaults.json) 建立项目配置，以 show 核对并保存真实选择的确认记录。脚本执行传 --config 与 --confirmation；只读准备可先做。配置或计划变化时只补充受影响的未确认选择，匹配的共享技能沿用结果。原字节、控制语义等数据保真检查始终保留；由开关跳过的语义或动态检查明确记录为未完成。
+配置执行使用 `--config`；`--confirmation` 是可选的选择快照。交付说明实际产物、验证范围和未决事项，方法与批次由执行者安排。
 
 Recover an executable specification of the engine, not merely a list of strings or guessed opcodes.
 
@@ -18,7 +18,7 @@ PC-98 Windows 3.x／Win16 的 NE 文件先用 [NE 工具链](../build-pc98-ne-to
 
 需要分析盘内文件而输入为 HDI/FDI 时，先用 [PC-98 磁盘工具链](../build-pc98-disk-toolchain/SKILL.md) 提取并核对文件身份，再交给 IDA。研究引导区或扇区加载器时保留磁盘偏移映射，不把整个 payload 误标成盘内 EXE。
 
-## Workflow
+## Approach
 
 1. Preserve and hash the original program, scripts, font files, and disk image. Work on copies.
 2. Identify the executable model, startup chain, overlays, memory allocation, graphics mode, font source, input, timer, and resource I/O.
@@ -31,7 +31,7 @@ PC-98 Windows 3.x／Win16 的 NE 文件先用 [NE 工具链](../build-pc98-ne-to
 9. Prove the model through byte-identical no-edit round trips, parser-boundary stability, and emulator tests at critical scenes.
 10. Emit semantic event traces for original and rebuilt scenes. Compare control, cursor, wait, animation, branch, audio, and state transitions before accepting a behavioral fix.
 
-## Non-Negotiable Checks
+## Artifact contract
 
 - Distinguish file offsets, logical script offsets, and runtime `segment:offset` addresses.
 - Treat original control bytes as behavioral code. Do not replace a visible punctuation macro with a glyph until all side effects are reproduced.

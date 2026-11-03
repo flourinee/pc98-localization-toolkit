@@ -2,7 +2,7 @@
 
 Tools share the validated text master and effective-value resolver. Generic tools retain their default columns; PC-98 stores translation_draft, optional legacy-compatible translation_second, and translation_final. Auditing uses the actual effective final text; populated phase columns do not prove review.
 
-All PC-98 translation activities require verified extraction of the entire game's original text. Missing, stale or incomplete extraction evidence means blocked/full-source-extraction-incomplete for terminology decisions, drafting, polishing, semantic review, gap translation, delegation/model calls and translation writeback. Apply the [full-extraction contract](../../build-pc98-text-toolchain/references/full-extraction-gate.md) before using the workflows below. A valid master or full-context snapshot only covers supplied rows and does not itself establish whole-game extraction.
+PC-98 translation consumes the extraction owner's current whole-game completion handoff. Reuse accepted source/version and coverage conclusions; missing, changed or contradictory inputs return to the owner for reconciliation. See the [extraction contract](../../build-pc98-text-toolchain/references/full-extraction-gate.md). A context snapshot describes the supplied corpus, not additional extraction work.
 
 ## Terminology JSON
 
@@ -22,13 +22,13 @@ Overlapping approved source/alias, scope and form with different targets is a co
 
 prepare_context.py emits complete scenes (or files when no scene exists), current values and fingerprints, confirmed branch target context, unresolved edges and speaker flags. It neither invents execution order nor splits scenes by fixed row counts.
 
-prepare_full_context.py prepares the complete source corpus, stored drafts/second-pass text/finals, effective translations, controls, branch context and the complete current terminology table. Translators and review subagents must read that full context before working on target batches; scene summaries, sampled rows and matching terms alone do not satisfy the reading requirement. Read paginated output to completion. Faithful, reliable and accurate meaning takes priority over polish: preserve facts, negation, quantities, relationships, uncertainty and the source's tone; report ambiguity instead of inventing a resolution.
+prepare_full_context.py provides a complete corpus and terminology snapshot when that context is useful or full reading is explicitly selected. The executor chooses context and review methods sufficient for faithful meaning, consistency and delivery coverage. Facts, negation, quantities, relationships and ambiguity remain part of the quality contract.
 
 Read the [generic rubric](../../localize-game-text-two-pass/references/two-pass-localization-rubric.md) and [review/handoff](../../localize-game-text-two-pass/references/review-and-handoff.md) for accuracy, frozen reviews, source-span alignment and reversible exchange.
 
-translation_subagents=true delegates drafting and uses a different independent agent for review. When false, the primary agent performs both stages and records its real identity without claiming independence. skip_second_pass_and_review=true performs only the draft and static checks. Never invent agent identities or completed review records for skipped work. When review is performed, retain batch references and artifacts; changed final text needs source-checked review and a new fingerprint.
+translation_subagents=true permits delegation; false keeps the work with the primary agent. It does not require independent review. require_two_pass, require_independent_review and require_full_read are optional method requirements, all false by default. skip_second_pass_and_review=true selects draft plus static checks and conflicts with any required review method. Record actual identities, methods and current source/translation fingerprints.
 
-After actually reading the full text and glossary, each review records full_text_read=true, terminology_read=true and full_read_context={path,sha256}. Paths are relative to the ledger. The referenced snapshot must contain all source rows and the exact reviewed candidate bound to translation_sha256. Preparing the snapshot is not evidence of reading it. Preserve historical coverage rather than inventing these fields for old reviews. See the [snapshot and ledger example](gap-exchange-and-local-model.md#全文阅读与校对证据).
+When full reading is selected, record full_text_read=true, terminology_read=true and full_read_context={path,sha256} after doing the work. Paths are relative to the ledger and the snapshot binds the reviewed candidate. Existing records without method evidence retain their actual quality coverage; require_full_read explicitly requires this additional evidence. See the [snapshot example](gap-exchange-and-local-model.md#全文阅读与校对证据).
 
 ## Gap exchange and local drafting
 
@@ -38,9 +38,9 @@ translation_backend=local-openai uses an explicitly selected local OpenAI-compat
 
 ## Unified audit
 
-audit_translation.py requires --manifest, --terminology and --report. --ledger is required unless --skip-second-pass-and-review is set. Optional repeated --overrides, --map, --encoding (default shift_jis), --placeholder-regex and --max-total-bytes retain their meanings. --no-translation-subagents permits actual main-agent review with the same actor identity; it does not waive review coverage. Configured runs bind both switches to confirmed settings. Static mechanical checks always run; ledger checks run unless explicitly skipped. --op-report must reference a current [final-byte OP report](../../build-pc98-text-toolchain/references/op-static-audit.md) before ok or static_checks_complete can be true. Missing reports remain unverified, including legacy CLI/API calls and skipped-review runs.
+audit_translation.py accepts --manifest, --terminology and --report, plus --ledger unless review is skipped. Existing encoding, map, override and byte-budget options retain their meanings. --require-two-pass, --require-independent-review and --require-full-read select additional checks. Configured and direct calls use the same method defaults; --confirmation is optional. A current [OP report](../../build-pc98-text-toolchain/references/op-static-audit.md) remains part of static completion.
 
-Reports separate term candidates, mechanical results, ledger integrity/coverage, full_read_evidence and independent-review gaps. Configured non-skipped review requires matching full-text/glossary reading evidence; legacy unconfigured CLI/API calls report that evidence separately without changing their earlier acceptance contract. Blank final remains incomplete; reasoned non-editable records are excluded from dialogue coverage. Tool success proves supplied evidence consistency, not actual comprehension, linguistic accuracy or native execution.
+Reports distinguish quality coverage, optional method evidence, mechanical results and native execution. review_complete depends on current coverage and selected methods, not populated phase columns. Missing methods remain unperformed; actual tool checks establish consistency of the supplied records, while the executor owns semantic judgment.
 
 When review is skipped, completion_scope is mechanical-only, review_evidence.status is skipped_by_request and review_complete is false. ok requires mechanical and mandatory OP checks, not full review. Non-skipped main-agent review still checks current fingerprints and coverage; independent_review_complete is reported separately.
 

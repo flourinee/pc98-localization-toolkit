@@ -81,15 +81,15 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 
 共享技能是 ida-mcp-reverse、localize-game-text-two-pass、game-compression-codecs、compose-native-font-canvas，均包含在 skills/ 中。
 
-## 运行选项与首步确认
+## 运行契约与选项
 
 所有翻译活动必须等待全游戏原文完整提取并核验。此前统一标记 blocked，覆盖主执行者、子代理、本地模型、术语译名、初翻／校对及补译回写；详见[完整提取前置条件](skills/build-pc98-text-toolchain/references/full-extraction-gate.md)。
 
-每次运行技能先确认本次动作及相关参数；已有会话选择直接复用，四个共享技能沿用上游结果。[十模块配置和详细用法](docs/run-options.md)提供独立配置、默认值、代码绑定与运行条件。用 `python skills/pc98-runtime/pc98_options.py init --out-dir work/options` 复制配置。
+技能开工前集中询问主要关键契约项，沿用本会话已有确认；常规实现参数由执行者自主决定。翻译忠实可靠，正式打包前通过适用静态校验。确认记录可选，显式使用时验证一致性。[配置与执行契约](docs/run-options.md)说明作用范围、方法选择和工具绑定。
 
 `run_options.font_deployment` 选择 `emulator`（兼容旧配置的默认值）或 `embedded`（游戏自带点阵资源）。内置方式复用点阵生成工具，由项目实现资源加载与取字适配；它与双模拟器外部字库构建互斥，不自动改变字体来源、码值或动态验证选择。取字接口、缓存／分段内存、差异字体验证及最终包验收见[内置字库经验与用法](skills/build-pc98-fonts/references/embedded-fonts.md)。
 
-翻译和构建总控共用 `translation_options`，支持本机 OpenAI 兼容模型生成候选，以及检查漏译、导出补译 CSV 和冲突校验回写主线。校对子代理必须阅读全文和完整术语表，初翻与校对均以忠实、可靠、准确为首要标准。见[详细用法](skills/translate-pc98-text/references/gap-exchange-and-local-model.md)。
+翻译和构建总控共用 `translation_options`，支持本机 OpenAI 兼容模型生成候选，以及检查漏译、导出补译 CSV 和冲突校验回写主线。执行者自主安排上下文阅读与复核，初翻与校对均以忠实、可靠、准确为首要标准。见[详细用法](skills/translate-pc98-text/references/gap-exchange-and-local-model.md)。
 
 HDI 打包支持按文件与目录需求自动分配空间，容量不足时扩充末尾 FAT 卷和镜像。启用方式及独立读回验证见[动态扩容说明](skills/build-pc98-disk-toolchain/references/hdi-growth.md)。
 

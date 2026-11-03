@@ -7,7 +7,7 @@ import re
 
 HANDOFF_FORMAT = "pc98-project-gap-handoff-v1"
 SETTING_KEYS = ("target_language", "translation_backend", "translation_subagents", "skip_second_pass_and_review",
-                "allow_runtime_checks", "encoding", "placeholder_regex", "max_total_bytes", "text_csv_layout", "enable_project_vcs")
+                "require_two_pass", "require_independent_review", "require_full_read", "allow_runtime_checks", "encoding", "placeholder_regex", "max_total_bytes", "text_csv_layout", "enable_project_vcs")
 
 
 def code(value):
@@ -71,12 +71,12 @@ def render(info, meta, context, report):
     else:
         lines.append("- 本批未应用译文覆盖层。")
     lines += ["", "## 开始前核对", "",
-              "全游戏原文必须已经全部提取且覆盖证据有效。该脚本只知道传入主清单，生成本包不证明全量提取、范围审核、授权或审校已完成。证据未满足时，所有翻译活动保持 blocked / full-source-extraction-incomplete；只能做原文与来源的必要核对。",
+              "输入契约是上游已完成全游戏原文提取。复用绑定当前源版本的有效交接；缺失、变更或矛盾交由提取责任方补齐，相关翻译保持 blocked / full-source-extraction-incomplete。该批次覆盖范围以下列主清单与 ID 为准。",
               "已存在范围分类时复核其当前版本，不能按整页或角色标签扩大排除，也不能把未决项自动恢复。存在不能复制进全文快照的记录时，停止使用普通全量快照包，改由项目适配器提供仅允许原文及定位型交接；不能把引用型索引冒充完整全文。", "",
               "## 文件与编辑规则", "",
               ("- [translations.csv](translations.csv)：只编辑 translation_draft、translation_second、translation_final；保留全部行，id 和原始 offset 不可改。源身份及基线保存在 batch.json。" if minimal else
                "- [translations.csv](translations.csv)：只编辑 translation、decision、comment。保留全部行和固定列，尤其 ID、原文、场景、原值与指纹。"),
-              "- [full-context.json](full-context.json)：全部已提供原文、现有译文、完整术语表和分支／控制上下文。不得以本批选中行或摘要替代全文阅读。",
+              "- [full-context.json](full-context.json)：全部已提供原文、现有译文、完整术语表和分支／控制上下文。执行者按任务需要使用；显式全文阅读要求另行记录。",
               "- [batch.json](batch.json)：批次身份、基线和回写目标；不要修改。",
               "- [scan.json](scan.json)：缺项、疑似项、锁定／覆盖层阻塞及排除清单；不要修改。",
               "- HANDOFF.md 及项目补充说明均有指纹绑定；需要修改交接要求时重新导出新批次。"]
@@ -88,7 +88,7 @@ def render(info, meta, context, report):
         lines.append("- 未提供额外项目说明；不要从文件名猜测角色设定、剧情或已有审核结论。")
     lines += ["", "decision 使用 pending（待处理）、accept（采用）或 skip（本次不采用）。新导出行默认 pending。未处理行不能删除；同原文或残留假名仅是疑似项，姓名、引用和批准术语可能合法保留。", "",
               "## 翻译与校对", "",
-              "先通读全文与完整术语表，结合场景、分支、说话人和控制效果逐项核对。初翻与校对均以忠实、可靠、准确为首要标准，不增删事实、不改变否定和数量、不编造指代，也不擅自消除歧义。保留占位符的数量、字面控制／换行序列；不确定项写入 comment 并保持 pending。"]
+              "自主安排阅读与复核，结合场景、分支、说话人、术语和控制效果覆盖本次交付。初翻与校对均以忠实、可靠、准确为首要标准，不增删事实、不改变否定和数量、不编造指代，也不擅自消除歧义。保留占位符的数量、字面控制／换行序列；不确定项写入 comment 并保持 pending。"]
     if settings:
         lines += ["", "导出时运行设置（仍需遵守当前会话的实际选择）：", ""]
         lines += [f"- {code(key)} = {code(json.dumps(value, ensure_ascii=False))}" for key, value in settings.items()]
@@ -97,13 +97,14 @@ def render(info, meta, context, report):
     if settings.get("skip_second_pass_and_review") is True:
         lines += ["", "所选流程跳过复译和语义校对，仍执行静态检查。采用初稿时标注 draft-only/unreviewed，不填写虚假的已读或审校完成记录。"]
     else:
-        actor = ("与初翻不同的独立校对子代理" if settings.get("translation_subagents") is True else
-                 "主执行者" if settings.get("translation_subagents") is False else
-                 "项目所选的实际审阅者")
-        identity = "主执行者按阶段分别完成工作，不宣称独立校对。" if settings.get("translation_subagents") is False else ""
-        lines += ["", f"未跳过校对时，由{actor}阅读全文和完整术语后校对。{identity}账本绑定原文／最终译文指纹、实际执行者、全文快照路径及哈希；修改后的候选重新核对并重绑，不因两列非空或模型成功返回而算作已校对。"]
+        lines += ["", "审校依据当前原文／终稿指纹、覆盖范围、质量结论与未决事项。执行者自主选择方法；子代理许可不等于独立审校要求。实际方法与执行者如实记录，修改后的文本重新绑定结论。"]
+        for key, description in (("require_two_pass", "执行并记录两遍翻译／复核"),
+                                 ("require_independent_review", "由不同于翻译者的审阅者完成复核"),
+                                 ("require_full_read", "阅读全文与完整术语，记录 full_read_context 路径、哈希和真实阅读状态")):
+            if settings.get(key):
+                lines.append("- 本批明确要求：" + description + "。")
     review_step = ("2. 按所选跳过校对流程完成静态检查，采用的初稿保留 draft-only/unreviewed；不补造语义校对记录。" if settings.get("skip_second_pass_and_review") is True else
-                   "2. 按项目选择执行校对时，主执行者先用 review-context 将候选放入当前完整上下文，核对范围及审校证据；只将明确采用的行设为 accept。")
+                   "2. 按项目选择执行校对时，按需用 review-context 准备上下文，记录当前文本的审校范围与结论；只将明确采用的行设为 accept。")
     lines += ["", "## 返回与回写", "",
               ("1. 返回同批次的五列 translations.csv 和 decisions.json，保留全部行；有审校时一并返回真实账本及其引用的上下文证据。" if minimal else
                "1. 在同一批次的 translations.csv 中填写候选和逐条决定，保留未处理行；有审校时一并返回真实账本及其引用的上下文证据。"),
@@ -111,8 +112,8 @@ def render(info, meta, context, report):
               "3. 使用当前主清单、当前术语表和原顺序覆盖层运行 import --check。源、术语、覆盖层或待写行基线变化时停止并协调，不手工改指纹。",
               "4. 预检通过后执行 import。只应用 accept；pending/skip 保持主线，其他行的新修改保留。同批同结果可幂等重入。",
               "5. 回写后重新扫描漏译、核对当前审校指纹、字库、编码和容量，并更新总控产物与受影响的下游证据。", "",
-              "以下在本批次目录执行，先把占位路径替换为本项目的实际路径。配置执行还需追加 --config 与 --confirmation；有覆盖层时逐个追加同序 --overrides：", "", "```sh"]
-    if settings.get("skip_second_pass_and_review") is not True:
+              "以下在本批次目录执行，先把占位路径替换为本项目的实际路径。配置执行追加 --config，可选提供 --confirmation；有覆盖层时逐个追加同序 --overrides：", "", "```sh"]
+    if settings.get("require_full_read") is True:
         lines.append('python "<技能目录>/translate-pc98-text/scripts/translation_gaps.py" review-context --manifest "<当前主清单>" --terminology "<当前术语表>" --batch . --csv translations.csv --out candidate-review-context.json')
     lines += [
               'python "<技能目录>/translate-pc98-text/scripts/translation_gaps.py" import --manifest "<当前主清单>" --terminology "<当前术语表>" --batch . --csv translations.csv --check',

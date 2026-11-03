@@ -72,11 +72,10 @@ class OptionTests(unittest.TestCase):
         receipt = self.confirmed(path)
         script = SKILLS / "rebuild-pc98-images/scripts/indexed_compare.py"
         out = self.root / "out"
-        cli(script, a, b, "--out-dir", out, "--config", path, expected=2)
-        self.assertFalse(out.exists())
         cli(script, a, b, "--out-dir", out, "--config", path, "--show-options")
         self.assertFalse(out.exists())
-        cli(script, a, b, "--out-dir", out, "--config", path, "--confirmation", receipt, expected=2)
+        cli(script, a, b, "--out-dir", out, "--config", path, expected=2)
+        cli(script, a, b, "--out-dir", self.root / "with-receipt", "--config", path, "--confirmation", receipt, expected=2)
         report = options.read_json(out / "comparison.json")
         self.assertEqual(report["pixel_indices"]["count"], 0)
         self.assertEqual(report["visible_rgba"]["count"], 1)

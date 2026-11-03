@@ -1,6 +1,6 @@
 # 汉化工程 Git／SVN 版本管理
 
-首步确认 enable_project_vcs（默认 false）。启用时，总控在初始化项目清单时检测环境并为工程复用或建立仓库；project_vcs_backend 为 auto、git 或 svn，默认 auto。实际结果记录在 project.version_control 和工程根目录的 .pc98-vcs.json 中，不把“找到可执行文件”冒充已建库。
+按任务选择 enable_project_vcs（默认 false）。启用时，总控在初始化项目清单时检测环境并为工程复用或建立仓库；project_vcs_backend 为 auto、git 或 svn，默认 auto。实际结果记录在 project.version_control 和工程根目录的 .pc98-vcs.json 中，不把“找到可执行文件”冒充已建库。
 
 ```json
 "run_options": {"enable_project_vcs": true}

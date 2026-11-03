@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Adopt task contracts across all skills: ask about key contract items before work, preserve faithful translation, and require static validation before packaging. Reuse current whole-game extraction handoffs.
+- Make configuration receipts optional for execution and inheritance. Separate quality coverage from optional two-pass, independent-review and full-reading requirements; retain explicit user restrictions.
+
 - Reject empty/malformed project completion manifests through both CLI and Python APIs, while retaining pending projects and legacy readers.
 - Isolate each OP adapter audit in a fresh interpreter, support dataclass annotations, and compute reference identities once per stream.
 - Require nonempty structured unittest results; bind custom source releases to committed Git inputs or an explicit hashed inventory.

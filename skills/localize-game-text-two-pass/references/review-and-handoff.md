@@ -63,7 +63,7 @@ The ledger is a JSON array, an object containing `reviews`, or JSONL. Each recor
 }
 ```
 
-Coverage values: `full`, `limited`, `mechanical`, `unreviewed`. Findings: `pass`, `needs_work`, `pending`; terminology/voice additionally allow `not_applicable` with a corresponding explanation. Full coverage requires both review booleans and context references; it can still have unresolved findings. `pending_actions` contains action IDs or descriptions and prevents a ready result even if findings are marked pass.
+Coverage values: `full`, `limited`, `mechanical`, `unreviewed`. Findings: `pass`, `needs_work`, `pending`; terminology/voice additionally allow `not_applicable` with a corresponding explanation. Full coverage describes the current delivery scope and has context references; it can still have unresolved findings. first_pass_reviewed and second_pass_reviewed are optional factual method records. --require-two-pass requires both to be true. `pending_actions` contains action IDs or descriptions and prevents a ready result even if findings are marked pass.
 
 Hashes use exact Unicode field values with no whitespace, punctuation, newline, or normalization changes. Missing/duplicate IDs, unknown review IDs, malformed fields, and stale fingerprints are integrity errors. Missing reviews and legitimate limited/pending reviews are coverage gaps. Non-editable rows are reported separately, never counted as fully reviewed prose.
 

@@ -27,3 +27,11 @@ The maintenance refactor keeps the existing script paths, command arguments, ski
 Project validation now rejects empty stage graphs, unknown workflow names and incomplete records. Pending projects remain valid without claiming readiness. Existing OP reports are bound to validator source hashes and become stale after relevant tool updates; rerun the static audit against the current final consumer streams. This does not automatically change project data or require replaying unrelated native evidence.
 
 Existing direct CLI/API calls retain their defaults. Skill workflows now begin by selecting actions and confirming unresolved run settings. Create project configs with pc98_options.py init; do not silently reinterpret the machine config checked by doctor.py. Existing game plan/profile files remain usable and are explicitly referenced from context. The installer adds the tracked runtime resource when updating the same managed skill selection.
+
+## Contract-based execution
+
+Start each task by asking about its key contract items, reusing decisions already confirmed in the session. The executor chooses routine implementation details. Whole-game extraction remains the input contract for translation; current accepted handoffs are reusable. Translation remains faithful and reliable, and packaging requires passing static validation of current candidate inputs.
+
+Configured execution, inherit and check-action accept --config without --confirmation. Explicit receipts still bind settings and context; confirm/verify keep their existing format and responsibilities. Receipt absence is not a claim of user confirmation. Existing receipts may become stale when their option catalogs change.
+
+Quality review completion follows current text fingerprints, delivery coverage, findings and pending work. translation_subagents permits delegation; it does not require an independent reviewer. Optional require_two_pass, require_independent_review and require_full_read settings default to false. They also have corresponding audit CLI switches. Two-pass booleans in old ledgers remain factual method records and are optional unless two passes are required. No historical reading or method records are fabricated. Configured new workflows only require polish when require_two_pass is selected; existing project graphs retain their recorded scope.

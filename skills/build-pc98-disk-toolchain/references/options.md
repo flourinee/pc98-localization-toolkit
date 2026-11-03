@@ -1,6 +1,6 @@
 # 磁盘技能运行选项
 
-使用 [defaults.json](../config/defaults.json) 建立项目配置，[options.json](../config/options.json) 定义类型、范围和命令绑定。首步先查看镜像头与分区事实，再确认本次相关值；已有会话选择直接复用。所有源码通过 Git 管理。
+使用 [defaults.json](../config/defaults.json) 建立项目配置，[options.json](../config/options.json) 定义类型、范围和命令绑定。根据镜像头与分区事实自主选择本次相关值；已有会话选择直接复用。所有源码通过 Git 管理。
 
 | 配置键 | 默认值 | 说明 |
 |---|---|---|

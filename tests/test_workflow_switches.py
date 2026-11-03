@@ -146,7 +146,7 @@ class WorkflowSwitchTests(unittest.TestCase):
             for skip in (False, True):
                 entry = options.resolve(self.config("translate-pc98-text", {"translation_subagents": agents, "skip_second_pass_and_review": skip}))["translate-pc98-text"]
                 plan = entry["execution_plan"]["translation"]
-                self.assertEqual(plan["draft"], "subagent" if agents else "main-agent")
+                self.assertEqual(plan["draft"], "agent-selected" if agents else "main-agent")
                 self.assertEqual(bool(options.action_problem(entry, "review")), skip)
                 if skip:
                     self.assertEqual(plan["review"], "skipped")

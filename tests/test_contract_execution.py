@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: GPL-2.0-only
+"""Execution trusts selected contracts without inventing approval or method work."""
+import json
+import tempfile
+from pathlib import Path
+import unittest
+
+from test_run_options import SKILLS, cli, dump, options
+from test_workflow_switches import suite
+
+
+class ContractExecutionTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix='pc98-contract-')
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+
+    def config(self, values):
+        return dump(self.root / 'config.json', {'format': options.CONFIG_FORMAT,
+                    'skill': 'translate-pc98-text', 'options': values, 'context': {}})
+
+    def test_shared_handoff_and_action_without_receipt_do_not_claim_approval(self):
+        config = self.config({'translation_subagents': False, 'require_two_pass': True})
+        runtime = SKILLS / 'pc98-runtime/pc98_options.py'
+        result = cli(runtime, 'inherit', '--config', config, '--shared', 'localize-game-text-two-pass')
+        handed = json.loads(result.stdout)
+        self.assertNotIn('decision', handed)
+        self.assertTrue(handed['options']['require_two_pass'])
+        self.assertFalse(handed['options']['translation_subagents'])
+        cli(runtime, 'check-action', '--config', config, '--action', 'review')
+        config = self.config({'skip_second_pass_and_review': True})
+        result = cli(runtime, 'check-action', '--config', config, '--action', 'review', expected=2)
+        self.assertIn('skip_second_pass_and_review', result.stderr)
+
+    def test_current_quality_review_does_not_imply_method_work(self):
+        data = suite.fixture(self.root)
+        row = data['files'][0]['records'][1]
+        row.update(translation_draft='Beta', translation_final='Beta')
+        master = dump(self.root / 'master.json', data)
+        terms = dump(self.root / 'terms.json', suite.term_data())
+        review = suite.review(row)
+        review['review_agent'] = review['translation_agent']
+        del review['first_pass_reviewed'], review['second_pass_reviewed']
+        ledger = dump(self.root / 'ledger.json', [review])
+        op_report = suite.make_op_report(self.root, data)
+        kwargs = dict(op_report=op_report)
+        result = suite.unified.audit(master, terms, ledger, **kwargs)
+        self.assertTrue(result['ok'], result)
+        self.assertTrue(result['review_complete'])
+        self.assertFalse(result['independent_review_complete'])
+        self.assertFalse(result['full_read_evidence']['ok'])
+        for method in options.REVIEW_REQUIREMENTS:
+            with self.subTest(method=method):
+                self.assertFalse(suite.unified.audit(master, terms, ledger, **kwargs, **{method: True})['ok'])
+        config = self.config({'op_report': str(op_report)})
+        output = self.root / 'audit.json'
+        cli(SKILLS / 'translate-pc98-text/scripts/audit_translation.py', '--manifest', master,
+            '--terminology', terms, '--ledger', ledger, '--report', output, '--config', config)
+        self.assertTrue(options.read_json(output)['review_complete'])
+        self.assertEqual(options.read_json(ledger), [review])
+        review['translation_sha256'] = '0' * 64
+        dump(ledger, [review])
+        self.assertFalse(suite.unified.audit(master, terms, ledger, **kwargs)['review_complete'])
+
+    def test_required_methods_conflict_with_skipped_review(self):
+        for method in options.REVIEW_REQUIREMENTS:
+            with self.subTest(method=method), self.assertRaisesRegex(ValueError, 'conflicts'):
+                options.resolve(self.config({'skip_second_pass_and_review': True, method: True}))
+            with self.subTest(api=method), self.assertRaisesRegex(ValueError, 'conflicts'):
+                suite.unified.audit(None, None, skip_second_pass_and_review=True, **{method: True})
+
+    def test_new_configured_workflow_only_requires_selected_method(self):
+        automatic = suite.projects.create('automatic', run_options={})
+        self.assertNotIn('polish', automatic['stages'])
+        self.assertEqual(automatic['stages']['review']['depends_on'], ['translate'])
+        selected = suite.projects.create('two passes', run_options={'require_two_pass': True})
+        self.assertEqual(selected['stages']['review']['depends_on'], ['polish'])
+        self.assertTrue(selected['project']['translation_options']['require_two_pass'])
+
+
+if __name__ == '__main__':
+    unittest.main()

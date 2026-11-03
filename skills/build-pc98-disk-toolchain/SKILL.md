@@ -5,7 +5,7 @@ description: "提取和重打包 PC-98 HDI/FDI 镜像，支持 IPL1、FAT12/16 �
 
 # PC-98 HDI/FDI 提取与打包
 
-## 第一步：确认本次运行选项
+## 执行契约
 
 先读[选项说明](references/options.md)及[共享配置用法](../pc98-runtime/USAGE.md)。读取镜像头和目录用于确认事实，再集中确认本次操作、分区、文件名编码、导出布局、簇分配与容量策略、大小上限及是否允许目录变更；当前会话已明确的选择直接复用。用户已选择自动分配并按需扩容时使用 allocation_policy=resize-chain、capacity_policy=grow-hdi，不再重复询问。模板位于 [config/defaults.json](config/defaults.json)。业务执行使用 --config 与 --confirmation，公共运行库随本技能安装。
 

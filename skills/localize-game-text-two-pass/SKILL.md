@@ -1,20 +1,20 @@
 ---
 name: localize-game-text-two-pass
-description: Translate and review game scripts in contextual batches with separate accuracy and character-aware polish passes. Use for terminology, branch-aware sentence consistency, restricted-content scope review, review provenance, human handoff, punctuation, and encoded text budgets.
+description: Translate and review game scripts in contextual batches with accuracy and character-aware review, with optional separate polish passes. Use for terminology, branch-aware sentence consistency, restricted-content scope review, review provenance, human handoff, punctuation, and encoded text budgets.
 ---
 
 # Two-Pass Game Localization
 
 
-## PC-98 调用时复用选项确认
+## 调用契约
 
-仅当由 PC-98 模块调用时，接收调用者已确认的选项、有效参数和 plan/profile 上下文，不重复询问同一选择。存在新参数或矛盾时只补充确认该部分；未启用的功能不自动执行。独立用于其他平台时保持原工作流，不要求 PC-98 配置。
+PC-98 调用复用上游任务范围、配置和有效交接，开工询问主要关键契约项并复用本会话已有确认，常规实现由执行者自主完成；翻译忠实可靠，打包前通过静态校验。公共约定见[执行契约](../pc98-runtime/USAGE.md)。独立使用时采用当前任务约定；用户明确的范围与关闭选项优先。
 
-PC-98 调用必须先满足[全游戏原文已全部提取](../build-pc98-text-toolchain/references/full-extraction-gate.md)这一固定前置条件。证据缺失、过期或有漏文时，术语译名、初翻、复译、译文语义校对、补译、翻译交接和译文回写等翻译活动全部标记 blocked（full-source-extraction-incomplete），不启动主执行者翻译、翻译子代理或本地模型；可继续原文提取、覆盖核验及不生成译文的源文范围分类。部分 CSV、章节、全文快照和跳过校对开关均不能解除翻译阻塞。上游必须提供已核对的完整提取证据，而非仅声称“已有文本”。
+PC-98 翻译接收上游已完成的[全游戏提取交接](../build-pc98-text-toolchain/references/full-extraction-gate.md)。有效结论直接复用，缺失、变更或矛盾时由提取责任方补齐。
 
-PC-98 的 `translation_subagents` 同时控制初翻与校对子代理；关闭后由主执行者工作。`skip_second_pass_and_review=true` 覆盖下方默认两遍流程：只执行初翻和静态技术检查，跳过复译、润色与语义校对，不伪造完成记录。关闭动态检查只禁止游戏／原驱动／模拟器验证，保留静态检查及可逆交接。已确认的上游选择直接继承。
+PC-98 的 `translation_subagents` 允许按需要使用子代理；关闭后由主执行者工作。`skip_second_pass_and_review=true` 覆盖下方默认两遍流程：只执行初翻和静态技术检查，跳过复译、润色与语义校对，不伪造完成记录。关闭动态检查只禁止游戏／原驱动／模拟器验证，保留静态检查及可逆交接。已确认的上游选择直接继承。
 
-PC-98 初翻与校对均以忠实、可靠、准确为首要标准。校对子代理必须通读完整原文、现有译文和完整术语表，再对交付范围逐句核对，不能用摘要、抽样或局部术语替代全文。分页读取时保留真实进度；未读完不得声明已读。记录全文上下文文件及哈希、full_text_read 和 terminology_read，变更后的最终文本重新绑定审校指纹。本地模型候选仍走此流程，不因模型返回成功而自动通过校对。
+PC-98 交付以忠实、准确、上下文一致与完整覆盖为契约。执行者按需要组织阅读和复核；`require_two_pass`、`require_independent_review`、`require_full_read` 记录显式选用的方法。仅对实际完成的方法记录身份和证据。
 
 Translate and review the requested scope yourself unless the user has chosen another translation workflow. Read the complete relevant scenes, branches, and approved terminology; for a whole-game task, inventory the full corpus. Do not treat isolated rows as independent sentences or impose a genre voice that the source does not have.
 
@@ -24,11 +24,13 @@ Translate and review the requested scope yourself unless the user has chosen ano
 - Separate prose from condition expressions, binary headers, internal lookup tables, resource keys, empty rows, and intentionally retained names. Give each exclusion a reason; do not count it as translated dialogue.
 - Preserve stable IDs and source bytes. Record source and effective-translation fingerprints for review and import. Keep user edits and accepted later revisions when resuming.
 
-## Required Passes
+## Suggested methods
 
 When restricted content is encountered, bulk exclusions are proposed, or old exclusions are disputed, first read [branch-level scope review](references/restricted-content-scope-review.md). Follow actual branches and complete semantic spans; do not inherit an exclusion from a whole page, nearby scene, or unrelated character. Keep source-scope review separate from translation review, preserve the user's selected review/runtime settings, and retain per-ID decisions and unresolved evidence.
 
-1. **Context preparation:** read all source text, control-rendered punctuation metadata, scene order, speaker identities, branches, and the reviewed terminology table. Build character voice notes and scene summaries.
+The following passes are a useful recipe. Select and combine them to meet the delivery contract; a user-requested two-pass workflow uses both passes.
+
+1. **Context preparation:** read the relevant source text, control-rendered punctuation metadata, scene order, speaker identities, branches, and the reviewed terminology table. Build character voice notes and scene summaries.
 2. **First-pass translation:** translate in scene-sized batches. Preserve facts, intent, relationships, uncertainty, register, and line function. Apply the approved terminology exactly unless the source clearly uses a variant.
 3. **Second-pass polish:** reread the source alongside neighboring translated lines. Improve continuity, Chinese syntax, punctuation and rhythm while preserving the source's established tone and each character's personality, without adding or deleting information.
 4. **Accuracy review:** check every polished line against the source and first pass. Resolve pronouns, subjects omitted in Japanese, tense/aspect, negation, numbers, names, clues, and branch conditions.
@@ -48,7 +50,7 @@ When faithful translation and later content editing are separate assignments, re
 - B-movie energy may sharpen punch lines and panic, but plot facts and causality remain exact.
 - Translate punctuation as part of the sentence. Before adding a mark, check whether an adjacent control instruction already renders one or changes timing/cursor state.
 - Prefer natural concise Chinese when storage is tight. Never solve capacity by deleting essential meaning.
-- Keep both passes in separate columns until accuracy and technical QA are complete.
+- When using two passes, keep their actual texts in separate columns through accuracy and technical QA.
 - Version the terminology table and character bible separately from translated text. Record any deliberate exception.
 - Scope terminology by scene, role, full name versus short name, and documented exceptions. Keyword matches are review candidates, not instructions for global substitution.
 - Preserve the difference between a character's claim and an established fact, current advantage and completed victory, conditional outcome and certainty. Do not add identity, age, gender, motives, or diagnoses to resolve uncertainty.

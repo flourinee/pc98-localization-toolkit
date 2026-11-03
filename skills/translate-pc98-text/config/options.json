@@ -34,7 +34,7 @@
     "translation_subagents": {
       "type": "boolean",
       "default": true,
-      "description": "同时控制初翻和校对子代理；false 全部由主执行者完成，不自动调用翻译或校对子代理。",
+      "description": "允许执行者按任务需要使用翻译或校对子代理；false 由主执行者工作，不自动要求独立审校。",
       "used_by": "翻译执行计划 / 共享翻译交接 / audit_translation.py"
     },
     "skip_second_pass_and_review": {
@@ -236,6 +236,24 @@
       ],
       "description": "minimal 仅导出 id、offset、初翻、二次翻译、最终文本五列；身份/冲突指纹与补译采用决定保存在配套文件。",
       "used_by": "text_manifest.py export/import / translation_gaps.py export / 交接说明"
+    },
+    "require_two_pass": {
+      "type": "boolean",
+      "default": false,
+      "description": "要求记录实际完成的两遍翻译／复核；默认由执行者选择方法。",
+      "used_by": "审校契约 / audit_translation.py / 项目工作流"
+    },
+    "require_independent_review": {
+      "type": "boolean",
+      "default": false,
+      "description": "要求实际审阅者与翻译者不同；允许子代理本身不产生此要求。",
+      "used_by": "审校契约 / audit_translation.py / 项目工作流"
+    },
+    "require_full_read": {
+      "type": "boolean",
+      "default": false,
+      "description": "要求当前全文及完整术语表的阅读记录；默认按任务需要组织上下文。",
+      "used_by": "审校契约 / audit_translation.py / 项目工作流"
     }
   },
   "tools": {
@@ -263,7 +281,10 @@
         "max_total_bytes": "max_total_bytes",
         "translation_subagents": "translation_subagents",
         "skip_second_pass_and_review": "skip_second_pass_and_review",
-        "op_report": "op_report"
+        "op_report": "op_report",
+        "require_two_pass": "require_two_pass",
+        "require_independent_review": "require_independent_review",
+        "require_full_read": "require_full_read"
       },
       "context": {}
     },
@@ -354,7 +375,10 @@
       "gap_target_field",
       "gap_project_name",
       "enable_project_vcs",
-      "text_csv_layout"
+      "text_csv_layout",
+      "require_two_pass",
+      "require_independent_review",
+      "require_full_read"
     ]
   },
   "invariants": [

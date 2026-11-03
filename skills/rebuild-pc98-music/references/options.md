@@ -1,6 +1,6 @@
 # rebuild-pc98-music 运行选项
 
-首步按[公共配置说明](../../pc98-runtime/USAGE.md)汇总并确认本次有效选项。可复制的配置是 [defaults.json](../config/defaults.json)，机器可读参数表是 [options.json](../config/options.json)。只启用当前任务需要的 actions；已在会话中明确的值直接复用，只询问未确认或变化部分。
+依据[公共执行契约](../../pc98-runtime/USAGE.md)，从任务、配置和默认值确定本次有效选项，开工先集中询问主要关键契约项，复用本会话已有确认；常规决策自主完成，只启用任务所需 actions。可复制配置见 [defaults.json](../config/defaults.json)，参数表见 [options.json](../config/options.json)。
 
 ## 分离出的参数和启用条件
 
@@ -26,7 +26,7 @@
 - `context.audio_plan`：完整音频验收计划；每轨明确值覆盖同名配置默认值。
 - `context.adapter_profile`：项目驱动、芯片、循环、混音和重采样参数；由项目执行器消费。
 
-context 路径相对本技能配置文件解析，确认记录保存内容及哈希。项目明确值优先于表中的默认值；把实际 plan/profile 一起展示，不能只询问默认值。更改后更新确认记录；不把历史同名文件当作当前证据。
+context 路径相对本技能配置文件解析，项目明确值优先于默认值。有效配置包含上下文指纹；选择使用确认记录时，参数或上下文变化后更新记录。
 
 ## 工具与启用动作
 
@@ -42,6 +42,6 @@ context 路径相对本技能配置文件解析，确认记录保存内容及哈
 
 旧命令行不传 --config 时保留原有参数语义。技能执行使用 --config 与 --confirmation；--show-options 只预览而不执行。显式 CLI 若与配置绑定值冲突会拒绝，先修改配置并确认变化。未绑定的输入／输出路径仍使用各工具 --help 中的参数。
 
-项目索引的 `run_options` 可统一设置本表中的八项高层开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。先确认这些开关，再确认当前动作需要的细项，避免在子模块重复询问。参见[八项开关](../../pc98-runtime/USAGE.md#八项首步运行开关)。
+项目索引的 `run_options` 可统一设置本表中的八项高层开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。开工确认主要契约项后，复用已有选择并自主决定常规细项。参见[八项开关](../../pc98-runtime/USAGE.md#八项运行开关)。
 
 启用 enable_project_vcs 时，沿用总控建立的工程 Git／SVN 仓库；更新工程文件前后提交明确文件，不创建旧文件备份。缺少版本库或提交失败时先解决，不伪称已留存历史。见[工程版本管理](../../build-pc98-release/references/project-version-control.md)。

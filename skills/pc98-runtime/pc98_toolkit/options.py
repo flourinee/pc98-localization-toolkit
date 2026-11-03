@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Resolve PC-98 run options and reuse recorded user choices across skills."""
+"""Resolve execution contracts; optional receipts pin explicitly recorded choices."""
 from __future__ import annotations
 
 import argparse
@@ -39,7 +39,18 @@ TRANSLATION_OPTION_KEYS = (
     "translation_backend", "target_language", "local_api_base", "local_model", "local_api_key_env",
     "local_temperature", "local_max_tokens", "local_timeout_seconds", "local_retries", "local_batch_items",
     "local_max_input_chars", "local_max_response_bytes", "local_json_mode", "gap_include_suspects", "gap_target_field", "gap_project_name", "text_csv_layout",
+    "require_two_pass", "require_independent_review", "require_full_read",
 )
+REVIEW_REQUIREMENTS = ("require_two_pass", "require_independent_review", "require_full_read")
+
+
+def validate_review_options(values):
+    """Check an explicitly selected review policy at configuration/API boundaries."""
+    for key in REVIEW_REQUIREMENTS:
+        if key in values and type(values[key]) is not bool:
+            raise ValueError(f"{key}: expected boolean")
+    if values.get("skip_second_pass_and_review", False) and any(values.get(key, False) for key in REVIEW_REQUIREMENTS):
+        raise ValueError("skip_second_pass_and_review conflicts with required review methods")
 
 
 def validate_run_options(values):
@@ -84,13 +95,14 @@ def execution_plan(entry):
         plan["emulator_font_targets"] = ([] if deployment == "embedded" else
                                          ["np2", "dosbox-x"] if values["build_both_emulator_fonts"] else ["project-selected-target"])
     if "translation_subagents" in values:
-        actor = "subagent" if values["translation_subagents"] else "main-agent"
+        actor = "agent-selected" if values["translation_subagents"] else "main-agent"
         backend = values.get("translation_backend", "agent")
         skip = values["skip_second_pass_and_review"]
         plan["translation"] = {"draft": "local-model" if backend == "local-openai" else actor, "draft_coordinator": actor,
-                               "backend": backend, "second_pass": "skipped" if skip else actor,
-                               "review": "skipped" if skip else "independent-subagent" if values["translation_subagents"] else "main-agent",
-                               "review_required": not skip}
+                               "backend": backend, "second_pass": "skipped" if skip else "required" if values.get("require_two_pass", False) else "agent-selected",
+                               "review": "skipped" if skip else "independent-review" if values.get("require_independent_review", False) else actor,
+                               "review_required": not skip, "subagents_allowed": values["translation_subagents"],
+                               **{key: values.get(key, False) for key in REVIEW_REQUIREMENTS}}
     if "allow_runtime_checks" in values:
         plan["runtime_checks"] = "allowed" if values["allow_runtime_checks"] else "skipped-by-request"
         plan["static_checks"] = "required"
@@ -167,6 +179,7 @@ def resolve_one(path, skills_root=SKILLS, project_options=None):
             value = [str((path.parent / v).resolve()) for v in value] if isinstance(value, list) else str((path.parent / value).resolve())
         effective[key] = value
     validate_run_options({key: value for key, value in effective.items() if key in RUN_OPTION_KEYS})
+    validate_review_options(effective)
     for key, value in context.items():
         if not isinstance(value, str) or not value:
             raise ValueError(f"context.{key} requires a file path")
@@ -228,14 +241,15 @@ def verify_confirmation(entries, receipt_path, selected=None):
 
 
 def inherit(entries, receipt_path, skill, shared, skills_root=SKILLS):
-    verify_confirmation(entries, receipt_path, [skill])
+    """Hand off resolved entries. Pass None for a handoff without a receipt."""
+    receipt = verify_confirmation(entries, receipt_path, [skill]) if receipt_path is not None else None
     spec = catalog(skill, skills_root)
     if shared not in spec.get("shared", {}):
         raise ValueError(f"{skill} does not hand off options to {shared}")
     entry = entries[skill]
     return {"format": "pc98-shared-options-v1", "from_skill": skill, "to_skill": shared,
             "fingerprint": entry["fingerprint"], "options": {k: entry["options"][k] for k in spec["shared"][shared]},
-            "context": entry["context"], "decision": read_json(receipt_path)["decision"]}
+            "context": entry["context"], **({"decision": receipt["decision"]} if receipt is not None else {})}
 
 
 def _parsers(parser):
@@ -247,10 +261,10 @@ def _parsers(parser):
 
 
 def configured_args(parser, skill, script, argv=None, skills_root=SKILLS):
-    """Legacy CLI remains valid. Configured runs require a matching choice record.
+    """Resolve a CLI invocation; verify a choice record only when supplied.
 
     CLI arguments identifying input/output artifacts still belong to each tool.
-    Bound options may be repeated on the CLI only with the confirmed value.
+    Bound options may be repeated on the CLI only with the configured value.
     """
     arguments = list(sys.argv[1:] if argv is None else argv)
     meta = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
@@ -258,7 +272,7 @@ def configured_args(parser, skill, script, argv=None, skills_root=SKILLS):
     meta.add_argument("--confirmation", type=Path)
     meta.add_argument("--show-options", action="store_true")
     config, remaining = meta.parse_known_args(arguments)
-    parser.epilog = (parser.epilog or "") + " Configured runs: --config FILE --confirmation FILE; --show-options previews without executing."
+    parser.epilog = (parser.epilog or "") + " Configured runs: --config FILE [--confirmation FILE]; --show-options previews without executing."
     if not config.config:
         if config.confirmation or config.show_options:
             parser.error("--confirmation/--show-options require --config")
@@ -297,13 +311,13 @@ def configured_args(parser, skill, script, argv=None, skills_root=SKILLS):
             value = getattr(result, dest)
             normalized = [str(v) if isinstance(v, Path) else v for v in value] if isinstance(value, list) else str(value) if isinstance(value, Path) else value
             if normalized != entry["options"][key]:
-                raise ValueError(f"CLI {dest} differs from confirmed {key}; update the config before confirming")
+                raise ValueError(f"CLI {dest} differs from configured {key}; update the config")
         for dest, context_key in tool.get("context", {}).items():
             value = getattr(result, dest, None)
             if value is not None:
                 expected = entry["context"].get(context_key)
                 if not expected or Path(value).resolve() != Path(expected["path"]):
-                    raise ValueError(f"declare the exact --{dest.replace('_', '-')} file in context.{context_key} before confirmation")
+                    raise ValueError(f"declare the exact --{dest.replace('_', '-')} file in context.{context_key}")
         action = tool.get("action")
         if "action_by_flag" in tool:
             flag = tool["action_by_flag"]
@@ -317,13 +331,12 @@ def configured_args(parser, skill, script, argv=None, skills_root=SKILLS):
         if config.show_options:
             print(json.dumps({"effective": entry, "tool": script, "action": action, "execution": False}, ensure_ascii=False, indent=2))
             raise SystemExit(0)
-        if not config.confirmation:
-            raise ValueError("configured execution requires --confirmation; first show the options and record the user's choices")
-        verify_confirmation(entries, config.confirmation, [skill])
+        if config.confirmation:
+            verify_confirmation(entries, config.confirmation, [skill])
         result.pc98_options = entry["options"]
         result.pc98_context = entry["context"]
         return result
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except Exception as error:
         parser.error(str(error))
 
 
@@ -338,7 +351,7 @@ def main():
         child.add_argument("--config", type=Path, required=True)
         child.add_argument("--skill")
         if command != "show":
-            child.add_argument("--confirmation", type=Path, required=True)
+            child.add_argument("--confirmation", type=Path, required=command in ("confirm", "verify"))
         if command == "confirm":
             child.add_argument("--decision", required=True, help="reference/quote of the user's actual choices; not an authorization token")
         if command == "inherit":
@@ -388,7 +401,8 @@ def main():
             elif args.command == "check-action":
                 if len(entries) != 1:
                     raise ValueError("check-action requires --skill when config contains multiple skills")
-                verify_confirmation(entries, args.confirmation)
+                if args.confirmation:
+                    verify_confirmation(entries, args.confirmation)
                 entry = next(iter(entries.values()))
                 if problem := action_problem(entry, args.action):
                     raise ValueError(problem)
@@ -398,7 +412,7 @@ def main():
                 result = {"ok": True, "skills": list(entries)}
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except Exception as error:
         parser.error(str(error))
 
 

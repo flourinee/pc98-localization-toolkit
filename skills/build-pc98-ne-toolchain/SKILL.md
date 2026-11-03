@@ -9,9 +9,9 @@ description: "分析 PC-98 Windows 3.x／Win16 的 NE EXE/DLL/FON，提取资源
 
 ## 选择执行路径
 
-本模块遵循[全游戏原文提取前置条件](../build-pc98-text-toolchain/references/full-extraction-gate.md)：只导出 RT_STRING、只提取共用脚本或只核对一个版本均不能解除翻译阻塞。完整覆盖所有目标版本的原生 UI、固定提示、自绘文字和外部资源前，术语译名、初翻、复译、校对、补译及翻译回写一律 blocked；继续原文提取、消费者分析和原样重建验证。
+本模块承担当前目标版本的 NE 原生文字提取，并将版本、源身份和覆盖结论交给总控；全游戏前置条件由[完整提取契约](../build-pc98-text-toolchain/references/full-extraction-gate.md)统一定义。RT_STRING 只是其中一种来源，有效交接可复用。
 
-先读取 [运行选项](references/options.md)，复用总控已选动作、编码、输出形式及 `allow_runtime_checks`。只读识别可先做；编码和平台以项目证据确定，不套用宿主 Windows 的代码页。
+依据[执行契约](../pc98-runtime/USAGE.md)自主安排常规工作；读取 [运行选项](references/options.md)，复用总控已选动作、编码、输出形式及 `allow_runtime_checks`。只读识别可先做；编码和平台以项目证据确定，不套用宿主 Windows 的代码页。
 
 1. 输入为 HDI/FDI 时，先由 [磁盘工具链](../build-pc98-disk-toolchain/SKILL.md) 提取实际 EXE/DLL/FON，保留原镜像和文件哈希。已有已验证提取结果直接复用。
 2. 用 `ne_tool.py inspect` 检查 MZ 的 `e_lfanew` 和实际二级签名。DOS MZ、PE、LE/LX、OS/2 NE、未知 target OS 分别记录，不能强制套用 Windows NE 资源布局。

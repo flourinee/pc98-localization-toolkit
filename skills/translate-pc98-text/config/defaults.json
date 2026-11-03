@@ -41,7 +41,10 @@
     "gap_project_name": null,
     "op_report": null,
     "enable_project_vcs": false,
-    "text_csv_layout": "full"
+    "text_csv_layout": "full",
+    "require_two_pass": false,
+    "require_independent_review": false,
+    "require_full_read": false
   },
   "context": {}
 }

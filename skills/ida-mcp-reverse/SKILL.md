@@ -6,9 +6,9 @@ description: Connect to an IDA Pro MCP server and perform evidence-backed binary
 # IDA-MCP Reverse Engineering
 
 
-## PC-98 调用时复用选项确认
+## 调用契约
 
-仅当由 PC-98 模块调用时，接收调用者已确认的选项、有效参数和 plan/profile 上下文，不重复询问同一选择。存在新参数或矛盾时只补充确认该部分；未启用的功能不自动执行。独立用于其他平台时保持原工作流，不要求 PC-98 配置。
+PC-98 调用复用上游任务范围、配置和有效交接，开工询问主要关键契约项并复用本会话已有确认，常规实现由执行者自主完成；翻译忠实可靠，打包前通过静态校验。公共约定见[执行契约](../pc98-runtime/USAGE.md)。独立使用时采用当前任务约定；用户明确的范围与关闭选项优先。
 
 Use the IDA database as the primary source of truth and preserve an address-level evidence trail.
 
@@ -20,7 +20,7 @@ The toolkit Git repository includes the locally modified gateway source at compo
 
 Discover the live tool inventory before using examples. A running chat can retain the old tool schemas after configuration changes. Do not send old `regions`, `queries`, or `addrs` argument shapes to new tools merely because their names look familiar. Use the installed CLI when the chat's MCP tool inventory is stale, and report that limitation.
 
-## Workflow
+## Approach
 
 1. Discover the available IDA-MCP tools. Never invent tool names. Group them into database metadata, disassembly/decompilation, xrefs/callers, symbols/types, bytes/data, debugger, and mutation operations.
 2. Prove the connection with a cheap read-only request. For the installed gateway, use `check_connection`, inspect `list_instances`, and pin the intended ready instance with an explicit `port` on subsequent forwarded calls. Verify its identity with `get_metadata` and `get_entry_points`. The gateway-wide `select_instance` selection is shared, so do not rely on it across concurrent clients. If no IDA tool is callable, report the exact missing capability and use the installed CLI or local static tools only when useful.

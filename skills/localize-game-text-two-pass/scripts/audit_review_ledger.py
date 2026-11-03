@@ -40,7 +40,7 @@ def load_ledger(path: Path, snapshot: bytes | None = None) -> list[dict[str, Any
     return records
 
 
-def validate_review(record: dict[str, Any]) -> list[str]:
+def validate_review(record: dict[str, Any], *, require_two_pass: bool = False) -> list[str]:
     errors = []
     for field in ("source_sha256", "translation_sha256"):
         value = record.get(field)
@@ -49,7 +49,7 @@ def validate_review(record: dict[str, Any]) -> list[str]:
     if not isinstance(record.get("coverage"), str) or record["coverage"] not in COVERAGE:
         errors.append("invalid_coverage")
     for field in ("first_pass_reviewed", "second_pass_reviewed"):
-        if type(record.get(field)) is not bool:
+        if field in record and type(record[field]) is not bool:
             errors.append(f"invalid_{field}")
     for field in ("accuracy", "terminology", "voice"):
         value = record.get(field)
@@ -64,8 +64,8 @@ def validate_review(record: dict[str, Any]) -> list[str]:
         if not string_list(record.get(field)):
             errors.append(f"invalid_{field}")
     if record.get("coverage") == "full":
-        if record.get("first_pass_reviewed") is not True or record.get("second_pass_reviewed") is not True:
-            errors.append("full_coverage_without_two_passes")
+        if require_two_pass and (record.get("first_pass_reviewed") is not True or record.get("second_pass_reviewed") is not True):
+            errors.append("required_two_passes_incomplete")
         if not record.get("context_refs"):
             errors.append("full_coverage_without_context")
     return errors
@@ -73,7 +73,8 @@ def validate_review(record: dict[str, Any]) -> list[str]:
 
 def audit(rows: list[dict[str, str]], reviews: list[dict[str, Any]], *,
           id_field: str = "id", source_field: str = "original_text",
-          translation_field: str = "translation_final", scope_field: str = "scope") -> dict[str, Any]:
+          translation_field: str = "translation_final", scope_field: str = "scope",
+          require_two_pass: bool = False) -> dict[str, Any]:
     problems: list[dict[str, Any]] = []
     if not rows:
         problems.append({"kind": "empty_corpus"})
@@ -113,7 +114,7 @@ def audit(rows: list[dict[str, str]], reviews: list[dict[str, Any]], *,
             invalid.add(row_id)
             continue
         by_id[row_id] = record
-        errors = validate_review(record)
+        errors = validate_review(record, require_two_pass=require_two_pass)
         if row_id not in current:
             errors.append("unknown_review_id")
         if errors:
@@ -162,6 +163,7 @@ def audit(rows: list[dict[str, str]], reviews: list[dict[str, Any]], *,
     editable = sum(value == "editable" for value in scopes.values())
     return {
         "schema": "localization-review-coverage-v1",
+        "require_two_pass": require_two_pass,
         "rows": len(rows),
         "scope_counts": dict(sorted(Counter(scopes.values()).items())),
         "status_counts": dict(sorted(Counter(item["status"] for item in states).items())),
@@ -186,6 +188,7 @@ def main() -> int:
     parser.add_argument("--scope-field", default="scope")
     parser.add_argument("--report", type=Path)
     parser.add_argument("--require-complete", action="store_true")
+    parser.add_argument("--require-two-pass", action="store_true")
     args = parser.parse_args()
     try:
         if args.report and args.report.resolve() in (args.csv.resolve(), args.ledger.resolve()):
@@ -206,7 +209,7 @@ def main() -> int:
                 raise ValueError("CSV row width does not match header")
         report = audit(rows, load_ledger(args.ledger, snapshots["ledger"]), id_field=args.id_field,
                        source_field=args.source_field, translation_field=args.translation_field,
-                       scope_field=args.scope_field)
+                       scope_field=args.scope_field, require_two_pass=args.require_two_pass)
         report["inputs"] = {name: {"path": str(path.resolve()), "sha256": hashlib.sha256(snapshots[name]).hexdigest()}
                             for name, path in (("csv", args.csv), ("ledger", args.ledger))}
         rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
@@ -215,7 +218,7 @@ def main() -> int:
             args.report.write_text(rendered, encoding="utf-8")
         print(rendered, end="")
         return int(not report["integrity_ok"] or (args.require_complete and not report["coverage_complete"]))
-    except (OSError, ValueError, TypeError) as exc:
+    except Exception as exc:
         parser.error(str(exc))
     return 2
 

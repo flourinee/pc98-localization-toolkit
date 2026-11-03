@@ -1,13 +1,13 @@
 # translate-pc98-text 运行选项
 
-首步按[公共配置说明](../../pc98-runtime/USAGE.md)汇总并确认本次有效选项。可复制的配置是 [defaults.json](../config/defaults.json)，机器可读参数表是 [options.json](../config/options.json)。只启用当前任务需要的 actions；已在会话中明确的值直接复用，只询问未确认或变化部分。
+依据[公共执行契约](../../pc98-runtime/USAGE.md)，从任务、配置和默认值确定本次有效选项，开工先集中询问主要关键契约项，复用本会话已有确认；常规决策自主完成，只启用任务所需 actions。可复制配置见 [defaults.json](../config/defaults.json)，参数表见 [options.json](../config/options.json)。
 
 ## 分离出的参数和启用条件
 
 | 配置键 | 默认值 | 类型或范围 | 作用与选择依据 | 消费位置 |
 |---|---|---|---|---|
 | `actions` | `["context", "terminology", "draft", "polish", "review", "audit", "handoff", "scan-gaps", "export-gaps", "import-gaps"]` | context / terminology / draft / polish / review / audit / handoff / scan-gaps / export-gaps / import-gaps | 本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。 | 技能工作流与工具执行条件 |
-| `translation_subagents` | `true` | boolean | 同时控制初翻和校对子代理；false 全部由主执行者完成，不自动调用翻译或校对子代理。 | 翻译执行计划 / 共享翻译交接 / audit_translation.py |
+| `translation_subagents` | `true` | boolean | 允许按需使用翻译或校对子代理；false 由主执行者完成。 | 翻译执行计划 / 共享翻译交接 / audit_translation.py |
 | `skip_second_pass_and_review` | `false` | boolean | 跳过二次翻译、润色及语义校对，仍执行术语、占位符、编码和容量等静态检查；不生成已审校声明。 | 翻译工作流 / audit_translation.py / 项目阶段选择 |
 | `allow_runtime_checks` | `true` | boolean | 允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。 | 动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择 |
 | `encoding` | `"shift_jis"` | string | 基础编码；应与文本模块及目标引擎一致。 | audit_translation.py → --encoding / 共享译文预算 |
@@ -38,11 +38,15 @@
 
 op_report 的 null 表示尚未提供报告，不是关闭检查。统一审计必须绑定当前最终消费者流的[OP 静态证据](../../build-pc98-text-toolchain/references/op-static-audit.md)才能报告通过。text_csv_layout 同时作用于主清单及补译导出，见[五列 CSV](../../build-pc98-text-toolchain/references/minimal-csv.md)。
 
+## 可选审校方法
+
+`require_two_pass`、`require_independent_review`、`require_full_read` 均为 boolean，默认 false。分别要求实际两遍记录、不同审阅者、全文与术语阅读记录；与 `skip_second_pass_and_review=true` 互斥。项目 `translation_options` 可统一覆盖。完整质量审校不自动要求这些方法。
+
 ## 项目参数
 
 可选 context.handoff_notes 绑定本项目的 UTF-8 补充交接说明，必须与 export 的 --handoff-notes 指向同一文件；导出复制为 project-notes.md。输入主清单和输出路径仍由具体命令指定。HANDOFF.md 自动随补译包生成，不增加开关；见[单项目交接](project-gap-handoff.md)。
 
-context 路径相对本技能配置文件解析，确认记录保存内容及哈希。项目明确值优先于表中的默认值；把实际 plan/profile 一起展示，不能只询问默认值。更改后更新确认记录；不把历史同名文件当作当前证据。
+context 路径相对本技能配置文件解析，项目明确值优先于默认值。有效配置包含上下文指纹；选择使用确认记录时，参数或上下文变化后更新记录。
 
 ## 工具与启用动作
 
@@ -65,13 +69,13 @@ context 路径相对本技能配置文件解析，确认记录保存内容及哈
 - 场景和分支分组使用已确认上下文，不以固定行数代替。
 - PC-98 使用 translation_draft / translation_second / translation_final；旧项目二次译文可为空，旧列名显式映射。
 - 按选项真实记录已执行的翻译与校对阶段；跳过不等于完成，同一执行者不能伪装成独立校对。
-- 初翻与校对都必须忠实、可靠、准确；通读全文和完整术语表后逐句对照，不擅自增删事实或消除歧义。
+- 初翻与校对都必须忠实、可靠、准确；按交付范围结合适当上下文复核，不擅自增删事实或消除歧义。
 - 本地模型仅产出待处理候选；回写保持源／当前译文身份，导入不伪造全文阅读或审校证据。
 
 `translation_backend=agent` 不需要本地服务参数；选择 local-openai 时才确认模型、地址、密钥环境变量及预算。项目索引的 `translation_options` 统一覆盖本技能和发行总控的同名值，与布尔 `run_options` 分开。命令、补译字段约束与全文审校记录见[详细用法](gap-exchange-and-local-model.md)。
 
 旧命令行不传 --config 时保留原有参数语义。技能执行使用 --config 与 --confirmation；--show-options 只预览而不执行。显式 CLI 若与配置绑定值冲突会拒绝，先修改配置并确认变化。未绑定的输入／输出路径仍使用各工具 --help 中的参数。
 
-项目索引的 `run_options` 可统一设置本表中的八项高层开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。先确认这些开关，再确认当前动作需要的细项，避免在子模块重复询问。参见[八项开关](../../pc98-runtime/USAGE.md#八项首步运行开关)。
+项目索引的 `run_options` 可统一设置本表中的八项高层开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。开工确认主要契约项后，复用已有选择并自主决定常规细项。参见[八项开关](../../pc98-runtime/USAGE.md#八项运行开关)。
 
 启用 enable_project_vcs 时，沿用总控建立的工程 Git／SVN 仓库；更新工程文件前后提交明确文件，不创建旧文件备份。缺少版本库或提交失败时先解决，不伪称已留存历史。见[工程版本管理](../../build-pc98-release/references/project-version-control.md)。
