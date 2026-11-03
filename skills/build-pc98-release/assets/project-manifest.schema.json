@@ -16,7 +16,22 @@
       "type": "object",
       "required": [
         "name"
-      ]
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "workflow": {
+          "enum": [
+            "localization",
+            "music",
+            "images",
+            "font",
+            "disk"
+          ]
+        }
+      }
     },
     "artifacts": {
       "type": "object",
@@ -28,7 +43,51 @@
           "sha256",
           "sources",
           "source_hashes"
-        ]
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{64}$"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          },
+          "source_hashes": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1
       }
     },
     "artifact_history": {
@@ -49,7 +108,8 @@
           "depends_on": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             },
             "uniqueItems": true
           },
@@ -65,14 +125,34 @@
           "evidence": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             },
             "uniqueItems": true
           },
           "input_hashes": {
-            "type": "object"
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "minLength": 1
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{64}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
           }
         }
+      },
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1
       }
     }
   }

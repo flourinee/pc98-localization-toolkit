@@ -7,6 +7,7 @@ from datetime import datetime,timezone
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 
 import sys
@@ -33,11 +34,60 @@ def atomic_json(path,data):
     os.replace(temp,path)
 def load(path):
     data=json.loads(Path(path).read_text(encoding='utf-8-sig'))
-    if data.get('format') not in (FORMAT,LEGACY) or not isinstance(data.get('artifacts'),dict) or not isinstance(data.get('stages'),dict):
-        raise ManifestError('unsupported or incomplete project manifest')
+    validate_shape(data)
     validate_graph(graph(data))
     validate_graph({k:v.get('sources',[]) for k,v in data['artifacts'].items()})
     return data
+
+def validate_shape(data):
+    """Validate both file and Python API inputs before traversing their graphs."""
+    def require(condition, message):
+        if not condition:
+            raise ManifestError(message)
+
+    def names(value, label):
+        require(isinstance(value, list) and all(isinstance(v, str) and v for v in value),
+                label + ' must be a list of nonempty strings')
+        require(len(value) == len(set(value)), label + ' contains duplicates')
+
+    def hashes(value, label):
+        require(isinstance(value, dict), label + ' must be an object')
+        for key, fingerprint in value.items():
+            require(isinstance(key, str) and bool(key), label + ' has an invalid role')
+            require(fingerprint is None or isinstance(fingerprint, str) and
+                    re.fullmatch(r'[0-9a-fA-F]{64}', fingerprint) is not None,
+                    label + ' has an invalid SHA-256')
+
+    require(isinstance(data, dict) and data.get('format') in (FORMAT, LEGACY),
+            'unsupported or incomplete project manifest')
+    project = data.get('project')
+    require(isinstance(project, dict), 'project must be an object')
+    require(isinstance(project.get('name'), str) and bool(project['name']), 'project.name is required')
+    require(isinstance(project.get('workflow', 'localization'), str) and
+            project.get('workflow', 'localization') in WORKFLOWS, 'unknown project workflow')
+    artifacts, stages = data.get('artifacts'), data.get('stages')
+    require(isinstance(artifacts, dict), 'artifacts must be an object')
+    require(isinstance(stages, dict) and bool(stages), 'empty or invalid stage graph')
+    for role, artifact in artifacts.items():
+        require(isinstance(role, str) and bool(role) and isinstance(artifact, dict), 'invalid artifact entry')
+        require(isinstance(artifact.get('path'), str) and bool(artifact['path']), role + ': path is required')
+        require(type(artifact.get('bytes')) is int and artifact['bytes'] >= 0, role + ': invalid byte size')
+        require(isinstance(artifact.get('sha256'), str) and
+                re.fullmatch(r'[0-9a-fA-F]{64}', artifact['sha256']) is not None, role + ': invalid SHA-256')
+        names(artifact.get('sources'), role + '.sources')
+        if data['format'] == FORMAT:
+            hashes(artifact.get('source_hashes'), role + '.source_hashes')
+    for name, stage in stages.items():
+        require(isinstance(name, str) and bool(name) and isinstance(stage, dict), 'invalid stage entry')
+        require(isinstance(stage.get('status'), str) and stage['status'] in STATUSES, name + ': invalid stage status')
+        names(stage.get('evidence'), name + '.evidence')
+        if data['format'] == FORMAT:
+            names(stage.get('depends_on'), name + '.depends_on')
+            hashes(stage.get('input_hashes'), name + '.input_hashes')
+    if data['format'] == LEGACY:
+        require(set(stages) == set(DEPENDENCIES), 'legacy stage set differs')
+    if 'artifact_history' in data:
+        require(isinstance(data['artifact_history'], list), 'artifact_history must be a list')
 def resolve_artifact(manifest,stored):return Path(stored) if Path(stored).is_absolute() else Path(manifest).parent/stored
 def graph(data):
     return DEPENDENCIES if data['format']==LEGACY else {k:v.get('depends_on',[]) for k,v in data['stages'].items()}
@@ -155,6 +205,8 @@ def selected_dependencies(dependencies, workflow, options, custom=False):
     return selected, omitted
 
 def create(name,workflow='localization',dependencies=None,run_options=None,project_root=None,svn_repository=None):
+    if not isinstance(name,str) or not name:raise ManifestError('project.name is required')
+    if not isinstance(workflow,str) or workflow not in WORKFLOWS:raise ManifestError('unknown project workflow')
     custom = dependencies is not None
     dependencies=copy.deepcopy(dependencies if dependencies is not None else WORKFLOWS[workflow])
     if not dependencies:raise ManifestError('empty stage graph')
@@ -162,6 +214,7 @@ def create(name,workflow='localization',dependencies=None,run_options=None,proje
     if run_options is None and 'font_embedded' in dependencies:
         raise ManifestError('font_embedded requires explicit font_deployment=embedded in run_options')
     selected, omitted = selected_dependencies(dependencies,workflow,run_options,custom) if run_options is not None else ({}, [])
+    if not dependencies:raise ManifestError('empty stage graph after applying options')
     validate_graph(dependencies)
     project = {'name':name,'created_utc':now(),'workflow':workflow}
     if run_options is not None:
@@ -226,6 +279,7 @@ def op_gate(data,manifest):
     except (OSError,ValueError,KeyError,TypeError) as error:
         return {'required':True,'ok':False,'status':'unverified','problems':[str(error)]}
 def verify(data,manifest):
+    validate_shape(data)
     validate_graph(graph(data));validate_graph({k:v.get('sources',[]) for k,v in data['artifacts'].items()})
     actual,problems=current_hashes(data,manifest)
     stale={}
