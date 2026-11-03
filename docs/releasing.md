@@ -1,13 +1,24 @@
-# Source release procedure
+# Release procedure
+
+Git commits and version tags are the source-history record. Each GitHub Release automatically offers `Source code (zip)` and `Source code (tar.gz)` for its tag; a separately uploaded source ZIP is optional. Record the tag and commit in the release notes. Runnable assets still need their required scripts, resources, dependency instructions and licenses; binary distributions must meet the corresponding-source requirements of the applicable GPL licenses.
+
+## Publish a version
 
 1. Update VERSION, toolkit.json and CHANGELOG.md together.
 2. Install requirements-dev.txt in a clean environment.
 3. Run python scripts/check.py. Required font fixtures must not be missing or skipped.
 4. Run python scripts/run_example.py with a new output directory.
-5. Build two archives into separate directories and compare their SHA-256 values.
-6. Verify the final ZIP, extract it into a path containing spaces/non-ASCII characters, and run its checks/example/installer with a new target.
-7. Review the tracked files and third_party.json, commit the source, and create the intended Git tag.
-8. Push to your GitHub repository and attach the ZIP and SHA256SUMS to a release when ready.
+5. Review the tracked files and third_party.json, commit the source, and create the intended Git tag.
+6. If distributing a custom source ZIP, complete the optional archive workflow below from that tagged checkout before publishing.
+7. Push the release commit and tag to GitHub, publish the release notes, and attach any prepared assets. Attach the custom ZIP and SHA256SUMS only when you chose to build them.
+
+## Optional reproducible source ZIP
+
+Use this workflow for offline delivery, a per-file manifest and separate checksums, or release-tool verification. Routine edits, skill installation and version recovery use Git and do not require a source archive.
+
+1. Build two archives into separate directories and compare their SHA-256 values.
+2. Build and verify the final ZIP.
+3. Extract it into a path containing spaces/non-ASCII characters, then run its checks, example and installer with a new target.
 
 ```sh
 python scripts/build_release.py --out .artifacts/release-a
@@ -18,9 +29,11 @@ python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.2.0.zi
 
 build_release.py accepts only the public source layout, validates skill metadata/links and third-party hashes, excludes development outputs, and creates a SOURCE_MANIFEST.json listing every source member. The external SHA256SUMS identifies the finished ZIP. Stored ZIP members, fixed order, timestamps and permissions make archives independent of zlib version.
 
+GitHub's automatic source archives do not contain these extra manifests and cannot be checked with build_release.py --verify. Extract them and use scripts/validate.py or scripts/check.py to validate the source tree instead.
+
 CI runs the same checks on Windows/Linux, checks repeated archive builds and uploads build artifacts. The workflow uses read-only repository permissions and does not create a GitHub release or push commits automatically.
 
-Before the first push, set your own remote URL. The repository has no embedded owner URL or authentication token. Local preparation does not require publishing to GitHub.
+The README links to the public upstream repository. For a fork, configure your own remote and update the repository/release links as needed. Local preparation does not require publishing to GitHub.
 
 Do not commit config.local.json, .env, virtual environments, local backups, IDBs, game inputs or run outputs. Licensed fonts and the original synthetic binary fixture are deliberate source inputs; their provenance is documented.
 

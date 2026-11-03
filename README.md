@@ -1,6 +1,6 @@
 # PC-98 Localization Toolkit
 
-面向 PC-98 汉化与资源重建的 **10 个专用技能、4 个共享技能和可直接运行的 Python 工具**，另含自建 IDA-MCP 的完整源码组件。工具集原创代码与技能说明采用 GPL-2.0-only；独立 IDA-MCP 组件采用 GPL-3.0-only，字体及上游文档保留各自许可。
+面向 PC-98 汉化与资源重建的 **10 个专用技能、4 个共享技能和可直接运行的 Python 工具**，另含本地修订的独立 IDA-MCP 完整源码组件。工具集原创代码与技能说明采用 GPL-2.0-only；独立 IDA-MCP 组件采用 GPL-3.0-only，字体及上游文档保留各自许可。
 
 [English overview](README.en.md) · [安装与卸载](docs/installation.md) · [模块与数据流](docs/architecture.md) · [版本迁移](docs/migration.md) · [发行流程](docs/releasing.md)
 
@@ -8,13 +8,13 @@
 
 - Python 3.11 或更高；CI 配置覆盖 Windows/Linux 与 Python 3.11/3.13。
 - 普通解析、检查、字库和合成示例可独立运行。
-- 自建 IDA-MCP 源码位于 [components/ida-mcp](components/ida-mcp/README.md)，保留本地修订、测试和许可；安装与离线验证见 [使用说明](docs/ida-mcp.md)。
+- 本地修订的 IDA-MCP 源码位于 [components/ida-mcp](components/ida-mcp/README.md)，保留上游来源、本地修订、测试和许可；安装与离线验证见 [使用说明](docs/ida-mcp.md)。
 - 实际逆向／实机验证另需用户自己的 IDA、DOSBox-X、游戏输入及对应适配器；IDA 插件另行安装。
 - 仓库自带许可完整且哈希固定的 WQY 源字体和第二字体测试素材，不依赖个人技能目录。
 
 ## 快速开始
 
-克隆仓库或解压源码发行包后，在仓库根目录操作。
+克隆仓库，或从 [GitHub Releases](https://github.com/flourinee/pc98-localization-toolkit/releases) 下载并解压对应版本的源码归档后，在源码根目录操作。
 
 Windows PowerShell：
 
@@ -111,14 +111,42 @@ doctor 只检查配置、路径和 Python 依赖，不启动外部程序。源�
 
 脚本测试证明工具行为。真实游戏的消费者、压缩解码、时序、字库加载和自然路线需要项目级证据。音乐驱动执行器、芯片合成、游戏编解码器和安装器由具体项目实现。
 
-## 构建源码发行包
+## 版本与发行
+
+源码历史由 [GitHub 仓库](https://github.com/flourinee/pc98-localization-toolkit) 的提交和版本标签管理。每次正式发行应注明对应 tag 与 commit；GitHub Release 会自动提供该标签的 `Source code (zip)` 和 `Source code (tar.gz)`，通常无需再上传一份相同源码的 ZIP。
+
+可直接使用的发行附件仍需包含运行必需的 Python 脚本、技能、公共运行库、资源、依赖说明和适用许可。若发行二进制程序，仍须满足相应 GPL 许可证的对应源码提供要求。
+
+需要离线交付、逐文件清单与独立校验和，或验证发行工具时，可选用下面的命令构建源码包：
 
 ```sh
 python scripts/build_release.py --out dist
 python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.2.0.zip
 ```
 
-发行包包含源代码、许可、测试与合成示例，附内部 SOURCE_MANIFEST.json 和外部 SHA256SUMS。ZIP 使用固定顺序、时间戳、权限和不依赖 zlib 版本的存储方式。
+此命令生成的源码包包含源代码、许可、测试与合成示例，附内部 `SOURCE_MANIFEST.json` 和外部 `SHA256SUMS`。ZIP 使用固定顺序、时间戳、权限和不依赖 zlib 版本的存储方式。GitHub 自动生成的源码归档不带这些额外清单，不能使用此处的 `--verify` 命令校验。详细步骤见 [发行流程](docs/releasing.md)。
+
+## 开源致谢
+
+感谢以下开源项目的作者与维护者，它们为本工具集提供了源码、字体、实现参考和运行／测试支持：
+
+| 项目 | 在本工具集中的用途 |
+|---|---|
+| [Captain-AI-Hub/IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) | 独立 IDA-MCP 组件的上游；仓库保留 0.8.1 基线、本地修改和 GPL-3.0-only 许可，详见 [来源记录](components/ida-mcp/UPSTREAM.json)。 |
+| [mahmoudimus/ida-sigmaker](https://github.com/mahmoudimus/ida-sigmaker) | IDA-MCP 内嵌的签名生成与扫描引擎；原作者署名和 MIT 声明保留在 [_sigmaker.py](components/ida-mcp/ida_mcp/_sigmaker.py)。 |
+| [AmusementClub/Wenquanyi-Bitmap-Song-TTF](https://github.com/AmusementClub/Wenquanyi-Bitmap-Song-TTF) 与文泉驿原作者 | 提供转换后的点阵宋体 TTF、对应 PCF 和转换说明，用于字库构建及验证；原作者名单见 [WQY_AUTHORS.txt](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/WQY_AUTHORS.txt)。 |
+| [scott0107000/BoutiqueBitmap9x9](https://github.com/scott0107000/BoutiqueBitmap9x9) | 提供未修改的 1.93 版字体，作为多来源字库回归测试素材；同时感谢其上游 M+、BestTen-DOT 和 Fusion Pixel 的贡献者，完整署名与许可见 [上游声明](tests/fixtures/fonts/boutique9/OFL-BoutiqueBitmap9x9.txt)。 |
+| [joncampbell123/dosbox-x](https://github.com/joncampbell123/dosbox-x) | 可选的 PC-98 运行验证环境，也是 HDI/FDI、IPL1 与 FAT 字段语义的源码参考；所依据的版本见 [格式说明](skills/build-pc98-disk-toolchain/references/formats.md)。 |
+| [python-pillow/Pillow](https://github.com/python-pillow/Pillow)、[fonttools/fonttools](https://github.com/fonttools/fonttools) | 图像处理、字体读取、原生点阵画布和字形构建。 |
+| [yaml/pyyaml](https://github.com/yaml/pyyaml) | 技能元数据与 YAML 配置校验。 |
+| [imageio/imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg)、[FFmpeg/FFmpeg](https://github.com/FFmpeg/FFmpeg) | 音频解码与成品验证；测试通过 imageio-ffmpeg 提供独立安装的 FFmpeg。 |
+| [nathanhi/pyfatfs](https://github.com/nathanhi/pyfatfs) | 在磁盘扩容回归测试中独立读回 FAT 文件，核验重建结果。 |
+
+独立 IDA-MCP 组件还使用 [FastMCP](https://github.com/PrefectHQ/fastmcp)、[MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)、[Starlette](https://github.com/Kludex/starlette)、[Uvicorn](https://github.com/Kludex/uvicorn)、[Pydantic](https://github.com/pydantic/pydantic)、[pytest](https://github.com/pytest-dev/pytest) 和 [Colorama](https://github.com/tartley/colorama)，感谢这些项目提供协议、服务、数据校验与测试支持。
+
+字体转换链中的 [pcf2bdf](https://github.com/ganaware/pcf2bdf) 和 [Bits’N’Picas](https://github.com/kreativekorp/bitsnpicas) 亦由 WQY 转换项目在其 [上游说明](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/AMUSEMENTCLUB_README.md) 中记录。
+
+以上项目保留各自的署名与许可。随仓库分发的第三方文件及来源哈希见 [第三方声明](THIRD_PARTY_NOTICES.md) 与 [third_party.json](third_party.json)；Python 依赖版本见 [运行依赖](requirements.txt)、[测试依赖](requirements-dev.txt) 和 [IDA-MCP 依赖](components/ida-mcp/requirements.txt)。
 
 ## 许可
 
