@@ -7,6 +7,8 @@ import importlib.util
 import json
 from pathlib import Path
 import sys
+import subprocess
+import tempfile
 
 import engine_adapter as engine
 import text_manifest as tm
@@ -66,19 +68,29 @@ def load_profile(path):
 
 
 def load_factory(path):
+    path = Path(path).resolve()
     name = "_pc98_op_adapter_" + tm.digest(str(path).encode())[:16]
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
         raise ValueError("cannot load the project OP adapter")
     module = importlib.util.module_from_spec(spec)
+    previous = sys.modules.get(name)
+    search_path = sys.path[:]
+    sys.modules[name] = module
     sys.path.insert(0, str(Path(path).parent))
     try:
         spec.loader.exec_module(module)
+        factory = getattr(module, "create_adapter", None)
+        if not callable(factory):
+            raise ValueError("project adapter must expose create_adapter(profile, file_entry)")
+    except BaseException:
+        if previous is None:
+            sys.modules.pop(name, None)
+        else:
+            sys.modules[name] = previous
+        raise
     finally:
-        sys.path.pop(0)
-    factory = getattr(module, "create_adapter", None)
-    if not callable(factory):
-        raise ValueError("project adapter must expose create_adapter(profile, file_entry)")
+        sys.path[:] = search_path
     return factory
 
 
@@ -99,6 +111,32 @@ def source_matches(entry, tokens):
 
 
 def audit(manifest, source_root, rebuilt_root, profile_path, overrides=()):
+    """Run one audit in a fresh interpreter; project imports never reach the caller."""
+    request = {key: str(Path(value).resolve()) for key, value in {
+        'manifest': manifest, 'source_root': source_root, 'rebuilt_root': rebuilt_root,
+        'profile_path': profile_path}.items()}
+    request['overrides'] = [str(Path(value).resolve()) for value in overrides]
+    with tempfile.TemporaryDirectory(prefix='pc98-op-audit-') as temporary:
+        folder = Path(temporary)
+        request_path, result_path = folder / 'request.json', folder / 'result.json'
+        tm.atomic_json(request_path, request)
+        try:
+            process = subprocess.run(
+                [sys.executable, '-I', '-X', 'utf8', '-B', str(Path(__file__).with_name('audit_worker.py')),
+                 str(request_path), str(result_path)],
+                cwd=folder, capture_output=True, text=True, encoding='utf-8', timeout=300)
+        except subprocess.TimeoutExpired as error:
+            raise ValueError('OP adapter audit exceeded 300 seconds') from error
+        if process.returncode or not result_path.is_file():
+            detail = process.stderr.strip()[-2000:]
+            raise ValueError(f'OP adapter worker failed (exit {process.returncode}): {detail}')
+        result = read_json(result_path)
+        if not isinstance(result, dict) or result.get('format') != FORMAT:
+            raise ValueError('OP adapter worker returned an invalid report')
+        return result
+
+
+def _audit_in_process(manifest, source_root, rebuilt_root, profile_path, overrides=()):
     data = tm.load(manifest, source_root)
     effective = effective_projection(data, overrides)
     by_id = {row["id"]: row for row in effective}
@@ -111,7 +149,8 @@ def audit(manifest, source_root, rebuilt_root, profile_path, overrides=()):
         raise ValueError("rebuilt path mapping refers to an unknown source stream")
     inputs += [input_record(manifest, "manifest")]
     inputs += [input_record(path, "override", order=index) for index, path in enumerate(overrides)]
-    inputs += [input_record(path, "validator") for path in (Path(__file__), Path(engine.__file__), Path(tm.__file__))]
+    inputs += [input_record(path, "validator") for path in
+               (Path(__file__), Path(__file__).with_name('audit_worker.py'), Path(engine.__file__), Path(tm.__file__))]
     factory = load_factory(profile["_paths"]["adapter"])
     files = []
     for entry in data["files"]:
