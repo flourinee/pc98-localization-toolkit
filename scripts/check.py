@@ -37,7 +37,7 @@ def run_command(label, command, logs, *, unittest_report=None):
         print(content[-6000:], flush=True)
     return entry
 
-def check(report):
+def check(report, coverage=False):
     report = Path(report).resolve()
     logs = report.parent / "logs"
     logs.mkdir(parents=True, exist_ok=True)
@@ -46,6 +46,15 @@ def check(report):
         write_json(report, {"ok": False, "structure": structure})
         return False
     python = [sys.executable, "-X", "utf8", "-B"]
+    runner = python
+    coverage_file = report.parent / 'coverage' / '.coverage'
+    if coverage:
+        coverage_file.parent.mkdir(parents=True, exist_ok=True)
+        for previous in coverage_file.parent.glob('.coverage*'):
+            if previous.is_file():
+                previous.unlink()
+        runner = python + ['-m', 'coverage', 'run', '--parallel-mode', '--data-file', str(coverage_file),
+                           '--rcfile', str(ROOT / 'pyproject.toml')]
     suites = [
         ('pc98-integration', 'skills/build-pc98-release/scripts', 'test_pc98_suite.py'),
         ('ne-audits', 'skills/build-pc98-ne-toolchain/tests', 'test_ne_tools.py'),
@@ -56,7 +65,7 @@ def check(report):
     results = []
     for name, start, pattern in suites:
         stats = logs / (name + '.json')
-        command = python + ['scripts/run_unittests.py', '--start', start, '--pattern', pattern, '--report', str(stats)]
+        command = runner + ['scripts/run_unittests.py', '--start', start, '--pattern', pattern, '--report', str(stats)]
         results.append(run_command(name, command, logs, unittest_report=stats))
     tests = [
         ("compression", ["skills/game-compression-codecs/scripts/lzss_toolkit.py", "selftest"]),
@@ -78,15 +87,30 @@ def check(report):
             results.append(entry)
             if not entry["ok"]:
                 break
+    if coverage:
+        commands = [
+            ('coverage-combine', ['combine', '--data-file', str(coverage_file), str(coverage_file.parent)]),
+            ('coverage-json', ['json', '--data-file', str(coverage_file), '-o', str(coverage_file.parent / 'coverage.json')]),
+            ('coverage-xml', ['xml', '--data-file', str(coverage_file), '-o', str(coverage_file.parent / 'coverage.xml')]),
+        ]
+        for name, command in commands:
+            entry = run_command(name, python + ['-m', 'coverage', *command], logs)
+            results.append(entry)
+            if not entry['ok']:
+                break
     result = {"ok": all(r["ok"] for r in results), "python": sys.version.split()[0], "platform": sys.platform, "structure": structure, "checks": results, "scope": "Source tools, synthetic fixtures and installer behavior; no native game/emulator verification."}
+    if coverage and (coverage_file.parent / 'coverage.json').is_file():
+        result['coverage'] = {'scope': 'Shared runtime imported in unittest runner processes; isolated child audits are separate behavior checks.',
+                              'totals': json.loads((coverage_file.parent / 'coverage.json').read_text(encoding='utf-8'))['totals']}
     write_json(report, result)
     return result["ok"]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path, default=ROOT / ".artifacts" / "checks" / "report.json")
+    parser.add_argument('--coverage', action='store_true', help='Write shared-runtime branch coverage JSON/XML (development dependencies required)')
     args = parser.parse_args()
-    return 0 if check(args.report) else 1
+    return 0 if check(args.report, coverage=args.coverage) else 1
 
 if __name__ == "__main__":
     raise SystemExit(main())

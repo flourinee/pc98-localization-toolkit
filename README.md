@@ -39,6 +39,8 @@ python scripts/run_example.py --out .artifacts/example
 
 仅使用运行工具时安装 requirements.txt；运行完整回归测试安装 requirements-dev.txt。合成示例不调用在线服务、IDA 或模拟器。输出包含主清单、CSV、审计、重建二进制、字形组件和项目清单，详见 [示例说明](examples/minimal-project/README.md)。
 
+依赖入口现在使用包含版本、平台条件及发行文件哈希的独立锁文件。维护代码时另运行 `python scripts/check_quality.py`；用 `python scripts/check.py --coverage` 生成共享运行库分支覆盖报告。锁定依赖更新、兼容入口和检查范围见[开发说明](docs/development.md)。
+
 示例中的审校账本是明确标记的静态测试数据；真实翻译应运行独立校对代理，并保留实际校对证据。
 
 ## 安装为技能

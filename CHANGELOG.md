@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Reject empty/malformed project completion manifests through both CLI and Python APIs, while retaining pending projects and legacy readers.
+- Isolate each OP adapter audit in a fresh interpreter, support dataclass annotations, and compute reference identities once per stream.
+- Require nonempty structured unittest results; bind custom source releases to committed Git inputs or an explicit hashed inventory.
+- Move shared text/project/adapter/configuration logic into `pc98_toolkit`, preserving script entry points and flat skill deployment; unify transactional JSON and hashing.
+- Add public interface types, schema contract tests, scoped static/type checks, optional branch coverage, and separate universal hash-checked dependency locks for the toolkit and IDA-MCP.
+
 - Fix Windows IDA-MCP offline CI cleanup by isolating registry-test HTTP requests and health probes; fail on unmocked gateway networking or daemon launches.
 - Integrate emulator/embedded font deployment selection, keeping the emulator default and rejecting incompatible dual external-font outputs.
 - Document provider ABI/layout, mutable glyph buffers, complete code coverage, segmented memory, effective diagnostic-font comparisons and final-package acceptance for embedded fonts; preserve the installed WQY source-consistency guidance.

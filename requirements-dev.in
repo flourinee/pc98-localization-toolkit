@@ -1,0 +1,10 @@
+-r requirements.in
+imageio-ffmpeg==0.6.0
+pyfatfs==1.1.0
+# fs 2.4.16 still imports pkg_resources; retain a Python 3.13-compatible provider.
+setuptools==80.9.0
+ruff==0.17.3
+mypy==2.4.1
+coverage==7.17.1
+jsonschema==4.26.0
+uv==0.13.7

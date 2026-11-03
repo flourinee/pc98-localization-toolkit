@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Regenerate separate universal, hash-checked toolkit and IDA dependency locks."""
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--component', choices=('all', 'toolkit', 'ida-mcp'), default='all')
+    parser.add_argument('--upgrade', action='store_true', help='Explicitly allow updates within declared input constraints')
+    parser.add_argument('--uv', type=Path, help='Optional uv executable for bootstrapping the development environment')
+    args = parser.parse_args()
+    command = [str(args.uv.resolve())] if args.uv else [sys.executable, '-m', 'uv']
+    inputs = []
+    if args.component in ('all', 'toolkit'):
+        inputs += ['requirements.in', 'requirements-dev.in']
+    if args.component in ('all', 'ida-mcp'):
+        inputs += ['components/ida-mcp/requirements.in']
+    for source in inputs:
+        output = str(Path(source).with_suffix('.lock'))
+        options = ['--universal', '--python-version', '3.11', '--no-python-downloads',
+                   '--generate-hashes', '--no-header', '--no-annotate', '--quiet', '-o', output]
+        if args.upgrade:
+            options.append('--upgrade')
+        subprocess.run([*command, 'pip', 'compile', *options, source], cwd=ROOT, check=True)
+        print('locked ' + source, flush=True)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

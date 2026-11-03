@@ -9,12 +9,14 @@ from pathlib import Path
 import sys
 import subprocess
 import tempfile
+from collections.abc import Sequence
 
 from . import engine_adapter as engine
 from . import text_manifest as tm
 
 from .options import configured_args, read_json, SKILLS
 from .errors import ToolkitError
+from .contracts import AdapterFactory, AuditReport
 
 FORMAT = "pc98-op-audit-v1"
 PROFILE_FORMAT = "pc98-op-audit-profile-v1"
@@ -67,7 +69,7 @@ def load_profile(path):
     return data, inputs
 
 
-def load_factory(path):
+def load_factory(path: str | Path) -> AdapterFactory:
     path = Path(path).resolve()
     name = "_pc98_op_adapter_" + tm.digest(str(path).encode())[:16]
     spec = importlib.util.spec_from_file_location(name, path)
@@ -110,7 +112,8 @@ def source_matches(entry, tokens):
             raise ToolkitError('original parsed operands/metadata differ: '+record['id'])
 
 
-def audit(manifest, source_root, rebuilt_root, profile_path, overrides=()):
+def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Path,
+          profile_path: str | Path, overrides: Sequence[str | Path] = ()) -> AuditReport:
     """Run one audit in a fresh interpreter; project imports never reach the caller."""
     request = {key: str(Path(value).resolve()) for key, value in {
         'manifest': manifest, 'source_root': source_root, 'rebuilt_root': rebuilt_root,
@@ -152,7 +155,7 @@ def _audit_in_process(manifest, source_root, rebuilt_root, profile_path, overrid
     inputs += [input_record(path, "validator") for path in
                (Path(__file__), Path(__file__).with_name('audit_worker.py'), Path(engine.__file__), Path(tm.__file__),
                 Path(__file__).with_name('io.py'), Path(__file__).with_name('errors.py'),
-                Path(__file__).with_name('options.py'),
+                Path(__file__).with_name('options.py'), Path(__file__).with_name('contracts.py'),
                 *(SKILLS / 'build-pc98-text-toolchain/scripts' / name for name in
                   ('engine_adapter.py', 'text_manifest.py', 'audit_ops.py', 'audit_worker.py')))]
     factory = load_factory(profile["_paths"]["adapter"])

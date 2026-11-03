@@ -28,13 +28,19 @@ jobs:
           cache-dependency-path: |
             requirements.txt
             requirements-dev.txt
+            requirements.lock
+            requirements-dev.lock
       - name: Install isolated job dependencies
         run: python -m pip install -r requirements-dev.txt
       - name: Enable real SVN project history tests on Linux
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends subversion
       - name: Validate and run required tests
-        run: python scripts/check.py --report .artifacts/checks/report.json
+        run: python scripts/check.py --coverage --report .artifacts/checks/report.json
+      - name: Check runtime interfaces and static diagnostics
+        run: python scripts/check_quality.py
+      - name: Verify installed dependency consistency
+        run: python -m pip check
       - name: Run standalone example
         run: python scripts/run_example.py --out .artifacts/example
       - name: Build source release
@@ -72,11 +78,15 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-          cache-dependency-path: components/ida-mcp/requirements.txt
+          cache-dependency-path: |
+            components/ida-mcp/requirements.txt
+            components/ida-mcp/requirements.lock
       - name: Install independent gateway test dependencies
         run: python -m pip install -r components/ida-mcp/requirements.txt
       - name: Run offline tests without a live IDA session
         run: python components/ida-mcp/run_offline_tests.py --report .artifacts/ida-mcp-check/report.json
+      - name: Verify independent dependency consistency
+        run: python -m pip check
       - name: Retain offline test results
         if: always()
         uses: actions/upload-artifact@v7

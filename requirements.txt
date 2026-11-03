@@ -1,3 +1,2 @@
-Pillow==12.2.0
-fonttools==4.67.0
-PyYAML==6.0.3
+# Install the reviewed universal dependency lock.
+-r requirements.lock

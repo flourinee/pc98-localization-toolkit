@@ -1,3 +1,2 @@
--r requirements.txt
-imageio-ffmpeg==0.6.0
-pyfatfs==1.1.0
+# Install the reviewed universal dependency lock.
+-r requirements-dev.lock

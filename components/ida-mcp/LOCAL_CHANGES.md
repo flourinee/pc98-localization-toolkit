@@ -15,6 +15,8 @@ The imported test additions cover those behaviors using fake IDA modules and sim
 
 ## Repository packaging adjustments
 
+- Keep direct dependency ranges in requirements.in and install the reviewed universal requirements.lock through requirements.txt. The lock includes transitive versions, platform markers and distribution hashes; it is regenerated separately from the surrounding toolkit environment.
+
 - Normalize source text to LF while retaining the upstream license bytes.
 - Replace personal machine paths in the Chinese usage guide and synthetic user-home paths in test fixtures with portable examples.
 - Include this notice, provenance and Chinese usage in HCLI packages, so the local variant is identifiable after installation.

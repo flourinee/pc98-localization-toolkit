@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 from .options import configured_args, project_vcs_enabled
 from .io import digest, fingerprint, read_json, atomic_json as _atomic_json
 from .errors import ToolkitError
+from .contracts import TextManifest
 
 FORMAT = 'pc98-text-manifest-v2'
 TRANSLATION_FIELDS = ('translation_draft', 'translation_second', 'translation_final')
@@ -64,6 +65,12 @@ def validate(data, source_root=None):
         raise ToolkitError('files must be a nonempty list')
     files, ids = set(), set()
     for entry in data['files']:
+        if not isinstance(entry, dict) or not {'file', 'size', 'sha256', 'records'} <= entry.keys():
+            raise ToolkitError('file entry is missing required fields')
+        if not isinstance(entry['file'], str) or type(entry['size']) is not int or entry['size'] < 0:
+            raise ToolkitError('file name and size must be a string and nonnegative integer')
+        if not isinstance(entry['sha256'], str):
+            raise ToolkitError('file SHA-256 must be a string')
         name = safe_relative(entry['file'])
         if name in files:
             raise ToolkitError(f'duplicate file: {name}')
@@ -72,11 +79,16 @@ def validate(data, source_root=None):
         if not isinstance(entry.get('records'), list):
             raise ToolkitError('records must be a list')
         for record in entry['records']:
+            if not isinstance(record, dict) or not {'id', 'kind', 'offset', 'length', 'raw_hex'} <= record.keys():
+                raise ToolkitError('record is missing required fields')
             identifier = record.get('id')
             if not isinstance(identifier, str) or not identifier or identifier in ids:
                 raise ToolkitError(f'missing/duplicate record id: {identifier}')
             ids.add(identifier)
-            raw = bytes.fromhex(record['raw_hex'])
+            try:
+                raw = bytes.fromhex(record['raw_hex'])
+            except (ValueError, TypeError) as error:
+                raise ToolkitError(f'{identifier}: invalid raw_hex') from error
             if type(record['offset']) is not int or type(record['length']) is not int:
                 raise ToolkitError(f'byte offset/length must be integers: {identifier}')
             if record['offset'] != cursor or record['length'] <= 0 or len(raw) != record['length']:
@@ -92,7 +104,8 @@ def validate(data, source_root=None):
                 if 'translation_second' in record and not isinstance(record['translation_second'], str):
                     raise ToolkitError(f'{identifier}: invalid second-pass text')
                 scope = record.get('scope')
-                if scope not in SCOPES or (scope != 'editable' and not record.get('scope_reason')):
+                if not isinstance(scope, str) or scope not in SCOPES or (scope != 'editable' and
+                        (not isinstance(record.get('scope_reason'), str) or not record['scope_reason'])):
                     raise ToolkitError(f'{identifier}: invalid scope/reason')
                 if scope == 'empty' and record['original_text']:
                     raise ToolkitError(f'{identifier}: nonempty source has empty scope')
@@ -102,7 +115,7 @@ def validate(data, source_root=None):
             raise ToolkitError(f'original file differs: {name}')
     return data
 
-def load(path, source_root=None):
+def load(path: str | Path, source_root: str | Path | None = None) -> TextManifest:
     return validate(read_json(path), source_root)
 
 def create(parser_data, source_root):

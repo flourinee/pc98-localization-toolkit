@@ -13,7 +13,10 @@
     },
     "adapter_id": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "not": {
+        "const": "unknown"
+      }
     },
     "files": {
       "type": "array",
@@ -62,9 +65,114 @@
                 },
                 "translation_final": {
                   "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1
                 }
-              }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "kind": {
+                        "const": "text"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "original_text",
+                      "translation_draft",
+                      "translation_final",
+                      "notes",
+                      "scope"
+                    ],
+                    "properties": {
+                      "original_text": {
+                        "type": "string"
+                      },
+                      "translation_draft": {
+                        "type": "string"
+                      },
+                      "translation_final": {
+                        "type": "string"
+                      },
+                      "notes": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "enum": [
+                          "editable",
+                          "structural",
+                          "resource_key",
+                          "empty",
+                          "out_of_scope"
+                        ]
+                      }
+                    },
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "scope": {
+                              "not": {
+                                "const": "editable"
+                              }
+                            }
+                          },
+                          "required": [
+                            "scope"
+                          ]
+                        },
+                        "then": {
+                          "required": [
+                            "scope_reason"
+                          ],
+                          "properties": {
+                            "scope_reason": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "scope": {
+                              "const": "empty"
+                            }
+                          },
+                          "required": [
+                            "scope"
+                          ]
+                        },
+                        "then": {
+                          "properties": {
+                            "original_text": {
+                              "const": ""
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
             }
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{64}$"
           }
         }
       }

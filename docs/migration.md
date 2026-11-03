@@ -22,4 +22,8 @@ Machine-specific IDA settings and absolute personal paths have been replaced by 
 
 ## 0.1.0 to 0.2.0 run options
 
+The maintenance refactor keeps the existing script paths, command arguments, skill names and v1/v2 readers. Implementations now live in the installed `pc98-runtime/pc98_toolkit` namespace. Update a managed skill selection through the installer so its shared runtime moves with the entry points; copying one facade alone is insufficient. Font source release tools include their options-runtime dependency closure.
+
+Project validation now rejects empty stage graphs, unknown workflow names and incomplete records. Pending projects remain valid without claiming readiness. Existing OP reports are bound to validator source hashes and become stale after relevant tool updates; rerun the static audit against the current final consumer streams. This does not automatically change project data or require replaying unrelated native evidence.
+
 Existing direct CLI/API calls retain their defaults. Skill workflows now begin by selecting actions and confirming unresolved run settings. Create project configs with pc98_options.py init; do not silently reinterpret the machine config checked by doctor.py. Existing game plan/profile files remain usable and are explicitly referenced from context. The installer adds the tracked runtime resource when updating the same managed skill selection.

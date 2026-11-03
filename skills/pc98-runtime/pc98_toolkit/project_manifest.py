@@ -21,10 +21,11 @@ STATUSES={'pending','in_progress','complete','blocked','stale'}
 
 from .errors import ManifestError
 from .io import atomic_json, read_json, sha256_file
+from .contracts import ProjectManifest, ProjectReport
 def now():return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 def sha256(path):return sha256_file(path).upper()
 
-def load(path):
+def load(path: str | Path) -> ProjectManifest:
     data=read_json(path)
     validate_shape(data)
     validate_graph(graph(data))
@@ -270,7 +271,7 @@ def op_gate(data,manifest):
         return {'required':True,**state}
     except (OSError,ValueError,KeyError,TypeError) as error:
         return {'required':True,'ok':False,'status':'unverified','problems':[str(error)]}
-def verify(data,manifest):
+def verify(data: ProjectManifest, manifest: str | Path) -> ProjectReport:
     validate_shape(data)
     validate_graph(graph(data));validate_graph({k:v.get('sources',[]) for k,v in data['artifacts'].items()})
     actual,problems=current_hashes(data,manifest)

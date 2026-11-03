@@ -18,6 +18,7 @@ ROOT_FILES = {
     "THIRD_PARTY_NOTICES.md", "README.md", "README.en.md", "CHANGELOG.md",
     "requirements.txt", "requirements-dev.txt", "config.example.json",
     "toolkit.json", "third_party.json", "run-options.example.json",
+    "pyproject.toml", "requirements.in", "requirements-dev.in", "requirements.lock", "requirements-dev.lock",
 }
 SOURCE_DIRS = {".github", "skills", "scripts", "tests", "examples", "docs", "LICENSES", "components"}
 COMPONENT_TRANSIENT_DIRS = {".git", ".artifacts", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "dist", "build"}
