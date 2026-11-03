@@ -10,7 +10,7 @@ import math
 from pathlib import Path
 import sys
 
-from .io import read_json, fingerprint, digest
+from .io import read_json as read_json, fingerprint as fingerprint, digest as digest
 
 SKILLS = Path(__file__).resolve().parents[2]
 CONFIG_FORMAT = "pc98-skill-options-v1"
@@ -156,8 +156,12 @@ def validate_value(key, value, spec):
 
 
 def resolve_one(path, skills_root=SKILLS, project_options=None):
+    """Parse one external configuration into its complete effective options."""
     path = Path(path).resolve()
-    raw = read_json(path)
+    return _resolve_one(path, read_json(path), skills_root, project_options)
+
+
+def _resolve_one(path, raw, skills_root, project_options=None):
     if not isinstance(raw, dict) or raw.get("format") != CONFIG_FORMAT or set(raw) - {"format", "skill", "options", "context"}:
         raise ValueError("expected pc98-skill-options-v1 with format/skill/options/context only")
     spec = catalog(raw["skill"], skills_root)
@@ -201,7 +205,7 @@ def resolve(path, skills_root=SKILLS, selected=None):
     if not isinstance(raw, dict):
         raise ValueError("config must be a JSON object")
     if raw.get("format") == CONFIG_FORMAT:
-        one = resolve_one(path, skills_root)
+        one = _resolve_one(path, raw, skills_root)
         if selected and set(selected) != {one["skill"]}:
             raise ValueError("skill is absent from config")
         return {one["skill"]: one}

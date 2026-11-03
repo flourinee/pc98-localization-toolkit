@@ -52,7 +52,11 @@ class Token:
 
 
 class EngineAdapter(ABC):
-    """Implement the three abstract hooks; reuse parse/rebuild validation."""
+    """Decode valid progress tokens and encode bytes; explicit audits prove fidelity.
+
+    AdapterError denotes a rejected stream or a failed domain check. Programming
+    exceptions propagate to the caller instead of becoming an audit finding.
+    """
 
     adapter_id = "replace-with-engine-adapter-id"
 
@@ -142,7 +146,7 @@ class EngineAdapter(ABC):
                 continue
             if before.kind == "unknown":
                 raise AdapterError("unknown records must remain byte-identical")
-            fixup = declarations.get(identity)
+            fixup = declarations.get(identity) if identity is not None else None
             if fixup is None or identity in used or (fixup.before, fixup.after) != (before.raw, after.raw):
                 raise AdapterError("undeclared or mismatched structural change")
             self.validate_fixup(original, rebuilt, before, after, fixup)
@@ -179,7 +183,7 @@ class EngineAdapter(ABC):
         try:
             source_tokens = self.parse(original)
             target_tokens = self.parse(rebuilt)
-        except (AdapterError, ValueError, IndexError, KeyError) as error:
+        except (AdapterError, UnicodeError) as error:
             return {"ok": False, "checks": checks, "problems": [{"check": "parse", "error": str(error)}]}
         try:
             no_edit_result = self.rebuild(original, {})
@@ -187,14 +191,14 @@ class EngineAdapter(ABC):
             if type(self).verify_rebuild is not EngineAdapter.verify_rebuild:
                 self.verify_rebuild(original, no_edit_result, no_edit=True)
             checks["no_edit_roundtrip"] = True
-        except (AdapterError, ValueError, IndexError, KeyError) as error:
+        except (AdapterError, UnicodeError) as error:
             errors.append({"check": "no_edit_roundtrip", "error": str(error)})
         try:
             EngineAdapter.verify_rebuild(self, original, rebuilt, fixups=fixups)
             if type(self).verify_rebuild is not EngineAdapter.verify_rebuild:
                 self.verify_rebuild(original, rebuilt, fixups=fixups)
             checks["controls"] = True
-        except (AdapterError, ValueError, IndexError, KeyError) as error:
+        except (AdapterError, UnicodeError) as error:
             errors.append({"check": "controls", "error": str(error)})
         text_offsets = {token.offset for token in source_tokens if token.kind == "text"}
         if any(type(offset) is not int or offset not in text_offsets or not isinstance(value, str)
@@ -214,7 +218,8 @@ class EngineAdapter(ABC):
                     if not isinstance(raw, bytes) or not raw:
                         raise AdapterError("text encoder must return nonempty bytes")
                 else:
-                    fixup = declarations.get(token.metadata.get("id"))
+                    identity = token.metadata.get("id")
+                    fixup = declarations.get(identity) if identity is not None else None
                     raw = fixup.after if fixup else token.raw
                 if token.kind == "text" and runs and runs[-1]["kind"] == "text":
                     runs[-1]["raw"] += raw
@@ -225,7 +230,7 @@ class EngineAdapter(ABC):
                     runs.append({"kind": token.kind, "offset": cursor, "length": len(raw), "raw": raw,
                                  "text": text if token.kind == "text" else "", "source_offsets": [token.offset]})
                 cursor += len(raw)
-            except (AdapterError, ValueError, IndexError, KeyError) as error:
+            except (AdapterError, UnicodeError) as error:
                 errors.append({"check": "encoded_text", "source_offset": token.offset, "error": str(error)})
                 return {"ok": False, "checks": checks, "problems": errors}
         if cursor != len(rebuilt):

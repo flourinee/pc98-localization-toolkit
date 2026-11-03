@@ -37,6 +37,20 @@ class ByteAdapter(EngineAdapter):
 
 
 class OpAdapterTests(unittest.TestCase):
+    def test_programming_errors_propagate_instead_of_becoming_audit_findings(self):
+        class BrokenDecoder(ByteAdapter):
+            def decode_next(self, data, offset, state):
+                raise KeyError('decoder contract bug')
+
+        class BrokenEncoder(ByteAdapter):
+            def encode_text(self, text, token):
+                raise TypeError('encoder contract bug')
+
+        with self.assertRaisesRegex(KeyError, 'decoder contract bug'):
+            BrokenDecoder().audit_rebuild(b'A', b'B', {0: 'B'})
+        with self.assertRaisesRegex(TypeError, 'encoder contract bug'):
+            BrokenEncoder().audit_rebuild(b'A', b'B', {0: 'B'})
+
     def test_reference_targets_are_computed_once_per_stream_and_not_cached_across_calls(self):
         class CountingAdapter(EngineAdapter):
             parse_count = 0

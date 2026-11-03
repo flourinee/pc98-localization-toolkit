@@ -11,6 +11,19 @@ import test_pc98_suite as suite
 
 
 class AdapterIsolationTests(unittest.TestCase):
+    def test_factory_programming_error_fails_worker_without_a_partial_report(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            master, source, rebuilt, profile_path = self.make_project(Path(temporary) / 'broken factory', 'one')
+            adapter = source / 'adapter.py'
+            adapter.write_text(adapter.read_text(encoding='utf-8') +
+                               '\ndef create_adapter(profile, file_entry):\n    raise TypeError("factory contract bug")\n', encoding='utf-8')
+            profile = suite.tm.read_json(profile_path)
+            for role in ('adapter', 'op_spec'):
+                profile[role]['sha256'] = suite.tm.digest(adapter.read_bytes())
+            suite.dump(profile_path, profile)
+            with self.assertRaisesRegex(ValueError, 'TypeError: factory contract bug'):
+                suite.op_audit.audit(master, source, rebuilt, profile_path)
+
     def make_project(self, root, marker, fail=False):
         root.mkdir()
         data = suite.fixture(root)

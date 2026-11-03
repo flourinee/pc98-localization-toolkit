@@ -1,25 +1,126 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""Public result and adapter types; serialized v1/v2 field names stay unchanged."""
+"""Data contracts for parsed inputs and core operations.
+
+Loaders/explicit validators establish these shapes. Core callers preserve them;
+annotations do not perform runtime validation or change serialized identities.
+Any is confined to project-owned metadata and extensible adapter profiles.
+"""
 from __future__ import annotations
 
-from typing import Any, Literal, Protocol, Required, TypedDict
+from typing import TYPE_CHECKING, Any, Literal, NotRequired, Protocol, Required, TypedDict
 
-from .engine_adapter import EngineAdapter
+if TYPE_CHECKING:
+    from .engine_adapter import EngineAdapter
 
 StageStatus = Literal['pending', 'in_progress', 'complete', 'blocked', 'stale']
+TextScope = Literal['editable', 'structural', 'resource_key', 'empty', 'out_of_scope']
+CsvLayout = Literal['full', 'minimal']
+
+
+class Record(TypedDict):
+    id: str
+    kind: str
+    offset: int
+    length: int
+    raw_hex: str
+    name: NotRequired[str]
+    metadata: NotRequired[dict[str, Any]]
+
+
+class TextRecord(Record):
+    original_text: str
+    translation_draft: str
+    translation_final: str
+    notes: str
+    scope: TextScope
+    translation_second: NotRequired[str]
+    scope_reason: NotRequired[str]
+    speaker: NotRequired[str]
+    scene: NotRequired[str]
+    codec: NotRequired[str]
+    byte_limit: NotRequired[int | None]
+    locked: NotRequired[bool]
+
+
+class TextFile(TypedDict):
+    file: str
+    size: int
+    sha256: str
+    records: list[Record | TextRecord]
+
+
+class EffectiveRecord(TextRecord):
+    file: str
+    effective_text: str
+    effective_source: str
 
 
 class TextManifest(TypedDict):
     format: str
     adapter_id: str
-    files: list[dict[str, Any]]
+    files: list[TextFile]
+    context: NotRequired[dict[str, Any]]
+    translation_imports: NotRequired[list[dict[str, Any]]]
+
+
+class RunOptions(TypedDict, total=False):
+    build_both_emulator_fonts: bool
+    translation_subagents: bool
+    skip_second_pass_and_review: bool
+    allow_runtime_checks: bool
+    build_music: bool
+    extract_cg: bool
+    build_hdi_image: bool
+    enable_project_vcs: bool
+    font_deployment: Literal['emulator', 'embedded']
+
+
+class ReviewRequirements(TypedDict, total=False):
+    require_two_pass: bool
+    require_independent_review: bool
+    require_full_read: bool
+
+
+class ProjectInfo(TypedDict):
+    name: str
+    workflow: NotRequired[str]
+    created_utc: NotRequired[str]
+    run_options: NotRequired[RunOptions]
+    translation_options: NotRequired[dict[str, Any]]
+    omitted_checks: NotRequired[list[str]]
+    completion_scope: NotRequired[str]
+    version_control: NotRequired[dict[str, Any]]
+
+
+class Artifact(TypedDict):
+    path: str
+    bytes: int
+    sha256: str
+    sources: list[str]
+    source_hashes: NotRequired[dict[str, str | None]]  # Absent in v1.
+    registered_utc: NotRequired[str]
+
+
+class Stage(TypedDict):
+    status: StageStatus
+    evidence: list[str]
+    depends_on: NotRequired[list[str]]  # Implicit graph in v1.
+    input_hashes: NotRequired[dict[str, str | None]]
+    updated_utc: NotRequired[str | None]
+    invalidated_reason: NotRequired[str]
+
+
+class ArtifactHistory(TypedDict):
+    role: str
+    entry: Artifact
 
 
 class ProjectManifest(TypedDict):
     format: str
-    project: dict[str, Any]
-    artifacts: dict[str, dict[str, Any]]
-    stages: dict[str, dict[str, Any]]
+    project: ProjectInfo
+    artifacts: dict[str, Artifact]
+    stages: dict[str, Stage]
+    artifact_history: NotRequired[list[ArtifactHistory]]
 
 
 class AuditChecks(TypedDict):
@@ -28,12 +129,51 @@ class AuditChecks(TypedDict):
     no_edit_roundtrip: bool
 
 
+class ReportInput(TypedDict):
+    role: str
+    path: str
+    sha256: str
+    file: NotRequired[str]
+    order: NotRequired[int]
+
+
+class FileAudit(TypedDict):
+    file: str
+    ok: bool
+    checks: AuditChecks
+    original_sha256: str
+    rebuilt_sha256: str
+    problems: list[dict[str, Any]]
+    source_controls: NotRequired[int]
+    rebuilt_controls: NotRequired[int]
+
+
 class AuditReport(TypedDict, total=False):
     format: Required[str]
     ok: Required[bool]
     checks: Required[AuditChecks]
-    files: list[dict[str, Any]]
-    inputs: list[dict[str, Any]]
+    files: list[FileAudit]
+    inputs: list[ReportInput]
+    adapter_id: str
+    source_fingerprint: str
+    effective_text_fingerprint: str
+    encoding: str
+    font_map_sha256: str | None
+    override_sha256: list[str]
+    inputs_changed_during_audit: list[str]
+    scope: str
+
+
+class GateResult(TypedDict, total=False):
+    ok: Required[bool]
+    status: Required[str]
+    required: bool
+    problems: list[Any]
+    inputs: list[ReportInput]
+    checks: AuditChecks
+    files_checked: int
+    path: str
+    sha256: str
 
 
 class ProjectReport(TypedDict, total=False):
@@ -41,9 +181,15 @@ class ProjectReport(TypedDict, total=False):
     ready: Required[bool]
     problems: list[str]
     stale_stages: dict[str, str]
+    format: str
+    artifacts: int
+    stages: int
+    op_static: GateResult
+    omitted_checks: list[str]
+    scope_note: str
 
 
 class AdapterFactory(Protocol):
-    def __call__(self, profile: dict[str, Any], file_entry: dict[str, Any]) -> EngineAdapter:
-        """Construct the adapter for exactly one source file and confirmed profile."""
+    def __call__(self, profile: dict[str, Any], file_entry: TextFile) -> EngineAdapter:
+        """Return an adapter for one parsed source entry and its engine profile."""
         ...

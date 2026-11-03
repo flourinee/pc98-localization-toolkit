@@ -89,11 +89,15 @@ def ensure(project_root, enabled=False, backend="auto", svn_repository=None):
     existing = "git" if git_root else "svn" if svn_state else None
     if existing and backend not in ("auto", existing):
         raise ValueError("selected VCS conflicts with the existing repository")
-    if existing:
+    if git_root is not None:
+        root.mkdir(parents=True, exist_ok=True)
+        return record_state({**result, "active": True, "status": "reused", "backend": "git",
+                             "repository_root": str(git_root), "local_repository": True})
+    if svn_state is not None:
         root.mkdir(parents=True, exist_ok=True)
         return record_state({**result, "active": True, "status": "reused", "backend": existing,
-                "repository_root": str(git_root or Path(svn_state["root"]).resolve()),
-                "local_repository": existing == "git" or urlsplit(svn_state["repository_url"]).scheme == "file"})
+                "repository_root": str(Path(svn_state["root"]).resolve()),
+                "local_repository": urlsplit(svn_state["repository_url"]).scheme == "file"})
     if (root / ".git").exists() or (root / ".svn").exists():
         raise ValueError("existing repository metadata could not be read; do not create a nested/replacement repository")
     selected = backend if backend != "auto" else "git" if git else "svn" if svn and svnadmin else None

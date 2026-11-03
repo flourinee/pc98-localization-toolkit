@@ -10,20 +10,21 @@ import sys
 import subprocess
 import tempfile
 from collections.abc import Sequence
+from typing import Any, cast
 
 from . import engine_adapter as engine
 from . import text_manifest as tm
 
 from .options import configured_args, read_json, SKILLS
 from .errors import ToolkitError
-from .contracts import AdapterFactory, AuditReport
+from .contracts import AdapterFactory, AuditReport, TextManifest
 
 FORMAT = "pc98-op-audit-v1"
 PROFILE_FORMAT = "pc98-op-audit-profile-v1"
 CHECKS = ("encoded_text", "controls", "no_edit_roundtrip")
 
 
-def effective_projection(data, overrides=()):
+def effective_projection(data: TextManifest, overrides: Sequence[str | Path] = ()) -> list[dict[str, str]]:
     return [{"id": row["id"], "file": row["file"], "scope": row["scope"],
              "text": row["translation_final"] if row["scope"] == "editable" else ""}
             for row in tm.effective_records(data, overrides)]
@@ -93,7 +94,7 @@ def load_factory(path: str | Path) -> AdapterFactory:
         raise
     finally:
         sys.path[:] = search_path
-    return factory
+    return cast(AdapterFactory, factory)
 
 
 def source_matches(entry, tokens):
@@ -115,7 +116,7 @@ def source_matches(entry, tokens):
 def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Path,
           profile_path: str | Path, overrides: Sequence[str | Path] = ()) -> AuditReport:
     """Run one audit in a fresh interpreter; project imports never reach the caller."""
-    request = {key: str(Path(value).resolve()) for key, value in {
+    request: dict[str, object] = {key: str(Path(value).resolve()) for key, value in {
         'manifest': manifest, 'source_root': source_root, 'rebuilt_root': rebuilt_root,
         'profile_path': profile_path}.items()}
     request['overrides'] = [str(Path(value).resolve()) for value in overrides]
@@ -133,10 +134,7 @@ def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Pat
         if process.returncode or not result_path.is_file():
             detail = process.stderr.strip()[-2000:]
             raise ToolkitError(f'OP adapter worker failed (exit {process.returncode}): {detail}')
-        result = read_json(result_path)
-        if not isinstance(result, dict) or result.get('format') != FORMAT:
-            raise ToolkitError('OP adapter worker returned an invalid report')
-        return result
+        return load_report(result_path)
 
 
 def _audit_in_process(manifest, source_root, rebuilt_root, profile_path, overrides=()):
@@ -176,11 +174,11 @@ def _audit_in_process(manifest, source_root, rebuilt_root, profile_path, overrid
             fixups = tuple(engine.StructuralFixup(item["record_id"], bytes.fromhex(item["before_hex"]),
                            bytes.fromhex(item["after_hex"]), item["reason"]) for item in profile.get("fixups", {}).get(name, []))
             result = engine.EngineAdapter.audit_rebuild(adapter, original, rebuilt, translations, fixups=fixups)
-        except (engine.AdapterError, ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
+        except ToolkitError as error:
             result = {"ok": False, "checks": {key: False for key in CHECKS}, "problems": [{"check": "adapter", "error": str(error)}]}
         files.append({"file": name, "original_sha256": tm.digest(original), "rebuilt_sha256": tm.digest(rebuilt), **result})
     changed = [item["role"] for item in inputs if tm.digest(Path(item["path"]).read_bytes()) != item["sha256"]]
-    checks = {key: all(item["checks"].get(key) is True for item in files) for key in CHECKS}
+    checks = {key: all(item["checks"][key] for item in files) for key in CHECKS}
     return {"format": FORMAT, "adapter_id": data["adapter_id"], "source_fingerprint": tm.fingerprint(tm.source_projection(data)),
             "effective_text_fingerprint": tm.fingerprint(effective), "encoding": profile["encoding"],
             "font_map_sha256": next((item["sha256"] for item in inputs if item["role"] == "font_map"), None),
@@ -190,12 +188,37 @@ def _audit_in_process(manifest, source_root, rebuilt_root, profile_path, overrid
             "scope": "Final consumer byte streams parsed by the hash-bound project adapter; no native game execution. Outer containers require project decoder/readback evidence."}
 
 
+def load_report(path: str | Path) -> AuditReport:
+    """Parse report shape once at the external JSON boundary; never infer success."""
+    report: Any = read_json(path)
+    if not isinstance(report, dict) or report.get('format') != FORMAT or type(report.get('ok')) is not bool:
+        raise ToolkitError('invalid OP report header')
+    checks = report.get('checks')
+    if not isinstance(checks, dict) or any(type(checks.get(key)) is not bool for key in CHECKS):
+        raise ToolkitError('invalid OP report checks')
+    for collection, required in (('files', ('file', 'original_sha256', 'rebuilt_sha256')),
+                                 ('inputs', ('role', 'path', 'sha256'))):
+        entries = report.get(collection)
+        if not isinstance(entries, list):
+            raise ToolkitError('invalid OP report ' + collection)
+        for entry in entries:
+            if not isinstance(entry, dict) or any(not isinstance(entry.get(key), str) for key in required):
+                raise ToolkitError('invalid OP report ' + collection + ' entry')
+            if collection == 'files' and (type(entry.get('ok')) is not bool or
+                    not isinstance(entry.get('checks'), dict) or
+                    any(type(entry['checks'].get(key)) is not bool for key in CHECKS)):
+                raise ToolkitError('invalid per-file OP checks')
+            if collection == 'inputs' and entry['role'] == 'override' and type(entry.get('order')) is not int:
+                raise ToolkitError('invalid OP override order')
+    return cast(AuditReport, report)
+
+
 def validate_report(path, data, overrides=(), *, encoding=None, font_map=None):
     """Bind a completed OP audit to current source, effective text and existing artifacts."""
     if path is None:
         return {"ok": False, "status": "unverified", "problems": ["missing OP static audit; run audit_ops.py on final consumer streams"]}
     try:
-        report = read_json(path)
+        report = load_report(path)
         if report.get("format") == FORMAT and report.get("ok") is False:
             return {"ok": False, "status": "failed", "path": str(Path(path).resolve()),
                     "problems": [{"file": item.get("file"), "details": item.get("problems", [])} for item in report.get("files", [])]}
@@ -227,14 +250,14 @@ def validate_report(path, data, overrides=(), *, encoding=None, font_map=None):
             relevant = [item for item in inputs if item["role"] == role]
             if [item.get("file") for item in relevant] != [item["file"] for item in files]:
                 raise ToolkitError("OP report stream input set differs")
-            if any(item["sha256"] != result[role + "_sha256"] for item, result in zip(relevant, files)):
+            if any(item["sha256"] != (result['original_sha256'] if role == 'original' else result['rebuilt_sha256']) for item, result in zip(relevant, files)):
                 raise ToolkitError("OP file/input fingerprints differ")
         for item in inputs:
             if item["role"] != "manifest" and tm.digest(Path(item["path"]).read_bytes()) != item["sha256"]:
                 raise ToolkitError("OP evidence changed: " + item["role"])
         return {"ok": True, "status": "verified", "path": str(Path(path).resolve()), "sha256": tm.digest(Path(path).read_bytes()),
                 "checks": report["checks"], "files_checked": len(files), "inputs": inputs}
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (OSError, ToolkitError, UnicodeError, json.JSONDecodeError) as error:
         return {"ok": False, "status": "unverified", "problems": [str(error)]}
 
 
@@ -251,7 +274,7 @@ def main():
         tm.atomic_json(args.report, result, backup=False)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result["ok"] else 1
-    except (OSError, ValueError, KeyError, TypeError, engine.AdapterError) as error:
+    except Exception as error:
         parser.error(str(error))
 
 

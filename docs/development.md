@@ -12,7 +12,7 @@ python scripts/check.py --coverage --report .artifacts/checks/report.json
 python -m pip check
 ```
 
-The static check covers fatal Python diagnostics in the migrated runtime. New I/O, error and interface modules also receive unused-code checks and strict mypy checks. Public types are in `pc98_toolkit.contracts`; errors retain the existing ValueError/RuntimeError compatibility. Expand strict checking to other modules as they are maintained.
+The static check covers fatal Python diagnostics in owned code. I/O, errors, public contracts and the adapter are strictly typed. All shared runtime bodies are type-checked; existing dynamic serialization/CLI signatures may remain unannotated. Public nested types are in `pc98_toolkit.contracts`; domain errors retain ValueError/RuntimeError compatibility. Ordinary operations trust these contracts; explicit loaders and validators establish them. Avoid defensive type/default guards inside core operations. Preserve real optional-field defaults and domain validation.
 
 Required unittest suites emit structured counts and fail if zero tests execute, or if a test fails, errors or is skipped. Self-check commands remain separate. Manifest tests compare the published schemas with runtime shape validation; semantic coverage, hashes and references still require runtime checks beyond JSON schema.
 

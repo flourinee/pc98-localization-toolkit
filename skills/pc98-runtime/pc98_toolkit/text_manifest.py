@@ -5,10 +5,12 @@ import argparse
 import copy
 import csv
 from pathlib import Path, PurePosixPath
+from collections.abc import Iterator, Sequence
+from typing import Any, cast
 from .options import configured_args, project_vcs_enabled
-from .io import digest, fingerprint, read_json, atomic_json as _atomic_json
+from .io import digest as digest, fingerprint as fingerprint, read_json as read_json, atomic_json as _atomic_json
 from .errors import ToolkitError
-from .contracts import TextManifest
+from .contracts import CsvLayout, EffectiveRecord, TextFile, TextManifest, TextRecord
 
 FORMAT = 'pc98-text-manifest-v2'
 TRANSLATION_FIELDS = ('translation_draft', 'translation_second', 'translation_final')
@@ -38,25 +40,29 @@ def source_file(root, name):
 def atomic_json(path, data, *, expected=None, backup=False):
     _atomic_json(path, data, expected=expected, backup=backup and not project_vcs_enabled(path))
 
-def text_records(data):
+def text_records(data: TextManifest) -> Iterator[tuple[TextFile, TextRecord]]:
+    """Yield text records from a manifest whose shape/coverage the caller established."""
     for entry in data['files']:
         for record in entry['records']:
             if record['kind'] == 'text':
-                yield entry, record
+                yield entry, cast(TextRecord, record)
 
 
-def source_projection(data):
-    """Immutable source identity; mutable translations/import history are excluded."""
-    validate(data)
-    source = copy.deepcopy(data)
+def source_projection(data: TextManifest) -> dict[str, Any]:
+    """Project valid data without changing its identity or revalidating its bytes."""
+    source: dict[str, Any] = copy.deepcopy(dict(data))
     source.pop('translation_imports', None)
     source.setdefault('context', {})
-    for _, record in text_records(source):
-        for key in EDITABLE:
-            record.pop(key, None)
+    for entry in source['files']:
+        for record in entry['records']:
+            if record['kind'] != 'text':
+                continue
+            for key in EDITABLE:
+                record.pop(key, None)
     return source
 
-def validate(data, source_root=None):
+def validate(data: Any, source_root: str | Path | None = None) -> TextManifest:
+    """Establish manifest shape, byte coverage and identity at an input/audit boundary."""
     if not isinstance(data, dict) or data.get('format') != FORMAT:
         raise ToolkitError('expected pc98-text-manifest-v2; migrate legacy data explicitly')
     if not isinstance(data.get('adapter_id'), str) or data['adapter_id'] in ('', 'unknown'):
@@ -113,7 +119,7 @@ def validate(data, source_root=None):
             raise ToolkitError(f'file coverage/hash mismatch: {name}')
         if source_root is not None and source_file(source_root, name).read_bytes() != raw_file:
             raise ToolkitError(f'original file differs: {name}')
-    return data
+    return cast(TextManifest, data)
 
 def load(path: str | Path, source_root: str | Path | None = None) -> TextManifest:
     return validate(read_json(path), source_root)
@@ -150,10 +156,9 @@ def minimal_identity_path(csv_path):
     return Path(str(csv_path) + '.identity.json')
 
 
-def export_views(data, csv_path, controls_path, layout='full'):
-    validate(data)
-    if layout not in ('full', 'minimal'):
-        raise ToolkitError('CSV layout must be full or minimal')
+def export_views(data: TextManifest, csv_path: str | Path, controls_path: str | Path,
+                 layout: CsvLayout = 'full') -> None:
+    """Export a valid manifest; the caller selects a supported layout and fresh targets."""
     outputs = [Path(csv_path).resolve(), Path(controls_path).resolve()]
     if layout == 'minimal':outputs.append(minimal_identity_path(csv_path).resolve())
     if len(set(outputs)) != len(outputs):raise ToolkitError('CSV, controls and identity sidecar must be distinct')
@@ -170,15 +175,14 @@ def export_views(data, csv_path, controls_path, layout='full'):
                     'records': [{key: row[key] for key in ('id','offset','source_fingerprint','translation_fingerprint')} for row in views]}
         identity['fingerprint'] = fingerprint(identity)
         atomic_json(minimal_identity_path(csv_path), identity, backup=False)
-    controls = {'format': 'pc98-controls-v1', 'adapter_id': data['adapter_id'], 'files': []}
+    controls: dict[str, Any] = {'format': 'pc98-controls-v1', 'adapter_id': data['adapter_id'], 'files': []}
     for entry in data['files']:
         controls['files'].append({**{k: entry[k] for k in ('file', 'size', 'sha256')}, 'records': [r for r in entry['records'] if r['kind'] != 'text']})
     atomic_json(controls_path, controls)
 
-def import_view(data, csv_path, layout='full'):
-    result = copy.deepcopy(validate(data))
-    if layout not in ('full', 'minimal'):
-        raise ToolkitError('CSV layout must be full or minimal')
+def import_view(data: TextManifest, csv_path: str | Path, layout: CsvLayout = 'full') -> TextManifest:
+    """Parse an external CSV against a valid master and return conflict-checked edits."""
+    result = copy.deepcopy(data)
     expected = {r['id']: (e, r) for e, r in text_records(result)}
     with Path(csv_path).open(encoding='utf-8-sig', newline='') as handle:
         reader = csv.DictReader(handle)
@@ -209,6 +213,9 @@ def import_view(data, csv_path, layout='full'):
             raise ToolkitError(f'duplicate/unknown id: {identifier}')
         seen.add(identifier)
         entry, record = expected[identifier]
+        # EDITABLE is the closed set of serialized translation fields below.
+        record_fields = cast(dict[str, Any], record)
+        edits: tuple[str, ...]
         current = row_for(entry, record)
         if layout == 'minimal':
             if row['offset'] != frozen[identifier]['offset'] or any(frozen[identifier][key] != current[key] for key in ('offset','source_fingerprint','translation_fingerprint')):
@@ -219,23 +226,22 @@ def import_view(data, csv_path, layout='full'):
                 raise ToolkitError(f'changed identity or stale translation: {identifier}')
             fingerprints = {current['translation_fingerprint']}
             if 'translation_second' not in headers and not record.get('translation_second'):
-                fingerprints.add(fingerprint({key:record[key] for key in LEGACY_EDITABLE}))
+                fingerprints.add(fingerprint({key:record_fields[key] for key in LEGACY_EDITABLE}))
             if row['translation_fingerprint'] not in fingerprints:
                 raise ToolkitError(f'changed identity or stale translation: {identifier}')
             edits = tuple(key for key in EDITABLE if key in headers)
         if (record['scope'] != 'editable' or record.get('locked')) and any(row[k] != current[k] for k in edits):
             raise ToolkitError(f'locked/non-editable text: {identifier}')
         for field in edits:
-            if row[field] is None:
-                raise ToolkitError(f'truncated row: {identifier}')
             if field != 'translation_second' or row[field] or field in record:
-                record[field] = row[field]
+                record_fields[field] = row[field]
     if seen != set(expected):
         raise ToolkitError('CSV view ID set differs from manifest')
-    return validate(result)
+    return result
 
-def effective_records(data, overrides=()):
-    records = {r['id']: {**copy.deepcopy(r), 'file': e['file'], 'effective_text': r['translation_final'] or r['original_text'], 'effective_source': 'translation_final' if r['translation_final'] else 'original_text'} for e, r in text_records(validate(data))}
+def effective_records(data: TextManifest, overrides: Sequence[str | Path] = ()) -> list[EffectiveRecord]:
+    """Resolve valid in-memory records; validate only newly read override layers."""
+    records: dict[str, EffectiveRecord] = {r['id']: {**copy.deepcopy(r), 'file': e['file'], 'effective_text': r['translation_final'] or r['original_text'], 'effective_source': 'translation_final' if r['translation_final'] else 'original_text'} for e, r in text_records(data)}
     for path in overrides:
         layer = read_json(path)
         items = layer.get('overrides') if isinstance(layer, dict) else layer
@@ -254,7 +260,7 @@ def effective_records(data, overrides=()):
                 raise ToolkitError(f'override current translation fingerprint mismatch: {identifier}')
             if not isinstance(item.get('translation_final'), str):
                 raise ToolkitError('override requires exact translation_final')
-            record.update(translation_final=item['translation_final'], effective_text=item['translation_final'] or record['original_text'], effective_source=str(path))
+            record.update({'translation_final': item['translation_final'], 'effective_text': item['translation_final'] or record['original_text'], 'effective_source': str(path)})
     return list(records.values())
 
 def migrate(old, csv_path, controls, source_root, first_field='translation_draft', final_field='translation_final'):
@@ -326,7 +332,7 @@ def main():
                     backup=same and not args.pc98_options.get('enable_project_vcs', False))
         print(f'wrote {args.out}')
         return 0
-    except (ValueError, KeyError, TypeError, OSError) as error:
+    except Exception as error:
         parser.error(str(error))
 
 if __name__ == '__main__':

@@ -1,7 +1,7 @@
 [tool.ruff]
 target-version = "py311"
 line-length = 120
-include = ["skills/pc98-runtime/pc98_toolkit/*.py"]
+include = ["**/*.py"]
 
 [tool.ruff.lint]
 select = ["E9", "F63", "F7", "F82"]
@@ -10,11 +10,20 @@ select = ["E9", "F63", "F7", "F82"]
 python_version = "3.11"
 strict = true
 follow_imports = "silent"
-files = [
-  "skills/pc98-runtime/pc98_toolkit/io.py",
-  "skills/pc98-runtime/pc98_toolkit/errors.py",
-  "skills/pc98-runtime/pc98_toolkit/contracts.py",
+files = ["skills/pc98-runtime/pc98_toolkit"]
+
+# Existing dynamic CLI/serialization functions are checked too; annotations on
+# public contracts are strict, while older function signatures migrate in place.
+[[tool.mypy.overrides]]
+module = [
+  "pc98_toolkit.options", "pc98_toolkit.text_manifest",
+  "pc98_toolkit.project_manifest", "pc98_toolkit.project_vcs",
+  "pc98_toolkit.audit_ops", "pc98_toolkit.audit_worker",
 ]
+disallow_untyped_defs = false
+disallow_untyped_calls = false
+warn_return_any = false
+check_untyped_defs = true
 
 [tool.coverage.run]
 branch = true

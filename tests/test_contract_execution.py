@@ -77,6 +77,23 @@ class ContractExecutionTests(unittest.TestCase):
         self.assertEqual(selected['stages']['review']['depends_on'], ['polish'])
         self.assertTrue(selected['project']['translation_options']['require_two_pass'])
 
+    def test_pack_completion_requires_current_static_evidence(self):
+        data = suite.projects.create('package', dependencies={'pack': [], 'release': ['pack']})
+        path = self.root / 'project.json'
+        master = suite.fixture(self.root)
+        master_path = dump(self.root / 'master.json', master)
+        suite.projects.add_artifact(data, path, 'text_manifest', master_path)
+        with self.assertRaisesRegex(ValueError, 'OP static'):
+            suite.projects.set_stage(data, path, 'pack', 'complete', ['text_manifest'])
+        self.assertEqual(data['stages']['pack']['status'], 'pending')
+        report = suite.make_op_report(self.root, master)
+        stream = self.root / 'op-rebuilt/F0.BIN'
+        suite.projects.add_artifact(data, path, 'rebuilt_stream', stream, ['text_manifest'])
+        suite.projects.add_artifact(data, path, 'op_static_report', report, ['text_manifest', 'rebuilt_stream'])
+        suite.projects.set_stage(data, path, 'pack', 'complete', ['op_static_report'])
+        stream.write_bytes(stream.read_bytes() + b'changed')
+        self.assertIn('pack', suite.projects.verify(data, path)['stale_stages'])
+
 
 if __name__ == '__main__':
     unittest.main()

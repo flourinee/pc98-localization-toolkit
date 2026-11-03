@@ -7,11 +7,13 @@ from datetime import datetime,timezone
 import json
 import re
 from pathlib import Path
+from collections.abc import Sequence
 
 import sys
 from .options import configured_args, RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS, validate_run_options, validate_review_options
 from .project_vcs import ensure as ensure_project_vcs
 from . import audit_ops as op_static
+from . import text_manifest
 
 FORMAT='pc98-localization-project-v2'
 LEGACY='pc98-localization-project-v1'
@@ -19,7 +21,7 @@ DEPENDENCIES={'baseline':[],'unpack':['baseline'],'engine_spec':['unpack'],'extr
 WORKFLOWS={'localization':DEPENDENCIES,'music':{'baseline':[],'music_rebuild':['baseline'],'audio_verify':['music_rebuild'],'release':['audio_verify']},'images':{'baseline':[],'image_rebuild':['baseline'],'native_verify':['image_rebuild'],'playtest':['native_verify'],'release':['playtest']},'font':{'baseline':[],'font':['baseline'],'font_verify':['font'],'release':['font_verify']},'disk':{'baseline':[],'disk_extract':['baseline'],'disk_pack':['disk_extract'],'disk_verify':['disk_pack'],'release':['disk_verify']}}
 STATUSES={'pending','in_progress','complete','blocked','stale'}
 
-from .errors import ManifestError
+from .errors import ManifestError, ToolkitError
 from .io import atomic_json, read_json, sha256_file
 from .contracts import ProjectManifest, ProjectReport
 def now():return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
@@ -33,7 +35,7 @@ def load(path: str | Path) -> ProjectManifest:
     return data
 
 def validate_shape(data):
-    """Validate both file and Python API inputs before traversing their graphs."""
+    """Establish the serialized v1/v2 shape at a loader or explicit audit boundary."""
     def require(condition, message):
         if not condition:
             raise ManifestError(message)
@@ -82,8 +84,8 @@ def validate_shape(data):
     if 'artifact_history' in data:
         require(isinstance(data['artifact_history'], list), 'artifact_history must be a list')
 def resolve_artifact(manifest,stored):return Path(stored) if Path(stored).is_absolute() else Path(manifest).parent/stored
-def graph(data):
-    return DEPENDENCIES if data['format']==LEGACY else {k:v.get('depends_on',[]) for k,v in data['stages'].items()}
+def graph(data: ProjectManifest) -> dict[str, list[str]]:
+    return DEPENDENCIES if data['format']==LEGACY else {k:v['depends_on'] for k,v in data['stages'].items()}
 def validate_graph(nodes):
     visiting,done=set(),set()
     def visit(key):
@@ -221,32 +223,35 @@ def create(name,workflow='localization',dependencies=None,run_options=None,proje
         if project_root is not None:
             project['version_control']=ensure_project_vcs(project_root,run_options['enable_project_vcs'],run_options.get('project_vcs_backend','auto'),svn_repository)
     return {'format':FORMAT,'project':project,'artifacts':{},'artifact_history':[],'stages':{key:{'depends_on':deps,'status':'pending','evidence':[],'input_hashes':{},'updated_utc':None} for key,deps in dependencies.items()}}
-def evidence_roles(data,stage,evidence=None):
-    roles=set(evidence if evidence is not None else data['stages'][stage].get('evidence',[]))
+def evidence_roles(data: ProjectManifest, stage: str, evidence: Sequence[str] | None = None) -> set[str]:
+    """Collect lineage from an established acyclic project graph."""
+    roles=set(evidence if evidence is not None else data['stages'][stage]['evidence'])
     def stage_inputs(name):
         for dep in graph(data)[name]:
-            roles.update(data['stages'][dep].get('evidence',[]));stage_inputs(dep)
+            roles.update(data['stages'][dep]['evidence']);stage_inputs(dep)
     stage_inputs(stage)
     def artifact_inputs(role):
         if role not in data['artifacts']:raise ManifestError(f'unknown evidence/source role {role}')
-        for dep in data['artifacts'][role].get('sources',[]):
+        for dep in data['artifacts'][role]['sources']:
             if dep not in roles:roles.add(dep);artifact_inputs(dep)
     for role in list(roles):artifact_inputs(role)
     return roles
-def current_hashes(data,manifest):
-    actual,problems={},[]
+def current_hashes(data: ProjectManifest, manifest: str | Path) -> tuple[dict[str, str | None], list[str]]:
+    """Check current filesystem state; in-memory artifact shape is a caller contract."""
+    actual: dict[str, str | None] = {}
+    problems: list[str] = []
     for role,entry in data['artifacts'].items():
         try:
             path=resolve_artifact(manifest,entry['path'])
             actual[role]=sha256(path)
             if actual[role] != str(entry['sha256']).upper() or path.stat().st_size != entry['bytes']:
                 problems.append(f'{role}: file hash/size differs')
-        except (OSError,KeyError,TypeError) as error:
+        except OSError as error:
             actual[role]=None;problems.append(f'{role}: {error}')
     for role,entry in data['artifacts'].items():
         if data['format']==FORMAT:
-            snapshots=entry.get('source_hashes',{})
-            if set(snapshots)!=set(entry.get('sources',[])):
+            snapshots=entry['source_hashes']
+            if set(snapshots)!=set(entry['sources']):
                 problems.append(f'{role}: source fingerprint set differs')
             for dep,expected in snapshots.items():
                 if actual.get(dep)!=expected:
@@ -254,15 +259,15 @@ def current_hashes(data,manifest):
     return actual,problems
 
 def op_gate(data,manifest):
-    if data.get('project',{}).get('workflow','localization')!='localization':
+    if data['project'].get('workflow','localization')!='localization':
         return {'required':False,'ok':True,'status':'not-a-text-localization-workflow'}
     roles=data['artifacts']
     if 'text_manifest' not in roles or 'op_static_report' not in roles:
         return {'required':True,'ok':False,'status':'unverified','problems':['register text_manifest and op_static_report before static completion']}
     try:
-        master=op_static.tm.load(resolve_artifact(manifest,roles['text_manifest']['path']))
+        master=text_manifest.load(resolve_artifact(manifest,roles['text_manifest']['path']))
         path=resolve_artifact(manifest,roles['op_static_report']['path'])
-        report=op_static.read_json(path)
+        report=op_static.load_report(path)
         inputs=report.get('inputs',[])
         overrides=[entry['path'] for entry in sorted((item for item in inputs if item['role']=='override'),key=lambda item:item['order'])]
         font_map=next((item['path'] for item in inputs if item['role']=='font_map'),None)
@@ -272,26 +277,30 @@ def op_gate(data,manifest):
             if any((Path(entry['path']).resolve(),entry['sha256']) not in registered for entry in inputs if entry['role']=='rebuilt'):
                 raise ManifestError('register every rebuilt consumer stream covered by the OP report')
         return {'required':True,**state}
-    except (OSError,ValueError,KeyError,TypeError) as error:
+    except (OSError,ToolkitError,UnicodeError,json.JSONDecodeError) as error:
         return {'required':True,'ok':False,'status':'unverified','problems':[str(error)]}
 def verify(data: ProjectManifest, manifest: str | Path) -> ProjectReport:
+    """Explicitly verify raw project shape, dependencies and current completion evidence."""
     validate_shape(data)
     validate_graph(graph(data));validate_graph({k:v.get('sources',[]) for k,v in data['artifacts'].items()})
+    return _verify_current(data, manifest)
+
+
+def _verify_current(data: ProjectManifest, manifest: str | Path) -> ProjectReport:
+    """Assess current evidence for a structurally valid project, without shape guards."""
     actual,problems=current_hashes(data,manifest)
     stale={}
     for name in graph(data):
-        stage=data['stages'].get(name,{})
-        if stage.get('status') not in STATUSES:
-            problems.append(f'{name}: invalid stage');continue
+        stage=data['stages'][name]
         if stage['status']=='stale':stale[name]=stage.get('invalidated_reason','stale evidence')
         if stage['status']=='complete':
             if not stage.get('evidence'):stale[name]='complete without evidence'
             for dep in graph(data)[name]:
-                if data['stages'][dep].get('status')!='complete':stale[name]=f'dependency {dep} incomplete'
+                if data['stages'][dep]['status']!='complete':stale[name]=f'dependency {dep} incomplete'
             try:
                 roles=evidence_roles(data,name)
                 if data['format']==FORMAT:
-                    snapshot=stage.get('input_hashes',{})
+                    snapshot=stage['input_hashes']
                     if set(snapshot)!=roles or any(actual.get(role)!=snapshot.get(role) for role in roles):
                         stale[name]='input/evidence fingerprints changed or missing'
                     if any(any(msg.startswith(role+':') for msg in problems) for role in roles):
@@ -306,13 +315,13 @@ def verify(data: ProjectManifest, manifest: str | Path) -> ProjectReport:
     ops=op_gate(data,manifest)
     complete=all(v['status']=='complete' for v in data['stages'].values())
     if ops['required'] and not ops['ok']:
-        for name in ('parser_verify','op_verify','release'):
+        for name in ('pack','parser_verify','op_verify','release'):
             if name in data['stages'] and data['stages'][name]['status']=='complete':stale.setdefault(name,'OP static evidence missing, failed or stale')
     return {'format':data['format'],'artifacts':len(data['artifacts']),'stages':len(data['stages']),'problems':problems,'stale_stages':stale,
             'ok':not problems and not stale and (not complete or ops['ok']),'ready':not problems and not stale and complete and ops['ok'],
             'op_static':ops,'omitted_checks':data.get('project',{}).get('omitted_checks',[]),'scope_note':'Hash, dependency and mandatory OP evidence for selected stages; omitted review/runtime checks are not completed checks. Project adapters must bind decoded streams to final containers.'}
 def invalidate(data,manifest):
-    result=verify(data,manifest)
+    result=_verify_current(data,manifest)
     for name,reason in result['stale_stages'].items():
         stage=data['stages'][name]
         stage.update(status='stale',invalidated_reason=reason,updated_utc=now())
@@ -336,12 +345,12 @@ def add_artifact(data,manifest,role,path,sources=()):
 def set_stage(data,manifest,name,status,evidence):
     if name not in data['stages'] or status not in STATUSES:raise ManifestError('unknown stage/status')
     if len(evidence)!=len(set(evidence)) or any(r not in data['artifacts'] for r in evidence):raise ManifestError('duplicate/unknown evidence')
-    report=verify(data,manifest)
+    report=_verify_current(data,manifest)
     if status=='complete':
         if not evidence:raise ManifestError('complete requires evidence')
         for dep in graph(data)[name]:
             if data['stages'][dep]['status']!='complete' or dep in report['stale_stages']:raise ManifestError(f'dependency {dep} is incomplete/stale')
-        if name in ('parser_verify','op_verify','release') and report['op_static']['required'] and not report['op_static']['ok']:
+        if name in ('pack','parser_verify','op_verify','release') and report['op_static']['required'] and not report['op_static']['ok']:
             raise ManifestError('OP static checks are unverified; cannot complete this stage')
     roles=evidence_roles(data,name,evidence)
     actual,problems=current_hashes(data,manifest)
@@ -392,5 +401,5 @@ def main():
             else:set_stage(data,a.manifest,a.stage,a.status,a.evidence)
             atomic_json(a.manifest,data)
         print('project manifest updated');return 0
-    except (OSError,ValueError,KeyError,TypeError) as e:p.error(str(e))
+    except Exception as e:p.error(str(e))
 if __name__=='__main__':raise SystemExit(main())
