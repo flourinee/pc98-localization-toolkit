@@ -1,5 +1,7 @@
 # OP 静态验收
 
+已有结构化逆向 OP 规格时，可以先用[静态解释器生成器](static-interpreter.md)构建 `adapter.py` 和 `op-profile.json`，直接接入本文接口。生成适配器固定规格、证据与运行库哈希，拒绝未知语义和未经项目验证的地址重定位；生成报告、CFG 和单路径事件轨迹均不能代替本验收报告。
+
 每次验收在独立 Python 子进程中加载项目适配器，工厂接口仍为 `create_adapter(profile, file_entry)`。支持带延迟类型注解的 dataclass；不同项目的同名辅助模块不会复用导入缓存。辅助文件仍须列入 profile.dependencies 并绑定哈希。子进程失败或超过 300 秒时验收失败；此隔离用于静态检查的导入一致性，不是执行不可信 Python 的安全沙箱。
 
 以下两项都是固定要求，不能被 allow_runtime_checks=false、skip_second_pass_and_review=true 或最小 CSV 模式关闭：

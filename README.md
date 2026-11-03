@@ -43,6 +43,8 @@ python scripts/run_example.py --out .artifacts/example
 
 示例中的审校账本是明确标记的静态测试数据；真实翻译应运行独立校对代理，并保留实际校对证据。
 
+新增[静态解释器](skills/build-pc98-text-toolchain/references/static-interpreter.md)：将带证据哈希的逆向 OP JSON 自动构建为解析器和离线解释器，导出控制流图、状态变化及语义事件，并接入现有 OP 审计。[可运行示例](examples/static-interpreter/README.md)包含分支、调用／返回、整数回绕和等待事件。
+
 ## 安装为技能
 
 在已配置好依赖的 Python 环境运行：

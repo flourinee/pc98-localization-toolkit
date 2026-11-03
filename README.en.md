@@ -55,6 +55,8 @@ text_csv_layout=minimal provides exactly ID, original offset, draft, second-pass
 
 Static acceptance requires a current [OP report](skills/build-pc98-text-toolchain/references/op-static-audit.md) for final consumer bytes: text must not become commands, and source controls, operands, ordering and semantic targets must remain intact. Missing/stale evidence blocks unified static success and localization release readiness even when runtime or review is omitted.
 
+Recovered, hash-bound OP specifications can now generate a parser and static interpreter, including conservative control-flow graphs, bounded state execution and semantic event traces. Generated adapters integrate with existing OP audits. See the [specification and CLI contract](skills/build-pc98-text-toolchain/references/static-interpreter.md) and [runnable synthetic example](examples/static-interpreter/README.md).
+
 ## Versions and releases
 
 The [GitHub repository](https://github.com/flourinee/pc98-localization-toolkit) tracks source history through commits and version tags. Identify the tag and commit for each release. GitHub Releases automatically provide `Source code (zip)` and `Source code (tar.gz)` for the tag, so uploading another copy of the same source is usually unnecessary.

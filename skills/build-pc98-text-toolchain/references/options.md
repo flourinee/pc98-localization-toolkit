@@ -35,6 +35,10 @@ context 路径相对本技能配置文件解析，确认记录保存内容及哈
 - `pc98_text_tool.py:validate` → verify
 - `pc98_text_tool.py:audit` → audit
 - `audit_ops.py` → audit
+- `static_interpreter.py:build/decode` → extract
+- `static_interpreter.py:cfg/run` → audit（离线执行，不启动游戏）
+
+静态解释器的 `--spec` 绑定 `context.op_spec`，采用带哈希证据的结构化 OP JSON；生成目录、消费者流、状态输入和步数限制由命令指定。见[静态解释器契约](static-interpreter.md)。
 
 表中标为“工作流”的设置由执行技能的代理或项目适配器消费，不宣称内置通用执行器。未选动作不自动启动；任务只完成部分阶段时如实报告完成范围。对共享技能传递已确认值及 context，不重复确认。
 

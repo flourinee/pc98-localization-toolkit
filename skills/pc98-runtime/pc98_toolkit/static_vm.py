@@ -1,0 +1,267 @@
+# SPDX-License-Identifier: GPL-2.0-only
+"""Conservative control-flow recovery and bounded offline execution of OP semantics."""
+from __future__ import annotations
+
+import operator
+
+from .engine_adapter import AdapterError
+from .static_adapter import SpecAdapter
+from .static_op_spec import integer, require, state_value
+
+UNKNOWN = object()
+
+
+def truth(value):
+    require(type(value) in (bool, int), "condition must be boolean or integer")
+    return bool(value)
+
+
+def evaluate(expr, parameters, state):
+    if not isinstance(expr, dict):
+        return expr
+    if "param" in expr:
+        return parameters[expr["param"]]
+    if "var" in expr:
+        return state[expr["var"]]
+    if expr["op"] in ("and", "or"):
+        left = evaluate(expr["args"][0], parameters, state)
+        short_value = expr["op"] == "or"
+        if left is not UNKNOWN and truth(left) == short_value:
+            return short_value
+        right = evaluate(expr["args"][1], parameters, state)
+        if right is not UNKNOWN and truth(right) == short_value:
+            return short_value
+        return UNKNOWN if left is UNKNOWN or right is UNKNOWN else not short_value
+    args = [evaluate(arg, parameters, state) for arg in expr["args"]]
+    if any(arg is UNKNOWN for arg in args):
+        return UNKNOWN
+    op = expr["op"]
+    if op in ("and", "or", "not"):
+        values = [truth(arg) for arg in args]
+        return (not values[0]) if op == "not" else (all(values) if op == "and" else any(values))
+    if op in ("eq", "ne", "lt", "le", "gt", "ge"):
+        require(type(args[0]) is type(args[1]), "comparison operands must have the same type")
+        return getattr(operator, op)(*args)
+    require(all(type(arg) is int for arg in args), "arithmetic requires integer operands")
+    if op in ("div", "mod"):
+        require(args[1] != 0, "division by zero")
+        quotient = (abs(args[0]) // abs(args[1])) * (-1 if (args[0] < 0) != (args[1] < 0) else 1)
+        result = quotient if op == "div" else args[0] - quotient * args[1]
+    else:
+        if op in ("shl", "shr"):
+            integer(args[1], 0, 63, "shift count")
+        functions = {"add": operator.add, "sub": operator.sub, "mul": operator.mul,
+                     "bit_and": operator.and_, "bit_or": operator.or_, "bit_xor": operator.xor,
+                     "shl": operator.lshift, "shr": operator.rshift, "neg": operator.neg, "bit_not": operator.invert}
+        result = functions[op](*args)
+    require(result.bit_length() <= 128, "expression intermediate exceeds 128 bits")
+    return result
+
+
+def snapshot(state):
+    return {key: None if value is UNKNOWN else value for key, value in state.items()}
+
+
+def token_record(token):
+    result = {"id": token.metadata["id"], "kind": token.kind, "name": token.name,
+              "offset": token.offset, "length": token.length, "raw_hex": token.raw.hex(),
+              "parameters": token.metadata.get("parameters", {})}
+    if token.kind == "text":
+        result.update(original_text=token.text, codec=token.codec)
+    return result
+
+
+def flow_target(adapter, token, flow, state):
+    target = flow["target"]
+    return adapter.target(token, target) if isinstance(target, str) else evaluate(
+        target, token.metadata["parameters"], state)
+
+
+def control_flow(adapter: SpecAdapter, data: bytes, entry: int = 0) -> dict:
+    tokens = adapter.parse(data)
+    known = {t.offset: t for t in tokens if t.kind != "unknown"}
+    nodes, edges, problems = [], [], []
+    continuations = {t.offset + t.length for t in tokens if t.kind != "unknown"
+                     and adapter.rules[t.name]["semantics"] is not None
+                     and adapter.rules[t.name]["semantics"]["flow"]["type"] == "call"}
+
+    def edge(token, target, kind):
+        valid = type(target) is int and target in known
+        edges.append({"from": token.offset, "to": target, "kind": kind, "valid": valid})
+        if not valid:
+            problems.append({"offset": token.offset, "kind": "invalid_target", "target": target})
+
+    for token in tokens:
+        node = token_record(token)
+        nodes.append(node)
+        semantics = adapter.rules[token.name]["semantics"] if token.kind != "unknown" else None
+        if semantics is None:
+            node["flow"] = "unresolved"
+            problems.append({"offset": token.offset, "kind": "unknown_opcode" if token.kind == "unknown"
+                             else "unresolved_semantics"})
+            continue
+        flow = semantics["flow"]
+        kind, following = flow["type"], token.offset + token.length
+        node["flow"] = kind
+        node["evidence"] = adapter.rules[token.name]["evidence"]
+        for operand in adapter.rules[token.name]["operands"]:
+            if "target" in operand and adapter.target(token, operand["name"]) not in known:
+                problems.append({"offset": token.offset, "kind": "invalid_reference", "field": operand["name"],
+                                 "target": adapter.target(token, operand["name"])})
+        if kind in ("next", "branch", "call"):
+            edge(token, following, "fallthrough" if kind != "call" else "return_continuation")
+        if kind in ("jump", "branch", "call"):
+            target = flow["target"]
+            try:
+                destination = flow_target(adapter, token, flow, {name: UNKNOWN for name in adapter.spec.data["state"]})
+                if destination is UNKNOWN:
+                    edges.append({"from": token.offset, "to": None, "kind": "indirect", "valid": False})
+                    problems.append({"offset": token.offset, "kind": "indirect_target", "expression": target})
+                else:
+                    edge(token, destination, "taken" if kind == "branch" else kind)
+            except (AdapterError, TypeError, ValueError) as error:
+                problems.append({"offset": token.offset, "kind": "target_evaluation", "error": str(error)})
+        if kind == "return":
+            if not continuations:
+                problems.append({"offset": token.offset, "kind": "unresolved_return"})
+            for target in sorted(continuations):
+                edge(token, target, "possible_return")
+        if kind == "unresolved":
+            problems.append({"offset": token.offset, "kind": "unresolved_semantics", "reason": flow["reason"]})
+    if type(entry) is not int or entry not in known:
+        problems.append({"offset": entry, "kind": "invalid_entry"})
+    reachable, pending = set(), [entry] if type(entry) is int and entry in known else []
+    adjacency = {}
+    for item in edges:
+        if item["valid"]:
+            adjacency.setdefault(item["from"], []).append(item["to"])
+    while pending:
+        current = pending.pop()
+        if current not in reachable:
+            reachable.add(current)
+            pending.extend(adjacency.get(current, []))
+    return {"format": "pc98-static-cfg-v1", "ok": not problems, "complete": not problems,
+            "entry": entry, "nodes": nodes, "edges": edges, "problems": problems,
+            "reachable_offsets": sorted(reachable),
+            "unreached_offsets": sorted(set(t.offset for t in tokens) - reachable),
+            "reachability": "Conservative structural graph; both branches and all call continuations. "
+                            "Unreached nodes are not proven unreachable when targets are unresolved."}
+
+
+def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state=None,
+            max_steps: int = 10000, max_call_depth: int = 128) -> dict:
+    integer(max_steps, 1, 1000000, "max_steps")
+    integer(max_call_depth, 1, 4096, "max_call_depth")
+    integer(entry, 0, (1 << 63) - 1, "entry")
+    declarations = adapter.spec.data["state"]
+    overrides = {} if initial_state is None else initial_state
+    require(isinstance(overrides, dict) and overrides.keys() <= declarations.keys(), "initial state has unknown variables")
+    state = {name: value.get("initial", UNKNOWN) for name, value in declarations.items()}
+    for name, value in overrides.items():
+        state[name] = state_value(value, declarations[name])
+    starting = snapshot(state)
+    tokens = adapter.parse(data)
+    by_offset = {t.offset: t for t in tokens}
+    events, stack, problems = [], [], []
+    pc, steps, status = entry, 0, "step_limit"
+
+    def valid_target(target):
+        return type(target) is int and target in by_offset and by_offset[target].kind != "unknown"
+
+    while steps < max_steps:
+        token = by_offset.get(pc)
+        if token is None:
+            status = "invalid_target"
+            break
+        if token.kind == "unknown":
+            status = "unknown_opcode"
+            break
+        semantics = adapter.rules[token.name]["semantics"]
+        if semantics is None or semantics["flow"]["type"] == "unresolved":
+            status = "unresolved_semantics"
+            if semantics is not None:
+                problems.append({"offset": pc, "reason": semantics["flow"]["reason"]})
+            break
+        flow = semantics["flow"]
+        kind = flow["type"]
+        parameters = token.metadata["parameters"]
+        event = {"index": len(events), "step": steps, "kind": "text" if token.kind == "text" else
+                 ("branch" if kind in ("jump", "branch") else kind if kind in ("call", "return") else token.kind),
+                 "name": token.name, "record_id": token.metadata["id"], "file_offset": pc,
+                 "opcode_hex": token.metadata["opcode"], "parameters": parameters,
+                 "state_before": snapshot(state)}
+        if token.kind == "text":
+            event["text"] = token.text
+            text_operand = adapter.rules[token.name]["text"].get("operand")
+            event["parameters"] = {name: value for name, value in parameters.items() if name != text_operand}
+        events.append(event)
+        steps += 1
+        following = token.offset + token.length
+        try:
+            for effect in semantics["effects"]:
+                if effect["type"] == "set":
+                    value = evaluate(effect["value"], parameters, state)
+                    state[effect["var"]] = UNKNOWN if value is UNKNOWN else state_value(
+                        value, declarations[effect["var"]], wrap=True)
+                else:
+                    values = {name: evaluate(value, parameters, state) for name, value in effect["parameters"].items()}
+                    events.append({"index": len(events), "step": steps - 1, "kind": effect["kind"],
+                                   "name": effect["name"], "file_offset": pc, "parameters": snapshot(values),
+                                   "unknown_parameters": [name for name, value in values.items() if value is UNKNOWN],
+                                   "state_before": snapshot(state), "state_after": snapshot(state)})
+            event["state_after"] = snapshot(state)
+            event["unknown_state"] = [name for name, value in state.items() if value is UNKNOWN]
+            if kind == "halt":
+                status = "halted"
+                break
+            if kind == "return":
+                if not stack:
+                    status = "stack_underflow"
+                    break
+                following = stack.pop()
+            elif kind in ("jump", "branch", "call"):
+                condition = evaluate(flow["condition"], parameters, state) if kind == "branch" else True
+                if condition is UNKNOWN:
+                    event["taken"] = None
+                    status = "needs_input"
+                    break
+                taken = truth(condition)
+                event["taken"] = taken
+                if taken:
+                    target = flow_target(adapter, token, flow, state)
+                    if target is UNKNOWN:
+                        status = "needs_input"
+                        break
+                    event["target"] = target
+                    if not valid_target(target):
+                        status = "invalid_target"
+                        break
+                    if kind == "call":
+                        if not valid_target(following):
+                            status = "invalid_return_address"
+                            break
+                        if len(stack) >= max_call_depth:
+                            status = "call_depth_limit"
+                            break
+                        stack.append(following)
+                    following = target
+            if not valid_target(following):
+                status = "unknown_opcode" if following in by_offset else "invalid_target"
+                problems.append({"offset": pc, "target": following})
+                break
+            pc = following
+        except (AdapterError, TypeError, ValueError, OverflowError) as error:
+            status = "evaluation_error"
+            event["state_after"] = snapshot(state)
+            problems.append({"offset": pc, "error": str(error)})
+            break
+    if status != "halted":
+        problems.append({"offset": pc, "kind": status})
+    return {"format": "pc98-engine-event-trace-v1", "scene": adapter.stream_id,
+            "execution": "offline-static-model", "ok": status == "halted", "complete": status == "halted",
+            "status": status, "entry": entry, "pc": pc, "steps": steps, "max_steps": max_steps,
+            "max_call_depth": max_call_depth, "initial_state": starting, "state": snapshot(state),
+            "unknown_state": [name for name, value in state.items() if value is UNKNOWN],
+            "call_stack": stack, "events": events, "problems": problems,
+            "model_complete": adapter.spec.semantics_complete and all(t.kind != "unknown" for t in tokens),
+            "scope": "One path under the supplied state and recovered semantics; no native game execution or all-path proof."}

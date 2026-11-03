@@ -1,6 +1,6 @@
 ---
 name: build-pc98-text-toolchain
-description: "构建 PC-98 文本主清单、CSV 视图、无损提取与游戏适配器写回，验证指针语义、控制和编码碰撞。"
+description: "构建 PC-98 文本主清单、CSV 视图、无损提取与游戏适配器写回；从逆向 OP 规格生成静态解释器，验证指针语义、控制和编码碰撞。"
 ---
 
 # Build PC-98 Text Toolchain
@@ -13,6 +13,8 @@ description: "构建 PC-98 文本主清单、CSV 视图、无损提取与游戏�
 用本技能的 [config/defaults.json](config/defaults.json) 建立项目配置，以 show 核对并保存真实选择的确认记录。脚本执行传 --config 与 --confirmation；只读准备可先做。配置或计划变化时只补充受影响的未确认选择，匹配的共享技能沿用结果。原字节、控制语义等数据保真检查始终保留；由开关跳过的语义或动态检查明确记录为未完成。
 
 Build the extractor and packer from the recovered engine parser. Do not begin from a guessed text encoding.
+
+需要根据逆向 OP 结果自动构建静态解释器时，读取[静态解释器契约](references/static-interpreter.md)，将已确认的匹配优先级、操作数、目标基址、状态和副作用写成带证据哈希的规格，再运行 `scripts/static_interpreter.py build`。生成结果提供 EngineAdapter、控制流图与离线事件执行；未知语义明确保留，不能把生成成功或单路径运行成功当作 OP 验收或原生行为证明。
 
 ## 完整提取前，翻译全部阻塞
 
