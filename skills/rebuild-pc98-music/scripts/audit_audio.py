@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read complete rendered audio and validate declared ending evidence and sample statistics."""
 import argparse
+from typing import Any
 import hashlib
 import json
 import math
@@ -50,7 +51,7 @@ def scan_wav(path, read_frames=65536):
 
 def audit_track(track, root, ffmpeg=None, read_frames=65536, decode_codec="pcm_s16le"):
     path = (root/track['path']).resolve()
-    report = {'path':str(path),'status':'failed','problems':[]}
+    report: dict[str, Any] = {'path':str(path),'status':'failed','problems':[]}
     try:
         if sha(path) != track['sha256'].lower():
             raise ValueError('audio source hash mismatch')
@@ -73,6 +74,7 @@ def audit_track(track, root, ffmpeg=None, read_frames=65536, decode_codec="pcm_s
         timeout = nonnegative(track.get('decode_timeout_seconds',120),'decode timeout')
         if timeout <= 0:
             raise ValueError('decode timeout must be positive')
+        decoder: str | Path | None
         try:
             stats = scan_wav(path, read_frames)
             decoder = 'stdlib PCM WAV'
@@ -98,7 +100,7 @@ def audit_track(track, root, ffmpeg=None, read_frames=65536, decode_codec="pcm_s
         if stats['full_scale_samples'] > maximum:
             report['problems'].append('full-scale samples require clipping review')
         report.update(statistics=stats,decoder=str(decoder),ending=ending,status='failed' if report['problems'] else 'verified',sha256=track['sha256'])
-    except (OSError,ValueError,KeyError,TypeError,subprocess.TimeoutExpired,wave.Error,EOFError) as e:
+    except (OSError,ValueError,subprocess.TimeoutExpired,wave.Error,EOFError) as e:
         report['problems'].append(f'{type(e).__name__}: {e}')
     return report
 
@@ -140,7 +142,7 @@ def main():
         a.report.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         print(json.dumps(report,ensure_ascii=False))
         return 0 if report['ok'] else 1
-    except (OSError,ValueError,KeyError,TypeError) as e:
+    except Exception as e:
         p.error(str(e))
 if __name__=='__main__':
     raise SystemExit(main())

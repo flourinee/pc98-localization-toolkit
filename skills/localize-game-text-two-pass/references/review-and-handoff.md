@@ -11,7 +11,7 @@ Use stable resource IDs as keys. CSV record numbers, physical file line numbers,
 Record what was read and decided, not just that a checkpoint advanced:
 
 - source and current effective-translation SHA-256;
-- first-pass and second-pass review status, with actual drafts when revised;
+- optional method status for passes actually performed, with drafts when retained;
 - accuracy, terminology, and voice findings independently;
 - context IDs, branch/consumer evidence, and uncertainty;
 - proposed action, accepted action, current application state, and pending work.

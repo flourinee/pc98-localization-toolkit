@@ -2,6 +2,7 @@
 """Bounded NUL-string candidates; never a source-coverage or translation approval."""
 from __future__ import annotations
 import codecs
+from typing import Any
 from ne_format import NEError, sha
 
 
@@ -19,7 +20,9 @@ def _suffix(raw, encoding):
     except UnicodeError:
         pass
     decoder = codecs.getincrementaldecoder(encoding)(errors='strict')
-    start, unit_start, parts, reason = None, 0, [], 'nontext-or-invalid-prefix'
+    start: int | None = None
+    parts: list[str] = []
+    unit_start, reason = 0, 'nontext-or-invalid-prefix'
     for pos, byte in enumerate(raw):
         try:
             piece = decoder.decode(bytes([byte]), final=False)
@@ -71,7 +74,9 @@ def scan_native_strings(image, encoding, min_chars=2, max_candidates=100000):
         raise NEError('min_chars outside 1..4096')
     if type(max_candidates) is not int or not 1 <= max_candidates <= 1000000:
         raise NEError('max_candidates outside 1..1000000')
-    regions, skipped, rows = [], [], []
+    regions: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
     for s in image.segments:
         region = {'id': f'segment-{s["segment"]}', 'segment': s['segment'],
                   'kind': 'data-segment' if s['flags'] & 1 else 'code-segment',

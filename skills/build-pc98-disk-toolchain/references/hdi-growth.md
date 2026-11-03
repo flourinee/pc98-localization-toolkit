@@ -4,7 +4,7 @@
 
 allocation_policy=resize-chain 允许增减文件簇；capacity_policy=grow-hdi 在现有容量不足时扩大 HDI。两个选择分别控制文件分配和镜像容量，旧的 preserve-chain / fixed 默认行为保留。用户已选择自动分配并按需扩容时直接复用选择。
 
-以下命令在技能目录执行；技能调用另加已确认的 --config 和 --confirmation：
+以下命令在技能目录执行；技能调用另加已确认的 --config，可选提供 --confirmation：
 
 ```sh
 python scripts/pc98_disk.py extract --image original.hdi --partition-index 0 --partition-end-mode cylinder-exclusive --out-dir work/disk

@@ -12,7 +12,7 @@ PC-98 调用复用上游任务范围、配置和有效交接，开工询问主�
 
 PC-98 翻译接收上游已完成的[全游戏提取交接](../build-pc98-text-toolchain/references/full-extraction-gate.md)。有效结论直接复用，缺失、变更或矛盾时由提取责任方补齐。
 
-PC-98 的 `translation_subagents` 允许按需要使用子代理；关闭后由主执行者工作。`skip_second_pass_and_review=true` 覆盖下方默认两遍流程：只执行初翻和静态技术检查，跳过复译、润色与语义校对，不伪造完成记录。关闭动态检查只禁止游戏／原驱动／模拟器验证，保留静态检查及可逆交接。已确认的上游选择直接继承。
+PC-98 的 `translation_subagents` 允许按需要使用子代理；关闭后由主执行者工作。`skip_second_pass_and_review=true` 选择仅初翻流程：只执行初翻和静态技术检查，跳过复译、润色与语义校对，不伪造完成记录。关闭动态检查只禁止游戏／原驱动／模拟器验证，保留静态检查及可逆交接。已确认的上游选择直接继承。
 
 PC-98 交付以忠实、准确、上下文一致与完整覆盖为契约。执行者按需要组织阅读和复核；`require_two_pass`、`require_independent_review`、`require_full_read` 记录显式选用的方法。仅对实际完成的方法记录身份和证据。
 

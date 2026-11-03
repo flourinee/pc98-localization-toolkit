@@ -38,7 +38,7 @@ def validate(root=ROOT, check_git=True, source_manifest=None):
     from pc98_options import resolve_one, resolve
     try:
         resolve(root / "run-options.example.json", root / "skills")
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (OSError, ValueError) as error:
         problems.append(f"invalid project run-option example: {error}")
     for item in data["skills"]:
         if item["kind"] == "pc98":
@@ -65,7 +65,7 @@ def validate(root=ROOT, check_git=True, source_manifest=None):
                 for shared, keys in catalog["shared"].items():
                     if shared not in names or not set(keys) <= set(catalog["options"]):
                         raise ValueError(f"invalid shared handoff: {shared}")
-            except (OSError, ValueError, KeyError, TypeError) as error:
+            except (OSError, ValueError) as error:
                 problems.append(f"{item['name']}: invalid options: {error}")
     for name in sorted(names):
         directory = root / "skills" / name
@@ -168,7 +168,7 @@ def main():
             args.report.write_text(rendered, encoding="utf-8")
         print(rendered, end="")
         return 0 if result["ok"] else 1
-    except (OSError, ValueError, TypeError, KeyError) as error:
+    except Exception as error:
         parser.error(str(error))
 
 if __name__ == "__main__":

@@ -39,10 +39,13 @@ CLI:
     python lzss_toolkit.py compress   src.bin out.bin --params abs:4078:0
 """
 
+from __future__ import annotations
+
 import argparse
 import random
 import sys
 from dataclasses import dataclass
+from typing import cast
 
 
 @dataclass
@@ -53,22 +56,31 @@ class Params:
     flags_msb: bool = False
     pos_mode: str = "sub"           # 'abs' | 'add' | 'sub'
     bias: int = 1
-    r0: int = None                  # default: n - f
+    r0: int | None = None                  # default: n - f
     fill: int = 0
     len_high: bool = False
 
     def __post_init__(self):
         if self.r0 is None:
             self.r0 = self.n - self.f
-        assert self.n & (self.n - 1) == 0, "window size must be a power of 2"
-        assert self.pos_mode in ("abs", "add", "sub")
-        assert self.f <= 15 + self.len_add, "4-bit length field overflow"
+
+    def validate(self) -> Params:
+        """Validate externally selected parameters; codecs trust this contract."""
+        if self.n <= 0 or self.n & (self.n - 1):
+            raise ValueError("window size must be a positive power of 2")
+        if self.pos_mode not in ("abs", "add", "sub"):
+            raise ValueError("position mode must be abs, add or sub")
+        if not 1 <= self.len_add <= self.f <= 15 + self.len_add:
+            raise ValueError("invalid 4-bit length range")
+        if self.r0 is None or not 0 <= self.r0 < self.n or not 0 <= self.fill <= 255:
+            raise ValueError("invalid initial ring position/fill")
+        return self
 
 
 def decompress(src: bytes, size: int, p: Params) -> bytes:
     mask = p.n - 1
     ring = bytearray(bytes([p.fill]) * p.n)
-    r = p.r0
+    r = cast(int, p.r0)
     out = bytearray()
     i, L = 0, len(src)
     flagbyte = 0
@@ -143,8 +155,8 @@ def compress(data: bytes, p: Params) -> bytes:
     n_min = p.len_add
     hlen = max(3, min(n_min, 4))
     ring = bytearray(bytes([p.fill]) * p.n)
-    r = p.r0
-    table = {}                                  # hash of hlen bytes -> [pos]
+    r = cast(int, p.r0)
+    table: dict[bytes, list[int]] = {}            # hash of hlen bytes -> positions
     out = bytearray()
     tokens = bytearray()
     flagbits = []
@@ -237,7 +249,7 @@ def params_from_str(s: str) -> Params:
     mode, r0, fill = parts
     return Params(pos_mode=mode,
                   r0=int(r0, 0) if r0 else None,
-                  fill=int(fill, 0) if fill else 0)
+                  fill=int(fill, 0) if fill else 0).validate()
 
 
 def main(argv=None):
@@ -305,4 +317,8 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception as error:
+        print(f"{type(error).__name__}: {error}", file=sys.stderr)
+        sys.exit(1)

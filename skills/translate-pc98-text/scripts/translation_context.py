@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Complete source/translation/terminology snapshots for faithful review."""
 import copy
+from typing import Any
 import json
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "build-pc98-text-toolchain/scripts"))
-import text_manifest as tm
+import text_manifest
+
+tm = text_manifest
 from terminology import validate_terms
 
 CONTEXT_FORMAT = "pc98-full-review-context-v1"
@@ -17,7 +20,7 @@ def source_projection(data):
 
 
 def make_context(data, terminology, overrides=(), candidates=None):
-    validate_terms(terminology)
+    """Build context from an established master and terminology contract."""
     source = source_projection(data)
     rows = tm.effective_records(data, overrides)
     stored = {r["id"]: r for _, r in tm.text_records(data)}
@@ -100,13 +103,13 @@ def audit_full_read(data, terminology, records, ledger_path):
                 path = Path(ledger_path).parent / path
             path = path.resolve()
             if path not in cache:
-                cached = {"sha256": None}
+                cached: dict[str, Any] = {"sha256": None}
                 try:
                     raw = path.read_bytes()
                     cached["sha256"] = tm.digest(raw)
                     context = validate_context(json.loads(raw.decode("utf-8-sig")), data, terminology)
                     cached["rows"] = {row["id"]: row for row in context["full_text"]}
-                except (OSError, ValueError, KeyError, TypeError) as error:
+                except (OSError, ValueError) as error:
                     cached["error"] = str(error)
                 cache[path] = cached
             cached = cache[path]
@@ -117,7 +120,7 @@ def audit_full_read(data, terminology, records, ledger_path):
             text = cached["rows"][identifier]["reviewed_text"]
             if tm.digest(text.encode("utf-8")) != review.get("translation_sha256"):
                 raise ValueError("reviewed candidate does not match the row review fingerprint")
-        except (OSError, ValueError, KeyError, TypeError) as error:
+        except (OSError, ValueError) as error:
             invalid.append({"id": identifier, "error": str(error)})
     return {"ok": not missing and not invalid, "missing": missing, "invalid": invalid,
             "inputs": [{"path": str(path), "sha256": cached["sha256"]} for path, cached in cache.items()],

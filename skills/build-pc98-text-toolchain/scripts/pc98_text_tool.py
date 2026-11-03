@@ -9,7 +9,7 @@ import json
 import os
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
-from typing import Iterable
+from typing import Iterable, Mapping, TypedDict
 
 import sys
 from pathlib import Path
@@ -19,6 +19,16 @@ from pc98_options import configured_args
 
 REQUIRED_FIELDS = {"file", "offset", "length", "raw_hex", "original_text"}
 CODE_FIELDS = ("code", "code_hex", "sjis_hex", "bytes_hex", "encoded_hex")
+
+
+class ParsedRow(TypedDict):
+    line: int
+    id: str
+    file: Path
+    offset: int
+    length: int
+    raw: bytes
+    source: dict[str, str]
 
 
 class ToolError(RuntimeError):
@@ -46,16 +56,18 @@ def parse_hex(value: str, label: str) -> bytes:
         raise ToolError(f"invalid hex in {label}: {value!r}") from exc
 
 
-def load_rows(path: Path) -> list[dict[str, object]]:
+def load_rows(path: Path) -> list[ParsedRow]:
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
         fields = set(reader.fieldnames or [])
         missing = REQUIRED_FIELDS - fields
         if missing:
             raise ToolError("CSV is missing required fields: " + ", ".join(sorted(missing)))
-        rows: list[dict[str, object]] = []
+        rows: list[ParsedRow] = []
         seen_ids: set[str] = set()
         for line, source in enumerate(reader, start=2):
+            if None in source or any(value is None for value in source.values()):
+                raise ToolError(f"CSV line {line}: row width differs from header")
             relative = safe_relative(source["file"] or "")
             try:
                 offset = integer(source["offset"] or "")
@@ -88,34 +100,32 @@ def load_rows(path: Path) -> list[dict[str, object]]:
     return rows
 
 
-def validate_nonoverlap(rows: Iterable[dict[str, object]]) -> None:
-    grouped: dict[Path, list[dict[str, object]]] = defaultdict(list)
+def validate_nonoverlap(rows: Iterable[ParsedRow]) -> None:
+    grouped: dict[Path, list[ParsedRow]] = defaultdict(list)
     for row in rows:
-        grouped[row["file"]].append(row)  # type: ignore[index]
+        grouped[row["file"]].append(row)
     for relative, items in grouped.items():
         cursor = -1
-        for row in sorted(items, key=lambda item: int(item["offset"])):
-            offset = int(row["offset"])
+        for row in sorted(items, key=lambda item: item["offset"]):
+            offset = row["offset"]
             if offset < cursor:
                 raise ToolError(f"overlapping CSV spans in {relative} at 0x{offset:X}")
-            cursor = offset + int(row["length"])
+            cursor = offset + row["length"]
 
 
-def verify_source(rows: Iterable[dict[str, object]], source_root: Path) -> int:
+def verify_source(rows: Iterable[ParsedRow], source_root: Path) -> int:
     cache: dict[Path, bytes] = {}
     count = 0
     for row in rows:
         relative = row["file"]
-        assert isinstance(relative, Path)
         if relative not in cache:
             path = source_root / relative
             if not path.is_file():
                 raise ToolError(f"source file does not exist: {path}")
             cache[relative] = path.read_bytes()
         data = cache[relative]
-        offset = int(row["offset"])
+        offset = row["offset"]
         raw = row["raw"]
-        assert isinstance(raw, bytes)
         if data[offset : offset + len(raw)] != raw:
             raise ToolError(f"source bytes disagree with CSV for {row['id']} at 0x{offset:X}")
         count += 1
@@ -186,7 +196,7 @@ def encode_text(text: str, mapping: dict[str, bytes], encoding: str) -> tuple[by
     units: list[bytes] = []
     for char in text:
         try:
-            unit = mapping.get(char) or char.encode(encoding)
+            unit = mapping[char] if char in mapping else char.encode(encoding)
         except UnicodeEncodeError as exc:
             raise ToolError(f"character {char!r} is not mapped and cannot encode as {encoding}") from exc
         output.extend(unit)
@@ -215,16 +225,15 @@ def collision_messages(
     return messages
 
 
-def selected_text(row: dict[str, object], field: str) -> str:
+def selected_text(row: ParsedRow, field: str) -> str:
     source = row["source"]
-    assert isinstance(source, dict)
     if field not in source:
         raise ToolError(f"CSV has no requested translation field {field!r}")
     return str(source.get(field) or "")
 
 
 def audit_rows(
-    rows: list[dict[str, object]],
+    rows: list[ParsedRow],
     field: str,
     mapping: dict[str, bytes],
     encoding: str,
@@ -243,7 +252,7 @@ def audit_rows(
     return checked, problems
 
 
-def write_report(path: Path | None, report: dict[str, object]) -> None:
+def write_report(path: Path | None, report: Mapping[str, object]) -> None:
     if path is not None:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -307,7 +316,7 @@ def main() -> int:
     args = configured_args(parser, "build-pc98-text-toolchain", "pc98_text_tool.py")
     try:
         return int(args.func(args))
-    except (OSError, ToolError, json.JSONDecodeError) as exc:
+    except Exception as exc:
         parser.error(str(exc))
     return 2
 

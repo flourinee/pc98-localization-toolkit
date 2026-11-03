@@ -1,6 +1,6 @@
 # HDI/FDI 工具用法
 
-在技能目录运行以下命令，或在仓库根目录给 scripts 前加 skills/build-pc98-disk-toolchain/。Python 3.11+ 标准库即可运行。示例展示原始 CLI；调用技能时追加本次 --config 和 --confirmation。只读事实发现可在选项确认前进行。
+在技能目录运行以下命令，或在仓库根目录给 scripts 前加 skills/build-pc98-disk-toolchain/。Python 3.11+ 标准库即可运行。示例展示原始 CLI；调用技能时追加本次 --config，可选提供 --confirmation。只读事实发现可在选项确认前进行。
 
 ## 容器及文件发现
 

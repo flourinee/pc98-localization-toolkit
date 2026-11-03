@@ -3,6 +3,7 @@
 import codecs
 import math
 import struct
+from typing import Any
 
 from disk_formats import DiskError, sha
 
@@ -187,11 +188,14 @@ class FatVolume:
             pos = self.fat_start + copy * self.fat_bytes
             if self.data[pos:pos + self.fat_bytes] != first:
                 raise DiskError("FAT copies disagree; do not guess the authoritative copy")
-        self.entries, self.directories, self.owners = {}, {(): None}, {}
-        pending_dirs = [((), None, 0, 0)]
+        self.entries: dict[tuple[str, ...], dict[str, Any]] = {}
+        self.directories: dict[tuple[str, ...], list[int] | None] = {(): None}
+        self.owners: dict[int, tuple[str, ...]] = {}
+        pending_dirs: list[tuple[tuple[str, ...], list[int] | None, int, int]] = [((), None, 0, 0)]
         while pending_dirs:
             parent, clusters, self_cluster, parent_cluster = pending_dirs.pop()
-            lfn, dots = [], set()
+            lfn: list[int] = []
+            dots: set[str] = set()
             for pos in self.slots(clusters):
                 raw = self.data[pos:pos + 32]
                 if raw[0] == 0:
@@ -357,7 +361,8 @@ class FatVolume:
         struct.pack_into("<HI", raw, 26, chain[0] if chain else 0, 0 if directory else len(payload))
         self.write(slot, raw)
         if directory:
-            parent_cluster = self.directories[parent][0] if self.directories[parent] else 0
+            parent_chain = self.directories[parent]
+            parent_cluster = parent_chain[0] if parent_chain else 0
             for index, (name, target) in enumerate(((b".          ", chain[0]), (b"..         ", parent_cluster))):
                 dot = bytearray(raw); dot[:11] = name; struct.pack_into("<H", dot, 26, target)
                 self.write(self.cluster_offset(chain[0]) + index * 32, dot)

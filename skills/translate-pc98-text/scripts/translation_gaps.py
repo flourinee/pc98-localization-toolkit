@@ -11,8 +11,9 @@ import re
 import sys
 import tempfile
 
-from translation_context import tm, source_projection, make_context, validate_context
+from translation_context import tm as tm, source_projection, make_context, validate_context
 import gap_handoff
+from terminology import validate_terms
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args, read_json
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "localize-game-text-two-pass/scripts"))
@@ -83,7 +84,7 @@ def export_batch(manifest, terminology, out_dir, *, overrides=(), include_suspec
     if csv_layout not in ("full", "minimal"):
         raise ValueError("CSV layout must be full or minimal")
     raw_manifest = Path(manifest).read_bytes()
-    data = tm.validate(json.loads(raw_manifest.decode("utf-8-sig"))); terms = read_json(terminology)
+    data = tm.validate(json.loads(raw_manifest.decode("utf-8-sig"))); terms = validate_terms(read_json(terminology))
     handoff, documents = gap_handoff.prepare(project_name, handoff_notes, manifest, terminology, overrides, handoff_options, tm.digest)
     report = scan(data, overrides)
     by_id = {r["id"]: (f, r) for f, r in tm.text_records(data)}
@@ -292,7 +293,7 @@ def import_batch(manifest, folder, csv_path, terminology, *, overrides=(), place
 
 
 def review_context(manifest, folder, csv_path, terminology, out, overrides=()):
-    data = tm.load(manifest); terms = read_json(terminology)
+    data = tm.load(manifest); terms = validate_terms(read_json(terminology))
     meta, _ = load_batch(folder); rows = read_csv(csv_path, meta)
     current = bind_current(data, meta, overrides, terms)
     snapshots = {row["fixed"]["id"]: row for row in meta["records"]}
@@ -349,7 +350,7 @@ def main():
         else: result = review_context(a.manifest, a.batch, a.csv, a.terminology, a.out, a.overrides)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result["ok"] else 1
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except Exception as error:
         parser.error(str(error))
 
 

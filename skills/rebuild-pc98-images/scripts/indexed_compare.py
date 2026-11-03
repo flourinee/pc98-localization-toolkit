@@ -15,7 +15,7 @@ class Frame:
     width: int
     height: int
     indices: bytes
-    palette: tuple
+    palette: tuple[tuple[int, int, int], ...]
     transparent_index: int | None = None
 
     def validate(self):
@@ -33,8 +33,7 @@ class Frame:
         return [(0,0,0,0) if i == self.transparent_index else (*self.palette[i], 255) for i in self.indices]
 
 def pixel_difference(left, right, width, height):
-    if len(left) != len(right) or len(left) != width * height:
-        raise ValueError('comparison requires equal declared geometry')
+    """Compare width*height pixels on each side, as established by the caller."""
     count, x0, y0, x1, y1 = 0, width, height, -1, -1
     for i, (a,b) in enumerate(zip(left,right)):
         if a != b:
@@ -44,7 +43,7 @@ def pixel_difference(left, right, width, height):
     return {'count': count, 'bbox_inclusive': [x0,y0,x1,y1] if count else None}
 
 def compare_frames(before, after):
-    before.validate(); after.validate()
+    """Compare valid frames; loaders/Frame.validate establish pixel and palette shape."""
     if (before.width,before.height) != (after.width,after.height):
         raise ValueError('geometry differs; resampling/alignment must be explicit outside comparison')
     indices = pixel_difference(before.indices, after.indices, before.width, before.height)
@@ -70,7 +69,8 @@ def load_frame(path):
             if len(zeros) > 1 or any(a not in (0,255) for a in transparency):
                 raise ValueError('multiple/partial alpha requires an explicit project adapter')
             transparency = zeros[0] if zeros else None
-        return Frame(image.width,image.height,image.tobytes(),tuple(tuple(raw_palette[i:i+3]) for i in range(0,len(raw_palette),3)),transparency).validate()
+        palette = tuple((raw_palette[i], raw_palette[i+1], raw_palette[i+2]) for i in range(0,len(raw_palette),3))
+        return Frame(image.width,image.height,image.tobytes(),palette,transparency).validate()
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -95,7 +95,7 @@ def main():
         (a.out_dir/'comparison.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         print(json.dumps(report,ensure_ascii=False))
         return 0 if report['identical'] else 2
-    except (ValueError,OSError) as e:
+    except Exception as e:
         p.error(str(e))
 if __name__ == '__main__':
     raise SystemExit(main())

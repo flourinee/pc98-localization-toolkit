@@ -23,7 +23,7 @@ def main():
         atomic_json(args.manifest, data)
         print('exported canonical manifest and derived views')
         return 0
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except Exception as error:
         parser.error(str(error))
 
 if __name__ == '__main__':

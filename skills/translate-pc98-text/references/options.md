@@ -74,7 +74,7 @@ context 路径相对本技能配置文件解析，项目明确值优先于默认
 
 `translation_backend=agent` 不需要本地服务参数；选择 local-openai 时才确认模型、地址、密钥环境变量及预算。项目索引的 `translation_options` 统一覆盖本技能和发行总控的同名值，与布尔 `run_options` 分开。命令、补译字段约束与全文审校记录见[详细用法](gap-exchange-and-local-model.md)。
 
-旧命令行不传 --config 时保留原有参数语义。技能执行使用 --config 与 --confirmation；--show-options 只预览而不执行。显式 CLI 若与配置绑定值冲突会拒绝，先修改配置并确认变化。未绑定的输入／输出路径仍使用各工具 --help 中的参数。
+旧命令行不传 --config 时保留原有参数语义。技能执行使用 --config，可选提供 --confirmation；--show-options 只预览而不执行。显式 CLI 若与配置绑定值冲突会拒绝，先更新配置；使用选择快照时同步更新该记录。未绑定的输入／输出路径仍使用各工具 --help 中的参数。
 
 项目索引的 `run_options` 可统一设置本表中的八项高层开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。开工确认主要契约项后，复用已有选择并自主决定常规细项。参见[八项开关](../../pc98-runtime/USAGE.md#八项运行开关)。
 

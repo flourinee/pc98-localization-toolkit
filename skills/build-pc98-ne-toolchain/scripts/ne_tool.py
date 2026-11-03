@@ -136,7 +136,7 @@ def main():
             fresh_write(report_path, json_bytes(report))
             print(json.dumps(report))
         return 0
-    except (OSError, ValueError, TypeError, KeyError, LookupError) as error:
+    except Exception as error:
         parser.error(str(error))
 
 

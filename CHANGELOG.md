@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Adopt task contracts across all skills: ask about key contract items before work, preserve faithful translation, and require static validation before packaging. Reuse current whole-game extraction handoffs.
+- Trust typed in-memory manifests, font maps and parsed CSV records; retain external parsing and explicit integrity checks. Propagate implementation failures to command boundaries and require current static evidence before pack completion.
+- Expand static diagnostics and grouped type checking to all owned production Python tools.
 - Make configuration receipts optional for execution and inheritance. Separate quality coverage from optional two-pass, independent-review and full-reading requirements; retain explicit user restrictions.
 
 - Reject empty/malformed project completion manifests through both CLI and Python APIs, while retaining pending projects and legacy readers.

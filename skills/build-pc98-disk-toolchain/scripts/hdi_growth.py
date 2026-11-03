@@ -28,7 +28,7 @@ def allocation_requirements(fs, replacements, additions, mkdir, delete):
     if new_dirs & fs.entries.keys():
         raise DiskError("mkdir targets an existing file/directory")
     delta += len(new_dirs)
-    children = Counter()
+    children: Counter[tuple[str, ...]] = Counter()
     for name in [*mkdir, *(name for name, _ in additions)]:
         parts = components(name)
         encode_short_name(parts[-1], fs.encoding)

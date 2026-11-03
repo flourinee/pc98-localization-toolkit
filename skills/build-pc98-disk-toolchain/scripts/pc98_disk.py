@@ -3,6 +3,7 @@
 """Inspect, split, extract and rebuild existing linear PC-98 HDI/FDI images."""
 import argparse
 import json
+from typing import Any
 from pathlib import Path, PureWindowsPath
 import sys
 import tempfile
@@ -145,7 +146,7 @@ def join(image, workspace, out_dir, no_edit=False):
 
 
 def read_changes(path, image):
-    empty = {"mkdir": [], "add": [], "delete": []}
+    empty: dict[str, list[Any]] = {"mkdir": [], "add": [], "delete": []}
     if path is None:
         return empty
     data = read_json(path)
@@ -330,7 +331,7 @@ def main():
                     report["entries"] = fs.records()
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
-    except (DiskError, OSError, ValueError, KeyError, TypeError, LookupError) as error:
+    except Exception as error:
         parser.error(str(error))
 
 

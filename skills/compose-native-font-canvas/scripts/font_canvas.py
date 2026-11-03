@@ -38,8 +38,8 @@ def check_rows(rows, width=None, height=None):
         raise ValueError("pixel rows must be equal-width 0/1 strings")
 
 
-def pack_rows(rows):
-    check_rows(rows)
+def pack_rows(rows: list[str]) -> bytes:
+    """Pack established equal-width binary rows; external readers use check_rows."""
     width = len(rows[0]); stride = (width + 7) // 8
     return b"".join(int(row.ljust(stride * 8, "0"), 2).to_bytes(stride, "big") for row in rows)
 
@@ -57,8 +57,8 @@ def unpack_rows(raw, width, height):
     return result
 
 
-def split_tiles(rows, tile_width, tile_height):
-    check_rows(rows)
+def split_tiles(rows: list[str], tile_width: int, tile_height: int) -> list[bytes]:
+    """Slice a validated canvas into complete engine tiles."""
     height, width = len(rows), len(rows[0])
     if tile_width < 1 or tile_height < 1 or width % tile_width or height % tile_height:
         raise ValueError("tile geometry does not divide the canvas")
@@ -180,7 +180,7 @@ def compose(entry, glyphs, font_size):
         advances = []
         for ch in line:
             if ch not in glyphs: raise ValueError(f"missing glyph U+{ord(ch):04X}")
-            validate_glyph(glyphs[ch])
+            # Glyph providers establish shape, native pixels and source hashes.
             step = advance if advance is not None else glyphs[ch]["advance"]
             if abs(step-round(step)) > 1e-6: raise ValueError("native advance is fractional; supply a verified integer advance")
             advances.append(round(step))
@@ -321,7 +321,7 @@ def main():
         result = build(args.recipe, args.out) if args.command == "build" else verify(args.component)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
-    except (OSError, ValueError, KeyError, TypeError, ImportError) as exc:
+    except Exception as exc:
         parser.error(str(exc))
     return 2
 

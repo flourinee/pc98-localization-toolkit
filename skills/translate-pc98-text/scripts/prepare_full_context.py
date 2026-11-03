@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 from translation_context import make_context, tm
+from terminology import validate_terms
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args, read_json
@@ -19,7 +20,7 @@ def main():
     p.add_argument("--out", type=Path, required=True)
     a = configured_args(p, "translate-pc98-text", "prepare_full_context.py")
     try:
-        snapshot = make_context(tm.load(a.manifest), read_json(a.terminology), a.overrides)
+        snapshot = make_context(tm.load(a.manifest), validate_terms(read_json(a.terminology)), a.overrides)
         if a.out.exists():
             raise FileExistsError("use a new full-context output path")
         tm.atomic_json(a.out, snapshot)
@@ -27,7 +28,7 @@ def main():
                           "terminology_entries": len(snapshot["terminology"]["terms"]),
                           "sha256": tm.digest(a.out.read_bytes()), "read_or_reviewed": False}))
         return 0
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except Exception as error:
         p.error(str(error))
 
 

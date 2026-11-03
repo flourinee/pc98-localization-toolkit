@@ -17,7 +17,7 @@
 python scripts/audit_ops.py --manifest work/text-manifest.json --source-root original/streams --rebuilt-root work/rebuilt-streams --profile work/op-profile.json --report work/op-audit.json
 ```
 
-技能执行追加 --config 和 --confirmation，并将同一 profile 文件登记在文本技能的 context.op_profile。覆盖层按原顺序重复传 --overrides。报告不能覆盖任何输入。
+技能执行追加 --config，可选提供 --confirmation，并将同一 profile 文件登记在文本技能的 context.op_profile。覆盖层按原顺序重复传 --overrides。报告不能覆盖任何输入。
 
 profile 示例（哈希须替换为实际值）：
 

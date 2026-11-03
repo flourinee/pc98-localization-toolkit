@@ -178,7 +178,7 @@ def main() -> int:
             )
         )
         return 0
-    except (OSError, ValueError, InterchangeError) as exc:
+    except Exception as exc:
         parser.error(str(exc))
     return 2
 

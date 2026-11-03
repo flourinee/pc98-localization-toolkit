@@ -87,7 +87,7 @@ context 路径相对本技能配置文件解析，项目明确值优先于默认
 
 本表翻译设置通过项目索引 `translation_options` 与 translate-pc98-text 共用；单独运行总控时将解析后的设置传给翻译模块。只在选择 local-openai 时确认本地服务和预算；本地生成沿用所选审校契约。执行者自主安排上下文阅读与复核，初翻与校对都要求忠实、可靠、准确。配置化汉化依赖图在字库前加入 translation_gaps 静态检查，回写后重登记主清单并刷新受影响下游证据。见[补译与本地模型](../../translate-pc98-text/references/gap-exchange-and-local-model.md)。
 
-旧命令行不传 --config 时保留原有参数语义。技能执行使用 --config 与 --confirmation；--show-options 只预览而不执行。显式 CLI 若与配置绑定值冲突会拒绝，先修改配置并确认变化。未绑定的输入／输出路径仍使用各工具 --help 中的参数。
+旧命令行不传 --config 时保留原有参数语义。技能执行使用 --config，可选提供 --confirmation；--show-options 只预览而不执行。显式 CLI 若与配置绑定值冲突会拒绝，先更新配置；使用选择快照时同步更新该记录。未绑定的输入／输出路径仍使用各工具 --help 中的参数。
 
 项目索引的 `run_options` 可统一设置本表中的八项高层开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。开工确认主要契约项后，复用已有选择并自主决定常规细项。参见[八项开关](../../pc98-runtime/USAGE.md#八项运行开关)。
 

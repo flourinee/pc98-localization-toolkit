@@ -6,6 +6,9 @@ from __future__ import annotations
 import argparse
 import csv
 import importlib.util
+from importlib.abc import Loader
+from importlib.machinery import ModuleSpec
+from typing import cast
 import json
 from pathlib import Path
 import subprocess
@@ -15,10 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def load_module(name, path):
     sys.path.insert(0, str(path.parent))
-    spec = importlib.util.spec_from_file_location(name, path)
+    spec = cast(ModuleSpec, importlib.util.spec_from_file_location(name, path))
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
-    spec.loader.exec_module(module)
+    cast(Loader, spec.loader).exec_module(module)
     return module
 
 def command(script, *args):
@@ -32,7 +35,7 @@ def run(output, skills=None):
     skills = Path(skills or ROOT / "skills").resolve()
     runtime = skills / 'pc98-runtime'
     existing = sys.modules.get('pc98_toolkit')
-    if existing is not None and Path(existing.__file__).resolve().parent != runtime / 'pc98_toolkit':
+    if existing is not None and Path(cast(str, existing.__file__)).resolve().parent != runtime / 'pc98_toolkit':
         raise ValueError('run each selected skill deployment in a fresh interpreter')
     sys.path.insert(0, str(runtime))
     from pc98_toolkit.io import read_json, sha256_file as sha256, atomic_json as write_json
@@ -61,7 +64,7 @@ def run(output, skills=None):
     translations = read_json(example / "translations.json")
     with (output / "text.csv").open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
-        columns, rows = reader.fieldnames, list(reader)
+        columns, rows = cast(list[str], reader.fieldnames), list(reader)
     for row in rows:
         row["translation_draft"] = translations[row["id"]]
         row["translation_final"] = translations[row["id"]]
@@ -117,6 +120,8 @@ def run(output, skills=None):
     ]
     for role, path, sources in artifacts:
         project.add_artifact(data, manifest_path, role, path, sources)
+    # Register the already-passing static evidence before completing packaging.
+    for role, _, _ in artifacts:
         if role in data['stages']:
             project.set_stage(data, manifest_path, role, "complete", [role])
     project.atomic_json(manifest_path, data)
@@ -143,7 +148,7 @@ def main():
         report = run(args.out, args.skills_dir)
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
-    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
+    except Exception as error:
         parser.error(str(error))
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run terminology, mechanical and review-evidence checks without approving translations."""
 import argparse
+from typing import Any
 import csv
 import json
 from pathlib import Path
@@ -62,8 +63,10 @@ def audit(manifest, terminology, ledger=None, *, overrides=(), font_map=None, pl
             args += ['--placeholder-regex', placeholder_regex]
         if max_total_bytes is not None:
             args += ['--max-total-bytes', str(max_total_bytes)]
+        if require_two_pass:
+            args += ['--require-two-pass']
         mechanical = run_check(generic / 'audit_localization.py', args)
-        review = ({'status': 'skipped_by_request', 'coverage_complete': False, 'ok': False}
+        review: dict[str, Any] = ({'status': 'skipped_by_request', 'coverage_complete': False, 'ok': False}
                   if skip_second_pass_and_review else
                   run_check(generic / 'audit_review_ledger.py', ['--csv', root / 'all.csv', '--ledger', ledger, '--require-complete'] + (['--require-two-pass'] if require_two_pass else [])))
         if 'inputs' in review and 'csv' in review['inputs']:
@@ -82,7 +85,7 @@ def audit(manifest, terminology, ledger=None, *, overrides=(), font_map=None, pl
         missing = [r['id'] for r in rows if r['scope'] == 'editable' and not independent.get(r['id'])]
     paths = [manifest, terminology, *overrides] + ([ledger] if not skip_second_pass_and_review else []) + ([font_map] if font_map else []) + ([op_report] if op_report else [])
     reviewed = not skip_second_pass_and_review and review.get('coverage_complete', False)
-    full_read = ({'ok': False, 'status': 'skipped_by_request', 'missing': [], 'invalid': []} if skip_second_pass_and_review else
+    full_read: dict[str, Any] = ({'ok': False, 'status': 'skipped_by_request', 'missing': [], 'invalid': []} if skip_second_pass_and_review else
                  audit_full_read(data, read_json(terminology), records, ledger))
     mechanical_ok = terms['ok'] and mechanical.get('ok', False)
     ops = validate_op_report(op_report, data, overrides, encoding=encoding, font_map=font_map)

@@ -43,6 +43,6 @@ import 会读取批次格式，不需要另选布局；只有 accept 行回写�
 
 ## 配置与验证
 
-文本、翻译和发行模块均支持 options.text_csv_layout；项目索引可通过 translation_options.text_csv_layout 统一选择。技能执行仍传 --config 与 --confirmation；命令行绑定值不能与已确认配置冲突。
+文本、翻译和发行模块均支持 options.text_csv_layout；项目索引可通过 translation_options.text_csv_layout 统一选择。技能执行仍传 --config，可选提供 --confirmation；命令行绑定值不能与已确认配置冲突。
 
-最小格式只减少 CSV 列数，不关闭全量原文提取、全文／术语阅读、编码预算、OP 回放或控制符一致性检查。配套身份文件和 decisions.json 是协议元数据，不是旧文件备份。启用项目版本管理时，各阶段修改由 Git／SVN 提交追踪。
+最小格式只减少 CSV 列数，保留全量提取前置条件、编码预算、OP 回放和控制符一致性检查；全文／术语阅读仅在明确选用时要求。配套身份文件和 decisions.json 是协议元数据，不是旧文件备份。启用项目版本管理时，各阶段修改由 Git／SVN 提交追踪。

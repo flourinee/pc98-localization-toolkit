@@ -99,7 +99,7 @@ def main():
         atomic_json(a.report, report)
         print(json.dumps(report, ensure_ascii=False))
         return 0 if report['ok'] else 1
-    except (ValueError, KeyError, TypeError, OSError) as e:
+    except Exception as e:
         p.error(str(e))
 if __name__ == '__main__':
     raise SystemExit(main())

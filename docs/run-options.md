@@ -44,7 +44,7 @@ Each skill owns defaults, typed options and references. The executor selects tas
 
 The runtime show command previews effective settings. --config runs without a receipt; explicitly supplied --confirmation is verified and rejects stale settings. confirm and verify remain available for real user-choice snapshots. inherit and check-action also accept receipt-free execution. Existing CLI bindings still reject conflicting values.
 
-Paths inside a skill config are relative to that config, while CLI artifact paths remain relative to the working directory. Explicit per-track, source-profile or probe-plan values override corresponding defaults; their JSON files must be registered in `context` and are hashed in the confirmation. Changing one skill does not invalidate an unrelated skill's confirmed settings. Shared skills receive the matching `inherit` output and do not repeat the same questions; their non-PC-98 use remains unchanged.
+Paths inside a skill config are relative to that config, while CLI artifact paths remain relative to the working directory. Explicit per-track, source-profile or probe-plan values override corresponding defaults; their JSON files are registered in `context` and fingerprinted in the effective configuration and any optional receipt. Changing one skill does not invalidate an unrelated skill's confirmed settings. Shared skills receive the matching `inherit` output and do not repeat the same questions; their non-PC-98 use remains unchanged.
 
 The machine configuration checked by `doctor.py` remains separate. Game codecs, native renderers, driver execution, chip synthesis and release installers remain project-provided. Correctness constraints are not optional toggles.
 

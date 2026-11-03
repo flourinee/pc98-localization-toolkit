@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 from bundle import ROOT, read_json
 
 def inspect(config=None, require_native=False):
-    dependencies = {}
+    dependencies: dict[str, str | None] = {}
     for name in ("Pillow", "fonttools", "PyYAML"):
         try:
             dependencies[name] = importlib.metadata.version(name)
@@ -51,7 +51,7 @@ def main():
         result = inspect(args.config, args.require_native)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result["ok"] else 1
-    except (OSError, ValueError, TypeError, KeyError) as error:
+    except Exception as error:
         parser.error(str(error))
 
 if __name__ == "__main__":

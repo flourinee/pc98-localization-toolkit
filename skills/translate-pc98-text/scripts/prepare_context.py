@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prepare complete scene batches with only confirmed branch and consumer context."""
 import argparse
+from typing import Any
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'build-pc98-text-toolchain' / 'scripts'))
@@ -12,7 +13,7 @@ from pc98_options import configured_args
 def prepare(data, overrides=()):
     rows = effective_records(data, overrides)
     by_id = {r['id']: r for r in rows}
-    groups = {}
+    groups: dict[str, list[dict[str, Any]]] = {}
     for row in rows:
         if row['scope'] == 'editable':
             group = row.get('scene') or 'file:' + row['file']
@@ -51,7 +52,7 @@ def main():
         report['manifest_sha256'] = digest(a.manifest.read_bytes())
         atomic_json(a.out, report)
         print(f"prepared {len(report['batches'])} complete scenes")
-    except (ValueError, KeyError, TypeError, OSError) as e:
+    except Exception as e:
         p.error(str(e))
 if __name__ == '__main__':
     main()

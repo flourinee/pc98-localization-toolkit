@@ -41,7 +41,7 @@ def main() -> int:
     try:
         original = inventory(args.original_root)
         rebuilt = inventory(args.rebuilt_root)
-    except (OSError, ValueError) as exc:
+    except Exception as exc:
         parser.error(str(exc))
     paths = sorted(set(original) | set(rebuilt))
     changes = []

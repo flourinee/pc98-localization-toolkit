@@ -52,5 +52,5 @@ def main():
             raise ValueError('output must differ from inputs')
         report=collect(a.manifest,a.overrides,a.extras,a.encoding,a.selection)
         atomic_json(a.out,report);print(f"collected {len(report['characters'])} characters")
-    except (ValueError,KeyError,TypeError,OSError) as e:p.error(str(e))
+    except Exception as e:p.error(str(e))
 if __name__=='__main__':main()

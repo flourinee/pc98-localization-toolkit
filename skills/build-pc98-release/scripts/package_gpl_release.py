@@ -244,7 +244,7 @@ def main() -> int:
             sys.path.insert(0, str(args.skill_root / 'scripts'))
             from font_sources import load_profile
             profile = load_profile(args.profile, distribution=True)
-            report = {'ok': True, 'sources': len(profile['sources'])}
+            report: dict[str, object] = {'ok': True, 'sources': len(profile['sources'])}
         else:
             report = verify_assets(args.skill_root.resolve())
         if args.command == "package":
@@ -271,7 +271,7 @@ def main() -> int:
             report["output_bytes"] = output.stat().st_size
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
-    except (OSError, ValueError, KeyError, TypeError, ReleaseError) as exc:
+    except Exception as exc:
         parser.error(str(exc))
     return 2
 

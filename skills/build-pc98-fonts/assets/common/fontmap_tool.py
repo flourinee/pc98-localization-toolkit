@@ -8,7 +8,10 @@ import csv
 import json
 import sys
 from pathlib import Path
-from typing import Iterable, Mapping, Sequence
+from typing import TYPE_CHECKING, Iterable, Mapping, Sequence, TypedDict, cast
+
+if TYPE_CHECKING:
+    from PIL.ImageFont import FreeTypeFont
 
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -46,6 +49,16 @@ DEFAULT_TARGET_FIELDS = (
 DEFAULT_SOURCE_FIELDS = {"source", "source_text", "original"}
 
 
+class RequiredCharacters(TypedDict):
+    format: str
+    encoding: str
+    selection_policy: str
+    characters: list[str]
+    sources: dict[str, list[str]]
+    summary: dict[str, int]
+    inputs: list[str]
+
+
 class CharacterCollector:
     def __init__(self, encoding: str, policy: str) -> None:
         self.encoding = encoding
@@ -63,7 +76,7 @@ class CharacterCollector:
             if source not in self.sources[ch]:
                 self.sources[ch].append(source)
 
-    def data(self, inputs: Sequence[str]) -> dict[str, object]:
+    def data(self, inputs: Sequence[str]) -> RequiredCharacters:
         return {
             "format": REQUIRED_CHARS_FORMAT,
             "encoding": self.encoding,
@@ -334,7 +347,7 @@ def command_decode(args: argparse.Namespace) -> int:
 
 def render_glyph_mask(
     ch: str,
-    font: object,
+    font: FreeTypeFont,
     width: int,
     height: int,
     *,
@@ -352,12 +365,8 @@ def render_glyph_mask(
     if mode == "native-mask":
         if scale != 1:
             raise FontToolError("native-mask render mode requires --scale 1")
-        try:
-            mask, offset = font.getmask2(ch, mode="L", anchor="la")
-        except (AttributeError, TypeError) as exc:
-            raise FontToolError(
-                "native-mask mode requires a Pillow FreeType font with getmask2/anchor support"
-            ) from exc
+        # The caller supplies the FreeType font loaded by the source adapter.
+        mask, offset = font.getmask2(ch, mode="L", anchor="la")
         mask_bytes = bytes(mask)
         values = set(mask_bytes)
         if not values or not values.issubset({0, 255}) or 255 not in values:
@@ -424,7 +433,7 @@ def render_glyph_mask(
     target = Image.new("L", (width, height), 255)
     target.paste(ink, (left, top))
     rows = [
-        [target.getpixel((x, y)) < threshold for x in range(width)]
+        [cast(int, target.getpixel((x, y))) < threshold for x in range(width)]
         for y in range(height)
     ]
     if not any(any(row) for row in rows):
@@ -718,7 +727,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = configured_args(build_parser(), "build-pc98-fonts", "fontmap_tool.py", argv)
     try:
         return args.func(args)
-    except (FontToolError, MappingError, OSError, ValueError) as exc:
+    except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 

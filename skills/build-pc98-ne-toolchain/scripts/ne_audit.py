@@ -100,7 +100,7 @@ def audit_relocations(image):
                 unsupported.append({'code': 'unbacked-segment-with-relocations', 'segment': number})
             continue
         # A chain link occupies two file bytes, even for a low-byte destination.
-        occupied = {}
+        occupied: dict[int, int] = {}
         for index, record in enumerate(segment['relocations']):
             context = {'segment': number, 'record_index': index,
                        'source_offset': record['source_offset']}
@@ -239,7 +239,8 @@ def _semantic(value):
 
 
 def _difference_ranges(a, b):
-    ranges, count, start = [], 0, None
+    ranges: list[dict[str, int]] = []
+    count, start = 0, None
     size = max(len(a), len(b))
     for i in range(size):
         different = i >= len(a) or i >= len(b) or a[i] != b[i]

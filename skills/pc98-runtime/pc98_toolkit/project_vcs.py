@@ -202,7 +202,7 @@ def main():
             result = checkpoint(args.project_root, args.path, args.message, args.backend)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result.get("status") != "unavailable" else 1
-    except (OSError, ValueError, ET.ParseError) as error:
+    except Exception as error:
         parser.error(str(error))
 
 

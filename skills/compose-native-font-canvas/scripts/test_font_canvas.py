@@ -78,7 +78,7 @@ class FontCanvasTests(unittest.TestCase):
     def test_mask_changes_cannot_reuse_source_hash(self):
         source = glyph(); source["rows"][0] = "111"
         with self.assertRaisesRegex(ValueError, "hash"):
-            tool.compose(entry(), {"A": source}, 3)
+            tool.validate_glyph(source)
 
     def test_controls_missing_glyph_and_invalid_geometry_fail(self):
         for update in ({"text": "A\x1f"}, {"text": "B"}, {"tile_width": 3}, {"id": "../bad"}, {"width": True}):

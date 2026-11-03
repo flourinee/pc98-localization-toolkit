@@ -87,6 +87,6 @@ def main():
             report=build(a.profile,a.map,a.out_dir,a.pc98_options,a.columns)
             print(f"built {len(report['entries'])} source-attributed glyphs")
         return 0
-    except (OSError,ValueError,KeyError,TypeError,FontToolError) as e:p.error(str(e))
+    except Exception as e:p.error(str(e))
 if __name__=='__main__':
     raise SystemExit(main())

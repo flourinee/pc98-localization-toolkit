@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Generate pending translation candidates through a loopback OpenAI-compatible API."""
 import argparse
+from typing import Any
 import copy
 from http.client import IncompleteRead
 import ipaddress
@@ -148,7 +149,7 @@ def generate(folder, csv_path, out_dir, *, backend="local-openai", base="http://
         if any(ord(char) < 32 or ord(char) > 126 for char in key):
             raise ValueError("local API key must contain only printable ASCII header characters")
     # Limit output targets, never truncate the full source/translation/glossary context.
-    groups = {}
+    groups: dict[str, list[dict[str, Any]]] = {}
     for row in pending:
         groups.setdefault(row["scene"] or "file:" + row["file"], []).append(row)
     batches = [group[start:start + batch_items] for group in groups.values() for start in range(0, len(group), batch_items)]
@@ -224,7 +225,7 @@ def main():
                           max_response_bytes=a.max_response_bytes, json_mode=a.json_mode, placeholder_regex=a.placeholder_regex)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
-    except (OSError, ValueError, KeyError, TypeError) as failure:
+    except Exception as failure:
         p.error(str(failure))
 
 

@@ -5,6 +5,7 @@ import codecs
 import hashlib
 import json
 import struct
+from typing import Any
 
 
 class NEError(ValueError):
@@ -80,6 +81,7 @@ class NEImage:
         self.windows = h[54] in (2, 4)
         self.warnings = []
         self.protected = [(0, self.base + 64)]
+        self.resources: list[dict[str, Any]] = []
         self.segments = self._segments()
         self.resources = self._resources() if self.windows else []
         if not self.windows:
@@ -106,7 +108,7 @@ class NEImage:
         if self.header['nonresident_file_offset']:
             candidates.append(self.header['nonresident_file_offset'])
         candidates += [s['file_offset'] for s in self.segments if s['file_offset'] is not None]
-        candidates += [r['file_offset'] for r in getattr(self, 'resources', [])]
+        candidates += [r['file_offset'] for r in self.resources]
         return min(x for x in candidates if x > start)
 
     def pascal(self, at, limit):
@@ -225,7 +227,7 @@ class NEImage:
         start = self.relative(self.header['entry_offset'], size)
         end = start + size
         self.protected.append((start, end))
-        result = []
+        result: list[dict[str, Any]] = []
         pos, ordinal = start, 1
         while pos < end:
             count = self.data[pos]
@@ -257,7 +259,8 @@ class NEImage:
         start = value if absolute else self.relative(value)
         limit = start + self.header['nonresident_bytes'] if absolute else self.table_limit(start)
         span(self.data, start, max(1, limit - start))
-        result, pos = [], start
+        result: list[dict[str, Any]] = []
+        pos = start
         while pos < limit:
             raw, pos = self.pascal(pos, limit)
             if not raw:
@@ -327,7 +330,8 @@ def rebuild_strings(image, manifest, target_encoding=None, allocation='in-place'
     supplied = manifest.get('rows')
     if not isinstance(supplied, list) or len(supplied) != len(expected):
         raise NEError('complete string row set is required')
-    edits, seen = {}, set()
+    edits: dict[str, dict[int, bytes]] = {}
+    seen: set[str] = set()
     target_encoding = target_encoding or manifest['source_encoding']
     codecs.lookup(target_encoding)
     for row in supplied:

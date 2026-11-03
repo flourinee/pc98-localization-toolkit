@@ -7,10 +7,20 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from collections.abc import Iterable, Iterator
+from typing import Any, TypedDict
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/pc98-runtime"))
-from pc98_toolkit.io import sha256_file as sha256, read_json, atomic_json as write_json
+from pc98_toolkit.io import sha256_file, read_json as read_json, atomic_json
+
+sha256 = sha256_file
+write_json = atomic_json
+
+
+class SourceGit(TypedDict):
+    revision: str
+    dirty: bool
 
 NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 ROOT_FILES = {
@@ -25,7 +35,7 @@ COMPONENT_TRANSIENT_DIRS = {".git", ".artifacts", "__pycache__", ".pytest_cache"
 COMPONENT_ARTIFACT_SUFFIXES = {".exe", ".dll", ".idb", ".i64", ".id0", ".id1", ".id2", ".nam", ".til", ".zip", ".pyc", ".pyo"}
 
 
-def component_source_files(directory: Path):
+def component_source_files(directory: Path) -> Iterator[Path]:
     """Source components may produce native test outputs; keep them out of releases."""
     for parent, directories, names in os.walk(directory):
         for name in directories:
@@ -54,12 +64,12 @@ def inventory(folder: Path) -> dict[str, str]:
             result[path.relative_to(folder).as_posix()] = sha256(path)
     return result
 
-def git_command(root: Path, *args: str):
+def git_command(root: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
     env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
     return subprocess.run(['git', '-C', str(root), *args], env=env, capture_output=True, check=True)
 
 
-def source_git(root: Path):
+def source_git(root: Path) -> SourceGit | None:
     root = Path(root).resolve()
     if not (root / '.git').exists():
         return None
@@ -70,7 +80,7 @@ def source_git(root: Path):
             'dirty': bool(git_command(root, 'status', '--porcelain', '--untracked-files=no').stdout)}
 
 
-def listed_source_files(root: Path, names) -> list[Path]:
+def listed_source_files(root: Path, names: Iterable[str]) -> list[Path]:
     result, seen = [], set()
     for name in names:
         if not isinstance(name, str) or not name or '\\' in name or ':' in name:
@@ -90,7 +100,7 @@ def listed_source_files(root: Path, names) -> list[Path]:
     return sorted(result)
 
 
-def source_files(root: Path, *, source_manifest=None, require_manifest=False) -> list[Path]:
+def source_files(root: Path, *, source_manifest: str | Path | None = None, require_manifest: bool = False) -> list[Path]:
     root = Path(root)
     if (root / '.git').exists():
         names = git_command(root, 'ls-files', '-z').stdout.decode('utf-8').split('\0')
@@ -131,7 +141,7 @@ def source_files(root: Path, *, source_manifest=None, require_manifest=False) ->
                 result.append(path)
     return sorted(result)
 
-def load_bundle(root: Path):
+def load_bundle(root: Path) -> dict[str, Any]:
     data = read_json(root / "toolkit.json")
     if data.get("format") != "pc98-skill-bundle-v1":
         raise ValueError("unsupported bundle manifest")

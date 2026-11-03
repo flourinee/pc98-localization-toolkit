@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Execution trusts selected contracts without inventing approval or method work."""
 import json
+import csv
 import tempfile
 from pathlib import Path
 import unittest
@@ -19,6 +20,17 @@ class ContractExecutionTests(unittest.TestCase):
         return dump(self.root / 'config.json', {'format': options.CONFIG_FORMAT,
                     'skill': 'translate-pc98-text', 'options': values, 'context': {}})
 
+    def test_quality_csv_does_not_require_an_unused_draft_column(self):
+        path = self.root / 'final-only.csv'
+        with path.open('w', encoding='utf-8', newline='') as stream:
+            writer = csv.DictWriter(stream, fieldnames=['file', 'offset', 'length', 'original_text', 'translation_polished'])
+            writer.writeheader()
+            writer.writerow(dict(file='source.bin', offset='0', length='5', original_text='Alpha', translation_polished='Beta'))
+        tool = SKILLS / 'localize-game-text-two-pass/scripts/audit_localization.py'
+        self.assertTrue(json.loads(cli(tool, '--csv', path, '--encoding', 'ascii').stdout)['ok'])
+        failed = cli(tool, '--csv', path, '--encoding', 'ascii', '--require-two-pass', expected=2)
+        self.assertIn('translation_first', failed.stderr)
+
     def test_shared_handoff_and_action_without_receipt_do_not_claim_approval(self):
         config = self.config({'translation_subagents': False, 'require_two_pass': True})
         runtime = SKILLS / 'pc98-runtime/pc98_options.py'
@@ -35,7 +47,7 @@ class ContractExecutionTests(unittest.TestCase):
     def test_current_quality_review_does_not_imply_method_work(self):
         data = suite.fixture(self.root)
         row = data['files'][0]['records'][1]
-        row.update(translation_draft='Beta', translation_final='Beta')
+        row.update(translation_draft='', translation_final='Beta')
         master = dump(self.root / 'master.json', data)
         terms = dump(self.root / 'terms.json', suite.term_data())
         review = suite.review(row)

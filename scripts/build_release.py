@@ -136,7 +136,7 @@ def main():
             report = verify(args.verify) if args.verify else build(args.root, args.out, args.force, source_manifest=args.source_manifest)
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
-    except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile) as error:
+    except Exception as error:
         parser.error(str(error))
 
 if __name__ == "__main__":

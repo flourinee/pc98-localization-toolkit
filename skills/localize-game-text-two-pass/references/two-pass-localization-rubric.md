@@ -1,8 +1,8 @@
 # Two-pass game localization rubric
 
-## Read before translating
+## Context contract
 
-Read the full script, not only repeated strings. Build:
+Select enough source, branch and terminology context to deliver faithful, reliable and consistent translations. Reuse established project knowledge. The full-reading method is required only when explicitly selected; a whole-game task still covers the whole corpus. Useful context includes:
 
 - a scene/order index including branches;
 - a character sheet with relationships, knowledge state, preferred register, and emotional range;
@@ -16,7 +16,7 @@ Keep terminology and the character bible in separate versioned files. The termin
 
 ## First-pass accuracy checklist
 
-For every batch:
+Apply these accuracy criteria across the delivery scope:
 
 1. identify speaker, addressee, action, and what each person currently knows;
 2. resolve omitted subjects only when context supports the choice;
@@ -30,7 +30,7 @@ Do not polish away evidence needed later in the story.
 
 ## Second-pass character and atmosphere checklist
 
-Polish scene-sized sequences, then read them aloud in order.
+When polishing is selected, scene-sized sequences and reading them aloud can help assess continuity and rhythm.
 
 ### Character voice
 

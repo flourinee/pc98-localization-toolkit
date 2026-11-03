@@ -7,7 +7,7 @@ description: "提取和重打包 PC-98 HDI/FDI 镜像，支持 IPL1、FAT12/16 �
 
 ## 执行契约
 
-先读[选项说明](references/options.md)及[共享配置用法](../pc98-runtime/USAGE.md)。读取镜像头和目录用于确认事实，再集中确认本次操作、分区、文件名编码、导出布局、簇分配与容量策略、大小上限及是否允许目录变更；当前会话已明确的选择直接复用。用户已选择自动分配并按需扩容时使用 allocation_policy=resize-chain、capacity_policy=grow-hdi，不再重复询问。模板位于 [config/defaults.json](config/defaults.json)。业务执行使用 --config 与 --confirmation，公共运行库随本技能安装。
+开工前集中询问目标交付、原始镜像／分区和允许的结构变更等关键契约项，复用当前会话已有确认。镜像几何与目录事实由工具检查，文件名编码、导出布局等常规参数依据项目自主决定。遵循[执行契约](../pc98-runtime/USAGE.md)，正式打包前通过静态结构与读回校验。用户已选自动分配和扩容时沿用 resize-chain／grow-hdi。配置与默认值见[选项说明](references/options.md)；使用 --config，可选提供 --confirmation。
 
 `allow_runtime_checks=false` 不影响离线结构检查、文件读回和无编辑往返；此时不启动游戏、原驱动或模拟器。源码与规则用 Git 管理，不创建代码备份。原游戏镜像保持只读，构建结果写入新目录。
 

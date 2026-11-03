@@ -14,7 +14,7 @@ import tempfile
 import unicodedata
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Iterable, Iterator, Mapping, Sequence
+from typing import Iterable, Iterator, Mapping, Sequence, TypedDict
 
 
 MAP_FORMAT = "pc98_font_map_v1"
@@ -296,6 +296,36 @@ def sjis_to_jis(lead: int, trail: int) -> tuple[int, int]:
     return jis1, jis2
 
 
+class FontEntry(TypedDict):
+    char: str
+    unicode: str
+    code: str
+    jis: str
+    original: str | None
+    cell_x: int
+    cell_y: int
+    glyph_x: int
+    glyph_y: int
+    locked: bool
+    allocation_source: str
+
+
+class Allocation(TypedDict):
+    policy: str
+    incremental: bool
+    used_slots: int
+    reserved_slots: int
+    reserved_codes: list[str]
+    available_slots: int
+
+
+class FontMapData(TypedDict):
+    format: str
+    layout: dict[str, object]
+    allocation: Allocation
+    entries: list[FontEntry]
+
+
 @dataclass(frozen=True)
 class FontSlot:
     code: bytes
@@ -307,7 +337,7 @@ class FontSlot:
     glyph_x: int
     glyph_y: int
 
-    def to_entry(self, ch: str, source: str) -> dict[str, object]:
+    def to_entry(self, ch: str, source: str) -> FontEntry:
         return {
             "char": ch,
             "unicode": f"U+{ord(ch):04X}",
@@ -356,7 +386,7 @@ def iter_font_slots(layout: FontLayout, donor_policy: str = "assigned-cjk") -> I
 @dataclass(frozen=True)
 class FontMap:
     layout: FontLayout
-    entries: tuple[Mapping[str, object], ...]
+    entries: tuple[FontEntry, ...]
     char_to_bytes: Mapping[str, bytes]
     bytes_to_char: Mapping[bytes, str]
     donor_policy: str = "assigned-cjk"
@@ -368,7 +398,7 @@ class FontMap:
     def __len__(self) -> int:
         return len(self.entries)
 
-    def to_data(self) -> dict[str, object]:
+    def to_data(self) -> FontMapData:
         capacity = sum(1 for _ in iter_font_slots(self.layout, self.donor_policy))
         reserved = tuple(dict.fromkeys(self.reserved_codes))
         return {
@@ -382,7 +412,7 @@ class FontMap:
                 "reserved_codes": [code.hex().upper() for code in reserved],
                 "available_slots": capacity - len(self.entries) - len(reserved),
             },
-            "entries": [dict(entry) for entry in self.entries],
+            "entries": [entry.copy() for entry in self.entries],
         }
 
 
@@ -426,7 +456,7 @@ def font_map_from_data(data: object) -> FontMap:
     raw_entries = data.get("entries")
     if not isinstance(raw_entries, list):
         raise FontToolError("font map entries must be a list")
-    entries: list[Mapping[str, object]] = []
+    entries: list[FontEntry] = []
     char_to_bytes: dict[str, bytes] = {}
     bytes_to_char: dict[bytes, str] = {}
     for index, raw in enumerate(raw_entries):
@@ -515,7 +545,7 @@ def build_font_map(
         except ValueError as exc:
             raise FontToolError(f"invalid reserved code: {value!r}") from exc
         if code not in by_code:
-            shown = code.hex().upper() if isinstance(code, bytes) else str(value)
+            shown = code.hex().upper()
             raise FontToolError(f"reserved code {shown} is not available under {donor_policy}")
         if code not in reserved:
             reserved.append(code)
@@ -528,13 +558,13 @@ def build_font_map(
         except ValueError as exc:
             raise FontToolError(f"invalid explicit code for {ch!r}: {value!r}") from exc
         if code not in by_code:
-            shown = code.hex().upper() if isinstance(code, bytes) else str(value)
+            shown = code.hex().upper()
             raise FontToolError(f"explicit code {shown} is not available under {donor_policy}")
         if code in reserved:
             raise FontToolError(f"explicit code {code.hex().upper()} is reserved")
         targets[ch] = code
 
-    entries = [dict(entry) for entry in (existing.entries if existing else ())]
+    entries = [entry.copy() for entry in (existing.entries if existing else ())]
     char_to_bytes = dict(existing.char_to_bytes if existing else {})
     bytes_to_char = dict(existing.bytes_to_char if existing else {})
     reserved_owners = set(reserved) & set(bytes_to_char)
@@ -589,8 +619,8 @@ def build_font_map(
         donor_policy,
         tuple(reserved),
     )
-    # Round-trip through validation so programmatically built maps obey disk rules.
-    return font_map_from_data(result.to_data()), added
+    # Construction preserves the same slot/identity contract as the file loader.
+    return result, added
 
 
 def encode_text(
@@ -793,8 +823,8 @@ def verify_bmp(
     allowed: set[tuple[int, int]] = set()
     for entry in font_map.entries:
         ch = str(entry["char"])
-        x = int(entry["glyph_x"])
-        y = int(entry["glyph_y"])
+        x = entry["glyph_x"]
+        y = entry["glyph_y"]
         if rendered.black_pixels(x, y, font_map.layout.glyph_width, font_map.layout.glyph_height) == 0:
             empty.append(ch)
         allowed.update(

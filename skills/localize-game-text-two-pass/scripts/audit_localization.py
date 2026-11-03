@@ -104,6 +104,7 @@ def main() -> int:
     parser.add_argument("--map", type=Path)
     parser.add_argument("--encoding", default="shift_jis")
     parser.add_argument("--first-field", default="translation_first")
+    parser.add_argument("--require-two-pass", action="store_true")
     parser.add_argument("--final-field", default="translation_polished")
     parser.add_argument("--placeholder-regex", default=DEFAULT_PLACEHOLDERS)
     parser.add_argument("--max-total-bytes", type=int)
@@ -117,7 +118,9 @@ def main() -> int:
         with args.csv.open("r", encoding="utf-8-sig", newline="") as handle:
             reader = csv.DictReader(handle)
             fields = set(reader.fieldnames or [])
-            required = {"file", "offset", "length", "original_text", args.first_field, args.final_field}
+            required = {"file", "offset", "length", "original_text", args.final_field}
+            if args.require_two_pass:
+                required.add(args.first_field)
             missing = required - fields
             if missing:
                 raise AuditError("translation CSV is missing: " + ", ".join(sorted(missing)))
@@ -126,10 +129,10 @@ def main() -> int:
         total_bytes = 0
         for line, row in enumerate(rows, start=2):
             original = row["original_text"]
-            first = row[args.first_field]
+            first = row.get(args.first_field, "")
             final = row[args.final_field]
             row_id = row.get("id") or f"{row['file']}:{row['offset']}"
-            if original and not first:
+            if args.require_two_pass and original and not first:
                 problems.append({"id": row_id, "kind": "missing_first_pass"})
             if original and not final:
                 problems.append({"id": row_id, "kind": "missing_polished_pass"})
@@ -163,7 +166,7 @@ def main() -> int:
             args.report.write_text(rendered, encoding="utf-8")
         print(rendered, end="")
         return 1 if problems else 0
-    except (OSError, AuditError, UnicodeEncodeError, ValueError, KeyError, json.JSONDecodeError, re.error) as exc:
+    except Exception as exc:
         parser.error(str(exc))
     return 2
 

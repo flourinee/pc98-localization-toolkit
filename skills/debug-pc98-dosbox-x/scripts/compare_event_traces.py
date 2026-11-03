@@ -68,7 +68,7 @@ def main() -> int:
     try:
         original = load_events(args.original)
         candidate = load_events(args.candidate)
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+    except Exception as exc:
         parser.error(str(exc))
     ignored = set(args.ignore_field)
     if not args.compare_addresses:

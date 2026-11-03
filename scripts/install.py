@@ -218,7 +218,7 @@ def main():
             result = verify(target)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result.get("ok", True) else 1
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except Exception as error:
         parser.error(str(error))
 
 if __name__ == "__main__":

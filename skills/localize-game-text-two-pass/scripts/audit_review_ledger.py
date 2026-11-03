@@ -30,6 +30,7 @@ def string_list(value: Any) -> bool:
 
 def load_ledger(path: Path, snapshot: bytes | None = None) -> list[dict[str, Any]]:
     text = (path.read_bytes() if snapshot is None else snapshot).decode("utf-8-sig")
+    records: Any
     if path.suffix.lower() == ".jsonl":
         records = [json.loads(line) for line in text.splitlines() if line.strip()]
     else:
@@ -104,8 +105,8 @@ def audit(rows: list[dict[str, str]], reviews: list[dict[str, Any]], *,
 
     by_id: dict[str, dict[str, Any]] = {}
     invalid: set[str] = set()
-    for record in reviews:
-        row_id = record.get("id")
+    for supplied in reviews:
+        row_id = supplied.get("id")
         if not isinstance(row_id, str) or not row_id.strip():
             problems.append({"kind": "missing_review_id"})
             continue
@@ -113,8 +114,8 @@ def audit(rows: list[dict[str, str]], reviews: list[dict[str, Any]], *,
             problems.append({"id": row_id, "kind": "duplicate_review_id"})
             invalid.add(row_id)
             continue
-        by_id[row_id] = record
-        errors = validate_review(record, require_two_pass=require_two_pass)
+        by_id[row_id] = supplied
+        errors = validate_review(supplied, require_two_pass=require_two_pass)
         if row_id not in current:
             errors.append("unknown_review_id")
         if errors:
