@@ -2,14 +2,16 @@
 """Small source-bundle primitives shared by local installation and release tools."""
 from __future__ import annotations
 
-import hashlib
-import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "skills/pc98-runtime"))
+from pc98_toolkit.io import sha256_file as sha256, read_json, atomic_json as write_json
+
 NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 ROOT_FILES = {
     ".gitignore", ".gitattributes", "AGENTS.md", "VERSION", "LICENSE", "NOTICE.md",
@@ -37,19 +39,7 @@ def component_source_files(directory: Path):
             if path.suffix.lower() not in COMPONENT_ARTIFACT_SUFFIXES and name not in {".env", "config.local.json"} and not name.startswith(".env."):
                 yield path
 
-def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
-def read_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8-sig"))
-
-def write_json(path: Path, value) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(path.name + ".tmp")
-    if temp.exists():
-        raise FileExistsError(temp)
-    temp.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temp.replace(path)
 
 def inventory(folder: Path) -> dict[str, str]:
     """Reject links; ignore interpreter caches, but retain unexpected user files."""

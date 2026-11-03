@@ -1,5 +1,7 @@
 # OP 静态验收
 
+每次验收在独立 Python 子进程中加载项目适配器，工厂接口仍为 `create_adapter(profile, file_entry)`。支持带延迟类型注解的 dataclass；不同项目的同名辅助模块不会复用导入缓存。辅助文件仍须列入 profile.dependencies 并绑定哈希。子进程失败或超过 300 秒时验收失败；此隔离用于静态检查的导入一致性，不是执行不可信 Python 的安全沙箱。
+
 以下两项都是固定要求，不能被 allow_runtime_checks=false、skip_second_pass_and_review=true 或最小 CSV 模式关闭：
 
 1. 最终编码后的文本按真实解释器优先级重新解析，仍被完整消费为预期文字，不与 opcode、宏、表达式、终止符或转义控制碰撞，也不能被解释为另一种 OP。

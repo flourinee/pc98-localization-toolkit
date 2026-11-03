@@ -15,6 +15,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
+from pc98_toolkit import options as runtime_options
 
 
 TTF_HASH = "F6CEE919184896FBCB2DD9CA3F9EC51E697665C56215D13941D5837C4C12C42D"
@@ -94,6 +95,14 @@ def copy_file(source: Path, target: Path) -> None:
     shutil.copyfile(source, target)
 
 
+def copy_options_runtime(target: Path) -> None:
+    """Include the options facade and its complete namespace dependency closure."""
+    package = Path(runtime_options.__file__).resolve().parent
+    copy_file(package.parent / 'pc98_options.py', target / 'pc98_options.py')
+    for name in ('__init__.py', 'options.py', 'io.py', 'errors.py'):
+        copy_file(package / name, target / 'pc98_toolkit' / name)
+
+
 def stage_release(skill_root: Path, root: Path, interchange_dir: Path | None) -> None:
     common = skill_root / "assets" / "common"
     licenses = common / "FONT_SOURCE_AND_LICENSES"
@@ -109,9 +118,8 @@ def stage_release(skill_root: Path, root: Path, interchange_dir: Path | None) ->
     copy_file(Path(__file__).resolve(), root / "source" / "package_gpl_release.py")
     interchange_builder = skill_root / "scripts" / "build_wqy_interchange.py"
     copy_file(interchange_builder, root / "source" / "build_wqy_interchange.py")
-    runtime = Path(__file__).resolve().parents[2] / 'pc98-runtime' / 'pc98_options.py'
-    copy_file(runtime, root / 'source' / 'pc98_options.py')
-    copy_file(runtime, root / 'source' / 'common' / 'pc98_options.py')
+    copy_options_runtime(root / 'source')
+    copy_options_runtime(root / 'source' / 'common')
     adapter_source = skill_root / "scripts" / "font_container_adapter.py"
     copy_file(adapter_source, root / "source" / "font_container_adapter.py")
     (root / "source" / "requirements.lock").write_text("Pillow==12.2.0\n", encoding="ascii")

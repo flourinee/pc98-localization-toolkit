@@ -1,5 +1,11 @@
 # Repository layout and interfaces
 
+The shared runtime now contains the `pc98_toolkit` Python namespace. Text manifests, project manifests, run options, project history and OP adapters use relative imports inside that namespace. Historical script paths remain CLI/import facades, and the installer still deploys the same flat skill layout. Use one deployment per interpreter; the standalone example selects its requested runtime before importing toolkit code.
+
+`pc98_toolkit.io` owns deterministic JSON, streaming SHA-256 and atomic JSON replacement. Its exclusive temporary file prevents cooperating writers from sharing staging; failed writes remove only their own temporary file. Existing project fingerprint checks and the explicit project backup policy are retained. Host filesystem paths and DOS filesystem paths keep separate validation rules.
+
+Every OP audit executes in a fresh Python subprocess with isolated import search settings. The factory remains `create_adapter(profile, file_entry)`. Adapter output on stdout does not replace the JSON result protocol; worker failures and a 300-second timeout fail the audit. Reports bind both the shared implementation and compatibility entry points. This is import isolation for static checks, not a sandbox for untrusted Python.
+
 ```text
 skills/       Ten PC-98 entrypoints plus four shared dependencies
 scripts/      Install, validate, example, test and source-release commands

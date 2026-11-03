@@ -11,7 +11,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from bundle import ROOT, read_json, sha256, write_json
+ROOT = Path(__file__).resolve().parents[1]
 
 def load_module(name, path):
     sys.path.insert(0, str(path.parent))
@@ -30,6 +30,12 @@ def command(script, *args):
 def run(output, skills=None):
     output = Path(output).resolve()
     skills = Path(skills or ROOT / "skills").resolve()
+    runtime = skills / 'pc98-runtime'
+    existing = sys.modules.get('pc98_toolkit')
+    if existing is not None and Path(existing.__file__).resolve().parent != runtime / 'pc98_toolkit':
+        raise ValueError('run each selected skill deployment in a fresh interpreter')
+    sys.path.insert(0, str(runtime))
+    from pc98_toolkit.io import read_json, sha256_file as sha256, atomic_json as write_json
     if output.exists():
         raise FileExistsError("example output must be a new directory")
     example = ROOT / "examples" / "minimal-project"

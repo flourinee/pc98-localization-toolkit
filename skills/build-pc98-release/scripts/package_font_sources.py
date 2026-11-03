@@ -22,9 +22,9 @@ def stage(profile_path,skill_root,root,map_path=None,interchange_dir=None):
         copy_file(common/name,root/'source'/'assets'/'common'/name)
     for name in ('font_sources.py','build_font_interchange.py','build_wqy_interchange.py','font_container_adapter.py'):
         copy_file(font_scripts/name,root/'source'/'scripts'/name)
-    runtime=Path(__file__).resolve().parents[2]/'pc98-runtime'/'pc98_options.py'
+    from package_gpl_release import copy_options_runtime
     for directory in (root/'source',root/'source'/'scripts',root/'source'/'assets'/'common'):
-        copy_file(runtime,directory/'pc98_options.py')
+        copy_options_runtime(directory)
     copy_file(common/'FONT_SOURCE_AND_LICENSES'/'GPL-2.0.txt',root/'LICENSES'/'tools-GPL-2.0.txt')
     portable=copy.deepcopy(profile)
     allowed={'.ttf','.otf','.ttc','.pcf','.bdf','.sfd','.txt','.md','.c','.h','.py','.json','.yaml','.yml','.license',''}
