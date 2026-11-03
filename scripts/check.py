@@ -13,12 +13,25 @@ import tempfile
 from bundle import ROOT, write_json
 from validate import validate
 
-def run_command(label, command, logs):
+def run_command(label, command, logs, *, unittest_report=None):
+    if unittest_report is not None:
+        unittest_report.unlink(missing_ok=True)
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
     content = result.stdout + result.stderr
     (logs / (label + ".txt")).write_text(content, encoding="utf-8")
-    skipped = "skipped=" in content or "... skipped " in content
-    entry = {"name": label, "exit_code": result.returncode, "skipped_tests": skipped, "ok": result.returncode == 0 and not skipped}
+    entry = {"name": label, "exit_code": result.returncode, "skipped_tests": False, "ok": result.returncode == 0}
+    if unittest_report is not None:
+        try:
+            stats = json.loads(unittest_report.read_text(encoding='utf-8'))
+            counts = stats['counts']
+            keys = ('tests', 'failures', 'errors', 'skipped', 'expected_failures', 'unexpected_successes')
+            valid = (stats.get('format') == 'pc98-unittest-result-v1' and
+                     all(type(counts.get(key)) is int and counts[key] >= 0 for key in keys))
+            entry.update(counts=counts, skipped_tests=bool(counts.get('skipped')))
+            entry['ok'] = (entry['ok'] and valid and stats.get('ok') is True and counts['tests'] > 0
+                           and not any(counts[key] for key in ('failures', 'errors', 'skipped', 'unexpected_successes')))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+            entry.update(ok=False, result_error=str(error))
     print(label + ": " + ("passed" if entry["ok"] else "FAILED"), flush=True)
     if not entry["ok"]:
         print(content[-6000:], flush=True)
@@ -33,17 +46,24 @@ def check(report):
         write_json(report, {"ok": False, "structure": structure})
         return False
     python = [sys.executable, "-X", "utf8", "-B"]
+    suites = [
+        ('pc98-integration', 'skills/build-pc98-release/scripts', 'test_pc98_suite.py'),
+        ('ne-audits', 'skills/build-pc98-ne-toolchain/tests', 'test_ne_tools.py'),
+        ('review-ledger', 'skills/localize-game-text-two-pass/scripts', 'test_audit_review_ledger.py'),
+        ('font-canvas', 'skills/compose-native-font-canvas/scripts', 'test_font_canvas.py'),
+        ('distribution', 'tests', 'test_*.py'),
+    ]
+    results = []
+    for name, start, pattern in suites:
+        stats = logs / (name + '.json')
+        command = python + ['scripts/run_unittests.py', '--start', start, '--pattern', pattern, '--report', str(stats)]
+        results.append(run_command(name, command, logs, unittest_report=stats))
     tests = [
-        ("pc98-integration", ["-m", "unittest", "discover", "-s", "skills/build-pc98-release/scripts", "-p", "test_pc98_suite.py", "-v"]),
-        ("ne-audits", ["-m", "unittest", "discover", "-s", "skills/build-pc98-ne-toolchain/tests", "-p", "test_ne_tools.py", "-v"]),
-        ("review-ledger", ["-m", "unittest", "discover", "-s", "skills/localize-game-text-two-pass/scripts", "-p", "test_audit_review_ledger.py", "-v"]),
-        ("font-canvas", ["-m", "unittest", "discover", "-s", "skills/compose-native-font-canvas/scripts", "-p", "test_font_canvas.py", "-v"]),
-        ("distribution", ["-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py", "-v"]),
         ("compression", ["skills/game-compression-codecs/scripts/lzss_toolkit.py", "selftest"]),
         ("font-adapter", ["skills/build-pc98-fonts/scripts/font_container_adapter.py", "self-test"]),
         ("wqy-sources", ["skills/build-pc98-release/scripts/package_gpl_release.py", "verify"]),
     ]
-    results = [run_command(name, python + command, logs) for name, command in tests]
+    results.extend(run_command(name, python + command, logs) for name, command in tests)
     # Exercise the actual flat deployment from the public installer.
     with tempfile.TemporaryDirectory(prefix="pc98-public-install-") as temp:
         target = Path(temp) / "installed skills"
