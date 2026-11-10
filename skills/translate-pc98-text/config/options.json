@@ -254,6 +254,13 @@
       "default": false,
       "description": "要求当前全文及完整术语表的阅读记录；默认按任务需要组织上下文。",
       "used_by": "审校契约 / audit_translation.py / 项目工作流"
+    },
+    "allow_localized_adaptation": {
+      "type": "boolean",
+      "nullable": true,
+      "default": null,
+      "description": "翻译前询问开发者是否允许在准确反映原意的基础上重排文本／语序、增补俚语或短注释并相应调整控制符，允许原文与译文不逐条对应。null 表示尚未询问；true/false 为开发者明确选择。结构调整由项目适配器实现。",
+      "used_by": "翻译前开发者契约 / 执行计划 / 共享交接 / 项目适配器构建"
     }
   },
   "tools": {
@@ -346,7 +353,8 @@
         "max_input_chars": "local_max_input_chars",
         "max_response_bytes": "local_max_response_bytes",
         "json_mode": "local_json_mode",
-        "placeholder_regex": "placeholder_regex"
+        "placeholder_regex": "placeholder_regex",
+        "allow_localized_adaptation": "allow_localized_adaptation"
       },
       "context": {}
     }
@@ -378,7 +386,8 @@
       "text_csv_layout",
       "require_two_pass",
       "require_independent_review",
-      "require_full_read"
+      "require_full_read",
+      "allow_localized_adaptation"
     ]
   },
   "invariants": [
@@ -388,6 +397,8 @@
     "PC-98 使用 translation_draft / translation_second / translation_final；旧项目二次译文可为空，旧列名显式映射。",
     "按选项真实记录已执行的翻译与校对阶段；跳过不等于完成，同一执行者不能伪装成独立校对。",
     "翻译忠实可靠；按当前交付范围结合适当上下文复核，保留事实与歧义。全文阅读、两遍和独立审校仅在明确选用时要求。",
-    "本地模型仅产出待处理候选；回写保持源/当前译文身份，导入不伪造全文阅读或审校证据。"
+    "本地模型仅产出待处理候选；回写保持源/当前译文身份，导入不伪造全文阅读或审校证据。",
+    "翻译前按已知引擎语法分离正文与控制符，只翻译正文；构建时由项目适配器依据映射合并控制符，分离不是删除控制符。",
+    "allow_localized_adaptation 在翻译前向开发者明确询问，null 不等于 false；允许本地化调整不等于通用 CSV/OP 工具支持多对多或控制改写，也不豁免静态验收。"
   ]
 }

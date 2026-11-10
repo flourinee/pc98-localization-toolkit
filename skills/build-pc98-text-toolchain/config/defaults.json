@@ -20,7 +20,8 @@
     "reserved_hex": [],
     "reserved_json": null,
     "enable_project_vcs": false,
-    "text_csv_layout": "full"
+    "text_csv_layout": "full",
+    "allow_localized_adaptation": null
   },
   "context": {}
 }

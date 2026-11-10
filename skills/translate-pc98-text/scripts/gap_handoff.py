@@ -4,10 +4,11 @@ from collections import Counter
 import json
 from pathlib import Path
 import re
+from pc98_toolkit.options import translation_contract
 
 HANDOFF_FORMAT = "pc98-project-gap-handoff-v1"
 SETTING_KEYS = ("target_language", "translation_backend", "translation_subagents", "skip_second_pass_and_review",
-                "require_two_pass", "require_independent_review", "require_full_read", "allow_runtime_checks", "encoding", "placeholder_regex", "max_total_bytes", "text_csv_layout", "enable_project_vcs")
+                "require_two_pass", "require_independent_review", "require_full_read", "allow_localized_adaptation", "allow_runtime_checks", "encoding", "placeholder_regex", "max_total_bytes", "text_csv_layout", "enable_project_vcs")
 
 
 def code(value):
@@ -26,9 +27,13 @@ def prepare(project_name, notes, manifest, terminology, overrides, options, dige
     for key in ("translation_subagents", "skip_second_pass_and_review", "allow_runtime_checks"):
         if key in settings and type(settings[key]) is not bool:
             raise ValueError("handoff run switches must be booleans")
+    choice = settings.get("allow_localized_adaptation")
+    if choice is not None and type(choice) is not bool:
+        raise ValueError("allow_localized_adaptation must be boolean or null")
     info = {"format": HANDOFF_FORMAT, "project_name": project_name,
             "manifest_name": Path(manifest).name, "terminology_name": Path(terminology).name,
-            "override_names": [Path(path).name for path in overrides], "settings": settings, "documents": {}}
+            "override_names": [Path(path).name for path in overrides], "settings": settings,
+            "translation_contract": translation_contract(settings), "documents": {}}
     documents = {}
     if notes is not None:
         raw = Path(notes).read_bytes()
@@ -42,6 +47,7 @@ def prepare(project_name, notes, manifest, terminology, overrides, options, dige
 
 def render(info, meta, context, report):
     settings = info["settings"]
+    contract = translation_contract(settings)
     minimal = meta.get("csv_layout", "full") == "minimal"
     name = code(info["project_name"]) if info["project_name"] else "未指定项目名（以以下主清单身份为准）"
     rows = meta["records"]
@@ -70,7 +76,17 @@ def render(info, meta, context, report):
                   enumerate(zip(info["override_names"], meta["override_layers"]), 1)]
     else:
         lines.append("- 本批未应用译文覆盖层。")
-    lines += ["", "## 开始前核对", "",
+    lines += ["", "## 文本、控制符与开发者选择", "",
+              "翻译前由项目适配器依据真实引擎语法分离正文与控制符，只将分离后的正文交给翻译。控制符原字节、参数、位置与作用保留在结构数据中，显示效果可作为只读上下文；构建时依据映射重新合并。分离不等于删除控制符，也不靠字符串替换猜测控制语法。",
+              "向开发者询问：" + contract["developer_question"]]
+    if contract["developer_choice_required"]:
+        lines += ["", "本批 allow_localized_adaptation 尚为 null／未提供。先取得开发者明确选择，再开始生成或润色译文；准备、分离和只读检查可继续。模板默认值不表示已回答。"]
+    elif contract["allow_localized_adaptation"]:
+        lines += ["", "开发者已选择允许本地化调整。可以重排呈现／语序、拆分合并文本，使用符合语境的俚语或标明来源的短注释，并为呈现需要调整控制符；原文与译文可采用明确的多对多映射。交付原文单元到目标单元的映射、目标顺序、增补说明和控制变更计划，由项目适配器合并与验收。"]
+    else:
+        lines += ["", "开发者已选择不允许扩展调整。保持来源单元对应、文本呈现顺序和控制语义，完成准确自然表达所需的语言转换，不主动重组条目或增补俚语／注释。"]
+    lines += ["", "本批通用 CSV 仍是固定 ID 的逐条候选视图。实际跨条目重排或控制改写使用项目适配器的独立交付与构建入口，不改动本 CSV 的固定列和源指纹。适配器提供对应语义覆盖、控制计划回放及最终字节静态报告；允许调整不等于已有工具具备该能力，严格的一对一 OP 报告不能冒充结构调整后的验收。",
+              "", "## 开始前核对", "",
               "开工前向用户集中询问主要关键契约项；当前会话已有确认直接沿用。常规实现由执行者自主安排。翻译忠实可靠，正式打包前通过当前产物的静态校验。",
               "输入契约是上游已完成全游戏原文提取。复用绑定当前源版本的有效交接；缺失、变更或矛盾交由提取责任方补齐，相关翻译保持 blocked / full-source-extraction-incomplete。该批次覆盖范围以下列主清单与 ID 为准。",
               "已存在范围分类时复核其当前版本，不能按整页或角色标签扩大排除，也不能把未决项自动恢复。存在不能复制进全文快照的记录时，停止使用普通全量快照包，改由项目适配器提供仅允许原文及定位型交接；不能把引用型索引冒充完整全文。", "",
@@ -89,7 +105,7 @@ def render(info, meta, context, report):
         lines.append("- 未提供额外项目说明；不要从文件名猜测角色设定、剧情或已有审核结论。")
     lines += ["", "decision 使用 pending（待处理）、accept（采用）或 skip（本次不采用）。新导出行默认 pending。未处理行不能删除；同原文或残留假名仅是疑似项，姓名、引用和批准术语可能合法保留。", "",
               "## 翻译与校对", "",
-              "自主安排阅读与复核，结合场景、分支、说话人、术语和控制效果覆盖本次交付。初翻与校对均以忠实、可靠、准确为首要标准，不增删事实、不改变否定和数量、不编造指代，也不擅自消除歧义。保留占位符的数量、字面控制／换行序列；不确定项写入 comment 并保持 pending。"]
+              "自主安排阅读与复核，结合场景、分支、说话人、术语和控制效果覆盖本次交付。初翻与校对均以忠实、可靠、准确为首要标准，不改变事实、否定、数量或人物关系，不擅自消除歧义。允许的注释明确标为译者增补，不冒充源文事实；不确定项写入 comment 并保持 pending。控制符与变量绑定由结构层和已选映射处理。"]
     if settings:
         lines += ["", "导出时运行设置（仍需遵守当前会话的实际选择）：", ""]
         lines += [f"- {code(key)} = {code(json.dumps(value, ensure_ascii=False))}" for key, value in settings.items()]

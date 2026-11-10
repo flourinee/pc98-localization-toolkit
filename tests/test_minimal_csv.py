@@ -127,7 +127,7 @@ class MinimalCsvTests(ExchangeFixture):
         self.export(csv_layout="minimal", target_field="translation_draft")
         base, received = exchange.LocalModelTests.server(self)
         out = self.root / "model"
-        local_model.generate(self.batch, self.batch / "translations.csv", out, base=base, model="fixture-model")
+        local_model.generate(self.batch, self.batch / "translations.csv", out, base=base, model="fixture-model", allow_localized_adaptation=False)
         meta, _ = gaps.load_batch(self.batch)
         rows = gaps.read_csv(out / "translations.csv", meta)
         self.assertTrue(all(row["decision"] == "pending" for row in rows))

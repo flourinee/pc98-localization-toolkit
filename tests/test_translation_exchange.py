@@ -253,6 +253,10 @@ class ExchangeTests(ExchangeFixture):
 
 
 class LocalModelTests(ExchangeFixture):
+    def export(self, **kwargs):
+        kwargs.setdefault('handoff_options', {'allow_localized_adaptation': False})
+        return super().export(**kwargs)
+
     # The endpoint is an in-process fixture; no real model service or game is used.
     def server(self, transform=None, declared_extra=0):
         received = []
@@ -317,7 +321,8 @@ class LocalModelTests(ExchangeFixture):
                    "options": {}, "context": {}})) for name in ("translate-pc98-text", "build-pc98-release")}
         project = dump(self.root / "project-options.json", {"format": options.PROJECT_FORMAT, "skills": configs,
             "translation_options": {"translation_backend": "local-openai", "local_api_base": base,
-                                    "local_model": "fixture-model", "local_batch_items": 1, "local_json_mode": False}})
+                                    "local_model": "fixture-model", "local_batch_items": 1, "local_json_mode": False,
+                                    "allow_localized_adaptation": False}})
         receipt = dump(self.root / "confirmed.json", {"format": options.RECEIPT_FORMAT, "decision": "Synthetic test choice", "skills": options.resolve(project)})
         script = SKILLS / "translate-pc98-text/scripts/local_model.py"
         args = ("--batch", self.batch, "--csv", self.batch / "translations.csv", "--out-dir", self.root / "configured",

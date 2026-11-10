@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Require prose/control separation before translation and structural merging at build time. Add a nullable developer choice for faithful localized adaptation, inherited by configurations and handoffs; structural remapping remains a project-adapter capability.
+
 - Adopt task contracts across all skills: ask about key contract items before work, preserve faithful translation, and require static validation before packaging. Reuse current whole-game extraction handoffs.
 - Trust typed in-memory manifests, font maps and parsed CSV records; retain external parsing and explicit integrity checks. Propagate implementation failures to command boundaries and require current static evidence before pack completion.
 - Expand static diagnostics and grouped type checking to all owned production Python tools.

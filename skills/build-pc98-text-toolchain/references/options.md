@@ -18,6 +18,14 @@
 | `enable_project_vcs` | `false` | boolean | 为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。 | project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py |
 | `text_csv_layout` | `"full"` | full / minimal | minimal 仅导出 id、offset、初翻、二次翻译、最终文本五列；身份/冲突指纹与补译采用决定保存在配套文件。 | text_manifest.py export/import / translation_gaps.py export / 交接说明 |
 
+## 翻译前的本地化选择
+
+| 配置键 | 默认值 | 类型 | 作用 |
+|---|---|---|---|
+| `allow_localized_adaptation` | `null` | boolean 或 null | 翻译前询问开发者；false 保持来源单元对应、呈现顺序和控制语义；true 允许准确反映原意的顺序／语序调整、俚语、短注释及相应控制调整，可不逐条对应 |
+
+null 是尚未回答，不是自动采用 false。项目 translation_options 可以统一设置，已有适用回答直接复用。先分离正文与控制符，只翻译正文，构建时合并；实际多对多与控制改写由项目适配器负责，不会关闭现有通用 CSV 身份检查或静态验收。详细[调整契约](../../translate-pc98-text/references/translation-contract.md#localized-adaptation)。
+
 ## 项目参数
 
 `context.op_profile` 绑定 OP 静态验收计划的内容与哈希；CLI 的 --profile 必须指向同一文件。输入主清单、源目录、最终消费者流目录和报告路径仍由命令指定，见[OP 校验](op-static-audit.md)。text_csv_layout 绑定主清单及流导出的 --csv-layout，见[最小 CSV](minimal-csv.md)。

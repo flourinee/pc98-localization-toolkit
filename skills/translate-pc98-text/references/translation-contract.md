@@ -4,6 +4,28 @@ Tools share the validated text master and effective-value resolver. Generic tool
 
 PC-98 translation consumes the extraction owner's current whole-game completion handoff. Reuse accepted source/version and coverage conclusions; missing, changed or contradictory inputs return to the owner for reconciliation. See the [extraction contract](../../build-pc98-text-toolchain/references/full-extraction-gate.md). A context snapshot describes the supplied corpus, not additional extraction work.
 
+## Localized adaptation
+
+Before producing translations, ask the developer: 是否允许在准确反映原意、保持翻译忠实可靠的基础上，为本地化调整文本出现顺序、语序，补充符合语境的俚语、短注释等，并相应调整控制符，即使原文与译文不再逐条对应？ Reuse the current explicit answer within its agreed project/scope; a copied template or task start is not an answer.
+
+`allow_localized_adaptation` is a nullable boolean shared by translation, text and release configuration. null means the question is unresolved; false preserves source-unit correspondence, presentation order and control semantics while allowing ordinary linguistic conversion; true permits faithful localization through reordered wording/presentation, split or merged text, contextual slang, short translator notes and corresponding control adjustments. Notes are identified as translator additions; facts, negation, quantities, relationships and intended ambiguity remain accurate.
+
+Both modes require [prose/control separation](../../build-pc98-text-toolchain/references/extractor-packer-contract.md#text-and-control-separation) before translation. Reconstruction merges the structural data at build time. Control effects may be read as context; controls themselves are not translated prose.
+
+For actual structural adaptation, the project-specific handoff records:
+
+- immutable source IDs/spans and hashes, source text units, separate controls and attachment points;
+- target unit IDs, target prose and presentation order, with explicit source-to-target mappings (including one-to-many and many-to-one);
+- translator additions with kind, context and rationale, distinguishable from source content;
+- every intended control edit with original/new identity, parameters, placement and semantic effect;
+- adapter/plan versions and static evidence for meaning coverage, final text consumption, planned controls, pointers, capacity and unchanged regions.
+
+Reordering preserves speaker, branch, variable and event meaning as specified by the task. Source IDs and fingerprints remain immutable; they identify provenance rather than forcing target row counts. Coverage is assessed through the mapping and complete semantic units, not equal row counts. A changed plan invalidates affected review/build evidence.
+
+This release adds the policy and handoff contract, not a universal structural editor. Built-in CSV import and local-model candidates remain fixed-ID operations. They may produce wording changes within their existing representation; cross-row changes and control rewrites use the project adapter's separate output and build entry point. Existing OP audit/report validation still requires source control correspondence and counts. A project adopting structural changes must implement its corresponding static validator and release integration; do not fabricate an old-format passing report or disable checks to claim support.
+
+Configured draft/polish requires a non-null choice. Read-only preparation, audit and export can run while the question is pending. The local model also requires a choice from the batch or its explicit --allow-localized-adaptation / --no-allow-localized-adaptation argument. A supplied choice conflicting with the exported batch requires a new batch. The option is permission to consider adaptation, not a requirement to alter every unit.
+
 ## Terminology JSON
 
 ```json

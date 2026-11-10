@@ -42,6 +42,14 @@ op_report 的 null 表示尚未提供报告，不是关闭检查。统一审计�
 
 `require_two_pass`、`require_independent_review`、`require_full_read` 均为 boolean，默认 false。分别要求实际两遍记录、不同审阅者、全文与术语阅读记录；与 `skip_second_pass_and_review=true` 互斥。项目 `translation_options` 可统一覆盖。完整质量审校不自动要求这些方法。
 
+## 翻译前的本地化选择
+
+| 配置键 | 默认值 | 类型 | 作用 |
+|---|---|---|---|
+| `allow_localized_adaptation` | `null` | boolean 或 null | 翻译前询问开发者；false 保持来源单元对应、呈现顺序和控制语义；true 允许准确反映原意的顺序／语序调整、俚语、短注释及相应控制调整，可不逐条对应 |
+
+null 是尚未回答，不是自动采用 false。项目 translation_options 可以统一设置，已有适用回答直接复用。先分离正文与控制符，只翻译正文，构建时合并；实际多对多与控制改写由项目适配器负责，不会关闭现有通用 CSV 身份检查或静态验收。详细[调整契约](../../translate-pc98-text/references/translation-contract.md#localized-adaptation)。
+
 ## 项目参数
 
 可选 context.handoff_notes 绑定本项目的 UTF-8 补充交接说明，必须与 export 的 --handoff-notes 指向同一文件；导出复制为 project-notes.md。输入主清单和输出路径仍由具体命令指定。HANDOFF.md 自动随补译包生成，不增加开关；见[单项目交接](project-gap-handoff.md)。

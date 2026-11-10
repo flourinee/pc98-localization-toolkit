@@ -1,5 +1,7 @@
 # 运行选项
 
+翻译前新增开发者选择 `allow_localized_adaptation=null|false|true`（默认未回答），确定是否允许准确反映原意的本地化重排、俚语／短注释和相应控制调整。正文与控制符先分离，仅翻译正文，构建时合并。具体多对多映射与控制回写由项目适配器实现；[契约说明](../skills/translate-pc98-text/references/translation-contract.md#localized-adaptation)说明通用工具的适用范围。
+
 开工前集中询问主要关键契约项，复用当前会话已有确认；常规参数与实现方法由执行者自主决定。共享技能继承有效交接。翻译忠实可靠，正式打包前通过适用静态校验；确认文件是可选的选择快照。
 
 翻译还有不可关闭的前置条件：[游戏原文必须全部提取](../skills/build-pc98-text-toolchain/references/full-extraction-gate.md)。提取证据缺失、过期或有遗漏时，全部翻译活动标记 blocked；本地模型、子代理和跳过校对选项都不例外。

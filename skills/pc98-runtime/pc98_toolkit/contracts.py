@@ -81,6 +81,16 @@ class ReviewRequirements(TypedDict, total=False):
     require_full_read: bool
 
 
+class TranslationContract(TypedDict):
+    text_control_separation: Literal['required']
+    control_merge: Literal['project-adapter-at-build']
+    allow_localized_adaptation: bool | None
+    developer_choice_required: bool
+    developer_question: str
+    source_correspondence: Literal['pending', 'source-units', 'explicit-mapping']
+    structural_changes: Literal['project-adapter-only']
+
+
 class ProjectInfo(TypedDict):
     name: str
     workflow: NotRequired[str]

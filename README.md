@@ -101,6 +101,8 @@ HDI 打包支持按文件与目录需求自动分配空间，容量不足时扩�
 
 静态验收必须检查最终编码文本是否被解释为 OP，并与源控制符逐项比较。翻译审计及汉化发行门槛要求当前有效的 OP 报告；关闭动态检查或跳过校对均不豁免，见[适配器与验收命令](skills/build-pc98-text-toolchain/references/op-static-audit.md)。
 
+翻译前先分离正文与控制符，只翻译正文，构建时由适配器合并。新选项 `allow_localized_adaptation` 默认未回答，要求向开发者询问是否允许准确可靠的本地化重排、俚语／短注释及相应控制调整；实际结构改写由项目适配器按映射和计划完成，见[翻译调整契约](skills/translate-pc98-text/references/translation-contract.md#localized-adaptation)。
+
 ## 配置与证据范围
 
 复制 config.example.json 为被 Git 忽略的 config.local.json，填写自己的工具路径，再执行：

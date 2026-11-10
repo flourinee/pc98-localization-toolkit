@@ -18,6 +18,8 @@ Use a single project manifest as the handoff contract between phases. On a resum
 
 翻译采用[完整提取契约](../build-pc98-text-toolchain/references/full-extraction-gate.md)：文本模块负责全量提取和覆盖结论，总控复用当前有效的交接与项目依赖。结论缺失、源版本变化或发现遗漏时回到相关提取任务，补齐后继续翻译。
 
+翻译前把 `translation_options.allow_localized_adaptation` 作为关键契约项向开发者明确询问，复用本会话适用的回答。null 不能当成 false 或许可；字段随文本、翻译及共享交接传递。正文与控制符先分离，翻译只处理正文，构建时由项目适配器合并。允许并实际采用跨条目／控制调整时，总控接收映射、变更计划和对应的静态验收；不把当前严格的一对一报告当作扩展路径已通过。见[本地化调整契约](../translate-pc98-text/references/translation-contract.md#localized-adaptation)。
+
 翻译后端和补译设置由本技能配置或项目索引 `translation_options` 提供，与翻译技能共用 translation_backend、local_api_base、local_model、请求预算、目标语言和补译字段等选项。选择本地后端不自动跳过校对；译者和校对者都必须忠实、可靠、准确，执行者自主组织上下文和复核；显式方法要求随配置传递。
 
 按本次任务选择项目索引 `run_options` 中的八项开关，并将有效值传给各模块，见[八项运行开关](../pc98-runtime/USAGE.md#八项运行开关)。它们决定双模拟器字库、翻译代理、复译／校对、动态检查、音乐、CG、HDI 及工程版本管理的范围；不因默认 actions 较宽而启用关闭的功能。

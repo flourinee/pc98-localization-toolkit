@@ -92,6 +92,13 @@
       ],
       "description": "minimal 仅导出 id、offset、初翻、二次翻译、最终文本五列；身份/冲突指纹与补译采用决定保存在配套文件。",
       "used_by": "text_manifest.py export/import / translation_gaps.py export / 交接说明"
+    },
+    "allow_localized_adaptation": {
+      "type": "boolean",
+      "nullable": true,
+      "default": null,
+      "description": "翻译前询问开发者是否允许在准确反映原意的基础上重排文本／语序、增补俚语或短注释并相应调整控制符，允许原文与译文不逐条对应。null 表示尚未询问；true/false 为开发者明确选择。结构调整由项目适配器实现。",
+      "used_by": "翻译前开发者契约 / 执行计划 / 共享交接 / 项目适配器构建"
     }
   },
   "tools": {
@@ -170,6 +177,8 @@
     "游戏原文全部提取且完整性证据有效前，所有翻译活动标记 blocked（full-source-extraction-incomplete）；任何运行开关均不豁免。",
     "原字节、完整稳定 ID、未知记录与源顺序始终保留。",
     "复杂写回验证目标身份、控制语义及无编辑逐字节一致。",
-    "pack-spans 已废弃。"
+    "pack-spans 已废弃。",
+    "翻译前按已知引擎语法分离正文与控制符，只翻译正文；构建时由项目适配器依据映射合并控制符，分离不是删除控制符。",
+    "allow_localized_adaptation 在翻译前向开发者明确询问，null 不等于 false；允许本地化调整不等于通用 CSV/OP 工具支持多对多或控制改写，也不豁免静态验收。"
   ]
 }

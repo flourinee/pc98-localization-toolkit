@@ -9,6 +9,16 @@ description: "翻译 PC-98 文本，进行受限内容的分支范围审核、�
 
 上游文本工具链负责全游戏原文完整提取，提供绑定当前源版本与适配器的完成结论。复用有效交接；结论缺失、版本变化或出现遗漏时补查并继续提取，翻译前置条件见[完整提取契约](../build-pc98-text-toolchain/references/full-extraction-gate.md)。
 
+翻译前由项目适配器按真实引擎语法分离正文与控制符；只翻译分离后的正文。原控制符、参数、位置和变量绑定作为结构数据保留，其显示效果可提供只读上下文；构建时依据映射重新合并，不能把分离理解为删除。细则见[文本与控制分离](../build-pc98-text-toolchain/references/extractor-packer-contract.md#text-and-control-separation)。
+
+## 本地化调整选择
+
+翻译前向开发者询问：**是否允许在准确反映原意、保持翻译忠实可靠的基础上，为本地化调整文本出现顺序、语序，补充符合语境的俚语、短注释等，并相应调整控制符，即使原文与译文不再逐条对应？** 当前会话已有适用于本项目和范围的明确回答直接复用，不能从默认模板或“开始翻译”推断答案。
+
+`allow_localized_adaptation` 为 null / false / true，默认 null。null 表示等待回答；false 保持来源单元对应、呈现顺序和控制语义，完成准确自然表达所需的语言转换；true 允许上述本地化调整及明确的多对多对应。该许可保留忠实可靠的质量要求，注释标为译者增补，不冒充原文事实。
+
+实际跨条目重排、拆分合并或控制符改写由项目适配器处理，交付源／目标映射、目标顺序、增补说明和控制变更计划。通用 CSV 与本地模型入口仍生成固定 ID 的逐条候选，不直接实施结构调整；验收方式见[翻译契约](references/translation-contract.md#localized-adaptation)。
+
 ## 执行契约
 
 依据[执行契约与配置](../pc98-runtime/USAGE.md)，复用用户任务、项目配置及有效上游交接，自主选择常规参数、工具和顺序。开工前集中询问主要关键契约项，当前会话已确认的项直接沿用；常规实现参数自主决定。翻译忠实可靠，正式打包前通过适用静态校验。参数说明见[本技能选项](references/options.md)。
@@ -40,7 +50,7 @@ description: "翻译 PC-98 文本，进行受限内容的分支范围审核、�
 
 ## 初翻与校对分工
 
-1. 通读全文和术语后按完整场景初翻，保存 `translation_draft`。`translation_subagents=true` 时委派初翻子代理，false 时由主执行者处理。agent 后端直接翻译；local-openai 后端由该执行者调用本地模型、核对结果和整合候选。遵循批准术语，保留事实、歧义、控制、变量、人物关系和换行意图。
+1. 完成开发者选择和文本／控制分离后，结合相关上下文和术语初翻，保存 `translation_draft`。`translation_subagents=true` 时可按需委派子代理，false 时由主执行者处理。agent 后端直接翻译；local-openai 后端由该执行者调用本地模型、核对结果和整合候选。遵循批准术语，保留事实、歧义、控制、变量、人物关系和换行意图。
 2. 未跳过审校时，按质量契约覆盖当前交付文本。执行者选择阅读和复核方法；实际采用第二遍时保存 translation_second，明确选用独立审校时记录不同审阅者。关闭子代理由主执行者完成，未执行的方法字段保持空缺或真实的 false。
 3. 跳过开关为 true 时不执行第二遍或语义校对。仍检查术语、占位符、控制、编码、字节预算和回导冲突。若本次任务包含直接构建，可将用户选择采用的初稿写入 `translation_final` 作为构建文本，但必须标注 `draft-only/unreviewed`，不能伪造审校账本；审计不会自动把空终稿替换为初稿。
 4. 执行校对时，主执行者处理意见，记录采纳、未采纳依据及待解决事项。记录实际 `translation_agent` 和 `review_agent` 身份；主执行者自校时可以相同，不冒充独立代理。两列文本或两个身份字段本身不证明做过审校。最终审校记录绑定实际最终文本；旧审校保留历史覆盖范围。
@@ -68,6 +78,6 @@ python scripts/audit_translation.py --manifest work/text-manifest.json --termino
 
 跳过复译／校对时，审计允许不传 `--ledger`，返回 `completion_scope=mechanical-only`、`review_complete=false`。该模式的成功仅表示静态检查通过。关闭子代理但保留校对时仍需真实账本，独立性缺口单列报告。`allow_runtime_checks=false` 不关闭这些静态审计。
 
-最终字节必须先通过文本模块的 [OP 静态验收](../build-pc98-text-toolchain/references/op-static-audit.md)，再把报告传给统一审计。分别报告 `encoded_text` 和 `controls`；控制符不得丢失、改变 OP／参数或被文本吞并。`op_report=null` 表示缺少证据，不能关闭检查。`ok` 和 `static_checks_complete` 都要求当前有效报告，旧 CLI 与跳过校对模式同样适用。字库映射、有效终稿、解析器或输入变化后重新验收；运行画面仍由调试模块验证。
+最终字节必须先通过文本模块的 [OP 静态验收](../build-pc98-text-toolchain/references/op-static-audit.md)，再把报告传给统一审计。分别报告 `encoded_text` 和 `controls`；通用逐条对应路径中的控制符保持原语义，不能丢失或被文本吞并。实际采用结构性本地化时，项目适配器负责按照声明的控制变更计划回放与验收；当前通用 OP 报告不覆盖该扩展路径。`op_report=null` 表示缺少证据，不能关闭检查。`ok` 和 `static_checks_complete` 都要求当前有效报告，旧 CLI 与跳过校对模式同样适用。字库映射、有效终稿、解析器或输入变化后重新验收；运行画面仍由调试模块验证。
 
 启用 `enable_project_vcs` 后，工程内任何文件更新均按[版本管理流程](../build-pc98-release/references/project-version-control.md)使用 Git／SVN 提交，不留旧文件副本。最小 CSV 的身份文件与审校快照属于交接证据，不是备份。

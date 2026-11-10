@@ -1,5 +1,15 @@
 # Extractor and packer contract
 
+## Text and control separation
+
+The extractor supplies a prose-only translation view and a lossless structural view before translation starts. Identify controls using the recovered engine grammar, including inline opcodes, escapes, line/page/timing operations and variable bindings. Preserve control IDs, bytes, operands, source positions, ordering and attachment points. Rendered effects may accompany prose as read-only context. Literal printable punctuation remains prose; punctuation emitted by a control remains structural.
+
+Translate only the separated prose. A legacy row containing protected inline tokens is source/interchange data, not an already-separated translation unit. The project adapter first derives pure text spans and their anchors; ordinary CSV export does not prove this separation. Do not globally strip punctuation, braces or control-like byte values.
+
+At build time, the adapter encodes the translated prose and merges controls using the original anchors or the explicitly selected adaptation mapping. It repairs pointers, lengths and containers, then statically checks the final consumer stream. No-edit reconstruction remains byte-identical when no adaptation plan is applied.
+
+The developer decides [whether localized adaptation is allowed](../../translate-pc98-text/references/translation-contract.md#localized-adaptation) before translation. The generic interfaces below retain fixed source IDs and control structure. A project that actually changes correspondence or controls supplies its own mapping, rebuilder and matching acceptance integration; this option does not weaken the generic checks.
+
 ## CSV schema
 
 Use UTF-8 with a header. The default full view retains the following fields; the optional [five-column view](minimal-csv.md) moves immutable identity into its sidecar and master:
@@ -19,7 +29,7 @@ Use UTF-8 with a header. The default full view retains the following fields; the
 | `speaker` / `scene` | contextual metadata when recoverable |
 | `notes` | ambiguity, macro adjacency, size, or QA notes |
 
-Keep control instructions structurally separate from prose. If the project CSV retains protected inline control tokens, document their reversible representation and validate them independently of translation. If a control emits punctuation, record its visible effect in contextual metadata and keep its bytes in the control manifest. Intentional additions require an explicit per-row plan and replay, not an unrestricted escape hatch.
+Keep control instructions structurally separate from prose. If a legacy CSV retains protected inline tokens, preserve that archival representation but derive a separated translation view before producing new translations. If a control emits punctuation, record its visible effect in contextual metadata and keep its bytes in the control manifest. Intentional additions require an explicit per-row plan and replay, not an unrestricted escape hatch.
 
 ## Control schema
 
@@ -52,7 +62,7 @@ assert cursor == len(data)
 
 Use a canonical parser revision for extraction and routine rebuilt-file validation to avoid rule drift. Also validate important semantics against the original consumer or an independently derived implementation: an extractor and packer sharing the same mistaken rule can still round-trip perfectly.
 
-Implement engine-specific logic by subclassing `scripts/engine_adapter.py`. Keep tokenization, text encoding, structural fixups, and rebuilt validation behind one adapter revision. Store that revision in the stream manifest and end-to-end project manifest.
+For the unchanged-control path, implement engine-specific logic by subclassing `scripts/engine_adapter.py`. Keep tokenization, text encoding, structural fixups, and rebuilt validation behind one adapter revision. Store that revision in the stream manifest and end-to-end project manifest.
 
 ## Packer skeleton
 

@@ -35,6 +35,16 @@
 
 关闭音乐／CG 构建仍可检查已有产物。静态验证不因关闭运行检查或跳过审校而取消。`embedded` 的资源、加载和取字接口见[内置字库契约](../build-pc98-fonts/references/embedded-fonts.md)。工程版本管理见[项目 VCS](../build-pc98-release/references/project-version-control.md)。
 
+## 正文分离与开发者选择
+
+所有翻译先由项目适配器分离正文与控制符，仅把分离后的正文交给翻译；控制字节、参数、位置和变量绑定留在结构层，构建时依据映射合并。控制的显示效果可作为只读上下文，分离不等于删除，通用工具不猜测未知控制语法。
+
+翻译前向开发者（项目负责人）明确询问：是否允许在准确反映原意的基础上调整文本出现顺序、语序，补充符合语境的俚语或短注释，并相应调整控制符，即使原文与译文不再逐条对应？复用当前项目／范围已明确的回答。
+
+`translation_options.allow_localized_adaptation` 和文本、翻译、发行模块的同名选项采用 null / false / true，默认 null。null 表示尚未选择，不能作为拒绝或许可；false 保持来源对应与呈现／控制语义，true 允许准确可靠的本地化调整。执行计划的 translation_contract 和批次交接保留这个区别；配置化 draft／polish 在 null 时提示先询问，准备、导出和只读审计可继续。
+
+此选项不提供通用结构编辑能力。实际重排、拆分合并和控制改写由项目适配器按源／目标映射及控制变更计划实现，并接入与该计划对应的静态验收；通用 CSV 和 OP 工具继续执行原有固定对应契约。见[分离接口](../build-pc98-text-toolchain/references/extractor-packer-contract.md#text-and-control-separation)和[调整交接](../translate-pc98-text/references/translation-contract.md#localized-adaptation)。
+
 ## 质量与可选方法
 
 审校完成依据当前原文与译文指纹、交付范围覆盖、质量结论和未决事项。执行者选择适当上下文与复核方法；`translation_subagents=true` 仅开放一种执行方式。

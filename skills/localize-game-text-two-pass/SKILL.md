@@ -18,6 +18,14 @@ PC-98 交付以忠实、准确、上下文一致与完整覆盖为契约。执�
 
 Translate and review the requested scope yourself unless the user has chosen another translation workflow. Read the complete relevant scenes, branches, and approved terminology; for a whole-game task, inventory the full corpus. Do not treat isolated rows as independent sentences or impose a genre voice that the source does not have.
 
+## Text, controls and developer choice
+
+Before translating, the project adapter separates translatable prose from control instructions, operands and substitution bindings. Translate only the prose; keep control effects as read-only context and merge structure at build time. Preserve source bytes and anchors for reconstruction; separating controls does not mean discarding them or guessing their syntax.
+
+Ask the developer before translation whether faithful localization may reorder presentation or wording, split/merge text, add contextual slang or short translator notes, and adjust controls even when source and target units no longer correspond one-to-one. Reuse an explicit answer for the current scope. For PC-98, `allow_localized_adaptation=null|false|true` carries this choice; other platforms use their project contract. Without an answer, continue preparation but do not start translation.
+
+When allowed, retain a complete source-to-target mapping, target order, additions and control-change plan. The project adapter owns structural rebuilding and corresponding static checks. Existing fixed-ID CSV and ledger tools retain their original contracts; see the [PC-98 adaptation handoff](../translate-pc98-text/references/translation-contract.md#localized-adaptation).
+
 ## Establish the Current Text
 
 - Identify the actual master files and effective translation fields, including locked-slot overrides and later approved revisions. A release folder, old review export, or populated `polished` column does not establish the current approved text.
@@ -55,7 +63,7 @@ When faithful translation and later content editing are separate assignments, re
 - Scope terminology by scene, role, full name versus short name, and documented exceptions. Keyword matches are review candidates, not instructions for global substitution.
 - Preserve the difference between a character's claim and an established fact, current advantage and completed victory, conditional outcome and certainty. Do not add identity, age, gender, motives, or diagnoses to resolve uncertainty.
 - For repeated sentences across adaptations, use source-span positions and actual bilingual alignment. Equal line counts, punctuation splitting, frequency, or identical Japanese alone cannot establish interchangeable Chinese. Reread affected scenes after applying choices.
-- Preserve native wrapping unless the task calls for layout changes. Measure expanded names/macros, font advances, and punctuation rules; distinguish ordinary line breaks from engine paragraph/page controls.
+- Keep control instructions outside translated prose; preserve native wrapping unless the selected adaptation contract calls for layout changes. Measure expanded names/macros, font advances, and punctuation rules; distinguish ordinary line breaks from engine paragraph/page controls.
 
 ## Evidence and Handoff
 

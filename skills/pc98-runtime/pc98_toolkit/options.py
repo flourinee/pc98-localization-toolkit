@@ -9,6 +9,11 @@ import json
 import math
 from pathlib import Path
 import sys
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .contracts import TranslationContract
 
 from .io import read_json as read_json, fingerprint as fingerprint, digest as digest
 
@@ -40,8 +45,27 @@ TRANSLATION_OPTION_KEYS = (
     "local_temperature", "local_max_tokens", "local_timeout_seconds", "local_retries", "local_batch_items",
     "local_max_input_chars", "local_max_response_bytes", "local_json_mode", "gap_include_suspects", "gap_target_field", "gap_project_name", "text_csv_layout",
     "require_two_pass", "require_independent_review", "require_full_read",
+    "allow_localized_adaptation",
 )
 REVIEW_REQUIREMENTS = ("require_two_pass", "require_independent_review", "require_full_read")
+LOCALIZED_ADAPTATION_QUESTION = (
+    "是否允许在准确反映原意、保持翻译忠实可靠的基础上，为本地化调整文本出现顺序、语序，"
+    "补充符合语境的俚语、短注释等，并相应调整控制符，即使原文与译文不再逐条对应？"
+)
+
+
+def translation_contract(values: Mapping[str, Any]) -> TranslationContract:
+    """Describe a resolved policy; None means a developer choice is still needed."""
+    choice: bool | None = values.get("allow_localized_adaptation")
+    return {
+        "text_control_separation": "required",
+        "control_merge": "project-adapter-at-build",
+        "allow_localized_adaptation": choice,
+        "developer_choice_required": choice is None,
+        "developer_question": LOCALIZED_ADAPTATION_QUESTION,
+        "source_correspondence": "pending" if choice is None else "explicit-mapping" if choice else "source-units",
+        "structural_changes": "project-adapter-only",
+    }
 
 
 def validate_review_options(values):
@@ -77,6 +101,8 @@ def action_problem(entry, action):
         return "allow_runtime_checks=false"
     if entry["skill"] == "translate-pc98-text" and action in ("polish", "review") and values.get("skip_second_pass_and_review", False):
         return "skip_second_pass_and_review=true"
+    if entry["skill"] == "translate-pc98-text" and action in ("draft", "polish") and values.get("allow_localized_adaptation") is None:
+        return "allow_localized_adaptation is unresolved; ask the developer before translation"
     if entry["skill"] == "rebuild-pc98-music" and action == "reconstruct" and not values.get("build_music", False):
         return "build_music=false"
     if entry["skill"] == "rebuild-pc98-images" and action == "export" and not values.get("extract_cg", False):
@@ -88,6 +114,8 @@ def execution_plan(entry):
     values = entry["options"]
     blocked = {action: problem for action in values["actions"] if (problem := action_problem(entry, action))}
     plan = {"enabled_actions": [a for a in values["actions"] if a not in blocked], "disabled_actions": blocked}
+    if "allow_localized_adaptation" in values:
+        plan["translation_contract"] = translation_contract(values)
     deployment = values.get("font_deployment", "emulator")
     if "font_deployment" in values:
         plan["font_deployment"] = deployment
@@ -326,8 +354,6 @@ def configured_args(parser, skill, script, argv=None, skills_root=SKILLS):
         if "action_by_flag" in tool:
             flag = tool["action_by_flag"]
             action = flag["true"] if getattr(result, flag["argument"]) else flag["false"]
-        if action and (problem := action_problem(entry, action)):
-            raise ValueError(problem)
         if script == "package_gpl_release.py" and not getattr(result, "release_root", None):
             source_mode = entry["options"]["font_sources"]
             if source_mode == "none" or (source_mode == "profile") != bool(result.profile):
@@ -335,6 +361,8 @@ def configured_args(parser, skill, script, argv=None, skills_root=SKILLS):
         if config.show_options:
             print(json.dumps({"effective": entry, "tool": script, "action": action, "execution": False}, ensure_ascii=False, indent=2))
             raise SystemExit(0)
+        if action and (problem := action_problem(entry, action)):
+            raise ValueError(problem)
         if config.confirmation:
             verify_confirmation(entries, config.confirmation, [skill])
         result.pc98_options = entry["options"]

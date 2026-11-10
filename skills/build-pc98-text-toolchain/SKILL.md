@@ -20,6 +20,12 @@ Build the extractor and packer from the recovered engine parser. Do not begin fr
 
 发现受限内容或旧排除范围过宽时，读取[分支细化审核](../localize-game-text-two-pass/references/restricted-content-scope-review.md)。按实际分支与源跨度登记逐条结论；受限记录仅保留源引用和非露骨理由，不把整页或共用资源自动排除。需要引用型清单时由项目适配器显式处理，不向要求原文/raw_hex 的通用工具填假值，也不把受限记录伪装成空行或非文字数据。
 
+## 翻译输入与构建契约
+
+翻译前分离正文与控制符，仅把纯正文放入可翻译字段。控制字节、参数、原位置、变量绑定和呈现作用保留在结构层，构建时由适配器按原映射或已选调整计划合并；不凭正则猜测未知引擎的控制语法。见[分离契约](references/extractor-packer-contract.md#text-and-control-separation)。
+
+翻译前向开发者明确询问 `allow_localized_adaptation`；null 是未回答，false 保持对应与控制语义，true 允许准确反映原意的本地化重排、增补和相应控制调整。具体范围与项目适配器交付见[本地化调整](../translate-pc98-text/references/translation-contract.md#localized-adaptation)。下述通用 CSV、EngineAdapter 和 OP 工具仍是严格逐条对应接口，选项不会将其变成通用多对多构建器。
+
 ## Artifact contract
 
 - `text-manifest.json`: canonical versioned source, record, context and translation data.

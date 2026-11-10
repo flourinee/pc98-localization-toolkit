@@ -1,5 +1,7 @@
 # 漏译检查、补译回写与本地模型
 
+翻译前完成正文与控制分离，并向开发者询问 allow_localized_adaptation。配置默认 null，生成新译文前选择 true 或 false；直接本地模型调用可从批次继承明确选择，或用 --allow-localized-adaptation / --no-allow-localized-adaptation 记录实际回答。与批次既有选择冲突时重新导出。本地请求和 run.json 携带有效 translation_contract；该后端只生成固定 ID 的逐条正文候选，跨条目重排和控制修改交项目适配器。源控制语义只读提供，结构合并发生在构建阶段。
+
 ## 范围与判定
 
 先满足[全游戏原文完整提取](../../build-pc98-text-toolchain/references/full-extraction-gate.md)这一固定条件。缺少、过期或不完整时，全部翻译、补译交接、模型请求和译文回写标记 blocked（full-source-extraction-incomplete）；即使导出批次有效、本地服务可用或只有少量缺项，也不能先处理。只读扫描可记录当前已知范围，但不得把“当前主清单无漏译”当成“全游戏原文已提取”。
