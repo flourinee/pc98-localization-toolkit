@@ -7,6 +7,7 @@ from text_manifest import atomic_json, create, export_views, read_json, minimal_
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
+from pc98_toolkit.io import CLI_ERRORS
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -23,7 +24,7 @@ def main():
         atomic_json(args.manifest, data)
         print('exported canonical manifest and derived views')
         return 0
-    except Exception as error:
+    except CLI_ERRORS as error:
         parser.error(str(error))
 
 if __name__ == '__main__':

@@ -85,7 +85,7 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 
 所有翻译活动必须等待全游戏原文完整提取并核验。此前统一标记 blocked，覆盖主执行者、子代理、本地模型、术语译名、初翻／校对及补译回写；详见[完整提取前置条件](skills/build-pc98-text-toolchain/references/full-extraction-gate.md)。
 
-技能开工前集中询问主要关键契约项，沿用本会话已有确认；常规实现参数由执行者自主决定。翻译忠实可靠，正式打包前通过适用静态校验。确认记录可选，显式使用时验证一致性。[配置与执行契约](docs/run-options.md)说明作用范围、方法选择和工具绑定。
+技能开工前集中询问主要关键契约项，沿用本会话已有确认；常规实现参数由执行者自主决定。翻译忠实可靠，正式打包前通过适用静态校验。`--config` 提供默认参数，命令行显式参数可覆盖配置值。[配置与执行契约](docs/run-options.md)说明作用范围、方法选择和工具绑定。
 
 `run_options.font_deployment` 选择 `emulator`（兼容旧配置的默认值）或 `embedded`（游戏自带点阵资源）。内置方式复用点阵生成工具，由项目实现资源加载与取字适配；它与双模拟器外部字库构建互斥，不自动改变字体来源、码值或动态验证选择。取字接口、缓存／分段内存、差异字体验证及最终包验收见[内置字库经验与用法](skills/build-pc98-fonts/references/embedded-fonts.md)。
 

@@ -60,10 +60,10 @@ translation_backend=local-openai uses an explicitly selected local OpenAI-compat
 
 ## Unified audit
 
-audit_translation.py accepts --manifest, --terminology and --report, plus --ledger unless review is skipped. Existing encoding, map, override and byte-budget options retain their meanings. --require-two-pass, --require-independent-review and --require-full-read select additional checks. Configured and direct calls use the same method defaults; --confirmation is optional. A current [OP report](../../build-pc98-text-toolchain/references/op-static-audit.md) remains part of static completion.
+`audit_translation.py` accepts `--manifest`, `--terminology` and `--report`, plus `--ledger` unless review is skipped. Existing encoding, map, override and byte-budget options retain their meanings. `--require-two-pass`, `--require-independent-review` and `--require-full-read` select additional checks. A current [OP report](../../build-pc98-text-toolchain/references/op-static-audit.md) remains part of static completion.
 
 Reports distinguish quality coverage, optional method evidence, mechanical results and native execution. review_complete depends on current coverage and selected methods, not populated phase columns. Missing methods remain unperformed; actual tool checks establish consistency of the supplied records, while the executor owns semantic judgment.
 
 When review is skipped, completion_scope is mechanical-only, review_evidence.status is skipped_by_request and review_complete is false. ok requires mechanical and mandatory OP checks, not full review. Non-skipped main-agent review still checks current fingerprints and coverage; independent_review_complete is reported separately.
 
-Audit reports retain exact target encoding, placeholder expression, byte budget, ordered overrides and tool hashes. The temporary normalized CSV is described by its deterministic projection/hash rather than a deleted path. Context separately fingerprints draft, stored final and effective fallback; translation_sha256 remains the effective-value alias.
+Audit reports retain exact target encoding, placeholder expression, byte budget and ordered overrides. Derived effective text is described by its deterministic fingerprint rather than a temporary CSV path.

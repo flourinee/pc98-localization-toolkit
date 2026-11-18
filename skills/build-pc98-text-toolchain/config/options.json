@@ -2,34 +2,11 @@
   "format": "pc98-option-catalog-v1",
   "skill": "build-pc98-text-toolchain",
   "options": {
-    "actions": {
-      "type": "strings",
-      "default": [
-        "extract",
-        "migrate",
-        "export",
-        "import",
-        "verify",
-        "audit",
-        "rebuild"
-      ],
-      "description": "本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。",
-      "used_by": "技能工作流与工具执行条件",
-      "choices": [
-        "extract",
-        "migrate",
-        "export",
-        "import",
-        "verify",
-        "audit",
-        "rebuild"
-      ]
-    },
     "allow_runtime_checks": {
       "type": "boolean",
       "default": true,
       "description": "允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。",
-      "used_by": "动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择"
+      "used_by": "动态验证工作流 / run_probe.py 启动条件 / 项目阶段选择"
     },
     "encoding": {
       "type": "string",
@@ -103,12 +80,10 @@
   },
   "tools": {
     "text_manifest.py:create": {
-      "action": "extract",
       "arguments": {},
       "context": {}
     },
     "text_manifest.py:migrate": {
-      "action": "migrate",
       "arguments": {
         "first_field": "legacy_draft_field",
         "final_field": "legacy_final_field"
@@ -116,38 +91,32 @@
       "context": {}
     },
     "text_manifest.py:export": {
-      "action": "export",
       "arguments": {
         "csv_layout": "text_csv_layout"
       },
       "context": {}
     },
     "text_manifest.py:import": {
-      "action": "import",
       "arguments": {
         "csv_layout": "text_csv_layout"
       },
       "context": {}
     },
     "text_manifest.py:verify": {
-      "action": "verify",
       "arguments": {},
       "context": {}
     },
     "export_stream_records.py": {
-      "action": "extract",
       "arguments": {
         "csv_layout": "text_csv_layout"
       },
       "context": {}
     },
     "pc98_text_tool.py:validate": {
-      "action": "verify",
       "arguments": {},
       "context": {}
     },
     "pc98_text_tool.py:audit": {
-      "action": "audit",
       "arguments": {
         "encoding": "encoding",
         "field": "field",
@@ -158,7 +127,6 @@
       "context": {}
     },
     "audit_ops.py": {
-      "action": "audit",
       "arguments": {},
       "context": {
         "profile": "op_profile"
@@ -173,12 +141,8 @@
   },
   "shared": {},
   "invariants": [
-    "最终编码流必须通过实际解析器的文本/OP 边界检测，并逐项核对源控制符、参数、顺序和目标；缺少证据不能通过静态验收。",
-    "游戏原文全部提取且完整性证据有效前，所有翻译活动标记 blocked（full-source-extraction-incomplete）；任何运行开关均不豁免。",
-    "原字节、完整稳定 ID、未知记录与源顺序始终保留。",
-    "复杂写回验证目标身份、控制语义及无编辑逐字节一致。",
-    "pack-spans 已废弃。",
-    "翻译前按已知引擎语法分离正文与控制符，只翻译正文；构建时由项目适配器依据映射合并控制符，分离不是删除控制符。",
-    "allow_localized_adaptation 在翻译前向开发者明确询问，null 不等于 false；允许本地化调整不等于通用 CSV/OP 工具支持多对多或控制改写，也不豁免静态验收。"
+    "游戏原文全部提取并确认完整性前，翻译阶段保持 blocked（full-source-extraction-incomplete）。",
+    "主清单保留完整原字节覆盖、稳定记录 ID、未知记录与源顺序。",
+    "翻译前分离正文与控制符，写回后通过解析器边界回放与无编辑逐字节一致校验。"
   ]
 }

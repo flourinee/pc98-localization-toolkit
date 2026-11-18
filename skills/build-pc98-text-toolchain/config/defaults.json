@@ -2,15 +2,6 @@
   "format": "pc98-skill-options-v1",
   "skill": "build-pc98-text-toolchain",
   "options": {
-    "actions": [
-      "extract",
-      "migrate",
-      "export",
-      "import",
-      "verify",
-      "audit",
-      "rebuild"
-    ],
     "allow_runtime_checks": true,
     "encoding": "shift_jis",
     "field": "translation_final",

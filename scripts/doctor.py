@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 
 from bundle import ROOT, read_json
 
+
 def inspect(config=None, require_native=False):
     dependencies: dict[str, str | None] = {}
     for name in ("Pillow", "fonttools", "PyYAML"):
@@ -25,8 +26,6 @@ def inspect(config=None, require_native=False):
     for section, fields in (("ida", ("executable", "python", "cli")), ("dosbox_x", ("executable", "font"))):
         for field in fields:
             value = data.get(section, {}).get(field, "")
-            if not isinstance(value, str):
-                raise ValueError(f"{section}.{field} must be a path string")
             native[section + "." + field] = {"configured": bool(value), "exists": bool(value) and (base / value).is_file()}
     value = data.get("ffmpeg", "")
     native["ffmpeg"] = {"configured": bool(value), "exists": bool(value) and (base / value).is_file()}
@@ -35,12 +34,14 @@ def inspect(config=None, require_native=False):
         raise ValueError("gateway_url must be an HTTP URL without embedded credentials")
     python_ok = sys.version_info >= (3, 11)
     return {
-        "python": sys.version.split()[0], "python_supported": python_ok,
-        "dependencies": dependencies, "native_paths": native,
+        "python": sys.version.split()[0],
+        "python_supported": python_ok,
+        "dependencies": dependencies,
+        "native_paths": native,
         "native_required": require_native,
         "ok": python_ok and all(dependencies.values()) and (not require_native or all(v["exists"] for k, v in native.items() if k != "ffmpeg")),
-        "scope": "Filesystem and installed package inspection only; no gateway, IDA, emulator or native game execution.",
     }
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -51,8 +52,9 @@ def main():
         result = inspect(args.config, args.require_native)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result["ok"] else 1
-    except Exception as error:
+    except (ValueError, OSError) as error:
         parser.error(str(error))
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

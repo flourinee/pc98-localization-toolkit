@@ -8,9 +8,7 @@ description: "协调 PC-98 汉化或资源重建项目，管理依赖清单、�
 
 ## 执行契约
 
-依据[执行契约与配置](../pc98-runtime/USAGE.md)，复用用户任务、项目配置及有效上游交接，自主选择常规参数、工具和顺序。开工前集中询问主要关键契约项，当前会话已确认的项直接沿用；常规实现参数自主决定。翻译忠实可靠，正式打包前通过适用静态校验。参数说明见[本技能选项](references/options.md)。
-
-配置执行使用 `--config`；`--confirmation` 是可选的选择快照。交付说明实际产物、验证范围和未决事项，方法与批次由执行者安排。
+依据[执行契约与配置](../pc98-runtime/USAGE.md)，复用用户任务、项目配置及有效上游交接。开工前集中询问主要关键契约项，当前会话已确认的项直接沿用；常规实现参数自主决定。参数说明见[本技能选项](references/options.md)，通过 `--config` 提供默认配置，命令行显式参数优先覆盖。
 
 Use a single project manifest as the handoff contract between phases. On a resumed project, reconcile it with current inputs, accepted revisions, and release evidence before advancing a stage.
 
@@ -22,7 +20,7 @@ Use a single project manifest as the handoff contract between phases. On a resum
 
 翻译后端和补译设置由本技能配置或项目索引 `translation_options` 提供，与翻译技能共用 translation_backend、local_api_base、local_model、请求预算、目标语言和补译字段等选项。选择本地后端不自动跳过校对；译者和校对者都必须忠实、可靠、准确，执行者自主组织上下文和复核；显式方法要求随配置传递。
 
-按本次任务选择项目索引 `run_options` 中的八项开关，并将有效值传给各模块，见[八项运行开关](../pc98-runtime/USAGE.md#八项运行开关)。它们决定双模拟器字库、翻译代理、复译／校对、动态检查、音乐、CG、HDI 及工程版本管理的范围；不因默认 actions 较宽而启用关闭的功能。
+按本次任务选择项目索引 `run_options` 中的八项开关，并将有效值传给各模块，见[八项运行开关](../pc98-runtime/USAGE.md#八项运行开关)。它们决定双模拟器字库、翻译代理、复译／校对、动态检查、音乐、CG、HDI 及工程版本管理的范围。
 
 含字库工作时同步 `run_options.font_deployment=emulator|embedded`，默认保持模拟器字体流程。`embedded` 将 `font_embedded` 加入字体构建与后续打包／验收之间，登记游戏自带资源、目录及必要的加载／取字补丁；具体构建由项目适配器实现。按[内置字库契约](../build-pc98-fonts/references/embedded-fonts.md)交接，不把中性点阵或组件测试当成完整运行验收。
 

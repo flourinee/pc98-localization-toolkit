@@ -4,7 +4,7 @@
 
 allocation_policy=resize-chain 允许增减文件簇；capacity_policy=grow-hdi 在现有容量不足时扩大 HDI。两个选择分别控制文件分配和镜像容量，旧的 preserve-chain / fixed 默认行为保留。用户已选择自动分配并按需扩容时直接复用选择。
 
-以下命令在技能目录执行；技能调用另加已确认的 --config，可选提供 --confirmation：
+以下命令在技能目录执行；配置化调用可追加 `--config`：
 
 ```sh
 python scripts/pc98_disk.py extract --image original.hdi --partition-index 0 --partition-end-mode cylinder-exclusive --out-dir work/disk
@@ -52,4 +52,4 @@ report.json 包含 capacity_policy、growth、原／新容量、FAT 表长度、
 
 工具重新解析容器与 FAT，比较目标文件集合、内容、目录、簇链及未声明写入区域。仓库 tests/test_hdi_growth.py 使用独立 PyFat 读取器只读验证完整文件，覆盖 FAT12/FAT16、三种 IPL1 结束模式、不同物理／逻辑扇区、每簇多扇区、16/32 位总扇区字段、根目录与子目录扩展、上限拒绝和确定性输出。开发测试依赖在 requirements-dev.txt，运行工具仍只需标准库。
 
-native_boot_verified 继续为 false。证明特定游戏正常启动和运行，需要最终 rebuilt.hdi 在匹配的 NP2/DOSBox-X 与 DOS/Windows 客体中的引导、文件访问及正常路线证据，并记录镜像哈希。没有目标镜像／客体时不伪造启动证据。
+证明特定游戏正常启动和运行，需要最终 `rebuilt.hdi` 在匹配的 NP2/DOSBox-X 与 DOS/Windows 客体中的引导、文件访问及正常路线证据，并记录镜像哈希。

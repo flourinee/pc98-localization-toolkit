@@ -8,7 +8,6 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
-
 from .errors import AdapterError
 
 
@@ -52,11 +51,7 @@ class Token:
 
 
 class EngineAdapter(ABC):
-    """Decode valid progress tokens and encode bytes; explicit audits prove fidelity.
-
-    AdapterError denotes a rejected stream or a failed domain check. Programming
-    exceptions propagate to the caller instead of becoming an audit finding.
-    """
+    """Decode valid progress tokens and encode bytes; explicit audits prove fidelity."""
 
     adapter_id = "replace-with-engine-adapter-id"
 
@@ -171,13 +166,7 @@ class EngineAdapter(ABC):
 
     def audit_rebuild(self, original: bytes, rebuilt: bytes, translations: Mapping[int, str], *,
                       fixups: tuple[StructuralFixup, ...] = ()) -> dict[str, Any]:
-        """Verify actual text consumption and the complete original control sequence.
-
-        Inputs are final consumer byte streams, after decoding any outer container.
-        Text-record encoders include their framing; explicit structural fixups account
-        for changed non-text sizes. Adjacent text records may be split/merged by the
-        tokenizer, but a parsed token cannot cross an expected text/control boundary.
-        """
+        """Verify actual text consumption and the complete original control sequence."""
         errors: list[dict[str, Any]] = []
         checks = {"encoded_text": False, "controls": False, "no_edit_roundtrip": False}
         try:
@@ -186,23 +175,17 @@ class EngineAdapter(ABC):
         except (AdapterError, UnicodeError) as error:
             return {"ok": False, "checks": checks, "problems": [{"check": "parse", "error": str(error)}]}
         try:
-            no_edit_result = self.rebuild(original, {})
-            EngineAdapter.verify_rebuild(self, original, no_edit_result, no_edit=True)
-            if type(self).verify_rebuild is not EngineAdapter.verify_rebuild:
-                self.verify_rebuild(original, no_edit_result, no_edit=True)
+            self.verify_rebuild(original, self.rebuild(original, {}), no_edit=True)
             checks["no_edit_roundtrip"] = True
         except (AdapterError, UnicodeError) as error:
             errors.append({"check": "no_edit_roundtrip", "error": str(error)})
         try:
-            EngineAdapter.verify_rebuild(self, original, rebuilt, fixups=fixups)
-            if type(self).verify_rebuild is not EngineAdapter.verify_rebuild:
-                self.verify_rebuild(original, rebuilt, fixups=fixups)
+            self.verify_rebuild(original, rebuilt, fixups=fixups)
             checks["controls"] = True
         except (AdapterError, UnicodeError) as error:
             errors.append({"check": "controls", "error": str(error)})
         text_offsets = {token.offset for token in source_tokens if token.kind == "text"}
-        if any(type(offset) is not int or offset not in text_offsets or not isinstance(value, str)
-               for offset, value in translations.items()):
+        if any(offset not in text_offsets for offset in translations):
             errors.append({"check": "encoded_text", "error": "translation keys must identify original text tokens"})
             return {"ok": False, "checks": checks, "problems": errors}
         declarations = {item.record_id: item for item in fixups}
@@ -215,7 +198,7 @@ class EngineAdapter(ABC):
                     if self.protected_text_controls(token.text, token) != self.protected_text_controls(text, token):
                         raise AdapterError("inline control sequence differs from source")
                     raw = self.encode_text(text, token) if translations.get(token.offset) else token.raw
-                    if not isinstance(raw, bytes) or not raw:
+                    if not raw:
                         raise AdapterError("text encoder must return nonempty bytes")
                 else:
                     identity = token.metadata.get("id")
@@ -227,8 +210,10 @@ class EngineAdapter(ABC):
                     runs[-1]["length"] += len(raw)
                     runs[-1]["source_offsets"].append(token.offset)
                 else:
-                    runs.append({"kind": token.kind, "offset": cursor, "length": len(raw), "raw": raw,
-                                 "text": text if token.kind == "text" else "", "source_offsets": [token.offset]})
+                    runs.append({
+                        "kind": token.kind, "offset": cursor, "length": len(raw), "raw": raw,
+                        "text": text if token.kind == "text" else "", "source_offsets": [token.offset],
+                    })
                 cursor += len(raw)
             except (AdapterError, UnicodeError) as error:
                 errors.append({"check": "encoded_text", "source_offset": token.offset, "error": str(error)})
@@ -241,7 +226,8 @@ class EngineAdapter(ABC):
             start, stop = run["offset"], run["offset"] + run["length"]
             observed = []
             while index < len(target_tokens) and target_tokens[index].offset < stop:
-                observed.append(target_tokens[index]); index += 1
+                observed.append(target_tokens[index])
+                index += 1
             location = {"check": "encoded_text", "source_offsets": run["source_offsets"], "rebuilt_offset": start}
             if not observed or observed[0].offset != start or observed[-1].offset + observed[-1].length != stop:
                 errors.append({**location, "error": "parser crossed an intended text/control boundary"})
@@ -257,11 +243,16 @@ class EngineAdapter(ABC):
             elif len(observed) != 1 or observed[0].kind != run["kind"]:
                 errors.append({**location, "error": "original non-text record lost its intended boundary"})
         checks["encoded_text"] = not any(item["check"] == "encoded_text" for item in errors)
-        return {"ok": all(checks.values()), "checks": checks, "problems": errors,
-                "source_controls": sum(token.kind != "text" for token in source_tokens),
-                "rebuilt_controls": sum(token.kind != "text" for token in target_tokens),
-                "source_text_records": len(text_offsets), "text_runs_checked": sum(run["kind"] == "text" for run in runs),
-                "structural_fixups": [item.record_id for item in fixups]}
+        return {
+            "ok": all(checks.values()),
+            "checks": checks,
+            "problems": errors,
+            "source_controls": sum(token.kind != "text" for token in source_tokens),
+            "rebuilt_controls": sum(token.kind != "text" for token in target_tokens),
+            "source_text_records": len(text_offsets),
+            "text_runs_checked": sum(run["kind"] == "text" for run in runs),
+            "structural_fixups": [item.record_id for item in fixups],
+        }
 
 
 class DemoAdapter(EngineAdapter):

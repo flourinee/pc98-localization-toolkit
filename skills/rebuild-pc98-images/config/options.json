@@ -2,23 +2,6 @@
   "format": "pc98-option-catalog-v1",
   "skill": "rebuild-pc98-images",
   "options": {
-    "actions": {
-      "type": "strings",
-      "default": [
-        "analyze",
-        "export",
-        "reinsert",
-        "compare"
-      ],
-      "description": "本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。",
-      "used_by": "技能工作流与工具执行条件",
-      "choices": [
-        "analyze",
-        "export",
-        "reinsert",
-        "compare"
-      ]
-    },
     "extract_cg": {
       "type": "boolean",
       "default": false,
@@ -29,7 +12,7 @@
       "type": "boolean",
       "default": true,
       "description": "允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。",
-      "used_by": "动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择"
+      "used_by": "动态验证工作流 / run_probe.py 启动条件 / 项目阶段选择"
     },
     "compression": {
       "type": "string",
@@ -64,7 +47,6 @@
   },
   "tools": {
     "indexed_compare.py": {
-      "action": "compare",
       "arguments": {
         "previews": "previews",
         "png_compress_level": "png_compress_level"
@@ -86,7 +68,7 @@
     ]
   },
   "invariants": [
-    "索引、调色板、透明色与可见像素分别报告。",
-    "几何不自动调整，不静默量化；关闭动态检查时保留离线编解码与像素检查，并明确原生执行尚未验证。"
+    "索引像素、调色板、透明色与可见 RGBA 独立比较并报告。",
+    "保持原始画幅几何与索引数据，不隐式缩放或重采样。"
   ]
 }

@@ -2,7 +2,7 @@
 
 本文描述当前通用工具的严格逐条对应路径。翻译前仍先分离正文与控制符、构建时合并；`allow_localized_adaptation=true` 不改变本工具的比较语义。项目若实际改变文本对应或控制结构，须由自己的适配器提供[调整映射、控制计划及对应验收接线](../../translate-pc98-text/references/translation-contract.md#localized-adaptation)。该扩展路径不是下面的通用报告格式已经支持的能力；不得伪造计数或通过标志。
 
-每次验收在独立 Python 子进程中加载项目适配器，工厂接口仍为 `create_adapter(profile, file_entry)`。支持带延迟类型注解的 dataclass；不同项目的同名辅助模块不会复用导入缓存。辅助文件仍须列入 profile.dependencies 并绑定哈希。子进程失败或超过 300 秒时验收失败；此隔离用于静态检查的导入一致性，不是执行不可信 Python 的安全沙箱。
+验收在进程内按唯一模块名加载项目适配器（`create_adapter(profile, file_entry)`），并在加载与校验完成后清理新增的本地辅助模块，避免不同项目的同名模块冲突。辅助文件列入 `profile.dependencies` 并绑定哈希。
 
 本工具的以下两项都是固定要求，不能被 allow_runtime_checks=false、skip_second_pass_and_review=true 或最小 CSV 模式关闭：
 
@@ -19,7 +19,7 @@
 python scripts/audit_ops.py --manifest work/text-manifest.json --source-root original/streams --rebuilt-root work/rebuilt-streams --profile work/op-profile.json --report work/op-audit.json
 ```
 
-技能执行追加 --config，可选提供 --confirmation，并将同一 profile 文件登记在文本技能的 context.op_profile。覆盖层按原顺序重复传 --overrides。报告不能覆盖任何输入。
+配置化执行可追加 `--config`（可在文本技能 `context.op_profile` 提供默认 profile 路径，命令行 `--profile` 显式覆盖）。覆盖层按原顺序重复传 `--overrides`。报告路径不能覆盖任何输入文件。
 
 profile 示例（哈希须替换为实际值）：
 

@@ -10,6 +10,7 @@ from terminology import validate_terms
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args, read_json
+from pc98_toolkit.io import CLI_ERRORS
 
 
 def main():
@@ -20,15 +21,18 @@ def main():
     p.add_argument("--out", type=Path, required=True)
     a = configured_args(p, "translate-pc98-text", "prepare_full_context.py")
     try:
+        if a.out.resolve() in {x.resolve() for x in [a.manifest, a.terminology, *a.overrides]}:
+            raise ValueError("out must differ from inputs")
         snapshot = make_context(tm.load(a.manifest), validate_terms(read_json(a.terminology)), a.overrides)
-        if a.out.exists():
-            raise FileExistsError("use a new full-context output path")
         tm.atomic_json(a.out, snapshot)
-        print(json.dumps({"ok": True, "full_text_rows": len(snapshot["full_text"]),
-                          "terminology_entries": len(snapshot["terminology"]["terms"]),
-                          "sha256": tm.digest(a.out.read_bytes()), "read_or_reviewed": False}))
+        print(json.dumps({
+            "ok": True,
+            "full_text_rows": len(snapshot["full_text"]),
+            "terminology_entries": len(snapshot["terminology"]["terms"]),
+            "sha256": tm.digest(a.out.read_bytes()),
+        }))
         return 0
-    except Exception as error:
+    except CLI_ERRORS as error:
         p.error(str(error))
 
 

@@ -155,22 +155,11 @@ def audit_relocations(image):
     return {'format': 'pc98-ne-relocation-audit-v1', 'source_sha256': sha(image.data),
             'source_bytes': len(image.data), 'ok': not errors and not unsupported,
             'complete': not errors and not unsupported, 'sites': sites,
-            'errors': errors, 'unsupported': unsupported,
-            'scope': 'file-structure-and-symbolic-targets', 'runtime_verified': False,
-            'import_exports_verified': False}
+            'errors': errors, 'unsupported': unsupported}
 
 
 def load_patch_manifest(text):
-    def pairs(items):
-        result = {}
-        for key, value in items:
-            if key in result:
-                raise NEError('duplicate manifest key: ' + key)
-            result[key] = value
-        return result
-    def invalid_constant(value):
-        raise NEError('non-finite JSON value: ' + value)
-    return json.loads(text, object_pairs_hook=pairs, parse_constant=invalid_constant)
+    return json.loads(text)
 
 
 def _keys(value, expected, description):
@@ -179,7 +168,7 @@ def _keys(value, expected, description):
 
 
 def _integer(value, description):
-    if type(value) is not int or value < 0:
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
         raise NEError(description + ' must be a nonnegative integer')
     return value
 
@@ -202,9 +191,9 @@ def _semantic(value):
     if value is None:
         return
     _keys(value, ('source_type', 'additive', 'target', 'addend_hex'), 'relocation semantic')
-    if type(value['source_type']) is not int or value['source_type'] not in SOURCE_TYPES:
+    if value['source_type'] not in SOURCE_TYPES:
         raise NEError('unknown source_type in relocation declaration')
-    if type(value['additive']) is not bool:
+    if not isinstance(value['additive'], bool):
         raise NEError('additive must be boolean')
     target = value['target']
     if not isinstance(target, dict):
@@ -313,7 +302,6 @@ def audit_patch(original, patched, manifest):
     if not before_audit['ok'] or not after_audit['ok']:
         errors.append('relocation-audit-incomplete-or-invalid')
     return {'format': 'pc98-ne-patch-audit-report-v1', 'ok': not errors,
-            'scope': 'declared-bytes-and-relocation-semantics-only',
             'source_sha256': sha(original.data), 'patched_sha256': sha(patched.data),
             'manifest_sha256': sha(json.dumps(manifest, sort_keys=True, ensure_ascii=False,
                                                separators=(',', ':')).encode('utf-8')),
@@ -322,8 +310,4 @@ def audit_patch(original, patched, manifest):
             'undeclared_bytes': _difference_ranges(rebuilt, patched.data),
             'relocation_change_count': len(actual), 'relocation_mismatches': mismatches,
             'relocations_outside_declared_changes_preserved': not mismatches and before_audit['ok'] and after_audit['ok'],
-            'before_relocations': before_audit, 'after_relocations': after_audit, 'errors': errors,
-            'abi_review': {'status': 'not-verified', 'requires': ['near/far call and return widths',
-                          'argument widths/order and stack cleanup', 'register/DS preservation and reentrancy'],
-                          'note': 'Byte declarations and valid fixups are not disassembly or ABI evidence.'},
-            'runtime_verified': False}
+            'before_relocations': before_audit, 'after_relocations': after_audit, 'errors': errors}

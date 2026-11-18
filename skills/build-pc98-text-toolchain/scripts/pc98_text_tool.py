@@ -274,9 +274,7 @@ def command_audit(args: argparse.Namespace) -> int:
     checked, problems = audit_rows(rows, args.field, mapping, args.encoding, reserved)
     if not reserved:
         problems.append("OP specification is absent: an empty reserved-code set cannot pass collision screening")
-    report = {"rows": len(rows), "translations_checked": checked, "problems": problems, "ok": not problems,
-              "scope": "Reserved-byte candidate screening only; audit_ops.py must verify actual parser consumption and source controls.",
-              "op_static_verified": False}
+    report = {"rows": len(rows), "translations_checked": checked, "problems": problems, "ok": not problems}
     write_report(args.report, report)
     print(json.dumps(report, ensure_ascii=False))
     return 1 if problems else 0
@@ -316,7 +314,7 @@ def main() -> int:
     args = configured_args(parser, "build-pc98-text-toolchain", "pc98_text_tool.py")
     try:
         return int(args.func(args))
-    except Exception as exc:
+    except (ToolError, ValueError, OSError) as exc:
         parser.error(str(exc))
     return 2
 

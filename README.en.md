@@ -39,7 +39,7 @@ Original code, instructions, documentation and synthetic fixtures are GPL-2.0-on
 
 Native game decoders, driver execution, chip synthesis, runtime inputs and installer adapters remain project-specific. Tool tests do not certify a game's full playthrough or redistribution rights.
 
-Each skill asks about key task contract items before work, reuses choices already confirmed in the session, and chooses routine implementation details autonomously. Packaging requires passing static validation. See [Run options](docs/run-options.md) for ten independent configs, CLI binding, plan/profile overrides and shared-skill inheritance. The installer includes pc98-runtime as a resource directory without adding a skill entrypoint.
+Each skill asks about key task contract items before work, reuses choices already confirmed in the session, and chooses routine implementation details autonomously. Packaging requires passing static validation. See [Run options](docs/run-options.md) for ten independent configs, CLI overrides, plan/profile settings and shared-skill inheritance. The installer includes pc98-runtime as a resource directory without adding a skill entrypoint.
 
 `run_options.font_deployment` selects `emulator` (the compatible default) or `embedded` game-owned glyph resources. Embedded mode requires project-specific resource/loading/provider integration and cannot enable dual external emulator fonts. It retains source-pixel and OP checks; generating neutral glyphs does not prove game integration or independence from customized emulator fonts. See [provider contracts, memory and verification](skills/build-pc98-fonts/references/embedded-fonts.md).
 

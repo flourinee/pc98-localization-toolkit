@@ -107,7 +107,6 @@ class DiskTests(unittest.TestCase):
         self.assertEqual(rebuilt.disk[orphan:orphan + facts["logical"]], image.disk[orphan:orphan + facts["logical"]])
         self.assertEqual(rebuilt.disk[:facts["fat_start"]], image.disk[:facts["fat_start"]])
         self.assertTrue(result["unrelated_bytes_preserved"])
-        self.assertFalse(result["native_boot_verified"])
 
     def test_shrink_preserves_metadata_and_releases_clusters_only_when_requested(self):
         for policy, expected in (("preserve-chain", [2, 4]), ("resize-chain", [2])):
@@ -223,8 +222,7 @@ class DiskTests(unittest.TestCase):
             disk.open_volume(parse_image(corrupt, "fdi"))
         image = parse_image(raw, "fdi")
         disk.extract(image, disk.open_volume(image), self.root / "work")
-        with self.assertRaises(FileExistsError):
-            disk.extract(image, disk.open_volume(image), self.root / "work")
+        disk.extract(image, disk.open_volume(image), self.root / "work")
         with self.assertRaisesRegex(DiskError, "outside exported"):
             disk.pack(image, disk.open_volume(image), self.root / "work", self.root / "work/files/rebuilt")
 
@@ -238,11 +236,9 @@ class DiskTests(unittest.TestCase):
         self.assertEqual(result["skills"], ["build-pc98-disk-toolchain"])
         config = dump(self.root / "config.json", {"format": options.CONFIG_FORMAT, "skill": "build-pc98-disk-toolchain",
                       "options": {"no_edit": True, "allow_runtime_checks": False}, "context": {}})
-        confirmation = dump(self.root / "confirmed.json", {"format": options.RECEIPT_FORMAT, "decision": "Synthetic test choices",
-                            "skills": options.resolve(config, target)})
         tool = target / "build-pc98-disk-toolchain/scripts/pc98_disk.py"
-        cli(tool, "extract", "--image", image_path, "--out-dir", self.root / "cli-work", "--config", config, "--confirmation", confirmation)
-        cli(tool, "pack", "--image", image_path, "--workspace", self.root / "cli-work", "--out-dir", self.root / "cli-out", "--config", config, "--confirmation", confirmation)
+        cli(tool, "extract", "--image", image_path, "--out-dir", self.root / "cli-work", "--config", config)
+        cli(tool, "pack", "--image", image_path, "--workspace", self.root / "cli-work", "--out-dir", self.root / "cli-out", "--config", config)
         self.assertEqual((self.root / "cli-out/rebuilt.fdi").read_bytes(), image.raw)
         self.assertEqual(image_path.read_bytes(), image.raw)
         install.uninstall(target)

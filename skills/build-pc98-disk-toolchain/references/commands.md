@@ -1,6 +1,6 @@
 # HDI/FDI 工具用法
 
-在技能目录运行以下命令，或在仓库根目录给 scripts 前加 skills/build-pc98-disk-toolchain/。Python 3.11+ 标准库即可运行。示例展示原始 CLI；调用技能时追加本次 --config，可选提供 --confirmation。只读事实发现可在选项确认前进行。
+在技能目录运行以下命令，或在仓库根目录给 scripts 前加 skills/build-pc98-disk-toolchain/。Python 3.11+ 标准库即可运行；调用技能时可追加 `--config` 提供默认参数。
 
 ## 容器及文件发现
 
@@ -62,7 +62,7 @@ python scripts/pc98_disk.py pack --image original.fdi --workspace work/disk --ch
 
 配置执行时把同一计划登记到 context.changes_plan，并将 allow_structure_changes 设为 true。新增项使用确定性的 1980-01-01 00:00:00 DOS 修改日期，保留现有项原时间戳。删除必须显式列出；普通文件丢失、未列出的新增文件、重复目标或错误源哈希都拒绝。有效 LFN 元数据随被删除的短名一起标记删除；未改 LFN 原样保留。
 
-所有输出目录必须是新目录。重建输出为 rebuilt.hdi 或 rebuilt.fdi 及 report.json；输出不能放进工作区的 files/。过程不覆盖输入镜像，不进行物理磁盘挂载。临时写出目录完成后清理，不创建代码备份。
+重建输出为 `rebuilt.hdi` 或 `rebuilt.fdi` 及 `report.json`；输出目录不能覆盖原镜像或落入工作区的 `files/` 内。过程不修改物理磁盘，临时写出目录完成后自动清理。
 
 ## 纯容器往返
 

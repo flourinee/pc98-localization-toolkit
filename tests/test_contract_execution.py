@@ -31,7 +31,7 @@ class ContractExecutionTests(unittest.TestCase):
         failed = cli(tool, '--csv', path, '--encoding', 'ascii', '--require-two-pass', expected=2)
         self.assertIn('translation_first', failed.stderr)
 
-    def test_shared_handoff_and_action_without_receipt_do_not_claim_approval(self):
+    def test_shared_handoff_preserves_selected_options(self):
         config = self.config({'translation_subagents': False, 'require_two_pass': True})
         runtime = SKILLS / 'pc98-runtime/pc98_options.py'
         result = cli(runtime, 'inherit', '--config', config, '--shared', 'localize-game-text-two-pass')
@@ -39,10 +39,6 @@ class ContractExecutionTests(unittest.TestCase):
         self.assertNotIn('decision', handed)
         self.assertTrue(handed['options']['require_two_pass'])
         self.assertFalse(handed['options']['translation_subagents'])
-        cli(runtime, 'check-action', '--config', config, '--action', 'review')
-        config = self.config({'skip_second_pass_and_review': True})
-        result = cli(runtime, 'check-action', '--config', config, '--action', 'review', expected=2)
-        self.assertIn('skip_second_pass_and_review', result.stderr)
 
     def test_current_quality_review_does_not_imply_method_work(self):
         data = suite.fixture(self.root)

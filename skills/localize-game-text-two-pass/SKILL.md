@@ -67,7 +67,7 @@ When faithful translation and later content editing are separate assignments, re
 
 ## Evidence and Handoff
 
-Track mechanical checks, full bilingual reading, limited review, decisions, applied edits, and runtime verification separately. A row may be revised and still have open questions. Two identical pass texts are valid when both were actually reviewed; two populated columns do not prove two passes occurred.
+Track mechanical checks, full bilingual reading, limited review, decisions, applied edits, and runtime verification separately. A row may be revised and still have open questions.
 
 Keep per-row accuracy, terminology, and voice findings, context/evidence IDs, source/translation hashes, and pending actions. Frozen reviews describe their recorded revision; only current matching evidence counts toward current coverage. For content outside the permitted review scope, retain locators and non-graphic findings without reconstructing restricted text or relabeling partial review as complete.
 

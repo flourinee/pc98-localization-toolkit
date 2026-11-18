@@ -2,21 +2,6 @@
   "format": "pc98-option-catalog-v1",
   "skill": "rebuild-pc98-music",
   "options": {
-    "actions": {
-      "type": "strings",
-      "default": [
-        "analyze",
-        "reconstruct",
-        "audit"
-      ],
-      "description": "本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。",
-      "used_by": "技能工作流与工具执行条件",
-      "choices": [
-        "analyze",
-        "reconstruct",
-        "audit"
-      ]
-    },
     "build_music": {
       "type": "boolean",
       "default": false,
@@ -27,7 +12,7 @@
       "type": "boolean",
       "default": true,
       "description": "允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。",
-      "used_by": "动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择"
+      "used_by": "动态验证工作流 / run_probe.py 启动条件 / 项目阶段选择"
     },
     "source_kind": {
       "type": "string",
@@ -121,7 +106,6 @@
   },
   "tools": {
     "audit_audio.py": {
-      "action": "audit",
       "arguments": {
         "read_frames": "read_frames",
         "decode_timeout_seconds": "decode_timeout_seconds",
@@ -156,8 +140,7 @@
     ]
   },
   "invariants": [
-    "自然结束或各活动声道循环结束必须有证据；超时不是成功。",
-    "完整解码、时长、非静音和削波检查不可关闭。",
-    "驱动执行器与芯片合成器仍由项目提供。"
+    "每条音轨需具备自然结束或全部活动声道循环结束证据。",
+    "完整解码音频并校验时长、非静音与满幅采样阈值。"
   ]
 }

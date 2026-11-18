@@ -16,6 +16,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
 from pc98_toolkit import options as runtime_options
+from pc98_toolkit.io import CLI_ERRORS
 
 
 TTF_HASH = "F6CEE919184896FBCB2DD9CA3F9EC51E697665C56215D13941D5837C4C12C42D"
@@ -215,8 +216,6 @@ def main() -> int:
                 raise ReleaseError('--release-root requires package --out')
             if args.out.resolve().is_relative_to(root):
                 raise ReleaseError('repacked ZIP must be outside release root')
-            if args.out.exists() and not args.force:
-                raise ReleaseError('output exists')
             lines = (root / 'SHA256SUMS').read_text(encoding='ascii').splitlines()
             expected = {}
             for line in lines:
@@ -251,8 +250,6 @@ def main() -> int:
             if args.out is None:
                 parser.error("package requires --out")
             output = args.out.resolve()
-            if output.exists() and not args.force:
-                raise ReleaseError(f"output already exists: {output}; pass --force to replace it")
             with tempfile.TemporaryDirectory(prefix="pc98-wqy-gpl-") as temporary:
                 root = Path(temporary) / ("pc98-font-sources" if args.profile else "pc98-wqy-common-gpl")
                 root.mkdir()
@@ -271,7 +268,7 @@ def main() -> int:
             report["output_bytes"] = output.stat().st_size
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
-    except Exception as exc:
+    except (ReleaseError, *CLI_ERRORS) as exc:
         parser.error(str(exc))
     return 2
 

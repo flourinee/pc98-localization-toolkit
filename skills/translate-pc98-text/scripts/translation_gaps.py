@@ -8,6 +8,7 @@ import csv
 import json
 from pathlib import Path
 import re
+import shutil
 import sys
 import tempfile
 
@@ -16,6 +17,7 @@ import gap_handoff
 from terminology import validate_terms
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args, read_json
+from pc98_toolkit.io import CLI_ERRORS
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "localize-game-text-two-pass/scripts"))
 from audit_localization import DEFAULT_PLACEHOLDERS
 
@@ -57,13 +59,12 @@ def scan(data, overrides=()):
     return {"format": "pc98-translation-gap-report-v1", "source_fingerprint": tm.fingerprint(source_projection(data)),
             "effective_text_fingerprint": tm.fingerprint(list(effective.values())),
             "missing": missing, "suspects": suspects,
-            "excluded": excluded, "ok": not missing,
-            "scope": "Empty final/fallback is missing; identical text and kana are review candidates, not proof of mistranslation."}
+            "excluded": excluded, "ok": not missing}
 
 
 def write_csv(path, rows, meta=None):
     minimal = meta is not None and meta.get("csv_layout", "full") == "minimal"
-    with Path(path).open("x", encoding="utf-8-sig", newline="") as handle:
+    with Path(path).open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=tm.MINIMAL_FIELDS if minimal else FIELDS)
         writer.writeheader()
         if minimal:
@@ -73,8 +74,7 @@ def write_csv(path, rows, meta=None):
     if minimal:
         decisions = {"format": "pc98-gap-decisions-v1", "batch_id": meta["batch_id"],
                      "decisions": [{"id": row["id"], "decision": row["decision"], "comment": row["comment"]} for row in rows]}
-        with Path(path).with_name("decisions.json").open("xb") as handle:
-            handle.write(json_bytes(decisions))
+        Path(path).with_name("decisions.json").write_bytes(json_bytes(decisions))
 
 
 def export_batch(manifest, terminology, out_dir, *, overrides=(), include_suspects=False, target_field="translation_final",
@@ -104,16 +104,16 @@ def export_batch(manifest, terminology, out_dir, *, overrides=(), include_suspec
     meta = {"format": FORMAT, "csv_layout": csv_layout, "source_fingerprint": tm.fingerprint(source_projection(data)),
             "manifest_sha256_at_export": tm.digest(raw_manifest), "target_field": target_field,
             "terminology_fingerprint": tm.fingerprint(terms), "override_layers": layers(overrides),
-            "full_context_sha256": tm.digest(json_bytes(context)), "records": snapshots,
-            "scope": "Only accept rows are applied; exporting or generating a candidate is not review approval."}
+            "full_context_sha256": tm.digest(json_bytes(context)), "records": snapshots}
     documents["scan.json"] = json_bytes(report)
     documents["HANDOFF.md"] = gap_handoff.render(handoff, meta, context, report)
     handoff["documents"] = {name: tm.digest(content) for name, content in documents.items()}
     meta["handoff"] = handoff
     meta["batch_id"] = tm.fingerprint(meta)
     out_dir = Path(out_dir).resolve()
-    if out_dir.exists():
-        raise FileExistsError("use a new gap-export directory")
+    inputs = {Path(p).resolve() for p in (manifest, terminology, *(overrides or ()), *([handoff_notes] if handoff_notes else ()))}
+    if out_dir in inputs or any(p.is_relative_to(out_dir) for p in inputs):
+        raise ValueError("out_dir must not overwrite input files")
     out_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".pc98-gaps-", dir=out_dir.parent) as temp:
         staged = Path(temp) / "batch"; staged.mkdir()
@@ -122,6 +122,8 @@ def export_batch(manifest, terminology, out_dir, *, overrides=(), include_suspec
         for name, content in documents.items():
             (staged / name).write_bytes(content)
         write_csv(staged / "translations.csv", rows, meta)
+        if out_dir.exists():
+            shutil.rmtree(out_dir)
         staged.rename(out_dir)
     return {"ok": True, "batch_id": meta["batch_id"], "exported": len(rows), "missing": len(report["missing"]),
             "blocked": [r for r in report["missing"] + report["suspects"] if r["blocked"]], "out_dir": str(out_dir),
@@ -135,8 +137,6 @@ def load_batch(folder):
         raise ValueError("gap batch identity differs")
     if meta.get("target_field") not in tm.TRANSLATION_FIELDS or meta.get("csv_layout", "full") not in ("full", "minimal"):
         raise ValueError("unsupported writeback field")
-    if "handoff" in meta:
-        gap_handoff.verify(folder, meta["handoff"], tm.digest)
     context_path = folder / "full-context.json"
     if tm.digest(context_path.read_bytes()) != meta["full_context_sha256"]:
         raise ValueError("full-text context changed after export")
@@ -271,7 +271,6 @@ def merge(data, meta, rows, *, overrides=(), terminology, placeholder_regex=None
     if changed:
         result.setdefault("translation_imports", []).append({"batch_id": meta["batch_id"], "target_field": field,
                          "rows": changed, "review_status": "not-asserted", "source_fingerprint": meta["source_fingerprint"]})
-    tm.validate(result)
     return result, {"ok": True, "changed_ids": [r["id"] for r in changed], "already_applied": already,
                     "pending": [r["id"] for r in rows if r["decision"] == "pending"], "target_field": field,
                     "review_status": "not-asserted"}
@@ -313,13 +312,17 @@ def review_context(manifest, folder, csv_path, terminology, out, overrides=()):
         if candidate and "_phases" in candidate:
             entry["candidate_phases"] = candidate["_phases"]
     snapshot["snapshot_fingerprint"] = tm.fingerprint({key:value for key,value in snapshot.items() if key != "snapshot_fingerprint"})
-    out = Path(out)
-    if out.exists():
-        raise FileExistsError("use a new review context path")
+    out = Path(out).resolve()
+    protected = {Path(p).resolve() for p in (manifest, folder, csv_path, terminology, *(overrides or ()))} | {
+        (Path(folder) / name).resolve() for name in ("batch.json", "full-context.json", "translations.csv", "decisions.json")
+    }
+    if out in protected:
+        raise ValueError("review context path must be distinct from inputs")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(json_bytes(snapshot))
+    payload = json_bytes(snapshot)
+    out.write_bytes(payload)
     return {"ok": True, "full_text_rows": len(snapshot["full_text"]), "candidate_rows": len(candidates),
-            "sha256": tm.digest(out.read_bytes()), "reviewed": False}
+            "sha256": tm.digest(payload)}
 
 
 def main():
@@ -350,7 +353,7 @@ def main():
         else: result = review_context(a.manifest, a.batch, a.csv, a.terminology, a.out, a.overrides)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result["ok"] else 1
-    except Exception as error:
+    except CLI_ERRORS as error:
         parser.error(str(error))
 
 

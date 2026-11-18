@@ -9,7 +9,7 @@
 backend 在 build-pc98-release 的 options 中设置。初始化时显式提供工程根目录；未提供时使用项目清单所在目录：
 
 ```sh
-python scripts/project_manifest.py init --manifest work/game/project.json --name GAME --project-root work/game --config work/game/options/project.json --confirmation work/game/options/confirmed.json
+python scripts/project_manifest.py init --manifest work/game/project.json --name GAME --project-root work/game --config work/game/options/project.json
 ```
 
 也可单独初始化已存在工程：

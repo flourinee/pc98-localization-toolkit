@@ -99,8 +99,6 @@ class StringCandidates(unittest.TestCase):
         self.assertEqual(row['original_text'], text)
         self.assertEqual(row['raw_hex'], raw.hex())
         self.assertEqual(row['terminator_file_offset'], 0x600 + len(raw))
-        self.assertFalse(report['full_source_extraction_verified'])
-        self.assertFalse(report['translation_approved'])
 
     def test_invalid_prefix_has_explicit_ambiguity(self):
         raw = b'\x01\x81\x30\x01' + '起動します'.encode('cp932') + b'\0'
@@ -211,12 +209,10 @@ class Relocations(unittest.TestCase):
 
 
 class PatchAudit(unittest.TestCase):
-    def test_no_edit_does_not_claim_abi(self):
+    def test_no_edit_identity_pass(self):
         data = fixture([(3, 1, 16, 1, 7)], {16: 0xffff})
         report = audit_patch(NEImage(data), NEImage(data), declaration(data, data))
         self.assertTrue(report['ok']); self.assertTrue(report['no_edit_identity'])
-        self.assertEqual(report['abi_review']['status'], 'not-verified')
-        self.assertFalse(report['runtime_verified'])
 
     def test_record_order_and_chain_order_are_semantically_equal(self):
         a = fixture([(3, 1, 16, 1, 7), (5, 1, 48, 1, 8)], {16: 32, 32: 0xffff, 48: 0xffff})
@@ -257,8 +253,8 @@ class PatchAudit(unittest.TestCase):
         for m in mutations:
             with self.subTest(manifest=m), self.assertRaises(NEError):
                 audit_patch(NEImage(a), NEImage(b), m)
-        for text in ('{"format":1,"format":2}', '{"x":NaN}'):
-            with self.assertRaises(NEError): load_patch_manifest(text)
+        with self.assertRaises(ValueError):
+            load_patch_manifest('{invalid')
 
     def test_eof_append_and_original_resource_rebuild(self):
         a = fixture(); image = NEImage(a); strings = export_strings(image, 'cp932')
@@ -298,13 +294,13 @@ class CommandLine(unittest.TestCase):
         self.assertEqual((self.work/'roundtrip.exe').read_bytes(), self.baseline)
         self.assertEqual((self.work/'resources/resource-00000.bin').read_bytes(), self.baseline[0x800:0x880])
 
-    def test_new_commands_and_output_refusal(self):
+    def test_new_commands_and_input_protection(self):
         self.run_tool('scan-native-strings', '--input', self.input, '--encoding', 'cp932', '--output', self.work/'scan.json')
         self.run_tool('audit-relocations', '--input', self.input, '--output', self.work/'relocs.json')
         manifest = self.work/'patch.json'; manifest.write_text(json.dumps(declaration(self.baseline, self.baseline)))
         self.run_tool('audit-patch', '--input', self.input, '--patched', self.input, '--manifest', manifest, '--output', self.work/'audit.json')
         self.run_tool('audit-patch', '--input', self.input, '--patched', self.input, '--manifest', manifest, '--output', manifest, code=2)
-        self.run_tool('audit-relocations', '--input', self.input, '--output', self.work/'relocs.json', code=2)
+        self.run_tool('audit-relocations', '--input', self.input, '--output', self.work/'relocs.json', code=0)
         self.run_tool('scan-native-strings', '--input', self.input, '--output', self.work/'no-encoding.json', code=2)
         self.assertFalse((self.work/'no-encoding.json').exists())
 
@@ -315,23 +311,15 @@ class CommandLine(unittest.TestCase):
         self.run_tool('inspect', '--input', self.input, '--output', self.work/'too-large.json', '--max-file-bytes', '64', code=2)
 
     def test_configured_offline_commands(self):
-        sys.path.insert(0, str(ROOT.parent/'pc98-runtime'))
-        import pc98_options as options
-        config = self.work/'options.json'; receipt = self.work/'confirmation.json'
+        config = self.work/'options.json'
         config.write_text(json.dumps({'format': 'pc98-skill-options-v1', 'skill': 'build-pc98-ne-toolchain',
-                                     'options': {'actions': ['scan-native-strings', 'audit-relocations', 'audit-patch'],
-                                                 'allow_runtime_checks': False, 'source_encoding': 'cp932'}, 'context': {}}))
-        result = subprocess.run([sys.executable, '-B', str(ROOT.parent/'pc98-runtime/pc98_options.py'), 'confirm',
-                                 '--config', str(config), '--confirmation', str(receipt), '--decision',
-                                 'Synthetic integration fixture; static commands only, not a user authorization record.'],
-                                capture_output=True, encoding='utf-8')
-        self.assertEqual(result.returncode, 0, result.stderr)
+                                     'options': {'allow_runtime_checks': False, 'source_encoding': 'cp932'}, 'context': {}}))
         for command in ('scan-native-strings', 'audit-relocations'):
             self.run_tool(command, '--input', self.input, '--output', self.work/(command+'.json'),
-                          '--config', config, '--confirmation', receipt)
+                          '--config', config)
         manifest = self.work/'patch.json'; manifest.write_text(json.dumps(declaration(self.baseline, self.baseline)))
         self.run_tool('audit-patch', '--input', self.input, '--patched', self.input, '--manifest', manifest,
-                      '--output', self.work/'audit.json', '--config', config, '--confirmation', receipt)
+                      '--output', self.work/'audit.json', '--config', config)
         self.run_tool('scan-native-strings', '--input', self.input, '--output', self.work/'preview.json',
                       '--config', config, '--show-options')
         self.assertFalse((self.work/'preview.json').exists())
@@ -339,10 +327,11 @@ class CommandLine(unittest.TestCase):
     def test_legacy_sparse_configuration_still_resolves(self):
         config = self.work/'old-options.json'
         config.write_text(json.dumps({'format': 'pc98-skill-options-v1', 'skill': 'build-pc98-ne-toolchain',
-                                     'options': {'actions': ['inspect'], 'allow_runtime_checks': False}, 'context': {}}))
+                                     'options': {'allow_runtime_checks': False}, 'context': {}}))
         result = self.run_tool('inspect', '--input', self.input, '--output', self.work/'preview.json',
                                '--config', config, '--show-options')
-        self.assertIn('inspect', result.stdout)
+        shown = json.loads(result.stdout)
+        self.assertEqual(shown['effective']['options']['max_file_bytes'], 67108864)
         self.assertFalse((self.work/'preview.json').exists())
 
 

@@ -2,11 +2,6 @@
   "format": "pc98-skill-options-v1",
   "skill": "rebuild-pc98-music",
   "options": {
-    "actions": [
-      "analyze",
-      "reconstruct",
-      "audit"
-    ],
     "build_music": false,
     "allow_runtime_checks": true,
     "source_kind": "identify",

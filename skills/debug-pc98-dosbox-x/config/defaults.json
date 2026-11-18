@@ -2,13 +2,6 @@
   "format": "pc98-skill-options-v1",
   "skill": "debug-pc98-dosbox-x",
   "options": {
-    "actions": [
-      "preflight",
-      "compare-vram",
-      "compare-events",
-      "compare-binary",
-      "route"
-    ],
     "allow_runtime_checks": true,
     "timeout_seconds": 40,
     "cycles": 12000,

@@ -12,6 +12,7 @@ from typing import Any
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
+from pc98_toolkit.io import CLI_ERRORS
 
 
 DEFAULT_IGNORED = {"timestamp", "timestamp_ms", "runtime_address", "file_offset", "index"}
@@ -66,9 +67,11 @@ def main() -> int:
     parser.add_argument("--report", type=Path)
     args = configured_args(parser, "debug-pc98-dosbox-x", "compare_event_traces.py")
     try:
+        if args.report and args.report.resolve() in {args.original.resolve(), args.candidate.resolve()}:
+            raise ValueError("report must not overwrite input traces")
         original = load_events(args.original)
         candidate = load_events(args.candidate)
-    except Exception as exc:
+    except CLI_ERRORS as exc:
         parser.error(str(exc))
     ignored = set(args.ignore_field)
     if not args.compare_addresses:

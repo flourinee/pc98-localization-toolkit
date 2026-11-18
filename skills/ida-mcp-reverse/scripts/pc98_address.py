@@ -102,7 +102,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         return int(args.func(args))
-    except Exception as exc:
+    except (ValueError, OSError) as exc:
         parser.error(str(exc))
     return 2
 

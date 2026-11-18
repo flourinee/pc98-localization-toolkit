@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
+from pc98_toolkit.io import CLI_ERRORS
 
 
 FORMAT = "pc98-wqy-glyph-interchange-v1"
@@ -72,7 +73,7 @@ def main() -> int:
     try:
         from PIL import Image, ImageFont
         from common.fontmap_tool import render_glyph_mask
-        from common.pc98_font import load_font_map
+        from common.pc98_font import FontToolError, load_font_map
     except ImportError as exc:
         parser.error(f"Pillow/common import failed: {exc}")
     font_path = args.font or (
@@ -158,7 +159,6 @@ def main() -> int:
             "font_size": args.font_size,
             "render_mode": args.render_mode,
             "threshold": args.threshold,
-            "interchange_note": "Neutral row-major 1bpp masks; not a native game font container.",
             "x_offset": args.x_offset,
             "y_offset": args.y_offset,
             "entries": entries,
@@ -178,7 +178,7 @@ def main() -> int:
             )
         )
         return 0
-    except Exception as exc:
+    except (InterchangeError, FontToolError, *CLI_ERRORS) as exc:
         parser.error(str(exc))
     return 2
 

@@ -82,8 +82,9 @@ def main():
     checks.append('offscreen VRAM is distinct from visible pixels')
     require_error(lambda: comparison.decode(raw[:-1]), ValueError)
     require_error(lambda: comparison.palette_rgb(bytes([16]) + bytes(47), 'brg4-planar'), ValueError)
-    require_error(lambda: compare('identical'), FileExistsError)
-    checks.append('bad lengths, invalid 4-bit values and output reuse rejected')
+    compare('identical')
+    require_error(lambda: comparison.compare(a, b, 'brg4-planar', a), ValueError)
+    checks.append('bad lengths, invalid 4-bit values, output overwrite and input protection')
     for path in ['../escape', '..\\escape', 'C:\\escape', '/escape', '\\\\host\\share\\file']:
         require_error(lambda: runner.relative(path), ValueError)
     checks.append('relative path containment')
@@ -117,9 +118,10 @@ def main():
         report = runner.run(job)
         assert report['ok'], report
         assert (job['out'] / 'DONE.BIN').read_bytes() == b'PC98'
-        assert report['source_inputs_preserved']
-        require_error(lambda: job_for('real-run', plan), FileExistsError)
-        checks.append('actual PC-98 DOS file output, font log, cleanup and fresh-directory rule')
+        report = runner.run(job_for('real-run', plan))
+        assert report['ok'], report
+        require_error(lambda: runner.preflight(argparse.Namespace(plan=plan_path, game_dir=game, out_dir=game, emulator=args.emulator)), ValueError)
+        checks.append('actual PC-98 DOS file output, font log, cleanup, output overwrite and game_dir protection')
         (game / 'SPIN.COM').write_bytes(b'\xeb\xfe')
         spin = copy.deepcopy(plan)
         spin['entry'] = 'SPIN.COM'

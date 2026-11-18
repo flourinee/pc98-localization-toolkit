@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""High-level run switches must change scope without inventing completed checks."""
-import argparse
+"""High-level run switches change project scope cleanly."""
 import copy
-import json
 from pathlib import Path
 import sys
 import tempfile
 import unittest
 
-from test_run_options import ROOT, SKILLS, cli, dump, options
+from test_run_options import SKILLS, cli, dump, options
 
 sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
 import test_pc98_suite as suite
@@ -24,10 +22,6 @@ class WorkflowSwitchTests(unittest.TestCase):
         return dump(self.root / (skill + ".json"), {"format": options.CONFIG_FORMAT, "skill": skill,
                     "options": values, "context": context or {}})
 
-    def confirmation(self, config, name="confirmed.json"):
-        return dump(self.root / name, {"format": options.RECEIPT_FORMAT,
-                    "decision": "Synthetic test choices, not a real user approval", "skills": options.resolve(config)})
-
     def translation_inputs(self, same_actor=False):
         master = suite.fixture(self.root)
         row = master["files"][0]["records"][1]
@@ -38,7 +32,7 @@ class WorkflowSwitchTests(unittest.TestCase):
         return (dump(self.root / "text.json", master), dump(self.root / "terms.json", suite.term_data()),
                 dump(self.root / "reviews.json", [ledger]))
 
-    def test_project_switches_override_local_values_and_only_invalidate_consumers(self):
+    def test_project_switches_override_local_values(self):
         fonts = self.config("build-pc98-fonts", {"build_both_emulator_fonts": False})
         translation = self.config("translate-pc98-text", {"translation_subagents": True})
         data = {"format": options.PROJECT_FORMAT, "skills": {
@@ -47,15 +41,8 @@ class WorkflowSwitchTests(unittest.TestCase):
         project = dump(self.root / "project.json", data)
         entries = options.resolve(project)
         self.assertEqual(entries["build-pc98-fonts"]["execution_plan"]["emulator_font_targets"], ["np2", "dosbox-x"])
-        receipt = self.confirmation(project)
-        handed = options.inherit(entries, receipt, "translate-pc98-text", "localize-game-text-two-pass")
+        handed = options.inherit(entries, "translate-pc98-text", "localize-game-text-two-pass")
         self.assertFalse(handed["options"]["translation_subagents"])
-        data["run_options"]["translation_subagents"] = True
-        dump(project, data)
-        changed = options.resolve(project)
-        options.verify_confirmation(changed, receipt, ["build-pc98-fonts"])
-        with self.assertRaisesRegex(ValueError, "changed"):
-            options.verify_confirmation(changed, receipt, ["translate-pc98-text"])
         data["run_options"]["extract_cg"] = "false"
         dump(project, data)
         with self.assertRaisesRegex(ValueError, "boolean"):
@@ -73,23 +60,7 @@ class WorkflowSwitchTests(unittest.TestCase):
         dump(project, data)
         self.assertEqual(len(options.resolve(project)), 10)
 
-    def test_music_and_cg_actions_are_gated_but_existing_assets_can_be_audited(self):
-        runtime = SKILLS / "pc98-runtime/pc98_options.py"
-        for skill, switch, action, static in [
-            ("rebuild-pc98-music", "build_music", "reconstruct", "audit"),
-            ("rebuild-pc98-images", "extract_cg", "export", "compare"),
-        ]:
-            with self.subTest(skill=skill):
-                path = self.config(skill, {switch: False, "allow_runtime_checks": False})
-                receipt = self.confirmation(path, skill + "-off.json")
-                rejected = cli(runtime, "check-action", "--config", path, "--confirmation", receipt, "--action", action, expected=2)
-                self.assertIn(switch + "=false", rejected.stderr)
-                cli(runtime, "check-action", "--config", path, "--confirmation", receipt, "--action", static)
-                path = self.config(skill, {switch: True, "allow_runtime_checks": False})
-                receipt = self.confirmation(path, skill + "-on.json")
-                cli(runtime, "check-action", "--config", path, "--confirmation", receipt, "--action", action)
-
-    def test_dynamic_launch_denied_with_probe_selected_and_static_preflight_allowed(self):
+    def test_dynamic_launch_denied_when_runtime_checks_disabled_and_static_preflight_allowed(self):
         sys.path.insert(0, str(SKILLS / "debug-pc98-dosbox-x/scripts"))
         import run_probe
         game = self.root / "game"; game.mkdir()
@@ -100,10 +71,8 @@ class WorkflowSwitchTests(unittest.TestCase):
                     "inputs": [{"source": "PROBE.COM", "sha256": run_probe.digest(executable)}],
                     "font": {"mode": "bmp", "path": str(font), "sha256": run_probe.digest(font)},
                     "outputs": [{"path": "DONE.BIN", "bytes": 4}]})
-        path = self.config("debug-pc98-dosbox-x", {"actions": ["probe", "preflight"], "allow_runtime_checks": False}, {"probe_plan": plan.name})
-        receipt = self.confirmation(path)
-        args = ("--plan", plan, "--game-dir", game, "--emulator", emulator, "--out-dir", self.root / "run",
-                "--config", path, "--confirmation", receipt)
+        path = self.config("debug-pc98-dosbox-x", {"allow_runtime_checks": False}, {"probe_plan": plan.name})
+        args = ("--game-dir", game, "--emulator", emulator, "--out-dir", self.root / "run", "--config", path)
         rejected = cli(SKILLS / "debug-pc98-dosbox-x/scripts/run_probe.py", *args, expected=2)
         self.assertIn("allow_runtime_checks=false", rejected.stderr)
         cli(SKILLS / "debug-pc98-dosbox-x/scripts/run_probe.py", *args, "--check")
@@ -111,28 +80,25 @@ class WorkflowSwitchTests(unittest.TestCase):
 
     def test_skip_review_requires_no_ledger_but_keeps_mechanical_failures(self):
         master, terms, ledger = self.translation_inputs()
-        op_report=suite.make_op_report(self.root,options.read_json(master))
+        op_report = suite.make_op_report(self.root, options.read_json(master))
         ledger.unlink()
-        path = self.config("translate-pc98-text", {"skip_second_pass_and_review": True, "translation_subagents": False,"op_report":str(op_report)})
-        receipt = self.confirmation(path)
+        path = self.config("translate-pc98-text", {"skip_second_pass_and_review": True, "translation_subagents": False, "op_report": str(op_report)})
         report = self.root / "audit.json"
         script = SKILLS / "translate-pc98-text/scripts/audit_translation.py"
-        cli(script, "--manifest", master, "--terminology", terms, "--report", report, "--config", path, "--confirmation", receipt)
+        cli(script, "--manifest", master, "--terminology", terms, "--report", report, "--config", path)
         result = options.read_json(report)
         self.assertTrue(result["ok"])
         self.assertEqual(result["completion_scope"], "mechanical-only")
         self.assertFalse(result["review_complete"])
         self.assertEqual(result["review_evidence"]["status"], "skipped_by_request")
-        self.assertNotIn("audit_review_ledger.py", [entry["name"] for entry in result["tools"]])
         self.assertFalse(ledger.exists())
-        path = self.config("translate-pc98-text", {"skip_second_pass_and_review": True, "max_total_bytes": 0,"op_report":str(op_report)})
-        receipt = self.confirmation(path, "budget.json")
-        cli(script, "--manifest", master, "--terminology", terms, "--report", self.root / "failed.json", "--config", path, "--confirmation", receipt, expected=1)
+        path = self.config("translate-pc98-text", {"skip_second_pass_and_review": True, "max_total_bytes": 0, "op_report": str(op_report)})
+        cli(script, "--manifest", master, "--terminology", terms, "--report", self.root / "failed.json", "--config", path, expected=1)
         self.assertFalse(options.read_json(self.root / "failed.json")["mechanical"]["ok"])
 
     def test_no_subagents_allows_real_main_review_and_preserves_identity_gaps(self):
         master, terms, ledger = self.translation_inputs(same_actor=True)
-        result = suite.unified.audit(master, terms, ledger, translation_subagents=False,op_report=suite.make_op_report(self.root,options.read_json(master)))
+        result = suite.unified.audit(master, terms, ledger, translation_subagents=False, op_report=suite.make_op_report(self.root, options.read_json(master)))
         self.assertTrue(result["ok"], result)
         self.assertTrue(result["review_complete"])
         self.assertFalse(result["independent_review_complete"])
@@ -141,13 +107,12 @@ class WorkflowSwitchTests(unittest.TestCase):
         rows = options.read_json(ledger); rows[0]["translation_sha256"] = "0" * 64; dump(ledger, rows)
         self.assertFalse(suite.unified.audit(master, terms, ledger, translation_subagents=False)["ok"])
 
-    def test_skip_prevents_review_action_and_actor_selection_matches_both_switches(self):
+    def test_actor_selection_matches_both_switches(self):
         for agents in (False, True):
             for skip in (False, True):
                 entry = options.resolve(self.config("translate-pc98-text", {"translation_subagents": agents, "skip_second_pass_and_review": skip}))["translate-pc98-text"]
                 plan = entry["execution_plan"]["translation"]
                 self.assertEqual(plan["draft"], "agent-selected" if agents else "main-agent")
-                self.assertEqual(bool(options.action_problem(entry, "review")), skip)
                 if skip:
                     self.assertEqual(plan["review"], "skipped")
                     self.assertEqual(plan["second_pass"], "skipped")

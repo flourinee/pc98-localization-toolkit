@@ -5,10 +5,12 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import shutil
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
+from pc98_toolkit.io import CLI_ERRORS
 
 @dataclass(frozen=True)
 class Frame:
@@ -19,13 +21,13 @@ class Frame:
     transparent_index: int | None = None
 
     def validate(self):
-        if type(self.width) is not int or type(self.height) is not int or self.width <= 0 or self.height <= 0 or len(self.indices) != self.width * self.height:
+        if self.width <= 0 or self.height <= 0 or len(self.indices) != self.width * self.height:
             raise ValueError('invalid geometry or pixel count')
-        if not 1 <= len(self.palette) <= 256 or any(len(c) != 3 or any(type(v) is not int or not 0 <= v <= 255 for v in c) for c in self.palette):
+        if not 1 <= len(self.palette) <= 256 or any(len(c) != 3 or any(not 0 <= v <= 255 for v in c) for c in self.palette):
             raise ValueError('palette requires 1..256 RGB8 triples')
         if max(self.indices, default=0) >= len(self.palette):
             raise ValueError('pixel index outside palette')
-        if self.transparent_index is not None and (type(self.transparent_index) is not int or not 0 <= self.transparent_index < len(self.palette)):
+        if self.transparent_index is not None and not 0 <= self.transparent_index < len(self.palette):
             raise ValueError('invalid transparent index')
         return self
 
@@ -80,12 +82,15 @@ def main():
     p.add_argument('--png-compress-level', type=int, choices=range(10), default=6)
     a = configured_args(p, "rebuild-pc98-images", "indexed_compare.py")
     try:
-        if a.out_dir.exists():
-            raise FileExistsError('use a fresh output directory')
+        out_resolved = a.out_dir.resolve()
+        protected = {a.before.resolve(), a.after.resolve()}
+        if out_resolved in protected or any(x.is_relative_to(out_resolved) for x in protected):
+            raise ValueError('out_dir must not overwrite input images')
         before,after = load_frame(a.before),load_frame(a.after)
         report = compare_frames(before,after)
         report['inputs'] = [{'path':str(x.resolve()),'sha256':hashlib.sha256(x.read_bytes()).hexdigest()} for x in (a.before,a.after)]
-        report['scope'] = 'Supplied indexed images only; runtime palette selection, composition, overreads and reachability require native evidence.'
+        if a.out_dir.exists():
+            shutil.rmtree(a.out_dir)
         a.out_dir.mkdir(parents=True)
         from PIL import Image
         if a.previews:
@@ -95,7 +100,7 @@ def main():
         (a.out_dir/'comparison.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         print(json.dumps(report,ensure_ascii=False))
         return 0 if report['identical'] else 2
-    except Exception as e:
+    except CLI_ERRORS as e:
         p.error(str(e))
 if __name__ == '__main__':
     raise SystemExit(main())

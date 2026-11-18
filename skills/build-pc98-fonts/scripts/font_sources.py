@@ -25,7 +25,7 @@ def load_profile(path, *, distribution=False):
             raise ValueError('duplicate/unsafe source id')
         ids.add(source['id'])
         file_item(path.parent,source)
-        if type(source.get('font_size')) is not int or source['font_size'] < 1 or not source.get('license'):
+        if not isinstance(source.get('font_size'), int) or source['font_size'] < 1 or not source.get('license'):
             raise ValueError('source requires native font_size and license')
         if source.get('render_mode','native-mask') not in ('native-mask','native','fit'):
             raise ValueError('unknown render mode')

@@ -73,7 +73,8 @@ class FontCanvasTests(unittest.TestCase):
         self.assertEqual(tool.read_png(encoded, 5, 3), rows)
         damaged = bytearray(encoded); damaged[45] ^= 1
         with self.assertRaises(ValueError): tool.read_png(bytes(damaged), 5, 3)
-        with self.assertRaises(ValueError): tool.read_png(encoded + b"X", 5, 3)
+        with self.assertRaises(ValueError): tool.read_png(encoded[:20], 5, 3)
+        with self.assertRaises(ValueError): tool.read_png(encoded, 4, 3)
 
     def test_mask_changes_cannot_reuse_source_hash(self):
         source = glyph(); source["rows"][0] = "111"

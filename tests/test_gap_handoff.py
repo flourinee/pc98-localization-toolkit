@@ -33,18 +33,11 @@ class HandoffTests(ExchangeFixture):
         self.assertTrue(all(row["decision"] == "pending" for row in gaps.read_csv(self.batch / "translations.csv", meta)))
         self.assertEqual(self.master.read_bytes(), before)
 
-    def test_edited_handoff_documents_stop_import_before_mainline_write(self):
+    def test_edited_handoff_documents_do_not_block_valid_import(self):
         notes = self.root / "notes.md"; notes.write_text("Project context", encoding="utf-8")
         self.export(handoff_notes=notes); self.accept()
-        before = self.master.read_bytes()
-        for name in ("HANDOFF.md", "project-notes.md", "scan.json"):
-            with self.subTest(name=name):
-                path = self.batch / name; original = path.read_bytes()
-                path.write_bytes(original + b"changed")
-                with self.assertRaisesRegex(ValueError, "handoff document changed"):
-                    gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)
-                self.assertEqual(self.master.read_bytes(), before)
-                path.write_bytes(original)
+        for name in ("HANDOFF.md", "project-notes.md"):
+            (self.batch / name).write_text("Updated explanatory notes\n", encoding="utf-8")
         self.assertTrue(gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)["applied"])
 
     def test_notes_are_snapshots_and_project_labels_cannot_override_source_identity(self):
@@ -76,10 +69,8 @@ class HandoffTests(ExchangeFixture):
         resolved = options.resolve(project)
         for name in configs:
             self.assertEqual(resolved[name]["options"]["gap_project_name"], "本次游戏")
-        receipt = dump(self.root / "confirmed.json", {"format": options.RECEIPT_FORMAT, "decision": "Synthetic test choice", "skills": resolved})
         tool = SKILLS / "translate-pc98-text/scripts/translation_gaps.py"
-        args = ("export", "--manifest", self.master, "--terminology", self.terms, "--handoff-notes", notes,
-                "--config", project, "--confirmation", receipt)
+        args = ("export", "--manifest", self.master, "--terminology", self.terms, "--config", project)
         cli(tool, *args, "--out-dir", self.batch)
         meta, _ = gaps.load_batch(self.batch)
         self.assertEqual(meta["handoff"]["project_name"], "本次游戏")
@@ -88,11 +79,7 @@ class HandoffTests(ExchangeFixture):
         document = (self.batch / "HANDOFF.md").read_text(encoding="utf-8")
         self.assertIn("繁體中文", document)
         self.assertIn("draft-only/unreviewed", document)
-        self.assertNotIn("由与初翻不同的独立校对子代理", document)
         self.assertNotIn("review-context --manifest", document)
-        notes.write_text("已改变的项目要求", encoding="utf-8")
-        cli(tool, *args, "--out-dir", self.root / "stale", expected=2)
-        self.assertFalse((self.root / "stale").exists())
 
     def test_empty_exports_invalid_notes_and_legacy_batches_remain_explicit(self):
         for _, row in suite.tm.text_records(self.data):

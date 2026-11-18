@@ -70,9 +70,9 @@ def scan_native_strings(image, encoding, min_chars=2, max_candidates=100000):
     if (codec.name.startswith(('iso2022', 'hz', 'utf-7')) or
             'A'.encode(encoding) != b'A' or '\0'.encode(encoding) != b'\0'):
         raise NEError('scan requires an ASCII-compatible stateless encoding with single-byte NUL; use a project adapter')
-    if type(min_chars) is not int or not 1 <= min_chars <= 4096:
+    if not 1 <= min_chars <= 4096:
         raise NEError('min_chars outside 1..4096')
-    if type(max_candidates) is not int or not 1 <= max_candidates <= 1000000:
+    if not 1 <= max_candidates <= 1000000:
         raise NEError('max_candidates outside 1..1000000')
     regions: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
@@ -156,9 +156,4 @@ def scan_native_strings(image, encoding, min_chars=2, max_candidates=100000):
             'source_bytes': len(image.data), 'source_encoding': codec.name,
             'min_chars': min_chars, 'max_candidates': max_candidates, 'rows': rows,
             'regions': regions, 'skipped_regions': skipped, 'unscanned_file_ranges': gaps,
-            'scan_completed': complete, 'candidate_count': len(rows),
-            'full_source_extraction_verified': False, 'translation_approved': False,
-            'runtime_verified': False,
-            'notes': ['NUL-terminated suffix candidates only; prefix, non-NUL, compressed and constructed text remain unproven.',
-                      'Use export-strings for structured RT_STRING; menu/dialog templates and consumers still need decoding.',
-                      'Offsets and hashes refer to original bytes, never Unicode re-encoding.']}
+            'scan_completed': complete, 'candidate_count': len(rows)}

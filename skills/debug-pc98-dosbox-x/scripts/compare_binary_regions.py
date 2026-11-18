@@ -11,6 +11,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
+from pc98_toolkit.io import CLI_ERRORS
 
 
 def integer(value: str) -> int:
@@ -53,8 +54,11 @@ def main() -> int:
     parser.add_argument("--json", action="store_true")
     args = configured_args(parser, "debug-pc98-dosbox-x", "compare_binary_regions.py")
 
-    original = args.original.read_bytes()
-    candidate = args.candidate.read_bytes()
+    try:
+        original = args.original.read_bytes()
+        candidate = args.candidate.read_bytes()
+    except CLI_ERRORS as exc:
+        parser.error(str(exc))
     if args.start < 0:
         parser.error("--start cannot be negative")
     end = None if args.length is None else args.start + args.length

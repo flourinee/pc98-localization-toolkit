@@ -1,31 +1,42 @@
-# 磁盘技能运行选项
+# build-pc98-disk-toolchain 运行选项
 
-使用 [defaults.json](../config/defaults.json) 建立项目配置，[options.json](../config/options.json) 定义类型、范围和命令绑定。根据镜像头与分区事实自主选择本次相关值；已有会话选择直接复用。所有源码通过 Git 管理。
+通过 `--config` 读取默认配置，命令行显式参数优先覆盖同名配置项。默认模板见 [defaults.json](../config/defaults.json)，完整参数规范见 [options.json](../config/options.json)，跨模块开关见 [公共执行契约](../../pc98-runtime/USAGE.md)。
 
-| 配置键 | 默认值 | 说明 |
-|---|---|---|
-| `actions` | `["inspect", "split", "join", "list", "extract", "pack", "verify"]` | 本次镜像操作范围；容器拆分不等于盘内文件提取。 |
-| `allow_runtime_checks` | `true` | 是否允许后续启动目标系统验证；本工具自身只做离线检查。 |
-| `enable_project_vcs` | `false` | 继承工程 Git／SVN 版本策略；启用时文件更新只留版本库历史，不生成旧文件备份。 |
-| `image_format` | `"auto"` | auto 根据 hdi/fdi 扩展名选择 Anex86 线性头解析，仍校验几何和长度。 |
-| `max_image_bytes` | `536870912` | 最大输入及扩容后镜像字节数，包含头和尾部；分配输出内存前核验。 |
-| `partition_index` | `null` | IPL1 表中从 0 开始的原始槽号；多个分区时必须明确选择。 |
-| `partition_end_mode` | `"auto"` | auto 只接受所有可能边界都容纳 BPB 的范围；歧义须依据项目证据明确。 |
-| `volume_offset` | `null` | 显式卷起点，单位是磁盘 payload 内的字节；不包含镜像头。 |
-| `volume_size` | `null` | 显式卷边界字节数，必须与 offset 一起给出。 |
-| `filename_encoding` | `"cp932"` | DOS 短文件名编码，不用于转码文件内容。 |
-| `export_layout` | `"tree"` | tree 保留短文件名目录树；ids 用稳定目录项 ID 避免宿主保留名。 |
-| `allocation_policy` | `"preserve-chain"` | 默认不移动或扩充既有簇链；resize-chain 允许使用 FAT 空闲簇并在缩短时释放多余簇。 |
-| `capacity_policy` | `"fixed"` | fixed 保持原容量；grow-hdi 配合 resize-chain，在空间不足时扩大末尾 HDI FAT 卷及镜像。 |
-| `allow_structure_changes` | `false` | 允许 changes.json 显式声明新增/删除文件和创建目录；缺失文件不自动当删除。 |
-| `no_edit` | `false` | 要求容器或文件回插结果与原镜像逐字节一致。 |
+## 配置参数
 
-context.changes_plan 指向源哈希绑定的 changes.json，路径相对本技能配置文件。项目运行索引继承 allow_runtime_checks 和 enable_project_vcs；build_hdi_image 属于发行模块的任务选择，不限制独立磁盘操作。
+| 配置键 | 默认值 | 类型或范围 | 说明 | 消费位置 |
+|---|---|---|---|---|
+| `allow_runtime_checks` | `true` | boolean | 是否允许后续启动目标系统验证；本工具自身只做离线检查。 | 共享动态检查总开关 |
+| `image_format` | `"auto"` | auto / hdi / fdi | auto 根据 hdi/fdi 扩展名选择 Anex86 线性头解析，仍校验几何和长度。 | 全部命令 → --image-format |
+| `max_image_bytes` | `536870912` | 32..不限 | 最大输入及自动扩容后的镜像字节数；实现使用内存副本，可按实际内存调整。 | 全部命令 → --max-image-bytes |
+| `partition_index` | `null` | 0..不限 | IPL1 表中从 0 开始的原始槽号；多个分区时必须明确选择。 | 文件级命令 → --partition-index |
+| `partition_end_mode` | `"auto"` | auto / chs-inclusive / cylinder-inclusive / cylinder-exclusive | auto 只接受所有可能边界都容纳 BPB 的范围；歧义须依据项目证据明确。 | 文件级命令 → --partition-end-mode |
+| `volume_offset` | `null` | 0..不限 | 显式卷起点，单位是磁盘 payload 内的字节；不包含镜像头。 | 文件级命令 → --volume-offset |
+| `volume_size` | `null` | 1..不限 | 显式卷边界字节数，必须与 offset 一起给出。 | 文件级命令 → --volume-size |
+| `filename_encoding` | `"cp932"` | string | DOS 短文件名编码，不用于转码文件内容。 | 文件级命令 → --filename-encoding |
+| `export_layout` | `"tree"` | tree / ids | tree 保留短文件名目录树；ids 用稳定目录项 ID 避免宿主保留名。 | extract → --export-layout |
+| `allocation_policy` | `"preserve-chain"` | preserve-chain / resize-chain | 默认不移动或扩充既有簇链；resize-chain 允许使用 FAT 空闲簇并在缩短时释放多余簇。 | pack → --allocation-policy |
+| `capacity_policy` | `"fixed"` | fixed / grow-hdi | fixed 保持容量；grow-hdi 配合 resize-chain 按文件与目录需求扩大末尾 HDI FAT 卷及镜像，受 max_image_bytes 限制。 | pack → --capacity-policy |
+| `allow_structure_changes` | `false` | boolean | 允许 changes.json 显式声明新增/删除文件和创建目录；缺失文件不自动当删除。 | pack → --allow-structure-changes |
+| `no_edit` | `false` | boolean | 要求容器或文件回插结果与原镜像逐字节一致。 | join / pack → --no-edit |
+| `enable_project_vcs` | `false` | boolean | 为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。 | project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py |
 
-默认仅允许替换现有文件，并保留簇链。更大文件需要 resize-chain；总容量不足时另选 grow-hdi。新增、删除或 mkdir 需要 allow_structure_changes 和显式计划。容量计算包括簇回收、文件增长、目录簇和根目录槽。FAT 空闲簇不能自动覆盖项目已知的隐藏/固定扇区数据；有此类用法时由项目适配器处理。
+## 上下文文件 (`context`)
 
-no_edit 用于首次无编辑往返，即使选择 grow-hdi 也不能改变任何字节。原始镜像与工作区清单始终只读。fixed 保持几何；grow-hdi 只在新输出上调整容量字段和声明的布局。工具不格式化新盘或修改物理磁盘。默认 512 MiB 是镜像上限，实际内存占用包含数份副本。
+- `changes_plan`：源镜像哈希绑定的新增、删除与 mkdir 清单；编辑文件内容不需要该清单。
 
-[命令与示例](commands.md) · [动态扩容](hdi-growth.md) · [格式边界](formats.md) · [总运行配置](../../pc98-runtime/USAGE.md)
+## 工具参数绑定
 
-启用 enable_project_vcs 时，沿用总控建立的工程 Git／SVN 仓库；更新工程文件前后提交明确文件，不创建旧文件备份。缺少版本库或提交失败时先解决，不伪称已留存历史。见[工程版本管理](../../build-pc98-release/references/project-version-control.md)。
+- `pc98_disk.py:inspect`：`--image-format` ← `image_format`, `--max-image-bytes` ← `max_image_bytes`
+- `pc98_disk.py:split`：`--image-format` ← `image_format`, `--max-image-bytes` ← `max_image_bytes`
+- `pc98_disk.py:join`：`--image-format` ← `image_format`, `--max-image-bytes` ← `max_image_bytes`, `--no-edit` ← `no_edit`
+- `pc98_disk.py:list`：`--image-format` ← `image_format`, `--max-image-bytes` ← `max_image_bytes`, `--partition-index` ← `partition_index`, `--partition-end-mode` ← `partition_end_mode`, `--volume-offset` ← `volume_offset`, `--volume-size` ← `volume_size`, `--filename-encoding` ← `filename_encoding`
+- `pc98_disk.py:extract`：`--image-format` ← `image_format`, `--max-image-bytes` ← `max_image_bytes`, `--partition-index` ← `partition_index`, `--partition-end-mode` ← `partition_end_mode`, `--volume-offset` ← `volume_offset`, `--volume-size` ← `volume_size`, `--filename-encoding` ← `filename_encoding`, `--export-layout` ← `export_layout`
+- `pc98_disk.py:pack`：`--image-format` ← `image_format`, `--max-image-bytes` ← `max_image_bytes`, `--partition-index` ← `partition_index`, `--partition-end-mode` ← `partition_end_mode`, `--volume-offset` ← `volume_offset`, `--volume-size` ← `volume_size`, `--filename-encoding` ← `filename_encoding`, `--no-edit` ← `no_edit`, `--allocation-policy` ← `allocation_policy`, `--capacity-policy` ← `capacity_policy`, `--allow-structure-changes` ← `allow_structure_changes`；`--changes` ← `context.changes_plan`
+- `pc98_disk.py:verify`：`--image-format` ← `image_format`, `--max-image-bytes` ← `max_image_bytes`, `--partition-index` ← `partition_index`, `--partition-end-mode` ← `partition_end_mode`, `--volume-offset` ← `volume_offset`, `--volume-size` ← `volume_size`, `--filename-encoding` ← `filename_encoding`
+
+## 核心不变量
+
+- 基础镜像只读，禁止覆盖原镜像或直接写入导出工作区。
+- fixed 保持头部、分区、BPB 和几何；grow-hdi 按报告调整末尾卷容量字段并保留原簇号。
+- FAT 副本、目录与簇链保持一致；孤立或坏簇保留原分配并在报告中列出。

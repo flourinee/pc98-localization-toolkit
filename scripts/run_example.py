@@ -5,16 +5,18 @@ from __future__ import annotations
 
 import argparse
 import csv
-import importlib.util
 from importlib.abc import Loader
 from importlib.machinery import ModuleSpec
-from typing import cast
+import importlib.util
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
+from typing import cast
 
 ROOT = Path(__file__).resolve().parents[1]
+
 
 def load_module(name, path):
     sys.path.insert(0, str(path.parent))
@@ -24,24 +26,29 @@ def load_module(name, path):
     cast(Loader, spec.loader).exec_module(module)
     return module
 
+
 def command(script, *args):
     result = subprocess.run([sys.executable, "-X", "utf8", "-B", str(script), *map(str, args)], capture_output=True, text=True, encoding="utf-8")
     if result.returncode:
         raise RuntimeError(result.stdout + result.stderr)
     return {"tool": script.name, "exit_code": result.returncode}
 
+
 def run(output, skills=None):
     output = Path(output).resolve()
     skills = Path(skills or ROOT / "skills").resolve()
-    runtime = skills / 'pc98-runtime'
-    existing = sys.modules.get('pc98_toolkit')
-    if existing is not None and Path(cast(str, existing.__file__)).resolve().parent != runtime / 'pc98_toolkit':
-        raise ValueError('run each selected skill deployment in a fresh interpreter')
+    runtime = skills / "pc98-runtime"
+    existing = sys.modules.get("pc98_toolkit")
+    if existing is not None and Path(cast(str, existing.__file__)).resolve().parent != runtime / "pc98_toolkit":
+        raise ValueError("run each selected skill deployment in a fresh interpreter")
     sys.path.insert(0, str(runtime))
-    from pc98_toolkit.io import read_json, sha256_file as sha256, atomic_json as write_json
-    if output.exists():
-        raise FileExistsError("example output must be a new directory")
+    from pc98_toolkit.io import atomic_json as write_json, read_json, sha256_file as sha256
     example = ROOT / "examples" / "minimal-project"
+    if output == example or output.is_relative_to(example):
+        raise ValueError("example output must stay outside examples/minimal-project")
+    if output.exists():
+        shutil.rmtree(output)
+    output.mkdir(parents=True)
     text_scripts = skills / "build-pc98-text-toolchain" / "scripts"
     text = load_module("text_manifest", text_scripts / "text_manifest.py")
     engine = load_module("engine_adapter", text_scripts / "engine_adapter.py")
@@ -58,7 +65,6 @@ def run(output, skills=None):
             record.update(original_text=token.text, codec=token.codec, scene="synthetic-gate", speaker="guard", byte_limit=100)
         records.append(record)
     master = text.create({"adapter_id": adapter.adapter_id, "files": [{"file": "SCENE.BIN", "records": records}]}, example / "original")
-    output.mkdir(parents=True)
     text.atomic_json(output / "text-manifest.initial.json", master)
     text.export_views(master, output / "text.csv", output / "controls.json")
     translations = read_json(example / "translations.json")
@@ -93,15 +99,20 @@ def run(output, skills=None):
     fixups = () if original[:6] == rebuilt[:6] else (engine.StructuralFixup("header", original[:6], rebuilt[:6], "synthetic end-reference relocation"),)
     adapter.verify_rebuild(original, rebuilt, fixups=fixups)
     (output / "SCENE.rebuilt.bin").write_bytes(rebuilt)
-    profile = {"format": "pc98-op-audit-profile-v1", "adapter_id": adapter.adapter_id, "encoding": "utf-8",
+    profile = {
+        "format": "pc98-op-audit-profile-v1",
+        "adapter_id": adapter.adapter_id,
+        "encoding": "utf-8",
         "adapter": {"path": str(example / "adapter.py"), "sha256": sha256(example / "adapter.py")},
         "op_spec": {"path": str(example / "README.md"), "sha256": sha256(example / "README.md")},
         "rebuilt_paths": {"SCENE.BIN": "SCENE.rebuilt.bin"},
-        "fixups": {"SCENE.BIN": [{"record_id": item.record_id, "before_hex": item.before.hex(), "after_hex": item.after.hex(), "reason": item.reason} for item in fixups]}}
+        "fixups": {"SCENE.BIN": [{"record_id": item.record_id, "before_hex": item.before.hex(), "after_hex": item.after.hex(), "reason": item.reason} for item in fixups]},
+    }
     write_json(output / "op-profile.json", profile)
     invocations.append(command(text_scripts / "audit_ops.py", "--manifest", output / "text-manifest.json", "--source-root", example / "original",
-        "--rebuilt-root", output, "--profile", output / "op-profile.json", "--report", output / "op-audit.json"))
-    invocations.append(command(translate / "audit_translation.py", "--manifest", output / "text-manifest.json", "--terminology", example / "terminology.json", "--ledger", output / "reviews.json", "--encoding", "utf-8", "--op-report", output / "op-audit.json", "--report", output / "translation-audit.json"))
+                               "--rebuilt-root", output, "--profile", output / "op-profile.json", "--report", output / "op-audit.json"))
+    invocations.append(command(translate / "audit_translation.py", "--manifest", output / "text-manifest.json", "--terminology", example / "terminology.json",
+                               "--ledger", output / "reviews.json", "--encoding", "utf-8", "--op-report", output / "op-audit.json", "--report", output / "translation-audit.json"))
     font = skills / "build-pc98-fonts"
     invocations.append(command(font / "scripts" / "collect_effective_chars.py", "--manifest", output / "text-manifest.json", "--out", output / "required-chars.json"))
     invocations.append(command(font / "assets" / "common" / "fontmap_tool.py", "build-map", "--chars", output / "required-chars.json", "--profile", example / "font-layout.json", "--out", output / "font-map.json"))
@@ -120,24 +131,28 @@ def run(output, skills=None):
     ]
     for role, path, sources in artifacts:
         project.add_artifact(data, manifest_path, role, path, sources)
-    # Register the already-passing static evidence before completing packaging.
     for role, _, _ in artifacts:
-        if role in data['stages']:
+        if role in data["stages"]:
             project.set_stage(data, manifest_path, role, "complete", [role])
     project.atomic_json(manifest_path, data)
     verification = project.verify(data, manifest_path)
     if not verification["ready"] or sha256(original_file) != original_hash:
         raise RuntimeError("example verification or original preservation failed")
     report = {
-        "ok": True, "synthetic_fixture": True, "original_sha256": original_hash,
+        "ok": True,
+        "synthetic_fixture": True,
+        "original_sha256": original_hash,
         "rebuilt_sha256": sha256(output / "SCENE.rebuilt.bin"),
-        "original_bytes": len(original), "rebuilt_bytes": len(rebuilt),
-        "no_edit_identity": True, "semantic_reference_preserved": True,
-        "project": verification, "commands": invocations,
-        "scope": "Invented UTF-8 file format and static example review records. This run performs no actual agent review, native game rendering, IDA analysis or emulator execution. Glyph codes are a separate source-font demonstration.",
+        "original_bytes": len(original),
+        "rebuilt_bytes": len(rebuilt),
+        "no_edit_identity": True,
+        "semantic_reference_preserved": True,
+        "project": verification,
+        "commands": invocations,
     }
     write_json(output / "example-report.json", report)
     return report
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -148,8 +163,9 @@ def main():
         report = run(args.out, args.skills_dir)
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
-    except Exception as error:
+    except (ValueError, RuntimeError, OSError) as error:
         parser.error(str(error))
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

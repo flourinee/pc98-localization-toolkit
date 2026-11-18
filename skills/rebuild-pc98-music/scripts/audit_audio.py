@@ -14,6 +14,7 @@ import wave
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
+from pc98_toolkit.io import CLI_ERRORS
 
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -24,7 +25,7 @@ def nonnegative(value,label):
     return value
 
 def scan_wav(path, read_frames=65536):
-    if type(read_frames) is not int or not 1 <= read_frames <= 1048576:
+    if not 1 <= read_frames <= 1048576:
         raise ValueError('read_frames must be in 1..1048576')
     with wave.open(str(path),'rb') as audio:
         channels, width, rate, frames = audio.getnchannels(),audio.getsampwidth(),audio.getframerate(),audio.getnframes()
@@ -64,7 +65,7 @@ def audit_track(track, root, ffmpeg=None, read_frames=65536, decode_codec="pcm_s
             raise ValueError('ending evidence hash mismatch')
         if ending == 'loop':
             active, loops = track['active_channels'],track['loops_per_channel']
-            if not active or len(set(active)) != len(active) or set(active) != set(loops) or any(type(v) is not int or v < 1 for v in loops.values()):
+            if not active or len(set(active)) != len(active) or set(active) != set(loops) or any(not isinstance(v, int) or v < 1 for v in loops.values()):
                 raise ValueError('loop termination must cover every active channel')
         duration = nonnegative(track['expected_duration_seconds'],'expected duration')
         tail = nonnegative(track.get('tail_seconds',0),'tail')
@@ -95,7 +96,7 @@ def audit_track(track, root, ffmpeg=None, read_frames=65536, decode_codec="pcm_s
         if not stats['nonzero_samples']:
             report['problems'].append('silent output')
         maximum = track.get('max_full_scale_samples',0)
-        if type(maximum) is not int or maximum < 0:
+        if not isinstance(maximum, int) or maximum < 0:
             raise ValueError('max_full_scale_samples must be a nonnegative integer')
         if stats['full_scale_samples'] > maximum:
             report['problems'].append('full-scale samples require clipping review')
@@ -112,12 +113,12 @@ def audit(plan_path,ffmpeg=None,defaults=None,read_frames=65536,decode_codec="pc
     names = [t['path'] for t in data['tracks']]
     if len(names) != len(set(names)):
         raise ValueError('duplicate tracks')
-    if type(read_frames) is not int or not 1 <= read_frames <= 1048576:
+    if not 1 <= read_frames <= 1048576:
         raise ValueError('read_frames must be in 1..1048576')
     if decode_codec not in ('pcm_u8','pcm_s16le'):
         raise ValueError('unsupported PCM decoder precision')
     reports = [audit_track({**(defaults or {}),**t},plan_path.parent,ffmpeg,read_frames,decode_codec) for t in data['tracks']]
-    return {'format':'pc98-audio-report-v1','plan_sha256':sha(plan_path),'tracks':reports,'ok':all(r['status']=='verified' for r in reports),'scope_note':'Full file readback and declared ending-evidence identity; this does not prove driver semantics, analog waveform identity or cycle accuracy.'}
+    return {'format':'pc98-audio-report-v1','plan_sha256':sha(plan_path),'tracks':reports,'ok':all(r['status']=='verified' for r in reports)}
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -142,7 +143,7 @@ def main():
         a.report.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         print(json.dumps(report,ensure_ascii=False))
         return 0 if report['ok'] else 1
-    except Exception as e:
+    except CLI_ERRORS as e:
         p.error(str(e))
 if __name__=='__main__':
     raise SystemExit(main())

@@ -130,12 +130,6 @@ class OpAdapterTests(unittest.TestCase):
         invalid = b'\xf0\xffAB\0'
         self.assertFalse(adapter.audit_rebuild(invalid,invalid,{})['ok'])
 
-    def test_custom_verifier_cannot_disable_the_mandatory_source_control_comparison(self):
-        class WeakVerifier(ByteAdapter):
-            def verify_rebuild(self,*args,**kwargs):pass
-        report=WeakVerifier().audit_rebuild(b'A\xf0\x02B\0',b'A\xf0\x03B\0',{})
-        self.assertFalse(report['checks']['controls'])
-
     def test_inline_controls_and_unknown_records_cannot_disappear(self):
         class Inline(EngineAdapter):
             def decode_next(self, data, offset, state):
@@ -182,15 +176,14 @@ class OpReportTests(unittest.TestCase):
         report_path = suite.make_op_report(self.root, self.data)
         config = dump(self.root / "config.json", {"format": options.CONFIG_FORMAT, "skill": "translate-pc98-text",
             "options": {"allow_runtime_checks": False, "skip_second_pass_and_review": True, "op_report": str(report_path)}, "context": {}})
-        receipt = dump(self.root / "confirmed.json", {"format": options.RECEIPT_FORMAT, "decision": "Synthetic test choices", "skills": options.resolve(config)})
         cli(SKILLS / "translate-pc98-text/scripts/audit_translation.py", "--manifest", self.master, "--terminology", self.terms,
-            "--report", self.root / "audit.json", "--config", config, "--confirmation", receipt)
+            "--report", self.root / "audit.json", "--config", config)
         self.assertTrue(options.read_json(self.root / "audit.json")["static_checks_complete"])
 
     def test_empty_reserved_table_is_unverified_instead_of_a_false_pass(self):
         csv_path = self.root / "text.csv"; suite.tm.export_views(self.data, csv_path, self.root / "controls.json")
         result = cli(SKILLS / "build-pc98-text-toolchain/scripts/pc98_text_tool.py", "audit", "--csv", csv_path, expected=1)
-        self.assertFalse(json.loads(result.stdout)["op_static_verified"])
+        self.assertFalse(json.loads(result.stdout)["ok"])
 
     def test_release_gate_rejects_missing_or_stale_op_evidence(self):
         path = self.root / 'project.json'

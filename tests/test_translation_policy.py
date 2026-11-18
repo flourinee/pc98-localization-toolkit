@@ -16,9 +16,10 @@ class TranslationPolicyTests(exchange.ExchangeFixture):
         rows[-1]['translation_final'] = 'Complete'
         dump(self.master, self.data)
 
-    def config(self, choice=None, skill='translate-pc98-text'):
+    def config(self, choice=None, skill='translate-pc98-text', extra=None):
+        values = {'allow_localized_adaptation': choice, **(extra or {})}
         return dump(self.root / (skill + '.json'), {'format': options.CONFIG_FORMAT, 'skill': skill,
-                    'options': {'allow_localized_adaptation': choice}, 'context': {}})
+                    'options': values, 'context': {}})
 
     def test_nullable_choice_resolves_and_inherits_without_guessing(self):
         configs = {name: str(self.config(skill=name)) for name in
@@ -34,12 +35,10 @@ class TranslationPolicyTests(exchange.ExchangeFixture):
                     self.assertIs(contract['allow_localized_adaptation'], choice)
                     self.assertEqual(contract['developer_choice_required'], choice is None)
                     self.assertEqual(contract['text_control_separation'], 'required')
-                inherited = options.inherit(entries, None, 'translate-pc98-text', 'localize-game-text-two-pass')
+                inherited = options.inherit(entries, 'translate-pc98-text', 'localize-game-text-two-pass')
                 self.assertIs(inherited['options']['allow_localized_adaptation'], choice)
-                self.assertNotIn('decision', inherited)
                 data = exchange.suite.projects.create('fixture', run_options=entries['build-pc98-release']['options'])
                 self.assertIs(data['project']['translation_options']['allow_localized_adaptation'], choice)
-                self.assertEqual(options.action_problem(entries['translate-pc98-text'], 'draft') is not None, choice is None)
         for bad in ('false', 0, [], {}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 options.resolve(self.config(bad))
@@ -49,11 +48,7 @@ class TranslationPolicyTests(exchange.ExchangeFixture):
         meta, _ = exchange.gaps.load_batch(self.batch)
         self.assertTrue(meta['handoff']['translation_contract']['developer_choice_required'])
         self.assertIsNone(meta['handoff']['translation_contract']['allow_localized_adaptation'])
-        config = self.config()
-        runtime = SKILLS / 'pc98-runtime/pc98_options.py'
-        cli(runtime, 'check-action', '--config', config, '--action', 'context')
-        rejected = cli(runtime, 'check-action', '--config', config, '--action', 'draft', expected=2)
-        self.assertIn('ask the developer', rejected.stderr)
+        config = self.config(None, extra={'translation_backend': 'local-openai', 'local_model': 'fixture-model'})
         out = self.root / 'model'
         tool = SKILLS / 'translate-pc98-text/scripts/local_model.py'
         args = ('--batch', self.batch, '--csv', self.batch / 'translations.csv', '--out-dir', out, '--config', config)

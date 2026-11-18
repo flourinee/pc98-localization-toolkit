@@ -2,17 +2,17 @@
 """Small source-bundle primitives shared by local installation and release tools."""
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
-from collections.abc import Iterable, Iterator
 from typing import Any, TypedDict
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/pc98-runtime"))
-from pc98_toolkit.io import sha256_file, read_json as read_json, atomic_json
+from pc98_toolkit.io import atomic_json, read_json as read_json, sha256_file  # noqa: E402
 
 sha256 = sha256_file
 write_json = atomic_json
@@ -21,6 +21,7 @@ write_json = atomic_json
 class SourceGit(TypedDict):
     revision: str
     dirty: bool
+
 
 NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 ROOT_FILES = {
@@ -36,13 +37,14 @@ COMPONENT_ARTIFACT_SUFFIXES = {".exe", ".dll", ".idb", ".i64", ".id0", ".id1", "
 
 
 def component_source_files(directory: Path) -> Iterator[Path]:
-    """Source components may produce native test outputs; keep them out of releases."""
     for parent, directories, names in os.walk(directory):
         for name in directories:
             if (Path(parent) / name).is_symlink():
                 raise ValueError("component source cannot follow directory links")
-        directories[:] = sorted(name for name in directories if name not in COMPONENT_TRANSIENT_DIRS and
-                                not name.startswith(".venv") and not name.endswith(".egg-info"))
+        directories[:] = sorted(
+            name for name in directories
+            if name not in COMPONENT_TRANSIENT_DIRS and not name.startswith(".venv") and not name.endswith(".egg-info")
+        )
         for name in sorted(names):
             path = Path(parent) / name
             if path.is_symlink():
@@ -51,9 +53,7 @@ def component_source_files(directory: Path) -> Iterator[Path]:
                 yield path
 
 
-
 def inventory(folder: Path) -> dict[str, str]:
-    """Reject links; ignore interpreter caches, but retain unexpected user files."""
     result = {}
     for path in sorted(folder.rglob("*")):
         if path.is_symlink():
@@ -63,6 +63,7 @@ def inventory(folder: Path) -> dict[str, str]:
         if path.is_file():
             result[path.relative_to(folder).as_posix()] = sha256(path)
     return result
+
 
 def git_command(root: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
     env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
@@ -76,14 +77,17 @@ def source_git(root: Path) -> SourceGit | None:
     top = git_command(root, 'rev-parse', '--show-toplevel').stdout.decode('utf-8').strip()
     if Path(top).resolve() != root:
         raise ValueError('source must be the actual Git checkout root')
-    return {'revision': git_command(root, 'rev-parse', '--verify', 'HEAD').stdout.decode('ascii').strip(),
-            'dirty': bool(git_command(root, 'status', '--porcelain', '--untracked-files=no').stdout)}
+    return {
+        'revision': git_command(root, 'rev-parse', '--verify', 'HEAD').stdout.decode('ascii').strip(),
+        'dirty': bool(git_command(root, 'status', '--porcelain', '--untracked-files=no').stdout),
+    }
 
 
 def listed_source_files(root: Path, names: Iterable[str]) -> list[Path]:
+    resolved_root = root.resolve()
     result, seen = [], set()
     for name in names:
-        if not isinstance(name, str) or not name or '\\' in name or ':' in name:
+        if not name or '\\' in name or ':' in name:
             raise ValueError('unsafe source inventory path')
         parts = name.split('/')
         if any(part in ('', '.', '..') for part in parts) or name in seen:
@@ -92,7 +96,7 @@ def listed_source_files(root: Path, names: Iterable[str]) -> list[Path]:
         if parts[0] not in SOURCE_DIRS and name not in ROOT_FILES:
             raise ValueError('unexpected source inventory path: ' + name)
         path = root.joinpath(*parts)
-        if not path.resolve().is_relative_to(root.resolve()) or any(p.is_symlink() for p in (path, *path.parents) if p != root):
+        if not path.resolve().is_relative_to(resolved_root) or any(p.is_symlink() for p in (path, *path.parents) if p != root):
             raise ValueError('source inventory cannot follow links: ' + name)
         if not path.is_file():
             raise ValueError('missing source inventory file: ' + name)
@@ -108,7 +112,7 @@ def source_files(root: Path, *, source_manifest: str | Path | None = None, requi
     manifest = Path(source_manifest) if source_manifest else root / 'SOURCE_MANIFEST.json'
     if manifest.is_file():
         data = read_json(manifest)
-        if data.get('format') != 'pc98-toolkit-source-v1' or not isinstance(data.get('files'), list) or not data['files']:
+        if data.get('format') != 'pc98-toolkit-source-v1' or not data.get('files'):
             raise ValueError('invalid explicit source manifest')
         files = listed_source_files(root, [entry['path'] for entry in data['files']])
         for entry in data['files']:
@@ -118,7 +122,6 @@ def source_files(root: Path, *, source_manifest: str | Path | None = None, requi
         return files
     if require_manifest:
         raise ValueError('source release requires a Git checkout or an explicit SOURCE_MANIFEST.json (--source-manifest)')
-    # Layout validation and installation still support GitHub source archives.
     result = []
     for child in sorted(root.iterdir()):
         if child.name == "components":
@@ -141,6 +144,7 @@ def source_files(root: Path, *, source_manifest: str | Path | None = None, requi
                 result.append(path)
     return sorted(result)
 
+
 def load_bundle(root: Path) -> dict[str, Any]:
     data = read_json(root / "toolkit.json")
     if data.get("format") != "pc98-skill-bundle-v1":
@@ -151,6 +155,7 @@ def load_bundle(root: Path) -> dict[str, Any]:
         raise ValueError("invalid or duplicate skill names")
     graph = {item["name"]: item["requires"] for item in entries}
     visiting, done = set(), set()
+
     def visit(name):
         if name not in graph:
             raise ValueError(f"unknown dependency: {name}")
@@ -163,14 +168,12 @@ def load_bundle(root: Path) -> dict[str, Any]:
             visit(dependency)
         visiting.remove(name)
         done.add(name)
+
     for name in graph:
         visit(name)
         if not (root / "skills" / name / "SKILL.md").is_file():
             raise ValueError(f"missing skill: {name}")
     resources = data.get("resources", [])
-    resource_names = [item["name"] for item in resources]
-    if len(resource_names) != len(set(resource_names)):
-        raise ValueError("duplicate resource names")
     for item in resources:
         name = item["name"]
         if not NAME.fullmatch(name) or name in graph or not set(item["required_by"]) <= set(graph):
@@ -178,10 +181,7 @@ def load_bundle(root: Path) -> dict[str, Any]:
         directory = root / "skills" / name
         if not directory.is_dir() or (directory / "SKILL.md").exists():
             raise ValueError("resources must exist without an extra skill entrypoint")
-    components = data.get("source_components", [])
-    if len({item["name"] for item in components}) != len(components):
-        raise ValueError("duplicate source component")
-    for item in components:
+    for item in data.get("source_components", []):
         if not NAME.fullmatch(item["name"]) or item.get("path") != "components/" + item["name"]:
             raise ValueError("invalid source component path")
         directory = root / item["path"]
@@ -192,9 +192,11 @@ def load_bundle(root: Path) -> dict[str, Any]:
         raise ValueError("VERSION and toolkit.json disagree")
     return data
 
+
 def selected_skills(data, requested):
     graph = {item["name"]: item["requires"] for item in data["skills"]}
     selected = set()
+
     def add(name):
         if name not in graph:
             raise ValueError(f"unknown skill: {name}")
@@ -202,9 +204,11 @@ def selected_skills(data, requested):
             selected.add(name)
             for dependency in graph[name]:
                 add(dependency)
+
     for name in requested or graph:
         add(name)
     return sorted(selected)
+
 
 def selected_resources(data, selected):
     return sorted(item["name"] for item in data.get("resources", []) if set(item["required_by"]) & set(selected))

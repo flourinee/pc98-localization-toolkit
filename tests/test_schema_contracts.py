@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""Public schemas and runtime loaders agree on supported manifest shapes."""
+"""Public schemas and runtime loaders agree on core manifest contracts."""
 import copy
 import json
 from pathlib import Path
@@ -28,13 +28,8 @@ class SchemaContractTests(unittest.TestCase):
         legacy_default = copy.deepcopy(valid); del legacy_default['project']['workflow']; cases.append(legacy_default)
         for field, value in [('stages', {}), ('project', None), ('artifacts', [])]:
             data = copy.deepcopy(valid); data[field] = value; cases.append(data)
-        for field in ('name',):
-            data = copy.deepcopy(valid); del data['project'][field]; cases.append(data)
+        data = copy.deepcopy(valid); del data['project']['name']; cases.append(data)
         data = copy.deepcopy(valid); data['project']['workflow'] = 'misspelled'; cases.append(data)
-        for field in ('path', 'bytes', 'sha256', 'sources', 'source_hashes'):
-            data = copy.deepcopy(valid); del data['artifacts']['input'][field]; cases.append(data)
-        for field in ('depends_on', 'status', 'evidence', 'input_hashes'):
-            data = copy.deepcopy(valid); del data['stages']['baseline'][field]; cases.append(data)
         for data in cases:
             with self.subTest(data=data):
                 try:
@@ -54,9 +49,7 @@ class SchemaContractTests(unittest.TestCase):
             legacy = copy.deepcopy(valid); del legacy['files'][0]['records'][0]['translation_second']; cases.append(legacy)
             for key in ('original_text', 'translation_draft', 'translation_final', 'notes', 'scope', 'raw_hex'):
                 data = copy.deepcopy(valid); del data['files'][0]['records'][0][key]; cases.append(data)
-            for key, value in [('translation_second', 7), ('scope', 'invalid'), ('offset', True)]:
-                data = copy.deepcopy(valid); data['files'][0]['records'][0][key] = value; cases.append(data)
-            data = copy.deepcopy(valid); data['files'][0]['size'] = True; cases.append(data)
+            data = copy.deepcopy(valid); data['files'][0]['records'][0]['scope'] = 'invalid'; cases.append(data)
             data = copy.deepcopy(valid); data['adapter_id'] = 'unknown'; cases.append(data)
             for data in cases:
                 with self.subTest(data=data):

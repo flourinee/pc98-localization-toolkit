@@ -2,32 +2,11 @@
   "format": "pc98-option-catalog-v1",
   "skill": "debug-pc98-dosbox-x",
   "options": {
-    "actions": {
-      "type": "strings",
-      "default": [
-        "preflight",
-        "compare-vram",
-        "compare-events",
-        "compare-binary",
-        "route"
-      ],
-      "description": "本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。",
-      "used_by": "技能工作流与工具执行条件",
-      "choices": [
-        "preflight",
-        "probe",
-        "compare-vram",
-        "compare-events",
-        "compare-binary",
-        "patch",
-        "route"
-      ]
-    },
     "allow_runtime_checks": {
       "type": "boolean",
       "default": true,
       "description": "允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。",
-      "used_by": "动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择"
+      "used_by": "动态验证工作流 / run_probe.py 启动条件 / 项目阶段选择"
     },
     "timeout_seconds": {
       "type": "number",
@@ -220,19 +199,12 @@
   },
   "tools": {
     "run_probe.py": {
-      "action": null,
       "arguments": {},
       "context": {
         "plan": "probe_plan"
-      },
-      "action_by_flag": {
-        "argument": "check",
-        "true": "preflight",
-        "false": "probe"
       }
     },
     "compare_vram.py": {
-      "action": "compare-vram",
       "arguments": {
         "palette_format": "palette_format",
         "vram_name": "vram_name",
@@ -243,7 +215,6 @@
       "context": {}
     },
     "compare_event_traces.py": {
-      "action": "compare-events",
       "arguments": {
         "ignore_field": "ignore_fields",
         "compare_addresses": "compare_addresses",
@@ -253,7 +224,6 @@
       "context": {}
     },
     "compare_binary_regions.py": {
-      "action": "compare-binary",
       "arguments": {
         "start": "binary_start",
         "length": "binary_length",
@@ -270,9 +240,7 @@
   },
   "shared": {},
   "invariants": [
-    "全新隔离目录、精确输入哈希和输出大小、仅清理自有进程始终执行。",
-    "四平面 640×400/MSB-first/0x8000 布局是已验证格式事实，不是尺寸选项。",
-    "关闭预览不关闭像素、调色板和屏外显存比较。",
-    "直达探针不能替代正常路线证据。"
+    "探针在独立输出目录运行，校验输入哈希与输出字节数，仅管理当前启动的子进程。",
+    "VRAM 对比遵循 640×400 四平面 MSB-first（每平面 0x8000 字节）格式。"
   ]
 }

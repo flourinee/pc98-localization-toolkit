@@ -139,18 +139,17 @@ class MinimalCsvTests(ExchangeFixture):
     def test_configured_minimal_cli_uses_the_shared_layout_option(self):
         config = dump(self.root / "config.json", {"format": options.CONFIG_FORMAT, "skill": "build-pc98-text-toolchain",
             "options": {"text_csv_layout": "minimal", "enable_project_vcs": True}, "context": {}})
-        receipt = dump(self.root / "confirmed.json", {"format": options.RECEIPT_FORMAT, "decision": "Synthetic choices", "skills": options.resolve(config)})
         tool = SKILLS / "build-pc98-text-toolchain/scripts/text_manifest.py"
         path = self.root / "configured.csv"
-        cli(tool, "export", "--manifest", self.master, "--csv", path, "--controls", self.root / "controls.json", "--config", config, "--confirmation", receipt)
+        cli(tool, "export", "--manifest", self.master, "--csv", path, "--controls", self.root / "controls.json", "--config", config)
         edit_csv(path, lambda rows: rows[0].update(translation_second="Second {NAME}"))
-        cli(tool, "import", "--manifest", self.master, "--csv", path, "--out", self.master, "--config", config, "--confirmation", receipt)
+        cli(tool, "import", "--manifest", self.master, "--csv", path, "--out", self.master, "--config", config)
         self.assertEqual(suite.tm.load(self.master)["files"][0]["records"][1]["translation_second"], "Second {NAME}")
         self.assertFalse(self.master.with_name("master.json.bak").exists())
         exported=self.root/'stream.csv'
         cli(SKILLS/'build-pc98-text-toolchain/scripts/export_stream_records.py','--input',self.master,'--text-csv',exported,
             '--controls',self.root/'stream-controls.json','--manifest',self.root/'stream-manifest.json','--source-root',self.root,
-            '--config',config,'--confirmation',receipt)
+            '--config',config)
         with exported.open(encoding='utf-8-sig',newline='') as handle:
             self.assertEqual(csv.DictReader(handle).fieldnames,list(suite.tm.MINIMAL_FIELDS))
 

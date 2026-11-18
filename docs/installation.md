@@ -24,7 +24,7 @@ python scripts/run_example.py --skills-dir .artifacts/installed-skills --out .ar
 python scripts/install.py uninstall --target .artifacts/installed-skills
 ```
 
-The launcher and synthetic source data stay in the checkout; `--skills-dir` selects the deployed tool implementations. Use a new output directory for each run.
+The launcher and synthetic source data stay in the checkout; `--skills-dir` selects the deployed tool implementations.
 
 ## Git history and deployment
 
@@ -57,4 +57,4 @@ Each project still supplies its hash-verified inputs, recovered layout and engin
 
 ## Run-option resource
 
-Version 0.2.0 installs pc98-runtime alongside any selected PC-98 skill. It has no SKILL.md and is not an extra entrypoint. The receipt tracks its hashes alongside the skills. Updating a managed 0.1.0 selection adds this resource without changing the selected skills. Keep project configs and confirmation records outside installed directories; see [run options](run-options.md).
+Version 0.2.0 installs pc98-runtime alongside any selected PC-98 skill. It has no SKILL.md and is not an extra entrypoint. The receipt tracks its hashes alongside the skills. Updating a managed 0.1.0 selection adds this resource without changing the selected skills. Keep project configs outside installed directories; see [run options](run-options.md).

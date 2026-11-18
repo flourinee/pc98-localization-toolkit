@@ -481,10 +481,9 @@ def command_render(args: argparse.Namespace) -> int:
         y = int(entry["glyph_y"])
         bitmap.clear(x, y, layout.glyph_width, layout.glyph_height)
         bitmap.blit_mask(x, y, mask)
+    if Path(args.out).resolve() in {Path(p).resolve() for p in (args.template, args.map, args.font)}:
+        raise FontToolError("output cannot overwrite template, map, or source font")
     bitmap.write(args.out)
-    report = verify_bmp(font_map, bitmap, Bmp1Image.load(args.template))
-    if not report["ok"]:
-        raise FontToolError(f"rendered bitmap failed verification: {report}")
     print(f"rendered {len(font_map)} glyphs -> {args.out}")
     return 0
 
@@ -727,7 +726,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = configured_args(build_parser(), "build-pc98-fonts", "fontmap_tool.py", argv)
     try:
         return args.func(args)
-    except Exception as exc:
+    except (FontToolError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 

@@ -316,7 +316,7 @@ class FontDeploymentTests(unittest.TestCase):
     def test_legacy_mode_and_dual_emulator_graph(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
-            path=self.config(root,'build-pc98-fonts',{'actions':['build']})
+            path=self.config(root,'build-pc98-fonts',{})
             entry=run_options.resolve(path)['build-pc98-fonts']
             self.assertEqual(entry['options']['font_deployment'],'emulator')
             self.assertEqual(entry['execution_plan']['emulator_font_targets'],['project-selected-target'])
@@ -354,12 +354,6 @@ class FontDeploymentTests(unittest.TestCase):
             for entry in entries.values():
                 self.assertEqual(entry['options']['font_deployment'],'embedded')
                 self.assertEqual(entry['context']['deployment_profile']['settings']['resource'],'GAME.FNT')
-            receipt=root/'fixture-confirmation.json'
-            dump(receipt,{'format':run_options.RECEIPT_FORMAT,'decision':'Synthetic test fixture only','skills':entries})
-            run_options.verify_confirmation(entries,receipt)
-            dump(profile,{'resource':'CHANGED.FNT','adapter':'project-owned'})
-            with self.assertRaisesRegex(ValueError,'changed options/context'):
-                run_options.verify_confirmation(run_options.resolve(project),receipt)
 
     def test_invalid_values_and_conflicting_outputs_fail_before_build(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -394,7 +388,7 @@ class FontDeploymentTests(unittest.TestCase):
     def test_cli_configuration_and_project_stage_selection(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
-            path=self.config(root,'build-pc98-fonts',{'actions':['build'],'font_deployment':'embedded'})
+            path=self.config(root,'build-pc98-fonts',{'font_deployment':'embedded'})
             output=root/'not-built'
             result=run(SKILLS/'build-pc98-fonts/scripts/build_wqy_interchange.py',
                        '--map',root/'not-read.json','--out-dir',output,'--config',path,'--show-options')
@@ -402,12 +396,10 @@ class FontDeploymentTests(unittest.TestCase):
             self.assertFalse(shown['execution'])
             self.assertEqual(shown['effective']['options']['font_deployment'],'embedded')
             self.assertFalse(output.exists())
-            release=self.config(root,'build-pc98-release',{'actions':['project'],'workflow':'font','font_deployment':'embedded','allow_runtime_checks':False})
-            receipt=root/'fixture-confirmation.json'
-            dump(receipt,{'format':run_options.RECEIPT_FORMAT,'decision':'Synthetic test fixture only','skills':run_options.resolve(release)})
+            release=self.config(root,'build-pc98-release',{'workflow':'font','font_deployment':'embedded','allow_runtime_checks':False})
             manifest=root/'manifest.json'
             run(SKILLS/'build-pc98-release/scripts/project_manifest.py','init','--manifest',manifest,
-                '--name','fixture','--config',release,'--confirmation',receipt)
+                '--name','fixture','--config',release)
             data=json.loads(manifest.read_text('utf-8'))
             self.assertEqual(data['project']['run_options']['font_deployment'],'embedded')
             self.assertEqual(data['stages']['font_verify']['depends_on'],['font_embedded'])

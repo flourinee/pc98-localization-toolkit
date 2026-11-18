@@ -2,29 +2,6 @@
   "format": "pc98-option-catalog-v1",
   "skill": "build-pc98-disk-toolchain",
   "options": {
-    "actions": {
-      "type": "strings",
-      "default": [
-        "inspect",
-        "split",
-        "join",
-        "list",
-        "extract",
-        "pack",
-        "verify"
-      ],
-      "description": "本次镜像操作范围；容器拆分不等于盘内文件提取。",
-      "used_by": "pc98_disk.py 子命令",
-      "choices": [
-        "inspect",
-        "split",
-        "join",
-        "list",
-        "extract",
-        "pack",
-        "verify"
-      ]
-    },
     "allow_runtime_checks": {
       "type": "boolean",
       "default": true,
@@ -142,7 +119,6 @@
   },
   "tools": {
     "pc98_disk.py:inspect": {
-      "action": "inspect",
       "arguments": {
         "image_format": "image_format",
         "max_image_bytes": "max_image_bytes"
@@ -150,7 +126,6 @@
       "context": {}
     },
     "pc98_disk.py:split": {
-      "action": "split",
       "arguments": {
         "image_format": "image_format",
         "max_image_bytes": "max_image_bytes"
@@ -158,7 +133,6 @@
       "context": {}
     },
     "pc98_disk.py:join": {
-      "action": "join",
       "arguments": {
         "image_format": "image_format",
         "max_image_bytes": "max_image_bytes",
@@ -167,7 +141,6 @@
       "context": {}
     },
     "pc98_disk.py:list": {
-      "action": "list",
       "arguments": {
         "image_format": "image_format",
         "max_image_bytes": "max_image_bytes",
@@ -180,7 +153,6 @@
       "context": {}
     },
     "pc98_disk.py:extract": {
-      "action": "extract",
       "arguments": {
         "image_format": "image_format",
         "max_image_bytes": "max_image_bytes",
@@ -194,7 +166,6 @@
       "context": {}
     },
     "pc98_disk.py:pack": {
-      "action": "pack",
       "arguments": {
         "image_format": "image_format",
         "max_image_bytes": "max_image_bytes",
@@ -213,7 +184,6 @@
       }
     },
     "pc98_disk.py:verify": {
-      "action": "verify",
       "arguments": {
         "image_format": "image_format",
         "max_image_bytes": "max_image_bytes",
@@ -234,9 +204,8 @@
   },
   "shared": {},
   "invariants": [
-    "输入镜像只读；输出使用新目录，不挂载物理盘。",
-    "fixed 保留头部、分区、BPB 和几何；grow-hdi 仅按报告调整容量字段和末尾卷布局，保留引导代码、其他分区、原簇号及不透明尾部，不自动修复损坏的 FAT。",
-    "FAT 镜像副本、目录与簇链必须一致；明确报告孤立/坏簇，保留其分配。",
-    "静态验收不能证明可启动或原生游戏兼容；未知文件系统/保护格式使用项目适配器。"
+    "基础镜像只读，禁止覆盖原镜像或直接写入导出工作区。",
+    "fixed 保持头部、分区、BPB 和几何；grow-hdi 按报告调整末尾卷容量字段并保留原簇号。",
+    "FAT 副本、目录与簇链保持一致；孤立或坏簇保留原分配并在报告中列出。"
   ]
 }

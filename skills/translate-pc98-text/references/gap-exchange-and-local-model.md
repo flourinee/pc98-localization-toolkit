@@ -8,14 +8,14 @@
 
 主线是命令中明确传入的 pc98-text-manifest-v2 主清单，不从最新目录名推断。工具尊重 scope、locked 与按顺序提供的覆盖层；覆盖层控制的行不会被直接写进主清单。缺少有效终稿属于待处理项；只有初稿的行标为 draft-only。同原文或含假名仅是疑似项，姓名、引用、拟声词和批准术语可能需要保留，不能自动重写。
 
-下列命令在技能目录执行；从仓库根运行时补 skills/translate-pc98-text/ 前缀。示例展示基础参数，运行技能时另传 --config，可选提供 --confirmation。已明确要求回写即可执行 import，--check 是可选的只读预检，不新增一轮用户许可。
+下列命令在技能目录执行；从仓库根运行时补 `skills/translate-pc98-text/` 前缀。配置化运行可追加 `--config` 提供默认参数。
 
 ```sh
 python scripts/translation_gaps.py scan --manifest work/text-manifest.json
 python scripts/translation_gaps.py export --manifest work/text-manifest.json --terminology work/terms.json --out-dir work/gaps
 ```
 
-scan 的退出码 1 表示仍有缺少终稿的条目；疑似项单列。export 默认只导出可编辑的确定缺项；--include-suspects 才加入疑似项。锁定／覆盖层控制的缺项在报告中说明阻塞原因。导出目录必须是新目录。
+`scan` 的退出码 1 表示仍有缺少终稿的条目；疑似项单列。`export` 默认只导出可编辑的确定缺项，`--include-suspects` 才加入疑似项。锁定／覆盖层控制的缺项在报告中说明阻塞原因。
 
 导出内容包括：
 
@@ -67,10 +67,10 @@ python scripts/translation_gaps.py import --manifest work/text-manifest.json --b
 }
 ```
 
-LM Studio 常见基址为 http://127.0.0.1:1234/v1，Ollama 兼容接口可用 http://127.0.0.1:11434/v1，vLLM 按实际监听地址填写。本工具只使用回环地址的 /chat/completions，不走系统代理、不跟随重定向；API 密钥只从明确指定的环境变量读取，未配置时不发送 Authorization。local_api_base 是 API 基址，不包含 /chat/completions 后缀。
+LM Studio 常见基址为 `http://127.0.0.1:1234/v1`，Ollama 兼容接口可用 `http://127.0.0.1:11434/v1`，vLLM 或局域网／容器推理服务按实际监听地址填写。API 密钥从明确指定的环境变量读取，未配置时不发送 `Authorization`。`local_api_base` 是 API 基址，不包含 `/chat/completions` 后缀。
 
 ```sh
-python scripts/local_model.py --batch work/gaps --csv work/gaps/translations.csv --out-dir work/local-draft --config work/options/project.json --confirmation work/options/confirmed.json
+python scripts/local_model.py --batch work/gaps --csv work/gaps/translations.csv --out-dir work/local-draft --config work/options/project.json
 ```
 
 每次请求都提供完整原文、当前译文、术语表及上下文，只限制本次需要生成的目标 ID 数量；不截断全文，也不自动缩减术语表。输入超过 local_max_input_chars 时停止，需选择能承载全文的模型／服务配置。该参数是字符门限，不是 tokenizer；服务端也必须配置足够上下文并关闭自动截断。服务拒绝、输出截断、ID 缺失／重复、占位符丢失或错误响应都会失败，不回写主线。

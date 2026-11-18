@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
+from pc98_toolkit.io import CLI_ERRORS
 
 
 def allocated(size: int, unit: int) -> int:
@@ -39,9 +40,11 @@ def main() -> int:
     if args.allocation_unit < 1 or args.fixed_overhead < 0:
         parser.error("allocation unit must be positive and overhead nonnegative")
     try:
+        if args.report and args.report.resolve() in {args.original_root.resolve(), args.rebuilt_root.resolve()}:
+            raise ValueError("report must not overwrite original or rebuilt roots")
         original = inventory(args.original_root)
         rebuilt = inventory(args.rebuilt_root)
-    except Exception as exc:
+    except CLI_ERRORS as exc:
         parser.error(str(exc))
     paths = sorted(set(original) | set(rebuilt))
     changes = []

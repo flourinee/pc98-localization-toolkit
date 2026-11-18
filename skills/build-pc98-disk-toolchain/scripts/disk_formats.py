@@ -71,11 +71,7 @@ def read_image(path, format="auto", max_image_bytes=512 * 1024 * 1024):
         raise DiskError("image exceeds max_image_bytes")
     if format == "auto":
         format = path.suffix.lower().lstrip(".")
-    with path.open("rb") as stream:
-        raw = stream.read(max_image_bytes + 1)
-    if len(raw) > max_image_bytes:
-        raise DiskError("image grew beyond max_image_bytes while reading")
-    return parse_image(raw, format)
+    return parse_image(path.read_bytes(), format)
 
 
 def partitions(image):

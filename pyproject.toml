@@ -18,7 +18,7 @@ files = ["skills/pc98-runtime/pc98_toolkit"]
 module = [
   "pc98_toolkit.options", "pc98_toolkit.text_manifest",
   "pc98_toolkit.project_manifest", "pc98_toolkit.project_vcs",
-  "pc98_toolkit.audit_ops", "pc98_toolkit.audit_worker",
+  "pc98_toolkit.audit_ops",
 ]
 disallow_untyped_defs = false
 disallow_untyped_calls = false

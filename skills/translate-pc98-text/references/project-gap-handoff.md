@@ -36,7 +36,7 @@ python scripts/translation_gaps.py export --manifest work/game/text-manifest.jso
 }
 ```
 
-命令仍显式传 --handoff-notes work/game/handoff-notes.md，并追加 --config work/options/project.json --confirmation work/options/confirmed.json。context 路径相对该技能配置文件，CLI 路径相对工作目录；两者须解析到同一文件。内容哈希进入确认快照，备注变化后应重新导出并核对变化，复用当前会话已明确的选择。
+可在 `context.handoff_notes` 提供默认备注路径，或通过命令行 `--handoff-notes work/game/handoff-notes.md` 显式传入覆盖，并按需追加 `--config work/options/project.json`。
 
 配置执行时，HANDOFF.md 记录目标语言、后端、子代理／跳过校对／动态检查选项、编码和字节预算等有关设置，不复制 API 密钥或模型端点。跳过校对时明确 draft-only/unreviewed；关闭子代理时不要求独立代理。项目名称可由总控传入，备注文件在翻译模块单独绑定。
 
@@ -46,6 +46,6 @@ python scripts/translation_gaps.py export --manifest work/game/text-manifest.jso
 
 交接说明保留输入文件名与内容身份，不自动写入主执行者的绝对机器路径。接收方从本批次目录阅读文件；实际主清单、术语表、覆盖层和技能目录由主执行者按项目提供。说明中的回写命令使用显式占位路径，替换为本项目路径后执行，不能从交接文件推断可以写入其他项目。
 
-默认 full 布局只编辑 CSV 的 translation、decision、comment，保留全部 ID 与冻结列。选择 text_csv_layout=minimal 时，CSV 仅有 id、offset 和三个译文阶段；只编辑三个阶段，采用决定与评论放在配套 decisions.json。HANDOFF.md 会随布局给出正确规则，见[五列 CSV](../../build-pc98-text-toolchain/references/minimal-csv.md)。返回同一批次 CSV（minimal 还需 decisions.json），以及实际产生的审校账本和引用的上下文证据。HANDOFF.md、scan.json 和可选项目备注由 batch.json 指纹绑定，不应就地修改；说明要求改变时重新导出。CSV 译文编辑不改变其允许的回导语义。
+默认 `full` 布局只编辑 CSV 的 `translation`、`decision`、`comment`，保留全部 ID 与冻结列。选择 `text_csv_layout=minimal` 时，CSV 仅有 `id`、`offset` 和三个译文阶段；采用决定与评论放在配套 `decisions.json`，见[五列 CSV](../../build-pc98-text-toolchain/references/minimal-csv.md)。导入仅校验 `batch.json` 绑定的源指纹、术语指纹与行基线，不因编辑说明性文档（如 `HANDOFF.md`）而阻断回写。
 
 导入依旧先核对源、术语、覆盖层和接受行基线；--check 只读，import 只写 accept 行。交接说明不新增审批步骤，不执行翻译、不发送给任何外部接收方，也不自动修改主线。旧的 v1 批次没有 handoff 元数据仍可读取；需要新交接说明时从当前主线重新导出。

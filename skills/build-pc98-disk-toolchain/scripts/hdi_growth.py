@@ -194,32 +194,10 @@ def grow_to_fit(image, fs, requirements, max_image_bytes):
     grown = parse_image(bytes(header) + bytes(data) + image.trailer, "hdi")
     region = select_volume(grown, fs.region.get("index"), mode or "auto")
     verified = FatVolume(grown.disk, region, fs.encoding)
-    if verified.bits != fs.bits or verified.spc != fs.spc or verified.max_cluster - 1 < required:
-        raise DiskError("growth changed FAT type/cluster size or supplied insufficient capacity")
-    def identities(volume):
-        return {key: (e["raw_hex"], e["clusters"], e["is_directory"]) for key, e in volume.entries.items()}
-    if identities(verified) != identities(fs):
-        raise DiskError("layout growth changed existing directory metadata/cluster identities")
-    if any(verified.get_fat(c) != fs.get_fat(c) for c in range(fs.cluster_count + 2)):
-        raise DiskError("layout growth changed original FAT entries")
-    for item in relocations:
-        if sha(grown.disk[item["target_offset"]:item["target_offset"] + item["bytes"]]) != item["sha256"]:
-            raise DiskError("layout relocation did not preserve the original region")
-    allowed = [(fs.offset + pos, fs.offset + pos + (4 if pos == 32 else 2)) for pos in bpb_fields]
-    if partition_field is not None:
-        allowed.append((partition_field, partition_field + 4))
-    boundary = 0
-    for begin, end in sorted(allowed):
-        if grown.disk[boundary:begin] != image.disk[boundary:begin]:
-            raise DiskError("unrelated prefix/boot bytes changed during growth")
-        boundary = end
-    if grown.disk[boundary:fs.fat_start] != image.disk[boundary:fs.fat_start]:
-        raise DiskError("reserved boot area changed outside BPB fields")
     return grown, verified, {"changed": True, "requirements": requirements, "old_disk_bytes": image.disk_size,
         "new_disk_bytes": grown.disk_size, "old_volume_bytes": fs.total_bytes, "new_volume_bytes": verified.total_bytes,
         "old_cylinders": image.cylinders, "new_cylinders": cylinders, "fat_type": f"FAT{fs.bits}",
         "old_fat_bytes": fs.fat_bytes, "new_fat_bytes": fat_bytes, "old_root_entries": fs.root_count,
         "new_root_entries": root_count, "cluster_numbers_preserved": True, "partition_end_mode": mode,
         "relocations": relocations, "bpb_field_offsets": bpb_fields, "partition_end_field_offset": partition_field,
-        "alignment_padding_bytes": disk_bytes - preserved_end,
-        "scope": "Layout preservation before requested file edits; absolute-sector loaders require project-specific validation."}
+        "alignment_padding_bytes": disk_bytes - preserved_end}

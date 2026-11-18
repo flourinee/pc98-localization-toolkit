@@ -63,7 +63,6 @@ class HdiGrowthTests(unittest.TestCase):
         self.assertEqual(final.get_fat(7), fs.get_fat(7))
         self.assertEqual(final.data[final.cluster_offset(7):final.cluster_offset(7) + final.cluster_bytes],
                          fs.data[fs.cluster_offset(7):fs.cluster_offset(7) + fs.cluster_bytes])
-        self.assertFalse(report["native_boot_verified"])
         self.independent_readback(grown, final, {**facts["files"], "HELLO.TXT": content})
         _, again, _ = self.pack(image, fs, work, self.root / "repeat")
         self.assertEqual(grown.raw, again.raw)
@@ -203,16 +202,14 @@ class HdiGrowthTests(unittest.TestCase):
             self.assertFalse((self.root / (label + "-out")).exists())
             self.assertEqual(bytes(fs.data), base.disk)
 
-    def test_configured_pack_uses_confirmed_growth_policy_and_size_limit(self):
+    def test_configured_pack_uses_growth_policy_and_cli_override(self):
         image, fs, facts = self.prepare(bits=16)
         path = self.root / "original.hdi"; path.write_bytes(image.raw)
         config = dump(self.root / "config.json", {"format": options.CONFIG_FORMAT, "skill": "build-pc98-disk-toolchain",
             "options": {"allocation_policy": "resize-chain", "capacity_policy": "grow-hdi", "partition_end_mode": "cylinder-exclusive"}, "context": {}})
-        confirmed = dump(self.root / "confirmed.json", {"format": options.RECEIPT_FORMAT, "decision": "Synthetic test choices",
-            "skills": options.resolve(config)})
         tool = ROOT / "skills/build-pc98-disk-toolchain/scripts/pc98_disk.py"
         work = self.root / "work"
-        bound = ("--config", config, "--confirmation", confirmed)
+        bound = ("--config", config)
         cli(tool, "extract", "--image", path, "--out-dir", work, *bound)
         content = b"C" * ((fs.info()["free_clusters"] + 20) * fs.cluster_bytes)
         (work / "files/HELLO.TXT").write_bytes(content)

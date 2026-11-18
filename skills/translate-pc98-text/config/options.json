@@ -2,35 +2,6 @@
   "format": "pc98-option-catalog-v1",
   "skill": "translate-pc98-text",
   "options": {
-    "actions": {
-      "type": "strings",
-      "default": [
-        "context",
-        "terminology",
-        "draft",
-        "polish",
-        "review",
-        "audit",
-        "handoff",
-        "scan-gaps",
-        "export-gaps",
-        "import-gaps"
-      ],
-      "description": "本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。",
-      "used_by": "技能工作流与工具执行条件",
-      "choices": [
-        "context",
-        "terminology",
-        "draft",
-        "polish",
-        "review",
-        "audit",
-        "handoff",
-        "scan-gaps",
-        "export-gaps",
-        "import-gaps"
-      ]
-    },
     "translation_subagents": {
       "type": "boolean",
       "default": true,
@@ -47,7 +18,7 @@
       "type": "boolean",
       "default": true,
       "description": "允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。",
-      "used_by": "动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择"
+      "used_by": "动态验证工作流 / run_probe.py 启动条件 / 项目阶段选择"
     },
     "encoding": {
       "type": "string",
@@ -114,7 +85,7 @@
     "local_api_base": {
       "type": "string",
       "default": "http://127.0.0.1:1234/v1",
-      "description": "仅允许回环地址的 OpenAI 兼容 API 基址。",
+      "description": "OpenAI 兼容 API 基址。",
       "used_by": "local_model.py → --base"
     },
     "local_model": {
@@ -265,21 +236,18 @@
   },
   "tools": {
     "prepare_context.py": {
-      "action": "context",
       "arguments": {
         "overrides": "overrides"
       },
       "context": {}
     },
     "terminology.py": {
-      "action": "terminology",
       "arguments": {
         "overrides": "overrides"
       },
       "context": {}
     },
     "audit_translation.py": {
-      "action": "audit",
       "arguments": {
         "encoding": "encoding",
         "map": "font_map",
@@ -296,14 +264,12 @@
       "context": {}
     },
     "translation_gaps.py:scan": {
-      "action": "scan-gaps",
       "arguments": {
         "overrides": "overrides"
       },
       "context": {}
     },
     "translation_gaps.py:export": {
-      "action": "export-gaps",
       "arguments": {
         "overrides": "overrides",
         "include_suspects": "gap_include_suspects",
@@ -316,7 +282,6 @@
       }
     },
     "translation_gaps.py:import": {
-      "action": "import-gaps",
       "arguments": {
         "overrides": "overrides",
         "placeholder_regex": "placeholder_regex"
@@ -324,21 +289,18 @@
       "context": {}
     },
     "translation_gaps.py:review-context": {
-      "action": "context",
       "arguments": {
         "overrides": "overrides"
       },
       "context": {}
     },
     "prepare_full_context.py": {
-      "action": "context",
       "arguments": {
         "overrides": "overrides"
       },
       "context": {}
     },
     "local_model.py": {
-      "action": "draft",
       "arguments": {
         "backend": "translation_backend",
         "base": "local_api_base",
@@ -367,7 +329,6 @@
   },
   "shared": {
     "localize-game-text-two-pass": [
-      "actions",
       "encoding",
       "font_map",
       "overrides",
@@ -391,14 +352,9 @@
     ]
   },
   "invariants": [
-    "最终编码文本必须通过 OP 解析与源控制符一致性检查；缺失、失败或过期的报告不算静态完成，运行／审校开关不豁免。",
-    "游戏原文全部提取且完整性证据有效前，所有翻译活动标记 blocked（full-source-extraction-incomplete）；任何运行开关均不豁免。",
-    "场景和分支分组使用已确认上下文，不以固定行数代替。",
-    "PC-98 使用 translation_draft / translation_second / translation_final；旧项目二次译文可为空，旧列名显式映射。",
-    "按选项真实记录已执行的翻译与校对阶段；跳过不等于完成，同一执行者不能伪装成独立校对。",
-    "翻译忠实可靠；按当前交付范围结合适当上下文复核，保留事实与歧义。全文阅读、两遍和独立审校仅在明确选用时要求。",
-    "本地模型仅产出待处理候选；回写保持源/当前译文身份，导入不伪造全文阅读或审校证据。",
-    "翻译前按已知引擎语法分离正文与控制符，只翻译正文；构建时由项目适配器依据映射合并控制符，分离不是删除控制符。",
-    "allow_localized_adaptation 在翻译前向开发者明确询问，null 不等于 false；允许本地化调整不等于通用 CSV/OP 工具支持多对多或控制改写，也不豁免静态验收。"
+    "游戏原文全部提取并确认完整性前，翻译阶段保持 blocked（full-source-extraction-incomplete）。",
+    "翻译前按引擎语法分离正文与控制符，开始生成译文前向开发者确认 allow_localized_adaptation。",
+    "主清单使用 translation_draft / translation_second / translation_final；补译与模型输出保持源指纹与行基线校验。",
+    "最终编码文本需通过术语、占位符、编码字节数与 OP 静态一致性检查。"
   ]
 }

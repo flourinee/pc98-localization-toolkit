@@ -3,7 +3,6 @@
 
 Loaders/explicit validators establish these shapes. Core callers preserve them;
 annotations do not perform runtime validation or change serialized identities.
-Any is confined to project-owned metadata and extensible adapter profiles.
 """
 from __future__ import annotations
 
@@ -107,14 +106,14 @@ class Artifact(TypedDict):
     bytes: int
     sha256: str
     sources: list[str]
-    source_hashes: NotRequired[dict[str, str | None]]  # Absent in v1.
+    source_hashes: NotRequired[dict[str, str | None]]
     registered_utc: NotRequired[str]
 
 
 class Stage(TypedDict):
     status: StageStatus
     evidence: list[str]
-    depends_on: NotRequired[list[str]]  # Implicit graph in v1.
+    depends_on: NotRequired[list[str]]
     input_hashes: NotRequired[dict[str, str | None]]
     updated_utc: NotRequired[str | None]
     invalidated_reason: NotRequired[str]
@@ -170,8 +169,6 @@ class AuditReport(TypedDict, total=False):
     encoding: str
     font_map_sha256: str | None
     override_sha256: list[str]
-    inputs_changed_during_audit: list[str]
-    scope: str
 
 
 class GateResult(TypedDict, total=False):
@@ -196,7 +193,6 @@ class ProjectReport(TypedDict, total=False):
     stages: int
     op_static: GateResult
     omitted_checks: list[str]
-    scope_note: str
 
 
 class AdapterFactory(Protocol):

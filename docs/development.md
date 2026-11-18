@@ -16,7 +16,7 @@ The static check covers fatal Python diagnostics in owned code. I/O, errors, pub
 
 Required unittest suites emit structured counts and fail if zero tests execute, or if a test fails, errors or is skipped. Self-check commands remain separate. Manifest tests compare the published schemas with runtime shape validation; semantic coverage, hashes and references still require runtime checks beyond JSON schema.
 
-With `--coverage`, branch coverage JSON and XML are written under the report directory's `coverage/` folder. Coverage measures shared runtime code imported by unittest runners; separately isolated OP worker processes and native game execution are not included in that number. The report is an initial baseline, not a claim of full branch or game coverage. Behavioral tests independently exercise worker isolation and failure recovery. CI retains these reports on Windows/Linux with Python 3.11/3.13.
+With `--coverage`, branch coverage JSON and XML are written under the report directory's `coverage/` folder. Coverage measures shared runtime code imported by unittest runners; native game execution is separate. CI retains these reports on Windows/Linux with Python 3.11/3.13.
 
 ## Dependency locks
 

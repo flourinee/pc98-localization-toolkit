@@ -2,23 +2,6 @@
   "format": "pc98-option-catalog-v1",
   "skill": "build-pc98-ne-toolchain",
   "options": {
-    "actions": {
-      "type": "strings",
-      "default": [
-        "inspect"
-      ],
-      "description": "本次启用的 NE 操作；不自动执行未选动作。",
-      "used_by": "ne_tool.py 子命令",
-      "choices": [
-        "inspect",
-        "extract-resources",
-        "export-strings",
-        "rebuild-strings",
-        "scan-native-strings",
-        "audit-relocations",
-        "audit-patch"
-      ]
-    },
     "allow_runtime_checks": {
       "type": "boolean",
       "default": true,
@@ -81,21 +64,18 @@
   },
   "tools": {
     "ne_tool.py:inspect": {
-      "action": "inspect",
       "arguments": {
         "max_file_bytes": "max_file_bytes"
       },
       "context": {}
     },
     "ne_tool.py:extract-resources": {
-      "action": "extract-resources",
       "arguments": {
         "max_file_bytes": "max_file_bytes"
       },
       "context": {}
     },
     "ne_tool.py:export-strings": {
-      "action": "export-strings",
       "arguments": {
         "max_file_bytes": "max_file_bytes",
         "encoding": "source_encoding"
@@ -103,7 +83,6 @@
       "context": {}
     },
     "ne_tool.py:rebuild-strings": {
-      "action": "rebuild-strings",
       "arguments": {
         "max_file_bytes": "max_file_bytes",
         "target_encoding": "target_encoding",
@@ -112,7 +91,6 @@
       "context": {}
     },
     "ne_tool.py:scan-native-strings": {
-      "action": "scan-native-strings",
       "arguments": {
         "max_file_bytes": "max_file_bytes",
         "encoding": "source_encoding",
@@ -122,14 +100,12 @@
       "context": {}
     },
     "ne_tool.py:audit-relocations": {
-      "action": "audit-relocations",
       "arguments": {
         "max_file_bytes": "max_file_bytes"
       },
       "context": {}
     },
     "ne_tool.py:audit-patch": {
-      "action": "audit-patch",
       "arguments": {
         "max_file_bytes": "max_file_bytes"
       },
@@ -139,8 +115,8 @@
   "context": {},
   "shared": {},
   "invariants": [
-    "原文件只读；新输出不得覆盖源文件。",
-    "Windows NE 资源、段和非驻留名称使用各自的地址/对齐规则。",
-    "字符串原字节、ID和未编辑范围保持；动态未执行不标为通过。"
+    "原可执行文件与补丁清单只读，禁止输出覆盖输入文件。",
+    "Windows NE 资源、段和非驻留名称按各自地址与对齐规则解析。",
+    "RT_STRING 重建保留原字节指纹、ID 集合与未修改区段。"
   ]
 }

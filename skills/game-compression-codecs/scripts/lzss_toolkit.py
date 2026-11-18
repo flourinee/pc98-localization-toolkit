@@ -303,14 +303,17 @@ def main(argv=None):
         print(f"selftest: {total - bad}/{total} OK")
         return 1 if bad else 0
 
+    from pathlib import Path
+    if Path(args.dst).resolve() == Path(args.src).resolve():
+        raise ValueError("dst must differ from src")
     p = PRESETS[args.preset]() if getattr(args, "preset", None) else \
         params_from_str(args.params)
-    data = open(args.src, "rb").read()
+    data = Path(args.src).read_bytes()
     if args.cmd == "decompress":
         out = decompress(data, args.size, p)
     else:
         out = compress(data, p)
-    open(args.dst, "wb").write(out)
+    Path(args.dst).write_bytes(out)
     print(f"{len(data)} -> {len(out)} bytes "
           f"({p.pos_mode}, r0={p.r0}, fill={p.fill})")
     return 0
@@ -319,6 +322,6 @@ def main(argv=None):
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except Exception as error:
+    except (ValueError, OSError) as error:
         print(f"{type(error).__name__}: {error}", file=sys.stderr)
         sys.exit(1)

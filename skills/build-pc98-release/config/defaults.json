@@ -2,15 +2,6 @@
   "format": "pc98-skill-options-v1",
   "skill": "build-pc98-release",
   "options": {
-    "actions": [
-      "project",
-      "capacity",
-      "verify-sources",
-      "package-sources",
-      "build",
-      "install-check",
-      "restore-check"
-    ],
     "font_deployment": "emulator",
     "build_both_emulator_fonts": false,
     "translation_subagents": true,

@@ -82,15 +82,15 @@ selector-only 的 `offset` 是 null。名称和 additive 的 `addend_hex` 使用
 
 ## 报告和返回码
 
-新命令沿用 `--config`、`--confirmation`、`--show-options`；所有输入（包括修改文件和清单）受 `max_file_bytes` 限制，报告必须是区别于所有输入的新路径。运行开关为 false 时仍可离线审计。报告写入前重新检查输入未变化。
+命令支持 `--config`、`--show-options`；所有输入（包括修改文件和清单）受 `max_file_bytes` 限制，报告路径不能覆盖任何输入文件。运行开关为 false 时仍可离线审计。
 
 | 返回码 | 含义 |
 |---|---|
-| 0 | 所选候选扫描完成，或所选静态审计通过；不表示翻译、ABI 或运行通过 |
+| 0 | 所选候选扫描完成，或所选静态审计通过 |
 | 1 | 已写报告，但扫描受限、重定位未支持/有错误，或补丁不符合声明 |
-| 2 | 输入、哈希、清单、配置或输出路径无效；不得按成功处理 |
+| 2 | 输入、哈希、清单、配置或输出路径无效 |
 
-补丁报告的 `scope` 固定为 `declared-bytes-and-relocation-semantics-only`。`abi_review.status=not-verified`、`runtime_verified=false` 不随 `ok` 改变。非零 checksum、未知尾部用途、设备驱动行为和实际代码语义也不由声明字节证明；需要相应项目证据。
+非零 checksum、未知尾部用途、设备驱动行为和实际代码 ABI 语义需结合反汇编与运行环境另行核验。
 
 ## 16 位指令与 ABI 核验
 

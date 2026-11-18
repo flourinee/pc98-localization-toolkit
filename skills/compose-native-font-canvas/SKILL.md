@@ -35,7 +35,7 @@ python scripts/font_canvas.py build --recipe work/font-canvas.json --out work/fo
 python scripts/font_canvas.py verify --component work/font-canvas-build/component.json
 ```
 
-工具生成原尺寸 PNG、逐画布字块二进制、带来源和位置的 `component.json`、可复现 recipe 副本和离线 `board.html`。输出目录须不存在或为空；先完成所有排版和验证，再交付结果。画板提供条目切换、整数倍预览、切片网格和原尺寸对照；调整 recipe 后重新构建。
+工具生成原尺寸 PNG、逐画布字块二进制、带来源和位置的 `component.json`、可复现 recipe 副本和离线 `board.html`。画板提供条目切换、整数倍预览、切片网格和原尺寸对照；调整 recipe 后重新构建并通过 `verify` 校验组件完整性。
 
 组件格式是中性的 1bpp 字块流，不是 FONT.ROM、PC-98 BMP、游戏 SJIS 字符串或已分配的码表。需要接入 PC-98 时使用 `build-pc98-fonts`；PC-88 可使用另外安装的 `build-pc88-font-toolchain`（不属于本工具集），各自核验码槽、容器和原生渲染。
 

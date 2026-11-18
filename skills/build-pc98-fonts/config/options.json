@@ -2,31 +2,6 @@
   "format": "pc98-option-catalog-v1",
   "skill": "build-pc98-fonts",
   "options": {
-    "actions": {
-      "type": "strings",
-      "default": [
-        "collect",
-        "map",
-        "build",
-        "canvas",
-        "verify",
-        "inspect",
-        "encode",
-        "decode"
-      ],
-      "description": "本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。",
-      "used_by": "技能工作流与工具执行条件",
-      "choices": [
-        "collect",
-        "map",
-        "build",
-        "canvas",
-        "verify",
-        "inspect",
-        "encode",
-        "decode"
-      ]
-    },
     "font_deployment": {
       "type": "string",
       "default": "emulator",
@@ -47,7 +22,7 @@
       "type": "boolean",
       "default": true,
       "description": "允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。",
-      "used_by": "动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择"
+      "used_by": "动态验证工作流 / run_probe.py 启动条件 / 项目阶段选择"
     },
     "encoding": {
       "type": "string",
@@ -263,7 +238,6 @@
   },
   "tools": {
     "collect_effective_chars.py": {
-      "action": "collect",
       "arguments": {
         "encoding": "encoding",
         "selection": "selection",
@@ -273,7 +247,6 @@
       "context": {}
     },
     "build_wqy_interchange.py": {
-      "action": "build",
       "arguments": {
         "font_size": "font_size",
         "render_mode": "render_mode",
@@ -285,12 +258,10 @@
       "context": {}
     },
     "build_font_interchange.py:wqy-profile": {
-      "action": "build",
       "arguments": {},
       "context": {}
     },
     "build_font_interchange.py:build": {
-      "action": "build",
       "arguments": {
         "columns": "columns"
       },
@@ -299,7 +270,6 @@
       }
     },
     "fontmap_tool.py:collect": {
-      "action": "collect",
       "arguments": {
         "encoding": "encoding",
         "selection": "legacy_collect_selection",
@@ -309,7 +279,6 @@
       "context": {}
     },
     "fontmap_tool.py:build-map": {
-      "action": "map",
       "arguments": {
         "donor_policy": "donor_policy",
         "reserve": "reserve",
@@ -320,7 +289,6 @@
       }
     },
     "fontmap_tool.py:encode": {
-      "action": "encode",
       "arguments": {
         "mapping_policy": "mapping_policy",
         "encoding": "map_encoding"
@@ -328,7 +296,6 @@
       "context": {}
     },
     "fontmap_tool.py:decode": {
-      "action": "decode",
       "arguments": {
         "errors": "decode_errors",
         "encoding": "map_encoding"
@@ -336,7 +303,6 @@
       "context": {}
     },
     "fontmap_tool.py:render": {
-      "action": "build",
       "arguments": {
         "font_index": "font_index",
         "font_size": "legacy_render_font_size",
@@ -350,7 +316,6 @@
       "context": {}
     },
     "fontmap_tool.py:verify": {
-      "action": "verify",
       "arguments": {
         "source_font_size": "font_size",
         "source_font_index": "font_index",
@@ -360,7 +325,6 @@
       "context": {}
     },
     "fontmap_tool.py:inspect": {
-      "action": "inspect",
       "arguments": {},
       "context": {}
     }
@@ -395,9 +359,8 @@
     ]
   },
   "invariants": [
-    "最终编码文本必须通过 OP 解析与源控制符一致性检查；缺失、失败或过期的报告不算静态完成，运行／审校开关不豁免。",
-    "有效译文、显式覆盖层及 UI/姓名/片尾来源必须按实际任务覆盖。",
-    "原生几何、稳定码位、保留槽、来源哈希与许可不可关闭。",
-    "不新增姓名输入器；现有自定义姓名渲染及回退仍需验证。"
+    "最终编码文本需通过 OP 解析与源控制符一致性检查。",
+    "字符收集覆盖有效译文、显式覆盖层及补充 UI/姓名/片尾来源。",
+    "保持原生几何、稳定码位、保留槽、来源哈希与各字体许可证。"
   ]
 }

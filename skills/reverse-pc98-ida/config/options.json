@@ -2,33 +2,11 @@
   "format": "pc98-option-catalog-v1",
   "skill": "reverse-pc98-ida",
   "options": {
-    "actions": {
-      "type": "strings",
-      "default": [
-        "inspect",
-        "unpack",
-        "loader",
-        "interpreter",
-        "render",
-        "consumers"
-      ],
-      "description": "本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。",
-      "used_by": "技能工作流与工具执行条件",
-      "choices": [
-        "inspect",
-        "unpack",
-        "loader",
-        "interpreter",
-        "render",
-        "consumers",
-        "idb-annotations"
-      ]
-    },
     "allow_runtime_checks": {
       "type": "boolean",
       "default": true,
       "description": "允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。",
-      "used_by": "动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择"
+      "used_by": "动态验证工作流 / run_probe.py 启动条件 / 项目阶段选择"
     },
     "connection": {
       "type": "string",
@@ -81,7 +59,6 @@
   },
   "shared": {
     "ida-mcp-reverse": [
-      "actions",
       "connection",
       "evidence_reuse",
       "address_view",
@@ -90,8 +67,7 @@
     ]
   },
   "invariants": [
-    "实例、源文件、IDB 和解包层身份必须匹配。",
-    "地址空间与消费者证据不可省略。",
-    "IDB 注释只在任务授权范围内执行；配置不是额外授权。"
+    "核对 IDA 实例、原文件哈希、IDB 与解包层身份一致。",
+    "保留文件偏移与运行期段偏地址映射及消费者证据。"
   ]
 }

@@ -11,7 +11,6 @@
   "format": "pc98-skill-options-v1",
   "skill": "build-pc98-fonts",
   "options": {
-    "actions": ["collect", "map", "build", "verify"],
     "font_deployment": "embedded",
     "build_both_emulator_fonts": false,
     "allow_runtime_checks": false

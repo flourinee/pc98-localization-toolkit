@@ -2,15 +2,6 @@
   "format": "pc98-skill-options-v1",
   "skill": "build-pc98-disk-toolchain",
   "options": {
-    "actions": [
-      "inspect",
-      "split",
-      "join",
-      "list",
-      "extract",
-      "pack",
-      "verify"
-    ],
     "allow_runtime_checks": true,
     "image_format": "auto",
     "max_image_bytes": 536870912,

@@ -19,6 +19,7 @@ PRIVATE_PATH = re.compile(r"(?i)(?:[a-z]:[\\/]+Users[\\/]+[A-Za-z0-9_. -]+|/(?:U
 CREDENTIAL = re.compile(r"\b(?:ghp_|github_pat_|sk-proj-)[A-Za-z0-9_]{20,}")
 FORBIDDEN = {".exe", ".dll", ".idb", ".i64", ".hdi", ".fdi", ".d88", ".pyc"}
 
+
 def validate(root=ROOT, check_git=True, source_manifest=None):
     root = Path(root).resolve()
     problems = []
@@ -35,7 +36,7 @@ def validate(root=ROOT, check_git=True, source_manifest=None):
     if {p.name for p in (root / "skills").iterdir() if p.is_dir() and p.name != "__pycache__"} != names | resources:
         problems.append("skills directory differs from bundle manifest")
     sys.path.insert(0, str(root / "skills" / "pc98-runtime"))
-    from pc98_options import resolve_one, resolve
+    from pc98_options import resolve, resolve_one
     try:
         resolve(root / "run-options.example.json", root / "skills")
     except (OSError, ValueError) as error:
@@ -55,14 +56,9 @@ def validate(root=ROOT, check_git=True, source_manifest=None):
                         raise ValueError(f"missing configured tool: {script}")
                     if not set(tool.get("arguments", {}).values()) <= set(catalog["options"]):
                         raise ValueError(f"unknown bound option: {name}")
-                    if not set(tool.get("context", {}).values()) <= set(catalog["context"]):
+                    if not set(tool.get("context", {}).values()) <= set(catalog.get("context", {})):
                         raise ValueError(f"unknown bound context: {name}")
-                    actions = [tool["action"]] if tool.get("action") else []
-                    if "action_by_flag" in tool:
-                        actions += [tool["action_by_flag"][key] for key in ("true", "false")]
-                    if not set(actions) <= set(catalog["options"]["actions"]["choices"]):
-                        raise ValueError(f"unknown action gate: {name}")
-                for shared, keys in catalog["shared"].items():
+                for shared, keys in catalog.get("shared", {}).items():
                     if shared not in names or not set(keys) <= set(catalog["options"]):
                         raise ValueError(f"invalid shared handoff: {shared}")
             except (OSError, ValueError) as error:
@@ -155,6 +151,7 @@ def validate(root=ROOT, check_git=True, source_manifest=None):
                 problems.append(f"local artifact is tracked: {name}")
     return {"ok": not problems, "skills": len(names), "source_files": len(files), "third_party_files": len(protected), "problems": problems}
 
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
@@ -168,8 +165,9 @@ def main():
             args.report.write_text(rendered, encoding="utf-8")
         print(rendered, end="")
         return 0 if result["ok"] else 1
-    except Exception as error:
+    except (ValueError, OSError) as error:
         parser.error(str(error))
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

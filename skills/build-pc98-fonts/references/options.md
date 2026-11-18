@@ -1,15 +1,14 @@
 # build-pc98-fonts 运行选项
 
-依据[公共执行契约](../../pc98-runtime/USAGE.md)，从任务、配置和默认值确定本次有效选项，开工先集中询问主要关键契约项，复用本会话已有确认；常规决策自主完成，只启用任务所需 actions。可复制配置见 [defaults.json](../config/defaults.json)，参数表见 [options.json](../config/options.json)。
+通过 `--config` 读取默认配置，命令行显式参数优先覆盖同名配置项。默认模板见 [defaults.json](../config/defaults.json)，完整参数规范见 [options.json](../config/options.json)，跨模块开关见 [公共执行契约](../../pc98-runtime/USAGE.md)。
 
-## 分离出的参数和启用条件
+## 配置参数
 
-| 配置键 | 默认值 | 类型或范围 | 作用与选择依据 | 消费位置 |
+| 配置键 | 默认值 | 类型或范围 | 说明 | 消费位置 |
 |---|---|---|---|---|
-| `actions` | `["collect", "map", "build", "canvas", "verify", "inspect", "encode", "decode"]` | collect / map / build / canvas / verify / inspect / encode / decode | 本次启用的操作；未选的操作不自动执行。选择表示任务范围，不扩大外部操作授权。 | 技能工作流与工具执行条件 |
-| `font_deployment` | `"emulator"` | emulator / embedded | emulator 构建项目选择的模拟器字体；embedded 构建游戏自带资源并接入加载／取字接口，见[内置字库](embedded-fonts.md)。 | 技能工作流 / execution_plan / project_manifest.py 的 font_embedded 阶段 |
-| `build_both_emulator_fonts` | `false` | boolean | 仅用于 emulator；true 同时构建 NP2 与 DOSBox-X 字体，false 沿用单个项目目标。不能与 embedded 同时启用。 | 字库工作流 / project_manifest.py 的 font_np2、font_dosbox_x 阶段 |
-| `allow_runtime_checks` | `true` | boolean | 允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。 | 动态验证工作流 / run_probe.py 启动条件 / check-action runtime-check / 项目阶段选择 |
+| `font_deployment` | `"emulator"` | emulator / embedded | 字库部署方式：emulator 生成项目选择的模拟器字体；embedded 生成游戏自带点阵资源并由项目适配器接入加载/取字。 | 技能工作流 / pc98_options.py execution_plan / project_manifest.py 的 font_embedded 阶段 |
+| `build_both_emulator_fonts` | `false` | boolean | 仅用于 font_deployment=emulator；同时构建 NP2 与 DOSBox-X 字库。false 沿用项目的单个模拟器目标；不能与 embedded 同时启用。 | 字库工作流 / project_manifest.py 的 font_np2、font_dosbox_x 阶段 |
+| `allow_runtime_checks` | `true` | boolean | 允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。 | 动态验证工作流 / run_probe.py 启动条件 / 项目阶段选择 |
 | `encoding` | `"shift_jis"` | string | 原生回退编码。 | collect_effective_chars.py / fontmap_tool.py collect |
 | `selection` | `"cjk"` | cjk / unencodable / all | 选择需自定义槽的字符；不省略原文保留槽审计。 | collect_effective_chars.py / fontmap_tool.py collect |
 | `overrides` | `[]` | strings | 按顺序应用的有效译文覆盖层。 | collect_effective_chars.py → --overrides |
@@ -34,44 +33,33 @@
 | `clear_unused` | `false` | boolean | 是否清空未使用捐赠槽；须符合原字形保留审计。 | fontmap_tool.py render → --clear-unused |
 | `legacy_fields` | `[]` | strings | 旧 CSV/JSON 收集器的译文列；空数组沿用其字段规则。 | fontmap_tool.py collect → --field |
 | `all_json_strings` | `false` | boolean | 旧 JSON 收集器是否收集全部非来源字符串；须确认范围。 | fontmap_tool.py collect → --all-json-strings |
-| `map_encoding` | `null` | string | null 使用码表自己的回退编码；显式值覆盖该编码。 | fontmap_tool.py encode/decode → --encoding |
+| `map_encoding` | `null` | string | null | null 使用码表自己的回退编码；显式值覆盖该编码。 | fontmap_tool.py encode/decode → --encoding |
 | `legacy_collect_selection` | `"cjk"` | cjk / unencodable / non-ascii / all | 旧收集器额外支持 non-ascii；主清单收集使用 selection。 | fontmap_tool.py collect → --selection |
 | `enable_project_vcs` | `false` | boolean | 为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。 | project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py |
 
-## 项目参数
+## 上下文文件 (`context`)
 
-- `context.font_profile`：多来源字体及逐字选择；source 显式值覆盖配置的默认值。
-- `context.layout_profile`：已恢复的原生布局和稳定码位范围。
-- `context.canvas_recipe`：画布尺寸、行距、排布和切片参数，供共享画板使用。
-- `context.deployment_profile`：项目字体部署规格，绑定码域／模式、资源与字模布局、取字 ABI／缓冲生命周期、内存方案和验收方法；具体格式由项目定义。字体与总控绑定同一规格，引用的程序／资源／适配器另登记哈希依赖，见[内置接口](embedded-fonts.md#取字接口与绘制缓冲)。
+- `font_profile`：多来源字体及逐字选择；source 显式值覆盖配置的默认值。
+- `layout_profile`：已恢复的原生布局和稳定码位范围。
+- `canvas_recipe`：画布尺寸、行距、排布和切片参数，供共享画板使用。
+- `deployment_profile`：项目字体部署规格：显示路径、资源/索引格式、加载与内存方案、适配器和验收产物；不提供通用引擎补丁。
 
-context 路径相对本技能配置文件解析，项目明确值优先于默认值。有效配置包含上下文指纹；选择使用确认记录时，参数或上下文变化后更新记录。
+## 工具参数绑定
 
-## 工具与启用动作
+- `collect_effective_chars.py`：`--encoding` ← `encoding`, `--selection` ← `selection`, `--overrides` ← `overrides`, `--extras` ← `extras`
+- `build_wqy_interchange.py`：`--font-size` ← `font_size`, `--render-mode` ← `render_mode`, `--threshold` ← `threshold`, `--x-offset` ← `x_offset`, `--y-offset` ← `y_offset`, `--columns` ← `columns`
+- `build_font_interchange.py:wqy-profile`：无额外选项绑定
+- `build_font_interchange.py:build`：`--columns` ← `columns`；`--profile` ← `context.font_profile`
+- `fontmap_tool.py:collect`：`--encoding` ← `encoding`, `--selection` ← `legacy_collect_selection`, `--field` ← `legacy_fields`, `--all-json-strings` ← `all_json_strings`
+- `fontmap_tool.py:build-map`：`--donor-policy` ← `donor_policy`, `--reserve` ← `reserve`, `--target` ← `target`；`--profile` ← `context.layout_profile`
+- `fontmap_tool.py:encode`：`--mapping-policy` ← `mapping_policy`, `--encoding` ← `map_encoding`
+- `fontmap_tool.py:decode`：`--errors` ← `decode_errors`, `--encoding` ← `map_encoding`
+- `fontmap_tool.py:render`：`--font-index` ← `font_index`, `--font-size` ← `legacy_render_font_size`, `--scale` ← `legacy_render_scale`, `--render-mode` ← `legacy_render_mode`, `--threshold` ← `legacy_render_threshold`, `--x-offset` ← `x_offset`, `--y-offset` ← `y_offset`, `--clear-unused` ← `clear_unused`
+- `fontmap_tool.py:verify`：`--source-font-size` ← `font_size`, `--source-font-index` ← `font_index`, `--source-x-offset` ← `x_offset`, `--source-y-offset` ← `y_offset`
+- `fontmap_tool.py:inspect`：无额外选项绑定
 
-- `collect_effective_chars.py` → collect
-- `build_wqy_interchange.py` → build
-- `build_font_interchange.py:wqy-profile` → build
-- `build_font_interchange.py:build` → build
-- `fontmap_tool.py:collect` → collect
-- `fontmap_tool.py:build-map` → map
-- `fontmap_tool.py:encode` → encode
-- `fontmap_tool.py:decode` → decode
-- `fontmap_tool.py:render` → build
-- `fontmap_tool.py:verify` → verify
-- `fontmap_tool.py:inspect` → inspect
+## 核心不变量
 
-表中标为“工作流”的设置由执行技能的代理或项目适配器消费，不宣称内置通用执行器。未选动作不自动启动；任务只完成部分阶段时如实报告完成范围。对共享技能传递已确认值及 context，不重复确认。
-
-## 固定要求
-
-- 最终编码文本必须通过 OP 解析与源控制符一致性检查；缺失、失败或过期的报告不算静态完成，运行／审校开关不豁免。
-- 有效译文、显式覆盖层及 UI/姓名/片尾来源必须按实际任务覆盖。
-- 原生几何、稳定码位、保留槽、来源哈希与许可不可关闭。
-- 不新增姓名输入器；现有自定义姓名渲染及回退仍需验证。
-
-旧命令行不传 --config 时保留原有参数语义。技能执行使用 --config，可选提供 --confirmation；--show-options 只预览而不执行。显式 CLI 若与配置绑定值冲突会拒绝，先更新配置；使用选择快照时同步更新该记录。未绑定的输入／输出路径仍使用各工具 --help 中的参数。
-
-项目索引的 `run_options` 可统一设置 `font_deployment` 及适用的布尔开关，优先于各技能的同名值；`show` 会标明 `project_overrides` 和实际 `execution_plan`。复用当前选择，避免在子模块重复询问。参见[公共选项](../../pc98-runtime/USAGE.md#八项运行开关)。
-
-启用 enable_project_vcs 时，沿用总控建立的工程 Git／SVN 仓库；更新工程文件前后提交明确文件，不创建旧文件备份。缺少版本库或提交失败时先解决，不伪称已留存历史。见[工程版本管理](../../build-pc98-release/references/project-version-control.md)。
+- 最终编码文本需通过 OP 解析与源控制符一致性检查。
+- 字符收集覆盖有效译文、显式覆盖层及补充 UI/姓名/片尾来源。
+- 保持原生几何、稳定码位、保留槽、来源哈希与各字体许可证。

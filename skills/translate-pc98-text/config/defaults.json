@@ -2,18 +2,6 @@
   "format": "pc98-skill-options-v1",
   "skill": "translate-pc98-text",
   "options": {
-    "actions": [
-      "context",
-      "terminology",
-      "draft",
-      "polish",
-      "review",
-      "audit",
-      "handoff",
-      "scan-gaps",
-      "export-gaps",
-      "import-gaps"
-    ],
     "translation_subagents": true,
     "skip_second_pass_and_review": false,
     "allow_runtime_checks": true,

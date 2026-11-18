@@ -687,15 +687,9 @@ def atomic_write(path: str | Path, data: bytes) -> None:
     try:
         with os.fdopen(descriptor, "wb") as handle:
             handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
         os.replace(temporary, path)
-    except Exception:
-        try:
-            os.unlink(temporary)
-        except OSError:
-            pass
-        raise
+    finally:
+        Path(temporary).unlink(missing_ok=True)
 
 
 def write_json(path: str | Path, data: object) -> None:

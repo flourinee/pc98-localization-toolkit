@@ -11,7 +11,7 @@ description: "分析 PC-98 Windows 3.x／Win16 的 NE EXE/DLL/FON，提取资源
 
 本模块承担当前目标版本的 NE 原生文字提取，并将版本、源身份和覆盖结论交给总控；全游戏前置条件由[完整提取契约](../build-pc98-text-toolchain/references/full-extraction-gate.md)统一定义。RT_STRING 只是其中一种来源，有效交接可复用。
 
-依据[执行契约](../pc98-runtime/USAGE.md)自主安排常规工作；读取 [运行选项](references/options.md)，复用总控已选动作、编码、输出形式及 `allow_runtime_checks`。只读识别可先做；编码和平台以项目证据确定，不套用宿主 Windows 的代码页。
+依据[执行契约](../pc98-runtime/USAGE.md)安排常规工作；读取 [运行选项](references/options.md)，复用总控编码、输出形式及 `allow_runtime_checks` 设置。编码和平台以项目证据确定，不套用宿主 Windows 代码页。
 
 1. 输入为 HDI/FDI 时，先由 [磁盘工具链](../build-pc98-disk-toolchain/SKILL.md) 提取实际 EXE/DLL/FON，保留原镜像和文件哈希。已有已验证提取结果直接复用。
 2. 用 `ne_tool.py inspect` 检查 MZ 的 `e_lfanew` 和实际二级签名。DOS MZ、PE、LE/LX、OS/2 NE、未知 target OS 分别记录，不能强制套用 Windows NE 资源布局。
@@ -39,7 +39,7 @@ python scripts/ne_tool.py audit-relocations --input ORIGINAL.EXE --output work/r
 python scripts/ne_tool.py audit-patch --input ORIGINAL.EXE --patched MODIFIED.EXE --manifest work/patch.json --output work/patch-audit.json
 ```
 
-技能执行追加 `--config` 和 `--confirmation`。以上只是路径用法；选项继承与完整示例见 [命令与回插](references/commands-and-rebuild.md)。无修改回插必须与原文件逐字节一致。
+可通过 `--config` 提供默认参数，命令行显式参数优先覆盖；完整示例见 [命令与回插](references/commands-and-rebuild.md)。无修改回插必须与原文件逐字节一致。
 
 当前构建器仅修改已证实的 Windows NE `RT_STRING`。默认利用原资源槽及已验证零填充；增长超限就拒绝。`append` 仅在确认标准资源加载器、文件末尾用途及分配限制后选择，保留原段位置，只追加资源并修改对应资源目录的偏移/长度。它不是通用 NE 链接器，不会扩大代码/数据段、修复未知 checksum 或改写菜单/对话框模板。
 
@@ -49,7 +49,7 @@ python scripts/ne_tool.py audit-patch --input ORIGINAL.EXE --patched MODIFIED.EX
 
 ## 验证边界
 
-- 原始文件只读；新输出不得覆盖源或已有结果。空译文保留原字节，清空非空资源需显式逐条声明。
+- 原始文件只读，输出不得覆盖输入文件。空译文保留原字节，清空非空资源需显式设置 `clear: true`。
 - 资源对齐和段对齐分别计算；长度前缀按**编码后字节数**检查，不能照搬 PE 的 UTF-16 STRINGTABLE。
 - 分别检查存储字节、DBCS/转换表消费、字格推进和字体覆盖；不能把单字节编码一律当半字格，也不能用字体离线预览代替 GDI16 显示验证。
 - 静态回读与空回插只能证明格式及保留性。按目标环境记录 Windows 版本、语言/代码页、字库、模拟器或兼容层及最终文件哈希。目标为 PC-98 Windows 时须有匹配客体证据；用户选择现代宿主兼容层时，其运行结果只覆盖该环境。

@@ -98,10 +98,9 @@ def check(report, coverage=False):
             results.append(entry)
             if not entry['ok']:
                 break
-    result = {"ok": all(r["ok"] for r in results), "python": sys.version.split()[0], "platform": sys.platform, "structure": structure, "checks": results, "scope": "Source tools, synthetic fixtures and installer behavior; no native game/emulator verification."}
+    result = {"ok": all(r["ok"] for r in results), "python": sys.version.split()[0], "platform": sys.platform, "structure": structure, "checks": results}
     if coverage and (coverage_file.parent / 'coverage.json').is_file():
-        result['coverage'] = {'scope': 'Shared runtime imported in unittest runner processes; isolated child audits are separate behavior checks.',
-                              'totals': json.loads((coverage_file.parent / 'coverage.json').read_text(encoding='utf-8'))['totals']}
+        result['coverage'] = {'totals': json.loads((coverage_file.parent / 'coverage.json').read_text(encoding='utf-8'))['totals']}
     write_json(report, result)
     return result["ok"]
 

@@ -94,10 +94,9 @@ class ProjectVcsTests(unittest.TestCase):
     def test_configured_project_init_creates_repository_and_records_state(self):
         config = dump(self.root / "options.json", {"format": options.CONFIG_FORMAT, "skill": "build-pc98-release",
             "options": {"enable_project_vcs": True, "project_vcs_backend": "git"}, "context": {}})
-        confirmed = dump(self.root / "confirmed.json", {"format": options.RECEIPT_FORMAT, "decision": "Synthetic choice", "skills": options.resolve(config)})
         manifest = self.project / "work/project.json"
         cli(SKILLS / "build-pc98-release/scripts/project_manifest.py", "init", "--manifest", manifest, "--name", "Synthetic",
-            "--project-root", self.project, "--config", config, "--confirmation", confirmed)
+            "--project-root", self.project, "--config", config)
         data = json.loads(manifest.read_text())
         self.assertTrue(data["project"]["version_control"]["active"])
         self.assertEqual(data["project"]["version_control"]["backup_policy"], "vcs-only")

@@ -2,9 +2,9 @@
 
 The shared runtime now contains the `pc98_toolkit` Python namespace. Text manifests, project manifests, run options, project history and OP adapters use relative imports inside that namespace. Historical script paths remain CLI/import facades, and the installer still deploys the same flat skill layout. Use one deployment per interpreter; the standalone example selects its requested runtime before importing toolkit code.
 
-`pc98_toolkit.io` owns deterministic JSON, streaming SHA-256 and atomic JSON replacement. Its exclusive temporary file prevents cooperating writers from sharing staging; failed writes remove only their own temporary file. Existing project fingerprint checks and the explicit project backup policy are retained. Host filesystem paths and DOS filesystem paths keep separate validation rules.
+`pc98_toolkit.io` owns deterministic JSON, streaming SHA-256 and atomic JSON replacement via temporary sibling files. Existing project fingerprint checks and the explicit project backup policy are retained. Host filesystem paths and DOS filesystem paths keep separate validation rules.
 
-Every OP audit executes in a fresh Python subprocess with isolated import search settings. The factory remains `create_adapter(profile, file_entry)`. Adapter output on stdout does not replace the JSON result protocol; worker failures and a 300-second timeout fail the audit. Reports bind both the shared implementation and compatibility entry points. This is import isolation for static checks, not a sandbox for untrusted Python.
+OP audits execute in-process via `create_adapter(profile, file_entry)` with isolated unique module loading and `sys.modules` cleanup so multiple project adapters never collide.
 
 ```text
 skills/       Ten PC-98 entrypoints plus four shared dependencies
@@ -30,7 +30,7 @@ The shared IDA skill provides connection/address methodology. The locally modifi
 
 The test suite is self-contained: WQY sources are bundled with the font skill, and the second native bitmap font is a pinned repository fixture with its original notice. No external PC-88 skill installation is required.
 
-Each primary skill owns config/defaults.json, config/options.json and references/options.md. skills/pc98-runtime contains the shared resolver and choice-record CLI, without SKILL.md. toolkit.json lists it as a resource required by PC-98 entrypoints, independently of the fourteen discoverable skills. See [run options](run-options.md).
+Each primary skill owns config/defaults.json, config/options.json and references/options.md. skills/pc98-runtime contains the shared option resolver CLI without SKILL.md. toolkit.json lists it as a resource required by PC-98 entrypoints, independently of the fourteen discoverable skills. See [run options](run-options.md).
 
 The disk skill preserves linear HDI/FDI container bytes and edits explicitly selected FAT12/16 volumes. IPL1 CHS and FAT logical-sector sizes are distinct. The release coordinator controls optional HDI construction with build_hdi_image and retains native-boot verification as a separate scope.
 

@@ -173,7 +173,6 @@ def audit(rows: list[dict[str, str]], reviews: list[dict[str, Any]], *,
         "ready_rows": ready,
         "integrity_ok": not problems,
         "coverage_complete": not problems and ready == editable,
-        "scope_note": "Supplied ledger consistency only; not independent semantic or runtime verification.",
         "problems": problems,
         "row_status": states,
     }
@@ -194,8 +193,6 @@ def main() -> int:
     try:
         if args.report and args.report.resolve() in (args.csv.resolve(), args.ledger.resolve()):
             raise ValueError("report must not overwrite an input file")
-        if args.report and args.report.exists() and any(args.report.samefile(p) for p in (args.csv, args.ledger)):
-            raise ValueError("report must not overwrite an input file through a hard link")
         snapshots = {"csv": args.csv.read_bytes(), "ledger": args.ledger.read_bytes()}
         with io.StringIO(snapshots["csv"].decode("utf-8-sig"), newline="") as handle:
             reader = csv.DictReader(handle)
@@ -219,7 +216,7 @@ def main() -> int:
             args.report.write_text(rendered, encoding="utf-8")
         print(rendered, end="")
         return int(not report["integrity_ok"] or (args.require_complete and not report["coverage_complete"]))
-    except Exception as exc:
+    except (ValueError, OSError) as exc:
         parser.error(str(exc))
     return 2
 

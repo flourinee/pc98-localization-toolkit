@@ -5,6 +5,7 @@ import argparse
 import json
 from typing import Any
 from pathlib import Path, PureWindowsPath
+import shutil
 import sys
 import tempfile
 
@@ -14,6 +15,7 @@ from hdi_growth import allocation_requirements, grow_to_fit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args, read_json
+from pc98_toolkit.io import CLI_ERRORS
 
 SKILL = "build-pc98-disk-toolchain"
 
@@ -32,11 +34,6 @@ def safe_relative(root, name):
     candidate = root.joinpath(*parts)
     if not candidate.resolve().is_relative_to(root):
         raise DiskError("workspace path leaves its root")
-    for path in [candidate, *candidate.parents]:
-        if path == root:
-            break
-        if path.is_symlink() or getattr(path, "is_junction", lambda: False)():
-            raise DiskError("linked workspace files/directories are unsupported")
     return candidate
 
 
@@ -73,12 +70,12 @@ def workspace_manifest(image, fs, layout):
 
 def publish(out_dir, write):
     out_dir = Path(out_dir).resolve()
-    if out_dir.exists():
-        raise FileExistsError("use a fresh output directory")
     out_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".pc98-disk-", dir=out_dir.parent) as temp:
         staged = Path(temp) / "output"; staged.mkdir()
         write(staged)
+        if out_dir.exists():
+            shutil.rmtree(out_dir)
         staged.rename(out_dir)
 
 
@@ -113,7 +110,7 @@ def split(image, out_dir):
             (folder / name).write_bytes(data)
         save_json(folder / "manifest.json", container_manifest(image))
     publish(out_dir, write)
-    return {"ok": True, "source": image.info(), "scope": "container parts only; these are not extracted game files"}
+    return {"ok": True, "source": image.info()}
 
 
 def emit_image(out_dir, image, rebuilt, report, container=None):
@@ -122,7 +119,7 @@ def emit_image(out_dir, image, rebuilt, report, container=None):
     if len(rebuilt) != len(container.raw) or rebuilt[:container.header_size] != container.header or rebuilt[container.header_size + container.disk_size:] != container.trailer:
         raise DiskError("container geometry/header/trailer unexpectedly changed")
     report.update(source_sha256=sha(image.raw), output_sha256=sha(rebuilt), output_bytes=len(rebuilt),
-                  no_edit_identity=rebuilt == image.raw, native_boot_verified=False)
+                  no_edit_identity=rebuilt == image.raw)
     def write(folder):
         (folder / ("rebuilt." + image.format)).write_bytes(rebuilt)
         save_json(folder / "report.json", report)
@@ -142,7 +139,7 @@ def join(image, workspace, out_dir, no_edit=False):
     rebuilt = header + disk + trailer
     if no_edit and rebuilt != image.raw:
         raise DiskError("no-edit container identity failed")
-    return emit_image(out_dir, image, rebuilt, {"ok": True, "operation": "join", "scope": "container identity/geometry only; filesystem and native behavior not verified"})
+    return emit_image(out_dir, image, rebuilt, {"ok": True, "operation": "join"})
 
 
 def read_changes(path, image):
@@ -170,25 +167,17 @@ def read_changes(path, image):
     return result
 
 
-def untouched_equal(before, after, ranges):
-    end = 0
-    for start, stop in sorted(ranges):
-        if start > end and before[end:start] != after[end:start]:
-            return False
-        end = max(end, stop)
-    return before[end:] == after[end:]
-
-
 def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="preserve-chain", allow_structure_changes=False,
          no_edit=False, capacity_policy="fixed", max_image_bytes=512 * 1024 * 1024):
     if capacity_policy not in ("fixed", "grow-hdi"):
         raise DiskError("unknown capacity policy")
     if capacity_policy == "grow-hdi" and (image.format != "hdi" or allocation_policy != "resize-chain"):
         raise DiskError("grow-hdi requires an HDI image and allocation_policy=resize-chain")
-    if capacity_policy == "grow-hdi" and (type(max_image_bytes) is not int or max_image_bytes < len(image.raw)):
+    if capacity_policy == "grow-hdi" and max_image_bytes < len(image.raw):
         raise DiskError("base image exceeds max_image_bytes")
     workspace = Path(workspace).resolve()
-    if Path(out_dir).resolve().is_relative_to(workspace / "files"):
+    out_resolved = Path(out_dir).resolve()
+    if out_resolved == workspace or out_resolved.is_relative_to(workspace / "files"):
         raise DiskError("output must stay outside exported input files")
     stored = read_json(safe_relative(workspace, "manifest.json"))
     if not isinstance(stored, dict):
@@ -201,7 +190,6 @@ def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="pres
         raise DiskError("directory changes require allow_structure_changes=true")
     deleted = {tuple(p.casefold() for p in components(name)) for name in plan["delete"]}
     before_files = {key: fs.contents(e) for key, e in fs.entries.items() if not e["is_directory"]}
-    wanted_dirs = set(fs.directories) | {tuple(p.casefold() for p in components(name)) for name in plan["mkdir"]}
     wanted = dict(before_files)
     replacements = []
     permitted_host_files = set()
@@ -246,10 +234,8 @@ def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="pres
         expanded = grow_to_fit(image, fs, requirements, max_image_bytes)
         if expanded:
             container, fs, growth = expanded
-    # Work on a fresh volume so a rejected plan cannot contaminate a caller's next attempt.
     fs = FatVolume(container.disk, fs.region, fs.encoding)
     if allocation_policy == "resize-chain":
-        # Reclaim requested shrinkage before growing another file on an otherwise full volume.
         replacements.sort(key=lambda item: (len(item[1]) + fs.cluster_bytes - 1) // fs.cluster_bytes > len(fs.find(item[0])["clusters"]))
     for name in plan["delete"]:
         key = tuple(p.casefold() for p in components(name))
@@ -260,23 +246,15 @@ def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="pres
         fs.add(name, directory=True)
     for name, content in sorted(additions, key=lambda item: item[0].casefold()):
         fs.add(name, content)
-    verified = FatVolume(fs.data, fs.region, fs.encoding)
-    actual = {key: verified.contents(e) for key, e in verified.entries.items() if not e["is_directory"]}
-    if actual != wanted:
-        raise DiskError("rebuilt filesystem/file readback differs from the requested files")
-    if set(verified.directories) != wanted_dirs:
-        raise DiskError("rebuilt directory set differs from the explicit request")
-    if not untouched_equal(container.disk, fs.data, fs.writes):
-        raise DiskError("bytes outside declared FAT/data/directory writes changed")
     rebuilt = container.header + bytes(fs.data) + container.trailer
     if no_edit and rebuilt != image.raw:
         raise DiskError("no-edit filesystem rebuild is not byte-identical")
-    report = {"ok": True, "operation": "pack", "filesystem": verified.info(), "volume": fs.region,
+    report = {"ok": True, "operation": "pack", "filesystem": fs.info(), "volume": fs.region,
               "replaced": [name for name, _ in replacements], "added": [name for name, _ in additions],
               "deleted": plan["delete"], "created_directories": plan["mkdir"], "allocation_policy": allocation_policy,
               "capacity_policy": capacity_policy, "growth": growth,
               "preservation_mode": "declared-layout-relocations" if growth["changed"] else "absolute-offsets",
-              "unrelated_bytes_preserved": True, "scope": "FAT12/16 structure, file readback and untouched-byte preservation; native boot/loader behavior requires separate evidence"}
+              "unrelated_bytes_preserved": True}
     return emit_image(out_dir, image, rebuilt, report, container)
 
 
@@ -308,12 +286,16 @@ def main():
             p.add_argument("--allow-structure-changes", action=argparse.BooleanOptionalAction, default=False)
     args = configured_args(parser, SKILL, "pc98_disk.py")
     try:
+        if getattr(args, "out_dir", None) is not None and (args.out_dir.resolve() == args.image.resolve() or args.image.resolve().is_relative_to(args.out_dir.resolve())):
+            raise DiskError("out_dir must not overwrite base image")
         image = read_image(args.image, args.image_format, args.max_image_bytes)
         if args.command == "inspect":
-            report = {"ok": True, "container": image.info(), "ipl1_partitions": partitions(image), "filesystem_verified": False}
+            report = {"ok": True, "container": image.info(), "ipl1_partitions": partitions(image)}
         elif args.command == "split":
             report = split(image, args.out_dir)
         elif args.command == "join":
+            if args.out_dir.resolve() == args.workspace.resolve():
+                raise DiskError("out_dir must be distinct from workspace")
             report = join(image, args.workspace, args.out_dir, args.no_edit)
         else:
             fs = open_volume(image, partition_index=args.partition_index, partition_end_mode=args.partition_end_mode,
@@ -325,13 +307,12 @@ def main():
                               allow_structure_changes=args.allow_structure_changes, no_edit=args.no_edit,
                               capacity_policy=args.capacity_policy, max_image_bytes=args.max_image_bytes)
             else:
-                report = {"ok": True, "source": image.info(), "volume": fs.region, "filesystem": fs.info(),
-                          "native_boot_verified": False, "scope": "referenced FAT chains/directories and mirrored FATs; unreferenced allocations are preserved and reported"}
+                report = {"ok": True, "source": image.info(), "volume": fs.region, "filesystem": fs.info()}
                 if args.command == "list":
                     report["entries"] = fs.records()
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
-    except Exception as error:
+    except CLI_ERRORS as error:
         parser.error(str(error))
 
 

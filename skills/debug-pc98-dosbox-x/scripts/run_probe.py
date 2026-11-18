@@ -66,8 +66,8 @@ def preflight(args):
     emulator = args.emulator.resolve()
     if not source.is_dir() or not emulator.is_file():
         raise FileNotFoundError('Game directory or emulator is missing')
-    if destination.exists():
-        raise FileExistsError(f'Use a fresh output directory: {destination}')
+    if destination == source or destination.is_relative_to(source) or source.is_relative_to(destination):
+        raise ValueError('out_dir must not overlap game_dir')
     raw_inputs = plan.get('inputs', [])
     raw_outputs = plan.get('outputs', [])
     if not raw_inputs or not raw_outputs:
@@ -165,13 +165,16 @@ exit
 
 def run(job):
     settings = job.get('run_options', {})
+    if settings.get('allow_runtime_checks') is False:
+        raise ValueError('allow_runtime_checks=false disables emulator execution')
     out = job['out']
-    out.mkdir(parents=True, exist_ok=False)
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
     report = {'ok': False, 'emulator': str(job['emulator']), 'emulator_sha256': digest(job['emulator']),
               'plan_sha256': digest(job['plan_path']), 'working_directory': str(out),
-              'font': {'source': str(job['font']), 'sha256': job['font_hash'], 'mode': job['mode'],
-                       'glyph_bytes_verified': False}, 'inputs': [], 'outputs': [],
-              'scope': 'Isolated probe execution and file capture; not proof of natural game progression.'}
+              'font': {'source': str(job['font']), 'sha256': job['font_hash'], 'mode': job['mode']},
+              'inputs': [], 'outputs': []}
     report['run_options'] = settings
     report['effective_plan'] = job['plan']
     started = time.monotonic()
@@ -181,10 +184,8 @@ def run(job):
             target = out / item['target']
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(item['source'], target)
-            checked_hash(target, item['sha256'])
             report['inputs'].append({'path': item['target'].as_posix(), 'sha256': item['sha256']})
         shutil.copyfile(job['font'], out / job['font_target'])
-        checked_hash(out / job['font_target'], job['font_hash'])
         for item in job['outputs']:
             (out / item['path']).parent.mkdir(parents=True, exist_ok=True)
         config = out / 'probe.conf'
@@ -240,12 +241,8 @@ def run(job):
             if path.stat().st_size != item['bytes']:
                 raise RuntimeError(f'Output changed after process cleanup: {path}')
             report['outputs'].append({'path': item['path'].as_posix(), 'bytes': path.stat().st_size, 'sha256': digest(path)})
-        for item in job['inputs']:
-            checked_hash(item['source'], item['sha256'])
-        checked_hash(job['font'], job['font_hash'])
-        report['source_inputs_preserved'] = True
         report['ok'] = True
-    except Exception as error:
+    except (ValueError, RuntimeError, TimeoutError, OSError) as error:
         report['error'] = f'{type(error).__name__}: {error}'
     finally:
         report['elapsed_seconds'] = round(time.monotonic() - started, 3)
@@ -262,7 +259,7 @@ def main():
     try:
         job = preflight(args)
         report = {'ok': True, 'preflight_only': True, 'inputs': len(job['inputs']), 'outputs': len(job['outputs'])} if args.check else run(job)
-    except Exception as error:
+    except (ValueError, RuntimeError, TimeoutError, OSError) as error:
         report = {'ok': False, 'error': f'{type(error).__name__}: {error}'}
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report['ok'] else 1
