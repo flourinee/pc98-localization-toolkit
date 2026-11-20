@@ -92,6 +92,8 @@ def install(source, target, requested=(), replace=False, dry_run=False):
             raise ValueError(f"existing unmanaged skill: {name}; --replace discards its current contents")
     git_state = source_git(source)
     source_inventories = {name: inventory(source / "skills" / name) for name in selected}
+    if git_state and source_git(source) != git_state:
+        raise ValueError('source checkout changed while collecting installation inputs')
     updated = [name for name in selected if not (target / name).is_dir() or inventory(target / name) != source_inventories[name]]
     result = {
         "operation": "install", "target": str(target), "version": data["version"], "source_git": git_state,
@@ -111,8 +113,6 @@ def install(source, target, requested=(), replace=False, dry_run=False):
             shutil.copytree(source / "skills" / name, stage / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
             if inventory(stage / name) != source_inventories[name]:
                 raise ValueError(f"source changed while staging {name}")
-        if git_state and source_git(source) != git_state:
-            raise ValueError('source checkout changed during installation')
         target.mkdir(parents=True, exist_ok=True)
         for name in updated:
             destination = target / name

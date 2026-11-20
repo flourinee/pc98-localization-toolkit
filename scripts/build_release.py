@@ -6,13 +6,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path, PurePosixPath
 import tempfile
 import zipfile
 
 from bundle import ROOT, git_command, read_json, sha256, source_files, source_git
 from validate import validate
+from pc98_toolkit.io import publish_directory
 
 
 def build(root, output, force=False, *, source_manifest=None):
@@ -62,23 +62,20 @@ def build(root, output, force=False, *, source_manifest=None):
         "files": [{"path": name, "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()} for name, content in sorted(blobs.items())],
     }
     blobs["SOURCE_MANIFEST.json"] = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    fd, temp_name = tempfile.mkstemp(prefix=f".{archive.name}.", suffix=".tmp", dir=output)
-    os.close(fd)
-    temporary = Path(temp_name)
-    try:
-        with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_STORED) as bundle:
+    with tempfile.TemporaryDirectory(prefix='.pc98-release-', dir=output) as temporary:
+        staged = Path(temporary)
+        with zipfile.ZipFile(staged / archive.name, "w", compression=zipfile.ZIP_STORED) as bundle:
             for name, content in sorted(blobs.items()):
                 entry = zipfile.ZipInfo(base + "/" + name, (1980, 1, 1, 0, 0, 0))
                 entry.create_system = 3
                 entry.external_attr = 0o100644 << 16
                 entry.compress_type = zipfile.ZIP_STORED
                 bundle.writestr(entry, content)
-        os.replace(temporary, archive)
-    finally:
-        temporary.unlink(missing_ok=True)
-    value = sha256(archive)
-    sums.write_text(value + "  " + archive.name + "\n", encoding="ascii")
-    return {"archive": str(archive), "sha256": value, "bytes": archive.stat().st_size, "files": len(blobs), "ok": True}
+        value = sha256(staged / archive.name)
+        size = (staged / archive.name).stat().st_size
+        (staged / sums.name).write_text(value + "  " + archive.name + "\n", encoding="ascii")
+        publish_directory(staged, output, replace=force)
+    return {"archive": str(archive), "sha256": value, "bytes": size, "files": len(blobs), "ok": True}
 
 
 def verify(archive):

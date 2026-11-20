@@ -215,6 +215,10 @@ class InstallerTests(unittest.TestCase):
             target = root / "skills"
             install.install(source, target)
             self.assertEqual(install.verify(target)["source_git"], {"revision": git("rev-parse", "HEAD"), "dirty": False})
+            local = source / 'local-deployment'
+            install.install(source, local)
+            self.assertEqual(install.verify(local)['source_git'], {'revision': git('rev-parse', 'HEAD'), 'dirty': False})
+            install.uninstall(local)
             (source / "skills/alpha/edited.txt").write_text("new revision input", encoding="utf-8")
             install.install(source, target)
             self.assertTrue(install.verify(target)["source_git"]["dirty"])

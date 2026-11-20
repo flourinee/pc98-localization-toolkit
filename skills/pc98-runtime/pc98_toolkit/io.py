@@ -50,7 +50,8 @@ def _write_lock(target: Path) -> Iterator[None]:
         user_scope += f'-{os.getuid()}'
     locks = Path(tempfile.gettempdir()) / user_scope
     locks.mkdir(mode=0o700, exist_ok=True)
-    key = digest(os.fsencode(os.path.normcase(target.resolve())))[:2]
+    entry = target.parent.resolve() / target.name
+    key = digest(os.fsencode(os.path.normcase(entry)))[:2]
     with (locks / key).open('a+b') as lock:
         lock.seek(0)
         if sys.platform == 'win32':
