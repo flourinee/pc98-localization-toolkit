@@ -63,6 +63,17 @@ def validate_shape(data):
     artifacts, stages = data.get('artifacts'), data.get('stages')
     if not isinstance(artifacts, dict) or not isinstance(stages, dict) or not stages:
         raise ManifestError('empty or invalid stage graph')
+    for name, stage in stages.items():
+        if not isinstance(stage, dict) or not isinstance(stage.get('status'), str) or stage['status'] not in STATUSES:
+            raise ManifestError(f'{name}: invalid stage status')
+        if not isinstance(stage.get('evidence'), list) or (data['format'] == FORMAT and
+                (not isinstance(stage.get('depends_on'), list) or not isinstance(stage.get('input_hashes'), dict))):
+            raise ManifestError(f'{name}: invalid stage evidence or dependencies')
+    for role, artifact in artifacts.items():
+        if not isinstance(artifact, dict) or not isinstance(artifact.get('path'), str) or type(artifact.get('bytes')) is not int or not isinstance(artifact.get('sha256'), str):
+            raise ManifestError(f'{role}: invalid artifact identity')
+        if not isinstance(artifact.get('sources'), list) or (data['format'] == FORMAT and not isinstance(artifact.get('source_hashes'), dict)):
+            raise ManifestError(f'{role}: invalid artifact sources')
     if data['format'] == LEGACY and set(stages) != set(DEPENDENCIES):
         raise ManifestError('legacy stage set differs')
 
@@ -448,13 +459,15 @@ def main():
     a = configured_args(p, "build-pc98-release", "project_manifest.py")
     try:
         if a.command == 'init':
+            if a.manifest.exists() and not a.force:
+                raise FileExistsError('project manifest exists; use --force to reset it')
             dependencies = read_json(a.stages_file) if a.stages_file else None
             data = create(a.name, a.workflow, dependencies, a.pc98_options or None, a.project_root or a.manifest.parent, a.svn_repository)
-            atomic_json(a.manifest, data)
+            atomic_json(a.manifest, data, overwrite=a.force)
         else:
             data = load(a.manifest)
             if a.command == 'verify':
-                result = verify(data, a.manifest)
+                result = _verify_current(data, a.manifest)
                 print(json.dumps(result, ensure_ascii=False, indent=2))
                 return 0 if result['ok'] and (not a.require_complete or result['ready']) else 1
             if a.command == 'migrate':

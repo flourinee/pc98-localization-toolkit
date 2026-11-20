@@ -10,7 +10,6 @@ from importlib.machinery import ModuleSpec
 import importlib.util
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 from typing import cast
@@ -44,11 +43,13 @@ def run(output, skills=None):
     sys.path.insert(0, str(runtime))
     from pc98_toolkit.io import atomic_json as write_json, read_json, sha256_file as sha256
     example = ROOT / "examples" / "minimal-project"
-    if output == example or output.is_relative_to(example):
-        raise ValueError("example output must stay outside examples/minimal-project")
-    if output.exists():
-        shutil.rmtree(output)
-    output.mkdir(parents=True)
+    if any(output.is_relative_to(source) or source.is_relative_to(output) for source in (example, skills)):
+        raise ValueError("example output must be separate from its inputs")
+    output.mkdir(parents=True, exist_ok=True)
+    if any(output.iterdir()):
+        previous = output / "example-report.json"
+        if not previous.is_file() or read_json(previous).get("synthetic_fixture") is not True:
+            raise ValueError("use an empty directory or an existing example output")
     text_scripts = skills / "build-pc98-text-toolchain" / "scripts"
     text = load_module("text_manifest", text_scripts / "text_manifest.py")
     engine = load_module("engine_adapter", text_scripts / "engine_adapter.py")

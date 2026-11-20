@@ -5,9 +5,8 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-import shutil
 import sys
-from font_sources import load_profile, file_item, sha, wqy_profile
+from font_sources import load_profile, profile_inputs, sha, wqy_profile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'assets'))
 from common.pc98_font import load_font_map, FontToolError
 from common.fontmap_tool import render_glyph_mask
@@ -29,6 +28,8 @@ def build(profile_path, map_path, out_dir, defaults=None, columns=32):
     if columns < 1:
         raise ValueError('columns must be a positive integer')
     profile = load_profile(profile_path)
+    if any(path.is_relative_to(out_resolved) for path in profile_inputs(profile, profile_path.parent)):
+        raise ValueError('out_dir must stay separate from source fonts and provenance files')
     allowed = {'font_index', 'threshold', 'render_mode', 'x_offset', 'y_offset'}
     fallback = {k: v for k, v in (defaults or {}).items() if k in allowed}
     profile['sources'] = [{**fallback, **source} for source in profile['sources']]
@@ -39,7 +40,7 @@ def build(profile_path, map_path, out_dir, defaults=None, columns=32):
     sources = {s['id']: s for s in profile['sources']}
     loaded = {}
     for identifier, source in sources.items():
-        path = file_item(profile_path.parent, source)
+        path = profile_path.parent / source['path']
         index = source.get('font_index', 0)
         if index < 0:
             raise ValueError('font_index must be nonnegative')
@@ -113,9 +114,7 @@ def build(profile_path, map_path, out_dir, defaults=None, columns=32):
         'sources': profile['sources'],
         'build_options': {'columns': columns, 'source_defaults': fallback},
     }
-    if out_dir.exists():
-        shutil.rmtree(out_dir)
-    out_dir.mkdir(parents=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / 'glyphs.bin').write_bytes(payload)
     atlas.save(out_dir / 'atlas.png')
     (out_dir / 'glyphs.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

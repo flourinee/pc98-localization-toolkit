@@ -8,6 +8,7 @@ by JIS cells; a :class:`FontMap` binds Unicode characters to those cells.
 
 from __future__ import annotations
 
+import codecs
 import json
 import os
 import tempfile
@@ -27,6 +28,17 @@ class FontToolError(RuntimeError):
 
 class MappingError(FontToolError):
     """Raised when text cannot be represented by a font map."""
+
+
+def sjis_codec(encoding: str) -> str:
+    """Resolve a fallback codec with the same lead-byte grammar as the font map."""
+    try:
+        name = codecs.lookup(encoding).name
+    except LookupError as exc:
+        raise MappingError(f"unknown fallback encoding: {encoding}") from exc
+    if name not in {"shift_jis", "cp932", "shift_jis_2004", "shift_jisx0213", "ascii"}:
+        raise MappingError(f"font maps require a Shift-JIS-compatible fallback codec: {encoding}")
+    return name
 
 
 def _integer(value: object, field: str) -> int:
@@ -84,12 +96,7 @@ class FontLayout:
             raise FontToolError("font origin cannot be negative")
         if right > self.image_width or bottom > self.image_height:
             raise FontToolError("managed font rectangle exceeds the image")
-        try:
-            "".encode(self.fallback_encoding)
-        except LookupError as exc:
-            raise FontToolError(
-                f"unknown fallback encoding: {self.fallback_encoding}"
-            ) from exc
+        sjis_codec(self.fallback_encoding)
 
     @property
     def columns(self) -> int:
@@ -631,7 +638,7 @@ def encode_text(
     mapping_policy: str = "cjk",
 ) -> bytes:
     """Encode text, giving mapped characters precedence over the native codec."""
-    encoding = fallback_encoding or font_map.layout.fallback_encoding
+    encoding = sjis_codec(fallback_encoding) if fallback_encoding else font_map.layout.fallback_encoding
     output = bytearray()
     for ch in text:
         validate_scalar(ch)
@@ -642,9 +649,12 @@ def encode_text(
         if requires_mapping(ch, encoding, mapping_policy):
             raise MappingError(f"character is not in font map: {ch} U+{ord(ch):04X}")
         try:
-            output.extend(ch.encode(encoding, errors="strict"))
+            native = ch.encode(encoding, errors="strict")
         except UnicodeEncodeError as exc:
             raise MappingError(f"character cannot be encoded as {encoding}: {ch} U+{ord(ch):04X}") from exc
+        if native in font_map.bytes_to_char:
+            raise MappingError(f"native code {native.hex()} for {ch!r} belongs to {font_map.bytes_to_char[native]!r}")
+        output.extend(native)
     return bytes(output)
 
 
@@ -658,7 +668,7 @@ def decode_text(
     """Decode mapped pairs first, then use the native Shift-JIS-compatible codec."""
     if errors not in {"strict", "replace"}:
         raise ValueError("errors must be 'strict' or 'replace'")
-    encoding = fallback_encoding or font_map.layout.fallback_encoding
+    encoding = sjis_codec(fallback_encoding) if fallback_encoding else font_map.layout.fallback_encoding
     output: list[str] = []
     index = 0
     while index < len(data):

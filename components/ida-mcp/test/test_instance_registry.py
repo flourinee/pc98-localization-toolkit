@@ -67,7 +67,7 @@ def test_started_instance_is_not_subject_to_pending_ttl(isolated_registry, healt
     assert registry._instances == [entry]
 
 
-def test_expired_pending_instance_can_be_reaped_even_with_recent_heartbeat(isolated_registry):
+def test_recent_heartbeat_keeps_long_running_analysis_registered(isolated_registry):
     registry._instances.append({
         "pid": 123,
         "port": 10000,
@@ -76,7 +76,7 @@ def test_expired_pending_instance_can_be_reaped_even_with_recent_heartbeat(isola
         "started": registry._now() - registry.PENDING_INSTANCE_TTL_SECONDS - 1,
         "last_seen_at": registry._now(),
     })
-    assert registry._reap_stale_pending_instances() == 1
+    assert registry._reap_stale_pending_instances() == 0
 
 
 def test_dead_ready_instance_is_still_probed(monkeypatch, isolated_registry):

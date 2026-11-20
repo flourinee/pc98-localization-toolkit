@@ -13,6 +13,8 @@ Imported and marked modified on 2026-10-22. This component is based on Captain-A
 
 The imported test additions cover those behaviors using fake IDA modules and simulated gateway backends. UPSTREAM.json lists the exact locally modified and added files at import. Future changes are managed through this repository's Git history.
 
+The toolkit also retains ordinal-only imports in `list_imports` and measures pending-instance expiry from the last heartbeat.
+
 ## Repository packaging adjustments
 
 - Keep direct dependency ranges in requirements.in and install the reviewed universal requirements.lock through requirements.txt. The lock includes transitive versions, platform markers and distribution hashes; it is regenerated separately from the surrounding toolkit environment.

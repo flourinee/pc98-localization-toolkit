@@ -31,6 +31,8 @@ Create a required-character set from final encoded content. Extend an existing m
 - terminators and escape prefixes;
 - hard-coded glyph slots used by names, HUD, digits, or system UI.
 
+Font-map encoding and decoding accept ASCII and Shift-JIS-compatible fallback codecs (including CP932). A native fallback character whose bytes belong to a reassigned slot needs its own mapping.
+
 After allocation, audit both directions: Unicode uniqueness and byte-code uniqueness. Then run the actual script parser against all encoded translations. `--reserve` protects donor glyph slots; it does not replace the interpreter-level collision audit.
 
 Do not carry a required-character list, code allocation, protected-slot set, or font geometry from one game into another. They are project artifacts, not properties of PC-98 or WenQuanYi.

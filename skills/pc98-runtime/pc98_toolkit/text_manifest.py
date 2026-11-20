@@ -73,7 +73,7 @@ def validate(data: Any, source_root: str | Path | None = None) -> TextManifest:
     """Establish manifest format, contiguous byte coverage and source hash identity."""
     if not isinstance(data, dict) or data.get('format') != FORMAT:
         raise ToolkitError('expected pc98-text-manifest-v2; migrate legacy data explicitly')
-    if not data.get('adapter_id') or data['adapter_id'] == 'unknown':
+    if not isinstance(data.get('adapter_id'), str) or not data['adapter_id'] or data['adapter_id'] == 'unknown':
         raise ToolkitError('a verified adapter_id is required')
     if not isinstance(data.get('files'), list) or not data['files']:
         raise ToolkitError('files must be a nonempty list')
@@ -81,6 +81,8 @@ def validate(data: Any, source_root: str | Path | None = None) -> TextManifest:
     for entry in data['files']:
         if not isinstance(entry, dict) or not {'file', 'size', 'sha256', 'records'} <= entry.keys():
             raise ToolkitError('file entry is missing required fields')
+        if not isinstance(entry['file'], str) or type(entry['size']) is not int or not isinstance(entry['records'], list):
+            raise ToolkitError('invalid file name, size or record list')
         name = safe_relative(entry['file'])
         if name in files:
             raise ToolkitError(f'duplicate file: {name}')
@@ -90,22 +92,30 @@ def validate(data: Any, source_root: str | Path | None = None) -> TextManifest:
             if not isinstance(record, dict) or not {'id', 'kind', 'offset', 'length', 'raw_hex'} <= record.keys():
                 raise ToolkitError('record is missing required fields')
             identifier = record['id']
-            if not identifier or identifier in ids:
+            if not isinstance(identifier, str) or not identifier or identifier in ids:
                 raise ToolkitError(f'missing/duplicate record id: {identifier}')
             ids.add(identifier)
             try:
                 raw = bytes.fromhex(record['raw_hex'])
             except (ValueError, TypeError) as error:
                 raise ToolkitError(f'{identifier}: invalid raw_hex') from error
+            if type(record['offset']) is not int or type(record['length']) is not int or not isinstance(record['kind'], str) or not record['kind']:
+                raise ToolkitError(f'{identifier}: invalid token kind or byte range')
             if record['offset'] != cursor or record['length'] <= 0 or len(raw) != record['length']:
                 raise ToolkitError(f'coverage gap/overlap or raw length mismatch: {identifier}')
             cursor += len(raw)
             raw_file.extend(raw)
             if record['kind'] == 'text':
-                if not {'original_text', *LEGACY_EDITABLE} <= record.keys():
-                    raise ToolkitError(f'{identifier}: missing text fields')
+                for field in ('original_text', *LEGACY_EDITABLE):
+                    if not isinstance(record.get(field), str):
+                        raise ToolkitError(f'{identifier}: {field} must be a string')
+                if not isinstance(record.get('translation_second', ''), str):
+                    raise ToolkitError(f'{identifier}: translation_second must be a string')
                 scope = record.get('scope')
-                if scope not in SCOPES or (scope != 'editable' and not record.get('scope_reason')):
+                reason = record.get('scope_reason')
+                if not isinstance(scope, str) or scope not in SCOPES or (
+                    scope != 'editable' and (not isinstance(reason, str) or not reason)
+                ):
                     raise ToolkitError(f'{identifier}: invalid scope/reason')
                 if scope == 'empty' and record['original_text']:
                     raise ToolkitError(f'{identifier}: nonempty source has empty scope')
@@ -126,11 +136,12 @@ def create(parser_data, source_root):
     for entry in data['files']:
         entry['file'] = safe_relative(entry['file'])
         raw = source_file(source_root, entry['file']).read_bytes()
-        if entry.get('sha256') and str(entry['sha256']).lower() != digest(raw):
+        actual_hash = digest(raw)
+        if entry.get('sha256') and str(entry['sha256']).lower() != actual_hash:
             raise ToolkitError('declared source hash differs')
         if 'size' in entry and entry['size'] != len(raw):
             raise ToolkitError('declared source size differs')
-        entry.update(size=len(raw), sha256=digest(raw))
+        entry.update(size=len(raw), sha256=actual_hash)
         for record in entry['records']:
             record.setdefault('id', f"{entry['file']}:0x{record['offset']:X}")
             if record['kind'] == 'text':
@@ -139,7 +150,7 @@ def create(parser_data, source_root):
                 record.setdefault('scope', 'editable' if record.get('original_text') else 'empty')
                 if record['scope'] == 'empty':
                     record.setdefault('scope_reason', 'empty source')
-    return validate(data, source_root)
+    return validate(data)
 
 
 def row_for(entry, record):
@@ -347,6 +358,10 @@ def main():
             load(args.manifest, args.source_root)
             print('manifest_valid=ok')
             return 0
+        if args.command in ('create', 'migrate') and any(
+            args.out.resolve() == source_file(args.source_root, entry['file']) for entry in result['files']
+        ):
+            raise ToolkitError('output must differ from original game inputs')
         same = args.command == 'import' and args.out.resolve() == args.manifest.resolve()
         atomic_json(
             args.out,

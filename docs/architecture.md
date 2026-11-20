@@ -2,7 +2,7 @@
 
 The shared runtime now contains the `pc98_toolkit` Python namespace. Text manifests, project manifests, run options, project history and OP adapters use relative imports inside that namespace. Historical script paths remain CLI/import facades, and the installer still deploys the same flat skill layout. Use one deployment per interpreter; the standalone example selects its requested runtime before importing toolkit code.
 
-`pc98_toolkit.io` owns deterministic JSON, streaming SHA-256 and atomic JSON replacement via temporary sibling files. Existing project fingerprint checks and the explicit project backup policy are retained. Host filesystem paths and DOS filesystem paths keep separate validation rules.
+`pc98_toolkit.io` owns deterministic JSON, streaming SHA-256 and atomic JSON replacement via temporary sibling files. Conditional writes compare the expected fingerprint while holding a local, per-user OS lock through replacement. Staged multi-file publications replace only their named artifacts and roll back on write failure. Editable workspaces can reuse matching contents. Host filesystem paths and DOS filesystem paths keep separate validation rules.
 
 OP audits execute in-process via `create_adapter(profile, file_entry)` with isolated unique module loading and `sys.modules` cleanup so multiple project adapters never collide.
 

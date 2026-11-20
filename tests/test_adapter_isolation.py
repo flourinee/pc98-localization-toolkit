@@ -2,6 +2,10 @@
 """Project adapters execute with normal dataclass imports and isolated helpers."""
 from pathlib import Path
 import sys
+from types import ModuleType
+from unittest.mock import patch
+import subprocess
+import json
 import tempfile
 import unittest
 
@@ -51,6 +55,22 @@ class AdapterIsolationTests(unittest.TestCase):
             'op_spec': {'path': adapter.name, 'sha256': suite.tm.digest(adapter.read_bytes())},
             'dependencies': [{'path': helper.name, 'sha256': suite.tm.digest(helper.read_bytes())}]})
         return master, root, root, profile
+
+    def test_host_helper_and_cli_report_remain_isolated(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            args = self.make_project(Path(temporary) / 'project', 'local')
+            helper = ModuleType('project_helper')
+            helper.MARKER = 'host'
+            with patch.dict(sys.modules, {'project_helper': helper}):
+                self.assertTrue(suite.op_audit.audit(*args)['ok'])
+                self.assertIs(sys.modules['project_helper'], helper)
+            master, source, rebuilt, profile = args
+            script = ROOT / 'skills/build-pc98-text-toolchain/scripts/audit_ops.py'
+            result = subprocess.run([sys.executable, '-B', str(script), '--manifest', str(master),
+                '--source-root', str(source), '--rebuilt-root', str(rebuilt), '--profile', str(profile),
+                '--report', str(source / 'report.json')], capture_output=True, check=True)
+            self.assertTrue(json.loads(result.stdout)['ok'])
+            self.assertIn(b'adapter progress', result.stderr)
 
     def test_multiple_projects_and_failed_import_do_not_pollute_the_caller(self):
         with tempfile.TemporaryDirectory() as temporary:

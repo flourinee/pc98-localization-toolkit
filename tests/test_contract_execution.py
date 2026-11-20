@@ -31,6 +31,13 @@ class ContractExecutionTests(unittest.TestCase):
         failed = cli(tool, '--csv', path, '--encoding', 'ascii', '--require-two-pass', expected=2)
         self.assertIn('translation_first', failed.stderr)
 
+    def test_placeholder_regex_compares_full_matches_with_capture_groups(self):
+        path = self.root / 'format.csv'
+        path.write_text('file,offset,length,original_text,translation_polished\nscene,0,3,%1s,%1d\n')
+        tool = SKILLS / 'localize-game-text-two-pass/scripts/audit_localization.py'
+        result = cli(tool, '--csv', path, '--placeholder-regex', '%([0-9]+)[sd]', expected=1)
+        self.assertEqual(json.loads(result.stdout)['problems'][0]['kind'], 'placeholder_mismatch')
+
     def test_shared_handoff_preserves_selected_options(self):
         config = self.config({'translation_subagents': False, 'require_two_pass': True})
         runtime = SKILLS / 'pc98-runtime/pc98_options.py'

@@ -64,6 +64,9 @@ def main() -> int:
     end = None if args.length is None else args.start + args.length
     if args.length is not None and args.length < 0:
         parser.error("--length cannot be negative")
+    available = min(len(original), len(candidate))
+    if args.start > available or (end is not None and end > available):
+        parser.error('requested interval exceeds an input file')
     left = original[args.start:end]
     right = candidate[args.start:end]
     runs = difference_runs(left, right, args.start)

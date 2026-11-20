@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager, redirect_stdout
 import copy
 import importlib.util
 import json
 from pathlib import Path
 import sys
+from threading import RLock
 from typing import Any, cast
 
 from . import engine_adapter as engine
@@ -32,21 +34,21 @@ def effective_projection(data: TextManifest, overrides: Sequence[str | Path] = (
     ]
 
 
-def input_record(path, role, expected=None, **extra):
+def input_record(path, role, expected=None, *, content=None, **extra):
     path = Path(path).resolve()
-    raw = path.read_bytes()
-    actual = tm.digest(raw)
-    if expected is not None and actual != expected:
+    actual = tm.digest(path.read_bytes() if content is None else content)
+    if expected is not None and actual != expected.lower():
         raise ToolkitError(f"{role}: input fingerprint differs")
     return {"role": role, "path": str(path), "sha256": actual, **extra}
 
 
 def load_profile(path):
     path = Path(path).resolve()
-    data = read_json(path)
+    content = path.read_bytes()
+    data = json.loads(content.decode("utf-8-sig"))
     if data.get("format") != PROFILE_FORMAT or not data.get("adapter_id") or not data.get("encoding"):
         raise ToolkitError("expected a versioned OP profile with adapter_id and encoding")
-    inputs = [input_record(path, "op_profile")]
+    inputs = [input_record(path, "op_profile", content=content)]
     resolved: dict[str, Any] = {}
     for key in ("adapter", "op_spec", "font_map"):
         entry = data.get(key)
@@ -54,8 +56,10 @@ def load_profile(path):
             continue
         if not isinstance(entry, dict) or not entry.get("path") or not entry.get("sha256"):
             raise ToolkitError(key + " requires a path and SHA-256")
-        record = input_record(path.parent / entry["path"], key, entry["sha256"])
-        if key == "op_spec" and not Path(record["path"]).read_bytes().strip():
+        source = path.parent / entry["path"]
+        content = source.read_bytes()
+        record = input_record(source, key, entry["sha256"], content=content)
+        if key == "op_spec" and not content.strip():
             raise ToolkitError("OP specification must not be empty")
         inputs.append(record)
         resolved[key] = record["path"]
@@ -67,29 +71,47 @@ def load_profile(path):
     return {**data, "_paths": resolved}, inputs
 
 
-def _clean_local_modules(before: set[str], folder: Path, keep: str | None = None) -> None:
-    folder = folder.resolve()
-    for mod_name in list(set(sys.modules) - before):
-        if mod_name == keep:
-            continue
-        mod = sys.modules.get(mod_name)
-        mod_file = getattr(mod, "__file__", None)
-        if mod_file and Path(mod_file).resolve().is_relative_to(folder):
-            sys.modules.pop(mod_name, None)
+_import_lock = RLock()
+
+
+@contextmanager
+def _project_imports(folder: Path, transient: str | None = None) -> Iterator[None]:
+    local = {p.stem for p in folder.glob("*.py")} | {p.parent.name for p in folder.glob("*/__init__.py")}
+
+    def owned(name: str) -> bool:
+        return name == transient or name.partition(".")[0] in local
+
+    with _import_lock:
+        previous = {name: sys.modules.pop(name) for name in list(sys.modules) if owned(name)}
+        sys.path.insert(0, str(folder))
+        try:
+            yield
+        finally:
+            sys.path.remove(str(folder))
+            for name in list(sys.modules):
+                if owned(name):
+                    del sys.modules[name]
+            sys.modules.update(previous)
 
 
 def load_factory(path: str | Path) -> AdapterFactory:
     path = Path(path).resolve()
-    name = "_pc98_op_adapter_" + tm.digest(str(path).encode())[:16]
+    with _project_imports(path.parent):
+        return _load_factory(path)
+
+
+def _module_name(path: Path) -> str:
+    return "_pc98_op_adapter_" + tm.digest(str(path).encode())[:16]
+
+
+def _load_factory(path: Path) -> AdapterFactory:
+    name = _module_name(path)
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
         raise ToolkitError("cannot load the project OP adapter")
     module = importlib.util.module_from_spec(spec)
     previous = sys.modules.get(name)
-    before_modules = set(sys.modules)
-    search_path = sys.path[:]
     sys.modules[name] = module
-    sys.path.insert(0, str(path.parent))
     try:
         spec.loader.exec_module(module)
         factory = getattr(module, "create_adapter", None)
@@ -100,11 +122,7 @@ def load_factory(path: str | Path) -> AdapterFactory:
             sys.modules.pop(name, None)
         else:
             sys.modules[name] = previous
-        _clean_local_modules(before_modules, path.parent)
         raise
-    finally:
-        sys.path[:] = search_path
-    _clean_local_modules(before_modules, path.parent, keep=name)
     return cast(AdapterFactory, factory)
 
 
@@ -126,7 +144,8 @@ def source_matches(entry, tokens):
 
 def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Path,
           profile_path: str | Path, overrides: Sequence[str | Path] = ()) -> AuditReport:
-    data = tm.load(manifest, source_root)
+    master_bytes = Path(manifest).read_bytes()
+    data = tm.validate(json.loads(master_bytes.decode('utf-8-sig')))
     effective = effective_projection(data, overrides)
     by_id = {row["id"]: row for row in effective}
     profile, inputs = load_profile(profile_path)
@@ -137,12 +156,11 @@ def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Pat
         raise ToolkitError("fixups refer to a file outside the master")
     if set(profile.get("rebuilt_paths", {})) - known_files:
         raise ToolkitError("rebuilt path mapping refers to an unknown source stream")
-    inputs += [input_record(manifest, "manifest")]
+    inputs += [input_record(manifest, "manifest", content=master_bytes)]
     inputs += [input_record(path, "override", order=index) for index, path in enumerate(overrides)]
     adapter_path = Path(profile["_paths"]["adapter"]).resolve()
-    before_modules = set(sys.modules)
-    try:
-        factory = load_factory(adapter_path)
+    with _project_imports(adapter_path.parent, _module_name(adapter_path)):
+        factory = _load_factory(adapter_path)
         files = []
         for entry in data["files"]:
             name = entry["file"]
@@ -150,10 +168,9 @@ def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Pat
             rebuilt_path = tm.source_file(rebuilt_root, profile.get("rebuilt_paths", {}).get(name, name))
             original = original_path.read_bytes()
             rebuilt = rebuilt_path.read_bytes()
-            inputs += [
-                input_record(original_path, "original", entry["sha256"], file=name),
-                input_record(rebuilt_path, "rebuilt", tm.digest(rebuilt), file=name),
-            ]
+            source_record = input_record(original_path, "original", entry["sha256"], content=original, file=name)
+            target_record = input_record(rebuilt_path, "rebuilt", content=rebuilt, file=name)
+            inputs.extend((source_record, target_record))
             try:
                 adapter = factory(profile, copy.deepcopy(entry))
                 if adapter.adapter_id != data["adapter_id"]:
@@ -164,12 +181,10 @@ def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Pat
                     engine.StructuralFixup(item["record_id"], bytes.fromhex(item["before_hex"]), bytes.fromhex(item["after_hex"]), item["reason"])
                     for item in profile.get("fixups", {}).get(name, [])
                 )
-                result = adapter.audit_rebuild(original, rebuilt, translations, fixups=fixups)
+                result = engine.EngineAdapter.audit_rebuild(adapter, original, rebuilt, translations, fixups=fixups)
             except ToolkitError as error:
                 result = {"ok": False, "checks": {key: False for key in CHECKS}, "problems": [{"check": "adapter", "error": str(error)}]}
-            files.append({"file": name, "original_sha256": tm.digest(original), "rebuilt_sha256": tm.digest(rebuilt), **result})
-    finally:
-        _clean_local_modules(before_modules, adapter_path.parent)
+            files.append({"file": name, "original_sha256": source_record["sha256"], "rebuilt_sha256": target_record["sha256"], **result})
     checks = {key: all(item["checks"][key] for item in files) for key in CHECKS}
     return cast(AuditReport, {
         "format": FORMAT,
@@ -261,7 +276,8 @@ def main():
     parser.add_argument("--overrides", type=Path, action="append", default=[])
     args = configured_args(parser, "build-pc98-text-toolchain", "audit_ops.py")
     try:
-        result = audit(args.manifest, args.source_root, args.rebuilt_root, args.profile, args.overrides)
+        with redirect_stdout(sys.stderr):
+            result = audit(args.manifest, args.source_root, args.rebuilt_root, args.profile, args.overrides)
         if args.report.resolve() in {Path(item["path"]).resolve() for item in result["inputs"]}:
             raise ToolkitError("OP report must differ from all inputs")
         tm.atomic_json(args.report, result, backup=False)

@@ -6,10 +6,9 @@ import hashlib
 import io
 import json
 from pathlib import Path
-import shutil
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "rebuild-pc98-images" / "scripts"))
-from indexed_compare import Frame, compare_frames, pixel_difference
+from indexed_compare import Frame, compare_frames, pixel_difference, prepare_output
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
@@ -94,9 +93,7 @@ def compare(before, after, palette_format, out_dir, vram_name='CGVRAM.BIN', pale
         ],
         'run_options': {'previews': previews, 'png_compress_level': png_compress_level},
     }
-    if out_dir.exists():
-        shutil.rmtree(out_dir)
-    out_dir.mkdir(parents=True)
+    prepare_output(out_dir, previews)
     if previews:
         for label, frame in zip(['before', 'after'], frames):
             (out_dir / (label + '.png')).write_bytes(png(frame['pixels'], frame['rgb_palette'], png_compress_level))

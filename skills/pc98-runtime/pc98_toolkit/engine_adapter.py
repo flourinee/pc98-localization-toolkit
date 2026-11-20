@@ -174,13 +174,18 @@ class EngineAdapter(ABC):
             target_tokens = self.parse(rebuilt)
         except (AdapterError, UnicodeError) as error:
             return {"ok": False, "checks": checks, "problems": [{"check": "parse", "error": str(error)}]}
+        def verify(stream: bytes, *, no_edit: bool = False, declarations: tuple[StructuralFixup, ...] = ()) -> None:
+            EngineAdapter.verify_rebuild(self, original, stream, no_edit=no_edit, fixups=declarations)
+            if type(self).verify_rebuild is not EngineAdapter.verify_rebuild:
+                self.verify_rebuild(original, stream, no_edit=no_edit, fixups=declarations)
+
         try:
-            self.verify_rebuild(original, self.rebuild(original, {}), no_edit=True)
+            verify(self.rebuild(original, {}), no_edit=True)
             checks["no_edit_roundtrip"] = True
         except (AdapterError, UnicodeError) as error:
             errors.append({"check": "no_edit_roundtrip", "error": str(error)})
         try:
-            self.verify_rebuild(original, rebuilt, fixups=fixups)
+            verify(rebuilt, declarations=fixups)
             checks["controls"] = True
         except (AdapterError, UnicodeError) as error:
             errors.append({"check": "controls", "error": str(error)})

@@ -162,11 +162,25 @@ def resolve_one(path, skills_root=SKILLS, project_options=None):
     return _resolve_one(path, read_json(path), skills_root, project_options)
 
 
+def _context_file(path, spec, key):
+    source = Path(path).resolve()
+    info: dict[str, Any] = {"path": str(source)}
+    if source.is_file():
+        raw = source.read_bytes()
+        info["sha256"] = digest(raw)
+        if spec.get("context", {}).get(key, {}).get("json"):
+            info["settings"] = json.loads(raw.decode("utf-8-sig"))
+    return info
+
+
 def _resolve_one(path, raw, skills_root, project_options=None):
     if not isinstance(raw, dict) or raw.get("format") != CONFIG_FORMAT:
         raise ValueError(f"expected {CONFIG_FORMAT}")
     spec = catalog(raw["skill"], skills_root)
-    supplied = raw.get("options", {})
+    supplied = dict(raw.get("options", {}))
+    if "actions" in supplied:
+        supplied.pop("actions")
+        print("Legacy options.actions is retired; commands are selected by the caller.", file=sys.stderr)
     context = raw.get("context", {})
     if set(supplied) - set(spec["options"]):
         raise ValueError(f"unknown options: {sorted(set(supplied) - set(spec['options']))}")
@@ -180,15 +194,7 @@ def _resolve_one(path, raw, skills_root, project_options=None):
         effective[key] = value
     validate_run_options({key: value for key, value in effective.items() if key in RUN_OPTION_KEYS})
     validate_review_options(effective)
-    files = {}
-    for key, value in context.items():
-        source = (path.parent / value).resolve()
-        entry_info: dict[str, Any] = {"path": str(source)}
-        if source.is_file():
-            entry_info["sha256"] = digest(source.read_bytes())
-            if spec.get("context", {}).get(key, {}).get("json"):
-                entry_info["settings"] = read_json(source)
-        files[key] = entry_info
+    files = {key: _context_file(path.parent / value, spec, key) for key, value in context.items()}
     result: dict[str, Any] = {"skill": raw["skill"], "options": effective, "context": files}
     if project_overrides:
         result["project_overrides"] = project_overrides
@@ -275,6 +281,8 @@ def configured_args(parser, skill, script, argv=None, skills_root=SKILLS):
         tool = spec["tools"].get(f"{script}:{command}", spec["tools"].get(script, {}))
         bindings = tool.get("arguments", {})
         context_bindings = tool.get("context", {})
+        parser = copy.deepcopy(parser)
+        list_defaults = {}
         for sub in _parsers(parser):
             for action in sub._actions:
                 if action.dest in bindings:
@@ -285,17 +293,34 @@ def configured_args(parser, skill, script, argv=None, skills_root=SKILLS):
                     continue
                 if value is not None and action.type and isinstance(value, (str, list)):
                     value = [action.type(v) for v in value] if isinstance(value, list) else action.type(value)
-                action.default = copy.deepcopy(value)
+                if isinstance(action, argparse._AppendAction):
+                    list_defaults[action.dest] = value
+                    action.default = argparse.SUPPRESS
+                else:
+                    action.default = value
                 if value is not None:
                     action.required = False
                 sub._defaults.pop(action.dest, None)
         result = parser.parse_args(remaining)
+        for dest, default in list_defaults.items():
+            if not hasattr(result, dest):
+                setattr(result, dest, default)
         effective_options = dict(entry["options"])
         for dest, key in bindings.items():
             value = getattr(result, dest)
             effective_options[key] = [str(v) if isinstance(v, Path) else v for v in value] if isinstance(value, list) else str(value) if isinstance(value, Path) else value
+        effective_context = dict(entry["context"])
+        for dest, key in context_bindings.items():
+            context_path = getattr(result, dest, None)
+            if context_path and str(Path(context_path).resolve()) != effective_context.get(key, {}).get("path"):
+                effective_context[key] = _context_file(context_path, spec, key)
+        validate_run_options({k: v for k, v in effective_options.items() if k in RUN_OPTION_KEYS})
+        validate_review_options(effective_options)
         if config.show_options:
-            shown = {**entry, "options": effective_options}
+            shown = {**entry, "options": effective_options, "context": effective_context}
+            del shown["fingerprint"]
+            shown["execution_plan"] = execution_plan(shown)
+            shown["fingerprint"] = fingerprint(shown)
             print(json.dumps({"effective": shown, "tool": script, "execution": False}, ensure_ascii=False, indent=2))
             raise SystemExit(0)
         if script == "run_probe.py" and not getattr(result, "check", False) and not effective_options.get("allow_runtime_checks", True):
@@ -305,7 +330,7 @@ def configured_args(parser, skill, script, argv=None, skills_root=SKILLS):
             if source_mode == "none" or (source_mode == "profile") != bool(result.profile):
                 raise ValueError("font_sources must match this source-package operation (wqy or profile)")
         result.pc98_options = effective_options
-        result.pc98_context = entry["context"]
+        result.pc98_context = effective_context
         return result
     except CLI_ERRORS as error:
         parser.error(str(error))
@@ -328,14 +353,18 @@ def main():
         if args.command == "init":
             names = list(dict.fromkeys(args.skill or sorted(p.parent.parent.name for p in SKILLS.glob("*/config/defaults.json"))))
             configs = {name: read_json(SKILLS / name / "config" / "defaults.json") for name in names if catalog(name)}
+            for filename in [*(name + ".json" for name in names), "project.json"]:
+                if (args.out_dir / filename).exists():
+                    raise FileExistsError(f"options already exist: {filename}")
             args.out_dir.mkdir(parents=True, exist_ok=True)
             for name, data in configs.items():
-                atomic_json(args.out_dir / (name + ".json"), data)
+                atomic_json(args.out_dir / (name + ".json"), data, overwrite=False)
             run_options = {key: data["options"][key] for data in configs.values() for key in RUN_OPTION_KEYS if key in data["options"]}
             translation_options = {key: data["options"][key] for data in configs.values() for key in TRANSLATION_OPTION_KEYS if key in data["options"]}
             atomic_json(
                 args.out_dir / "project.json",
                 {"format": PROJECT_FORMAT, "run_options": run_options, "translation_options": translation_options, "skills": {name: name + ".json" for name in names}},
+                overwrite=False,
             )
             result: dict[str, Any] = {"configs": names, "project": str(args.out_dir / "project.json")}
         else:

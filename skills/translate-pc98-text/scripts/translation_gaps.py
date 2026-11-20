@@ -8,7 +8,6 @@ import csv
 import json
 from pathlib import Path
 import re
-import shutil
 import sys
 import tempfile
 
@@ -17,7 +16,7 @@ import gap_handoff
 from terminology import validate_terms
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args, read_json
-from pc98_toolkit.io import CLI_ERRORS
+from pc98_toolkit.io import CLI_ERRORS, publish_directory
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "localize-game-text-two-pass/scripts"))
 from audit_localization import DEFAULT_PLACEHOLDERS
 
@@ -122,9 +121,7 @@ def export_batch(manifest, terminology, out_dir, *, overrides=(), include_suspec
         for name, content in documents.items():
             (staged / name).write_bytes(content)
         write_csv(staged / "translations.csv", rows, meta)
-        if out_dir.exists():
-            shutil.rmtree(out_dir)
-        staged.rename(out_dir)
+        publish_directory(staged, out_dir)
     return {"ok": True, "batch_id": meta["batch_id"], "exported": len(rows), "missing": len(report["missing"]),
             "blocked": [r for r in report["missing"] + report["suspects"] if r["blocked"]], "out_dir": str(out_dir),
             "handoff": str(out_dir / "HANDOFF.md"), "project_name": project_name}

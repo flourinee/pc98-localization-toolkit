@@ -226,6 +226,18 @@ class DiskTests(unittest.TestCase):
         with self.assertRaisesRegex(DiskError, "outside exported"):
             disk.pack(image, disk.open_volume(image), self.root / "work", self.root / "work/files/rebuilt")
 
+    def test_pack_cannot_replace_workspace_parent_or_publish_ambiguous_cp932_name(self):
+        image, fs, _ = self.open()
+        output = self.root / 'export'
+        workspace = output / 'editable'
+        disk.extract(image, fs, workspace)
+        with self.assertRaises(DiskError):
+            disk.pack(image, fs, workspace, output)
+        self.assertTrue((workspace / 'manifest.json').is_file())
+        with self.assertRaisesRegex(DiskError, 'round-trip'):
+            fs.add('〜.TXT', b'data')
+        self.assertFalse((output / 'rebuilt.fdi').exists())
+
     def test_disk_cli_configuration_and_installed_standalone_skill(self):
         from test_run_options import cli, dump, options
         import install

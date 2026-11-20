@@ -134,7 +134,7 @@ def _reap_stale_pending_instances() -> int:
     """Remove pending ("starting"/"analyzing") instances whose TTL has expired.
 
     An instance is considered stale when it has been in a non-ready state
-    for longer than ``PENDING_INSTANCE_TTL_SECONDS``, regardless of transport health.
+    without a heartbeat for longer than ``PENDING_INSTANCE_TTL_SECONDS``.
 
     Returns the number of reaped entries.  Must be called while ``_lock`` is held.
     """
@@ -144,8 +144,8 @@ def _reap_stale_pending_instances() -> int:
     for idx, entry in enumerate(_instances):
         if not _is_pending_instance(entry):
             continue
-        started = float(entry.get("started") or entry.get("registered_at") or now)
-        if started < deadline:
+        last_seen = float(entry.get("last_seen_at") or entry.get("started") or entry.get("registered_at") or now)
+        if last_seen < deadline:
             stale.append(idx)
     # Remove in reverse order to keep indices valid.
     for idx in reversed(stale):

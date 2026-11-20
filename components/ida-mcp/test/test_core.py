@@ -18,6 +18,25 @@ from ida_mcp import api_core
 pytestmark = pytest.mark.core
 
 
+def test_ordinal_only_imports_are_listed_offline(monkeypatch):
+    from types import SimpleNamespace
+    from ida_mcp import api_resources
+
+    def enumerate_names(module, callback):
+        callback(4096, None, 7)
+        callback(4100, "Named", 0)
+
+    backend = SimpleNamespace(get_import_module_qty=lambda: 1,
+                              get_import_module_name=lambda i: "sample",
+                              enum_import_names=enumerate_names)
+    monkeypatch.setattr(api_core, "idaapi", backend)
+    monkeypatch.setattr(api_resources, "idaapi", backend)
+    items = api_core.list_imports.__wrapped__(pattern="sample")["items"]
+    expected = {(None, 7), ("Named", None)}
+    assert {(item["name"], item["ordinal"]) for item in items} == expected
+    assert {(item["name"], item["ordinal"]) for item in api_resources._list_import_items()} == expected
+
+
 class TestConnection:
     """Connection and instance management tests."""
 

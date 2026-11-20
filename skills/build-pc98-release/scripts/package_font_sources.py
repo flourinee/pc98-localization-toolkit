@@ -8,12 +8,13 @@ import shutil
 import sys
 
 
-def stage(profile_path, skill_root, root, map_path=None, interchange_dir=None):
+def stage(profile_path, skill_root, root, map_path=None, interchange_dir=None, *, profile=None):
     font_scripts = Path(skill_root) / 'scripts'
     sys.path.insert(0, str(font_scripts))
     from font_sources import load_profile, file_item, sha
     profile_path = Path(profile_path)
-    profile = load_profile(profile_path, distribution=True)
+    if profile is None:
+        profile = load_profile(profile_path, distribution=True)
     root = Path(root)
     common = Path(skill_root) / 'assets' / 'common'
 
@@ -78,13 +79,15 @@ def stage(profile_path, skill_root, root, map_path=None, interchange_dir=None):
         columns = component.get('build_options', {}).get('columns', 32)
         portable['sources'] = [{**defaults, **source} for source in portable['sources']]
         portable_path.write_text(json.dumps(portable, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-        dist_component = copy.deepcopy(component)
-        dist_component['profile_sha256'] = sha(portable_path)
-        dist_component['map_sha256'] = sha(root / 'source' / 'font-map.json')
-        dist_component['sources'] = portable['sources']
-        copy_file(original_dir / 'glyphs.bin', root / 'dist' / 'glyphs.bin')
-        copy_file(original_dir / 'atlas.png', root / 'dist' / 'atlas.png')
-        (root / 'dist' / 'glyphs.json').write_text(json.dumps(dist_component, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        from build_font_interchange import build
+        from PIL import Image
+        dist = root / 'dist'
+        rebuilt = build(portable_path, root / 'source' / 'font-map.json', dist, columns=columns)
+        if component['entries'] != rebuilt['entries'] or component['interchange_sha256'] != rebuilt['interchange_sha256']:
+            raise ValueError('component glyphs differ from the portable source build')
+        with Image.open(original_dir / 'atlas.png') as supplied, Image.open(dist / 'atlas.png') as expected:
+            if supplied.mode != expected.mode or supplied.size != expected.size or supplied.tobytes() != expected.tobytes():
+                raise ValueError('component atlas differs from the portable source build')
     for name in ('package_gpl_release.py', 'package_font_sources.py'):
         copy_file(Path(__file__).parent / name, root / 'source' / name)
     (root / 'BUILDING.md').write_text(

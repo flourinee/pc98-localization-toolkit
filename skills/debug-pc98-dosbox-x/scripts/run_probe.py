@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path, PureWindowsPath
 import re
 import shutil
@@ -12,7 +11,6 @@ import subprocess
 import time
 
 import sys
-from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
 
@@ -68,6 +66,8 @@ def preflight(args):
         raise FileNotFoundError('Game directory or emulator is missing')
     if destination == source or destination.is_relative_to(source) or source.is_relative_to(destination):
         raise ValueError('out_dir must not overlap game_dir')
+    if destination.exists() and any(destination.iterdir()):
+        raise ValueError('probe requires an empty output directory')
     raw_inputs = plan.get('inputs', [])
     raw_outputs = plan.get('outputs', [])
     if not raw_inputs or not raw_outputs:
@@ -168,9 +168,7 @@ def run(job):
     if settings.get('allow_runtime_checks') is False:
         raise ValueError('allow_runtime_checks=false disables emulator execution')
     out = job['out']
-    if out.exists():
-        shutil.rmtree(out)
-    out.mkdir(parents=True)
+    out.mkdir(parents=True, exist_ok=True)
     report = {'ok': False, 'emulator': str(job['emulator']), 'emulator_sha256': digest(job['emulator']),
               'plan_sha256': digest(job['plan_path']), 'working_directory': str(out),
               'font': {'source': str(job['font']), 'sha256': job['font_hash'], 'mode': job['mode']},
@@ -192,7 +190,7 @@ def run(job):
         config.write_text(config_text(job), encoding='utf-8')
         report['config_sha256'] = digest(config)
         startup = None
-        if os.name == 'nt':
+        if sys.platform == 'win32':
             startup = subprocess.STARTUPINFO()
             startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
             startup.wShowWindow = 0

@@ -11,7 +11,7 @@ from pathlib import Path, PurePosixPath
 import tempfile
 import zipfile
 
-from bundle import ROOT, load_bundle, read_json, sha256, source_files, source_git
+from bundle import ROOT, git_command, read_json, sha256, source_files, source_git
 from validate import validate
 
 
@@ -24,7 +24,25 @@ def build(root, output, force=False, *, source_manifest=None):
     check = validate(root, source_manifest=source_manifest)
     if not check["ok"]:
         raise ValueError("source validation failed: " + "; ".join(check["problems"]))
-    data = load_bundle(root)
+    blobs = {path.relative_to(root).as_posix(): path.read_bytes() for path in files}
+    if git_state:
+        tree = git_command(root, 'ls-tree', '-rz', git_state['revision']).stdout
+        expected = {}
+        for record in tree.split(b'\0')[:-1]:
+            header, path_bytes = record.split(b'\t', 1)
+            expected[path_bytes.decode('utf-8')] = header.split()[2].decode('ascii')
+        algorithm = 'sha1' if len(git_state['revision']) == 40 else 'sha256'
+        actual = {name: hashlib.new(algorithm, f'blob {len(raw)}\0'.encode('ascii') + raw).hexdigest()
+                  for name, raw in blobs.items()}
+        if actual != expected:
+            raise ValueError('source bytes differ from selected Git commit')
+    else:
+        explicit = read_json(Path(source_manifest) if source_manifest else root / 'SOURCE_MANIFEST.json')
+        if {item['path']: item['sha256'] for item in explicit['files']} != {
+                name: hashlib.sha256(raw).hexdigest() for name, raw in blobs.items()}:
+            raise ValueError('source bytes differ from explicit inventory')
+        git_state = explicit.get('source_git')
+    data = json.loads(blobs['toolkit.json'])
     base = data["name"] + "-" + data["version"]
     if output.is_relative_to(root) and output.relative_to(root).parts and output.relative_to(root).parts[0] not in {"dist", ".artifacts"}:
         raise ValueError("use dist/, .artifacts/ or an output directory outside the source tree")
@@ -33,10 +51,6 @@ def build(root, output, force=False, *, source_manifest=None):
     sums = output / "SHA256SUMS"
     if not force and (archive.exists() or sums.exists()):
         raise FileExistsError("release output exists; choose a new directory or pass --force")
-    blobs = {path.relative_to(root).as_posix(): path.read_bytes() for path in files}
-    if not git_state:
-        explicit = read_json(Path(source_manifest) if source_manifest else root / 'SOURCE_MANIFEST.json')
-        git_state = explicit.get('source_git')
     manifest = {
         "format": "pc98-toolkit-source-v1",
         "name": data["name"],

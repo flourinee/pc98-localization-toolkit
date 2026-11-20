@@ -69,6 +69,20 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual((target / "unrelated" / "keep.txt").read_text(), "keep")
             self.assertFalse((root / "pc98-toolkit-backups").exists())
             self.assertEqual(list(root.glob(".pc98-install-*")), [])
+    def test_changed_source_during_staging_is_not_installed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source, target = fixture(root), root / 'installed'
+            copytree = shutil.copytree
+
+            def edit_before_copy(src, dst, *args, **kwargs):
+                (Path(src) / 'SKILL.md').write_text('concurrent edit')
+                return copytree(src, dst, *args, **kwargs)
+
+            with patch.object(shutil, 'copytree', side_effect=edit_before_copy), self.assertRaises(ValueError):
+                install.install(source, target)
+            self.assertFalse(target.exists())
+
     def test_modified_files_require_explicit_discard(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -251,6 +265,15 @@ class PublicBundleTests(unittest.TestCase):
             extracted = root / 'extracted' / prefix.rstrip('/')
             repacked = build_release.build(extracted, root / 'repacked')
             self.assertEqual(first['sha256'], repacked['sha256'])
+            def edit_after_validation(*args, **kwargs):
+                result = validate.validate(*args, **kwargs)
+                (checkout / 'README.md').write_text('concurrent edit')
+                return result
+
+            with patch.object(build_release, 'validate', side_effect=edit_after_validation):
+                with self.assertRaisesRegex(ValueError, 'Git commit'):
+                    build_release.build(checkout, root / 'mixed')
+            self.assertFalse((root / 'mixed').exists())
             (checkout / 'README.md').write_text('uncommitted edit', encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'committed tracked'):
                 build_release.build(checkout, root / 'dirty')

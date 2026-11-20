@@ -63,7 +63,10 @@ def encode_short_name(name, encoding):
     raw = bytearray(a.ljust(8, b" ") + b.ljust(3, b" "))
     if raw[0] == 0xE5:
         raw[0] = 5
-    return bytes(raw)
+    encoded = bytes(raw)
+    if short_name(encoded, encoding) != name:
+        raise DiskError(f"short name does not round-trip in {encoding}: {name}")
+    return encoded
 
 
 class FatVolume:

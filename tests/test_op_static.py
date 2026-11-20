@@ -130,6 +130,14 @@ class OpAdapterTests(unittest.TestCase):
         invalid = b'\xf0\xffAB\0'
         self.assertFalse(adapter.audit_rebuild(invalid,invalid,{})['ok'])
 
+    def test_project_verifier_cannot_replace_generic_control_checks(self):
+        class ProjectVerifier(ByteAdapter):
+            def verify_rebuild(self, original, rebuilt, **kwargs):
+                pass
+
+        result = ProjectVerifier().audit_rebuild(b'A\xf0\x02B\0', b'A\xf0\x03B\0', {})
+        self.assertFalse(result['checks']['controls'])
+
     def test_inline_controls_and_unknown_records_cannot_disappear(self):
         class Inline(EngineAdapter):
             def decode_next(self, data, offset, state):

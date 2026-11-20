@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-import shutil
 import sys
 import tempfile
 
@@ -15,7 +14,7 @@ from ne_scan import scan_native_strings
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'pc98-runtime'))
 from pc98_options import configured_args
-from pc98_toolkit.io import CLI_ERRORS
+from pc98_toolkit.io import CLI_ERRORS, publish_directory
 
 
 def json_bytes(obj):
@@ -119,17 +118,21 @@ def main():
                     'source_bytes': len(data),
                     'resources': records,
                 }))
-                if output.exists():
-                    shutil.rmtree(output)
-                stage.rename(output)
+                publish_directory(stage, output)
             print(json.dumps({'resources': len(records), 'out_dir': str(output)}))
         else:
             manifest = json.loads(a.manifest.read_text(encoding='utf-8-sig'))
             rebuilt, report = rebuild_strings(image, manifest, a.target_encoding, a.allocation)
             report_path = a.output.with_name(a.output.name + '.report.json')
-            protected = [a.input, a.manifest]
-            write_output(a.output, rebuilt, protected)
-            write_output(report_path, json_bytes(report), protected)
+            protected = {a.input.resolve(), a.manifest.resolve()}
+            if protected.intersection((a.output.resolve(), report_path.resolve())):
+                raise NEError('output/report must differ from input files')
+            a.output.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(prefix='.ne-build-', dir=a.output.parent) as temp:
+                stage = Path(temp)
+                (stage / a.output.name).write_bytes(rebuilt)
+                (stage / report_path.name).write_bytes(json_bytes(report))
+                publish_directory(stage, a.output.parent, replace=True)
             print(json.dumps(report))
         return 0
     except CLI_ERRORS as error:

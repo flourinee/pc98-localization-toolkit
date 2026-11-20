@@ -10,7 +10,6 @@ import json
 import math
 from pathlib import Path
 import re
-import shutil
 import unicodedata
 
 RECIPE = "native-font-canvas-recipe-v1"
@@ -350,8 +349,9 @@ def build(recipe_path, output):
     for name, font in fonts.items():
         frozen["fonts"][name]["path"] = font["path"]
     files["recipe.json"] = (json.dumps(frozen, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    if output.exists():
-        shutil.rmtree(output)
+    sources = {recipe_path, *(Path(font['path']) for font in fonts.values())}
+    if any((output / name).resolve() in sources for name in files):
+        raise ValueError('canvas output overlaps a source file')
     for relative, content in files.items():
         target = output / relative
         target.parent.mkdir(parents=True, exist_ok=True)

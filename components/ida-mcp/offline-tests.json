@@ -2,6 +2,7 @@
   "format": "ida-mcp-offline-tests-v1",
   "nodes": [
     "test/test_config.py",
+    "test/test_core.py::test_ordinal_only_imports_are_listed_offline",
     "test/test_command.py",
     "test/test_hcli_install.py",
     "test/test_hcli_gateway_actions.py",

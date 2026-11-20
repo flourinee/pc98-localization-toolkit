@@ -480,15 +480,14 @@ def list_imports(
     
     items: List[dict] = []
     
-    def import_callback(ea: int, name: str, ordinal: int) -> bool:
-        """Callback to collect each import item."""
-        if name:
-            items.append({
-                "ea": hex_addr(ea),
-                "name": name,
-                "ordinal": ordinal if ordinal else None,
-                "module": current_module,
-            })
+    def import_callback(ea: int, name: Optional[str], ordinal: int) -> bool:
+        """Collect named and ordinal-only imports."""
+        items.append({
+            "ea": hex_addr(ea),
+            "name": name,
+            "ordinal": ordinal if ordinal or not name else None,
+            "module": current_module,
+        })
         return True  # continue enumeration
     
     try:
@@ -501,14 +500,14 @@ def list_imports(
     except Exception as e:
         return {"error": f"list_imports failed: {e}"}
     
-    items.sort(key=lambda x: (x.get('module', ''), x.get('name', '')))
+    items.sort(key=lambda x: (x['module'], x['name'] or '', x['ordinal'] or 0))
     
     if pattern:
         # support searching by function name or module name
         substr = pattern.lower()
         items = [
             it for it in items 
-            if substr in it.get('name', '').lower() or substr in it.get('module', '').lower()
+            if substr in (it['name'] or '').lower() or substr in it['module'].lower()
         ]
     
     return paginate(items, offset, count)  # type: ignore

@@ -45,6 +45,44 @@ class OptionTests(unittest.TestCase):
         return dump(self.root / (skill + ".json"), {"format": options.CONFIG_FORMAT, "skill": skill,
                     "options": values or {}, "context": context or {}})
 
+    def test_legacy_actions_and_list_override(self):
+        path = self.config('build-pc98-text-toolchain', {'actions': ['audit'], 'reserved_hex': ['FE']})
+        script = SKILLS / 'build-pc98-text-toolchain/scripts/pc98_text_tool.py'
+        result = cli(script, 'audit', '--config', path, '--show-options', '--csv', self.root / 'view.csv',
+                     '--reserved-hex', 'AA', '--reserved-hex', 'BB')
+        effective = json.loads(result.stdout)['effective']
+        self.assertEqual(effective['options']['reserved_hex'], ['AA', 'BB'])
+        self.assertIn('retired', result.stderr)
+
+    def test_preview_plan_and_fingerprint_use_final_overrides(self):
+        path = self.config('translate-pc98-text', {'allow_localized_adaptation': False})
+        script = SKILLS / 'translate-pc98-text/scripts/local_model.py'
+        result = cli(script, '--config', path, '--show-options', '--allow-localized-adaptation',
+                     '--batch', self.root, '--csv', self.root / 'view.csv', '--out-dir', self.root / 'run')
+        effective = json.loads(result.stdout)['effective']
+        self.assertTrue(effective['execution_plan']['translation_contract']['allow_localized_adaptation'])
+        self.assertEqual(effective.pop('fingerprint'), options.fingerprint(effective))
+
+    def test_init_preserves_existing_project_and_options(self):
+        directory = self.root / 'options'
+        tool = SKILLS / 'pc98-runtime/pc98_options.py'
+        args = ('init', '--out-dir', directory, '--skill', 'translate-pc98-text')
+        cli(tool, *args)
+        path = directory / 'translate-pc98-text.json'
+        data = options.read_json(path)
+        data['options']['target_language'] = 'French'
+        dump(path, data)
+        cli(tool, *args, expected=2)
+        self.assertEqual(options.read_json(path), data)
+        manifest = self.root / 'existing.json'
+        manifest.write_bytes(b'previous project')
+        project_tool = SKILLS / 'build-pc98-release/scripts/project_manifest.py'
+        args = ('init', '--name', 'new', '--manifest', manifest)
+        cli(project_tool, *args, expected=2)
+        self.assertEqual(manifest.read_bytes(), b'previous project')
+        cli(project_tool, *args, '--force')
+        self.assertEqual(options.read_json(manifest)['project']['name'], 'new')
+
     def test_invalid_types_unknown_options_and_ranges(self):
         for values in ({"previews": "false"}, {"surprise": True}, {"png_compress_level": 10}, {"png_compress_level": True}):
             with self.subTest(values=values), self.assertRaises(ValueError):
@@ -66,6 +104,12 @@ class OptionTests(unittest.TestCase):
         self.assertEqual(report["visible_rgba"]["count"], 1)
         self.assertFalse(report["palette_equal"])
         self.assertFalse((out / "before.png").exists())
+        note = out / "notes.txt"
+        note.write_text("keep")
+        cli(script, a, b, "--out-dir", out, "--previews", expected=2)
+        cli(script, a, b, "--out-dir", out, "--no-previews", expected=2)
+        self.assertFalse((out / "before.png").exists())
+        self.assertEqual(note.read_text(), "keep")
 
     def test_legacy_defaults_and_explicit_cli_override(self):
         from PIL import Image
@@ -120,6 +164,12 @@ class OptionTests(unittest.TestCase):
         del track["max_full_scale_samples"]
         dump(plan, {"format": "pc98-audio-validation-v1", "tracks": [track]})
         cli(script, "--report", self.root / "clipped.json", "--config", path, expected=1)
+        evidence.write_bytes(b"")
+        track["ending_evidence"]["sha256"] = sha(evidence)
+        track["max_full_scale_samples"] = 80
+        dump(plan, {"format": "pc98-audio-validation-v1", "tracks": [track]})
+        cli(script, "--report", report, "--config", path, expected=1)
+        self.assertIn("ending evidence is empty", options.read_json(report)["tracks"][0]["problems"][0])
 
     def test_all_declared_compressed_pcm_modes_decode_completely(self):
         import imageio_ffmpeg
@@ -169,7 +219,7 @@ class OptionTests(unittest.TestCase):
         self.assertIn("audio_verify", stages)
         self.assertNotIn("translate", stages)
         original, rebuilt = self.root / "original", self.root / "rebuilt"; original.mkdir(); rebuilt.mkdir()
-        (original / "FILE").write_bytes(b"x"); (rebuilt / "FILE").write_bytes(b"xy")
+        (original / "FILE").write_bytes(b"xx"); (rebuilt / "FILE").write_bytes(b"xy")
         cli(SKILLS / "build-pc98-release/scripts/audit_capacity.py", "--original-root", original, "--rebuilt-root", rebuilt, "--config", path)
         path = self.config("debug-pc98-dosbox-x", {"binary_start": 1, "binary_length": 1, "expect_identical": True})
         cli(SKILLS / "debug-pc98-dosbox-x/scripts/compare_binary_regions.py", original / "FILE", rebuilt / "FILE", "--config", path, expected=1)

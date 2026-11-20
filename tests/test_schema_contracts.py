@@ -30,6 +30,7 @@ class SchemaContractTests(unittest.TestCase):
             data = copy.deepcopy(valid); data[field] = value; cases.append(data)
         data = copy.deepcopy(valid); del data['project']['name']; cases.append(data)
         data = copy.deepcopy(valid); data['project']['workflow'] = 'misspelled'; cases.append(data)
+        invalid = copy.deepcopy(valid); invalid['stages']['baseline']['status'] = 'typo'; cases.append(invalid)
         for data in cases:
             with self.subTest(data=data):
                 try:
@@ -51,6 +52,7 @@ class SchemaContractTests(unittest.TestCase):
                 data = copy.deepcopy(valid); del data['files'][0]['records'][0][key]; cases.append(data)
             data = copy.deepcopy(valid); data['files'][0]['records'][0]['scope'] = 'invalid'; cases.append(data)
             data = copy.deepcopy(valid); data['adapter_id'] = 'unknown'; cases.append(data)
+            data = copy.deepcopy(valid); data['files'][0]['records'][0]['translation_final'] = 17; cases.append(data)
             for data in cases:
                 with self.subTest(data=data):
                     try:

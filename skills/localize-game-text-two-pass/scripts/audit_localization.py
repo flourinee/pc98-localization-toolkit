@@ -129,7 +129,7 @@ def audit_rows(
         if original and not final:
             problems.append({"id": row_id, "kind": "missing_polished_pass"})
             continue
-        if Counter(pattern.findall(original)) != Counter(pattern.findall(final)):
+        if Counter(m.group() for m in pattern.finditer(original)) != Counter(m.group() for m in pattern.finditer(final)):
             problems.append({"id": row_id, "kind": "placeholder_mismatch"})
         if [c for c in original if ord(c) < 32 or ord(c) == 127] != [c for c in final if ord(c) < 32 or ord(c) == 127]:
             problems.append({"id": row_id, "kind": "literal_control_sequence_mismatch"})

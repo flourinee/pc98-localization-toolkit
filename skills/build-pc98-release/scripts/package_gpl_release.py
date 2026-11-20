@@ -16,7 +16,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
 from pc98_toolkit import options as runtime_options
-from pc98_toolkit.io import CLI_ERRORS
+from pc98_toolkit.io import CLI_ERRORS, publish_file
 
 
 TTF_HASH = "F6CEE919184896FBCB2DD9CA3F9EC51E697665C56215D13941D5837C4C12C42D"
@@ -182,11 +182,18 @@ def write_sums(root: Path) -> None:
         if path.is_file() and path.name != "SHA256SUMS":
             relative = path.relative_to(root).as_posix()
             entries.append(f"{sha256(path)}  {relative}")
-    (root / "SHA256SUMS").write_text("\n".join(entries) + "\n", encoding="ascii")
+    (root / "SHA256SUMS").write_text("\n".join(entries) + "\n", encoding="utf-8")
 
 
-def deterministic_zip(root: Path, output: Path) -> None:
+def deterministic_zip(root: Path, output: Path, *, force: bool = False) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.font-release-', dir=output.parent) as temp:
+        staged = Path(temp) / output.name
+        _write_zip(root, staged)
+        publish_file(staged, output, overwrite=force)
+
+
+def _write_zip(root: Path, output: Path) -> None:
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for path in sorted(root.rglob("*"), key=lambda item: item.as_posix()):
             if not path.is_file():
@@ -216,7 +223,7 @@ def main() -> int:
                 raise ReleaseError('--release-root requires package --out')
             if args.out.resolve().is_relative_to(root):
                 raise ReleaseError('repacked ZIP must be outside release root')
-            lines = (root / 'SHA256SUMS').read_text(encoding='ascii').splitlines()
+            lines = (root / 'SHA256SUMS').read_text(encoding='utf-8').splitlines()
             expected = {}
             for line in lines:
                 value, name = line.split('  ', 1)
@@ -235,13 +242,13 @@ def main() -> int:
                 for name in sorted(expected):
                     copy_file(root / name, staged / name)
                 copy_file(root / 'SHA256SUMS', staged / 'SHA256SUMS')
-                deterministic_zip(staged, args.out.resolve())
+                deterministic_zip(staged, args.out.resolve(), force=args.force)
             print(json.dumps({'ok': True, 'output_sha256': sha256(args.out)}, indent=2))
             return 0
         if args.profile:
             import sys
             sys.path.insert(0, str(args.skill_root / 'scripts'))
-            from font_sources import load_profile
+            from font_sources import load_profile, profile_inputs
             profile = load_profile(args.profile, distribution=True)
             report: dict[str, object] = {'ok': True, 'sources': len(profile['sources'])}
         else:
@@ -250,6 +257,14 @@ def main() -> int:
             if args.out is None:
                 parser.error("package requires --out")
             output = args.out.resolve()
+            roots = [args.skill_root.resolve(), Path(__file__).resolve().parent]
+            if args.interchange_dir:
+                roots.append(args.interchange_dir.resolve())
+            inputs = {p.resolve() for p in (args.profile, args.map) if p}
+            if args.profile:
+                inputs.update(profile_inputs(profile, args.profile.parent))
+            if output in inputs or any(output.is_relative_to(folder) for folder in roots):
+                raise ReleaseError('ZIP output must be separate from release inputs')
             with tempfile.TemporaryDirectory(prefix="pc98-wqy-gpl-") as temporary:
                 root = Path(temporary) / ("pc98-font-sources" if args.profile else "pc98-wqy-common-gpl")
                 root.mkdir()
@@ -258,11 +273,11 @@ def main() -> int:
                     raise ReleaseError(f"interchange directory does not exist: {interchange_dir}")
                 if args.profile:
                     from package_font_sources import stage
-                    report.update(stage(args.profile, args.skill_root.resolve(), root, args.map, interchange_dir))
+                    report.update(stage(args.profile, args.skill_root.resolve(), root, args.map, interchange_dir, profile=profile))
                 else:
                     stage_release(args.skill_root.resolve(), root, interchange_dir)
                 write_sums(root)
-                deterministic_zip(root, output)
+                deterministic_zip(root, output, force=args.force)
             report["output"] = str(output)
             report["output_sha256"] = sha256(output)
             report["output_bytes"] = output.stat().st_size

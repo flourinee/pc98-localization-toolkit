@@ -5,7 +5,6 @@ import argparse
 import json
 from typing import Any
 from pathlib import Path, PureWindowsPath
-import shutil
 import sys
 import tempfile
 
@@ -15,7 +14,7 @@ from hdi_growth import allocation_requirements, grow_to_fit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args, read_json
-from pc98_toolkit.io import CLI_ERRORS
+from pc98_toolkit.io import CLI_ERRORS, publish_directory
 
 SKILL = "build-pc98-disk-toolchain"
 
@@ -68,15 +67,13 @@ def workspace_manifest(image, fs, layout):
             "filesystem": fs.info(), "export_layout": layout, "entries": records}
 
 
-def publish(out_dir, write):
+def publish(out_dir, write, *, replace=False):
     out_dir = Path(out_dir).resolve()
     out_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".pc98-disk-", dir=out_dir.parent) as temp:
         staged = Path(temp) / "output"; staged.mkdir()
         write(staged)
-        if out_dir.exists():
-            shutil.rmtree(out_dir)
-        staged.rename(out_dir)
+        publish_directory(staged, out_dir, replace=replace)
 
 
 def extract(image, fs, out_dir, layout="tree"):
@@ -123,12 +120,14 @@ def emit_image(out_dir, image, rebuilt, report, container=None):
     def write(folder):
         (folder / ("rebuilt." + image.format)).write_bytes(rebuilt)
         save_json(folder / "report.json", report)
-    publish(out_dir, write)
+    publish(out_dir, write, replace=True)
     return report
 
 
 def join(image, workspace, out_dir, no_edit=False):
     workspace = Path(workspace).resolve()
+    if workspace.is_relative_to(Path(out_dir).resolve()):
+        raise DiskError("output cannot contain the input workspace")
     if read_json(safe_relative(workspace, "manifest.json")) != container_manifest(image):
         raise DiskError("container manifest/source identity differs")
     header = safe_relative(workspace, "header.bin").read_bytes()
@@ -177,7 +176,7 @@ def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="pres
         raise DiskError("base image exceeds max_image_bytes")
     workspace = Path(workspace).resolve()
     out_resolved = Path(out_dir).resolve()
-    if out_resolved == workspace or out_resolved.is_relative_to(workspace / "files"):
+    if workspace.is_relative_to(out_resolved) or out_resolved.is_relative_to(workspace / "files"):
         raise DiskError("output must stay outside exported input files")
     stored = read_json(safe_relative(workspace, "manifest.json"))
     if not isinstance(stored, dict):
@@ -186,11 +185,14 @@ def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="pres
     if stored != expected:
         raise DiskError("workspace/source/volume identity differs; re-extract or use the original confirmed selection")
     plan = read_changes(changes, image)
+    if changes:
+        plan_path = Path(changes).resolve()
+        inputs = [plan_path, *(safe_relative(plan_path.parent, item['source']).resolve() for item in plan['add'])]
+        if any(path.is_relative_to(out_resolved) for path in inputs):
+            raise DiskError('output must stay separate from change-plan inputs')
     if any(plan.values()) and not allow_structure_changes:
         raise DiskError("directory changes require allow_structure_changes=true")
     deleted = {tuple(p.casefold() for p in components(name)) for name in plan["delete"]}
-    before_files = {key: fs.contents(e) for key, e in fs.entries.items() if not e["is_directory"]}
-    wanted = dict(before_files)
     replacements = []
     permitted_host_files = set()
     for record in stored["entries"]:
@@ -204,8 +206,7 @@ def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="pres
         if not path.is_file():
             raise DiskError("missing exported file; deletion must be declared explicitly")
         content = path.read_bytes()
-        wanted[key] = content
-        if content != before_files[key]:
+        if content != fs.contents(fs.entries[key]):
             replacements.append((record["path"], content))
     additions = []
     for item in plan["add"]:
@@ -214,9 +215,8 @@ def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="pres
             raise DiskError("addition source must be a regular file")
         content = path.read_bytes()
         key = tuple(p.casefold() for p in components(item["path"]))
-        if key in wanted or key in fs.entries:
+        if key in fs.entries:
             raise DiskError("addition targets an existing file/directory")
-        wanted[key] = content
         additions.append((item["path"], content))
         permitted_host_files.add(path.resolve())
     files_root = safe_relative(workspace, "files")
@@ -238,8 +238,7 @@ def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="pres
     if allocation_policy == "resize-chain":
         replacements.sort(key=lambda item: (len(item[1]) + fs.cluster_bytes - 1) // fs.cluster_bytes > len(fs.find(item[0])["clusters"]))
     for name in plan["delete"]:
-        key = tuple(p.casefold() for p in components(name))
-        fs.delete(name); wanted.pop(key)
+        fs.delete(name)
     for name, content in replacements:
         fs.replace(name, content, allocation_policy)
     for name in sorted(plan["mkdir"], key=lambda p: (len(components(p)), p.casefold())):

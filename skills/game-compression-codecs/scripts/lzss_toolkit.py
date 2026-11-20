@@ -63,11 +63,12 @@ class Params:
     def __post_init__(self):
         if self.r0 is None:
             self.r0 = self.n - self.f
+        self.validate()
 
     def validate(self) -> Params:
         """Validate externally selected parameters; codecs trust this contract."""
-        if self.n <= 0 or self.n & (self.n - 1):
-            raise ValueError("window size must be a positive power of 2")
+        if not 1 <= self.n <= 4096 or self.n & (self.n - 1):
+            raise ValueError("12-bit positions require a power-of-two window of at most 4096 bytes")
         if self.pos_mode not in ("abs", "add", "sub"):
             raise ValueError("position mode must be abs, add or sub")
         if not 1 <= self.len_add <= self.f <= 15 + self.len_add:
@@ -134,6 +135,8 @@ def decompress(src: bytes, size: int, p: Params) -> bytes:
                 s += 1
                 if len(out) >= size:
                     break
+    if len(out) != size:
+        raise ValueError(f"expected {size} output bytes, decoded {len(out)}")
     return bytes(out)
 
 
@@ -174,10 +177,11 @@ def compress(data: bytes, p: Params) -> bytes:
         best_len, best_s = 0, -1
         if pos + n_min <= total:
             key = bytes(data[pos:pos + hlen])
-            for s in reversed(table.get(key, ())[-64:]):
-                if p.pos_mode != "abs" and pos - s >= p.n:
-                    continue                    # outside window
-                d = (r - s) & mask or p.n       # ring distance r - s
+            for source_pos in reversed(table.get(key, ())[-64:]):
+                d = pos - source_pos
+                if d > p.n:
+                    break
+                s = (r - d) & mask
                 L = 0
                 while L < p.f and pos + L < total:
                     if L < d:
@@ -249,7 +253,7 @@ def params_from_str(s: str) -> Params:
     mode, r0, fill = parts
     return Params(pos_mode=mode,
                   r0=int(r0, 0) if r0 else None,
-                  fill=int(fill, 0) if fill else 0).validate()
+                  fill=int(fill, 0) if fill else 0)
 
 
 def main(argv=None):

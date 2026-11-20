@@ -224,7 +224,7 @@ def _list_import_items() -> list[dict[str, Any]]:
                         "module": module_name,
                         "name": name,
                         "address": hex_addr(ea),
-                        "ordinal": ordinal or None,
+                        "ordinal": ordinal if ordinal or not name else None,
                     }
                 )
                 return True

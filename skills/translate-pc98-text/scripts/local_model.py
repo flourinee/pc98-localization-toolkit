@@ -9,7 +9,6 @@ import json
 import math
 import os
 from pathlib import Path
-import shutil
 import sys
 import time
 from urllib import error, parse, request
@@ -150,9 +149,9 @@ def generate(folder, csv_path, out_dir, *, backend="local-openai", base="http://
     protected = {Path(folder).resolve(), Path(csv_path).resolve()}
     if out_dir in protected or any(p.is_relative_to(out_dir) for p in protected):
         raise ValueError("out_dir must not overwrite batch inputs")
-    if out_dir.exists():
-        shutil.rmtree(out_dir)
-    out_dir.mkdir(parents=True)
+    if out_dir.exists() and any(out_dir.iterdir()):
+        raise FileExistsError('use an empty directory for a new model run')
+    out_dir.mkdir(parents=True, exist_ok=True)
     status = {
         "format": "pc98-local-translation-run-v1",
         "status": "running",

@@ -14,6 +14,13 @@ def file_item(root,item):
         raise ValueError(f'source hash mismatch: {path}')
     return path
 
+def profile_inputs(profile, directory):
+    """Files identified by the source profile, including distribution evidence."""
+    for source in profile['sources']:
+        for item in (source, *source.get('license_files', []), *source.get('source_files', [])):
+            yield (directory / item['path']).resolve()
+
+
 def load_profile(path, *, distribution=False):
     path=Path(path)
     data=json.loads(path.read_text(encoding='utf-8-sig'))

@@ -5,7 +5,6 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-import shutil
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
@@ -74,6 +73,14 @@ def load_frame(path):
         palette = tuple((raw_palette[i], raw_palette[i+1], raw_palette[i+2]) for i in range(0,len(raw_palette),3))
         return Frame(image.width,image.height,image.tobytes(),palette,transparency).validate()
 
+def prepare_output(directory: Path, previews: bool) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    previous = directory / 'comparison.json'
+    if not previews and previous.is_file() and json.loads(previous.read_text(encoding='utf-8')).get('run_options', {}).get('previews'):
+        for name in ('before.png', 'after.png'):
+            (directory / name).unlink(missing_ok=True)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('before',type=Path); p.add_argument('after',type=Path)
@@ -89,9 +96,7 @@ def main():
         before,after = load_frame(a.before),load_frame(a.after)
         report = compare_frames(before,after)
         report['inputs'] = [{'path':str(x.resolve()),'sha256':hashlib.sha256(x.read_bytes()).hexdigest()} for x in (a.before,a.after)]
-        if a.out_dir.exists():
-            shutil.rmtree(a.out_dir)
-        a.out_dir.mkdir(parents=True)
+        prepare_output(a.out_dir, a.previews)
         from PIL import Image
         if a.previews:
             for name,frame in [('before',before),('after',after)]:

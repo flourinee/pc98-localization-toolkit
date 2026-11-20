@@ -125,6 +125,11 @@ class TextTests(unittest.TestCase):
         ctl=tm.read_json(self.ctl)
         upgraded=tm.migrate(old,self.csv,ctl,self.root)
         self.assertEqual(upgraded['files'][0]['records'][1]['translation_final'],'Beta')
+        source = self.root / old['files'][0]['file']
+        original = source.read_bytes()
+        run(SKILLS/'build-pc98-text-toolchain/scripts/text_manifest.py', 'migrate', '--manifest', dump(self.root/'old.json', old),
+            '--csv', self.csv, '--controls', self.ctl, '--source-root', self.root, '--out', source, ok=2)
+        self.assertEqual(source.read_bytes(), original)
         ctl['files'][0]['records'][0]['raw_hex']='ff'
         with self.assertRaises(ValueError):tm.migrate(old,self.csv,ctl,self.root)
     def test_override_precedence_hash_and_untranslated_protection(self):

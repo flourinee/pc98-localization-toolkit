@@ -40,8 +40,8 @@ def main() -> int:
     if args.allocation_unit < 1 or args.fixed_overhead < 0:
         parser.error("allocation unit must be positive and overhead nonnegative")
     try:
-        if args.report and args.report.resolve() in {args.original_root.resolve(), args.rebuilt_root.resolve()}:
-            raise ValueError("report must not overwrite original or rebuilt roots")
+        if args.report and any(args.report.resolve().is_relative_to(root.resolve()) for root in (args.original_root, args.rebuilt_root)):
+            raise ValueError("report must be outside both input trees")
         original = inventory(args.original_root)
         rebuilt = inventory(args.rebuilt_root)
     except CLI_ERRORS as exc:

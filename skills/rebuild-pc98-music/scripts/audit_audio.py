@@ -61,6 +61,8 @@ def audit_track(track, root, ffmpeg=None, read_frames=65536, decode_codec="pcm_s
             raise ValueError('timeout/budget exhaustion or unknown ending is not success')
         evidence = track['ending_evidence']
         evidence_path = (root/evidence['path']).resolve()
+        if evidence_path.stat().st_size == 0:
+            raise ValueError('ending evidence is empty')
         if sha(evidence_path) != evidence['sha256'].lower():
             raise ValueError('ending evidence hash mismatch')
         if ending == 'loop':

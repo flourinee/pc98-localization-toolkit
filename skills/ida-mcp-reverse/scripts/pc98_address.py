@@ -18,6 +18,8 @@ def integer(value: object) -> int:
 
 
 def physical(segment: int, offset: int, a20_mask: bool) -> int:
+    if not 0 <= segment <= 0xFFFF or not 0 <= offset <= 0xFFFF:
+        raise ValueError('segment and offset must fit 16 bits')
     value = (segment << 4) + offset
     return value & 0xFFFFF if a20_mask else value
 
@@ -32,8 +34,8 @@ def sha256(path: Path) -> str:
 
 def command_convert(args: argparse.Namespace) -> int:
     linear = physical(args.segment, args.offset, args.a20_mask)
-    canonical_segment = linear >> 4
-    canonical_offset = linear & 0xF
+    canonical_segment = min(linear >> 4, 0xFFFF)
+    canonical_offset = linear - (canonical_segment << 4)
     print(
         json.dumps(
             {
@@ -61,13 +63,16 @@ def command_map(args: argparse.Namespace) -> int:
             continue
         runtime = physical(integer(entry["runtime_segment"]), integer(entry.get("runtime_offset", 0)), args.a20_mask)
         size = integer(entry["size"])
-        if runtime <= address < runtime + size:
-            file_offset = integer(entry["file_offset"]) + address - runtime
+        delta = address - runtime
+        if args.a20_mask:
+            delta %= 1 << 20
+        if 0 <= delta < size:
+            file_offset = integer(entry["file_offset"]) + delta
             matches.append(
                 {
                     "name": entry.get("name", "unnamed"),
                     "file_offset": f"0x{file_offset:X}",
-                    "delta": f"0x{address - runtime:X}",
+                    "delta": f"0x{delta:X}",
                 }
             )
     print(json.dumps({"physical_linear": f"0x{address:X}", "matches": matches}, indent=2))
