@@ -6,17 +6,21 @@ Resolve precedence before auditing: immutable source -> master field -> explicit
 
 Use stable resource IDs as keys. CSV record numbers, physical file line numbers, spreadsheet row numbers, character offsets, byte offsets, and compressed bit offsets are different coordinates. Multiline cells change physical line numbers; spreadsheet edits can coerce IDs/raw hex into numbers. Export those fields as text, retain original byte fingerprints, and reject a changed identity instead of silently repairing it from a guess.
 
+For [structure-separated translation](text-structure-roundtrip.md), retain raw source, plain source, the structure map, reviewed plain text, and restored final text as distinct representations. Review language before reinsertion; restore at saved plain-source code-point offsets clamped to the reviewed unit length and retain insertion order. Bind the final ledger to the restored text and reference the plain-text review and restoration report. A plain-text hash must never substitute for the restored-final hash.
+
 ## Review records
 
 Record what was read and decided, not just that a checkpoint advanced:
 
 - source and current effective-translation SHA-256;
 - optional method status for passes actually performed, with drafts when retained;
-- accuracy, terminology, and voice findings independently;
+- findings for faithful wording, character identity/voice, natural Chinese, source style, and terminology; keep naturalness/style details and tradeoff evidence in referenced review notes;
 - context IDs, branch/consumer evidence, and uncertainty;
 - proposed action, accepted action, current application state, and pending work.
 
 Report unique rows and action counts separately. An item may have several issues, an accepted local correction, and an unresolved runtime question. A complete locator inventory is not a complete bilingual export. Rules, candidate scans, imported historical comments, actual rereading, and emulator execution have different coverage.
+
+The current workflow is one translation followed by proofreading against all four requirements. Review corrections do not count as a second translation. Verify any proposed relaxation against the strict inability threshold and 4→3→2→1 order in [the quality contract](../SKILL.md#翻译质量与取舍优先级). Distinguish full compliance, an evidenced limited tradeoff, and unresolved work; a mechanically complete ledger does not erase a recorded quality limitation.
 
 For restricted-content exclusions and their reassessment, use the separate [branch-level scope ledger](restricted-content-scope-review.md). Its source/context decisions do not satisfy bilingual review fields below. A supplied `out_of_scope` flag is not evidence that the exclusion was semantically justified; the ledger checker does not adjudicate scope.
 
@@ -36,7 +40,7 @@ Before translation, separate prose from controls using the project adapter. Keep
 
 Prepare an exchange with stable IDs, source/target fingerprints, the current value, allowed edit columns, approved terminology with scope, and visible control annotations. Keep a lossless representation of raw control characters separately. Displaying U+001F as `␟` or `<0x1F>` is an exchange convention, not engine text; decode it only through the documented adapter.
 
-Validate the complete response before writing: exact requested ID set, one result per ID, unchanged source identity, expected current target, and the exact multiset of placeholders/controls. Also preserve control ordering where the engine semantics require it. For a user-authorized external provider, preserve endpoint/model choice, use bounded retries, and never accept a truncated response. A refusal/deferred result stays pending; do not silently route it elsewhere. This skill does not authorize sending project text to a service.
+Validate exact requested IDs, one result per ID and source identity for plain responses; reject models that regenerate removed structure. After linguistic review and reinsertion, validate the restored target against the exact structural items, order and engine semantics before import. Do not require removed placeholders to appear in intentionally plain candidates. For a user-authorized external provider, preserve endpoint/model choice, use bounded retries, and never accept a truncated response. A refusal/deferred result stays pending; do not silently route it elsewhere. This skill does not authorize sending project text to a service.
 
 Generate an application plan first. Recheck master fingerprints immediately before an atomic replacement, log prior/new values, and preserve recoverability through the project's selected version policy. For PC-98 projects with enable_project_vcs=true, checkpoint explicit files in Git/SVN before and after the update and create no old-file backups; outside that mode retain the project's existing recovery policy. Already-applied edits are no-ops. Conflicts, unknown statuses, and stale source/target values stop that import; unrelated accepted edits are not rolled back. Keep the master, a compact append-only audit, and one current progress record instead of making a full master copy per batch.
 
@@ -55,7 +59,7 @@ The ledger is a JSON array, an object containing `reviews`, or JSONL. Each recor
   "translation_sha256": "<SHA-256 of exact effective translation encoded as UTF-8>",
   "coverage": "full",
   "first_pass_reviewed": true,
-  "second_pass_reviewed": true,
+  "second_pass_reviewed": false,
   "accuracy": "pass",
   "terminology": "pass",
   "voice": "not_applicable",
@@ -65,7 +69,7 @@ The ledger is a JSON array, an object containing `reviews`, or JSONL. Each recor
 }
 ```
 
-Coverage values: `full`, `limited`, `mechanical`, `unreviewed`. Findings: `pass`, `needs_work`, `pending`; terminology/voice additionally allow `not_applicable` with a corresponding explanation. Full coverage describes the current delivery scope and has context references; it can still have unresolved findings. first_pass_reviewed and second_pass_reviewed are optional factual method records. --require-two-pass requires both to be true. `pending_actions` contains action IDs or descriptions and prevents a ready result even if findings are marked pass.
+Coverage values: `full`, `limited`, `mechanical`, `unreviewed`. Findings: `pass`, `needs_work`, `pending`; terminology/voice additionally allow `not_applicable` with a corresponding explanation. Full coverage describes the current review scope, not perfect compliance, and has context references; it can still have unresolved findings. first_pass_reviewed and second_pass_reviewed are optional factual method records. In the single-translation workflow, proofreading the submitted translation can set first_pass_reviewed=true; leave second_pass_reviewed=false or absent. The legacy --require-two-pass option requires both and is used only for an explicitly requested extra translation. `pending_actions` contains unresolved action IDs or descriptions, including naturalness/style issues, and prevents a ready result even if findings are marked pass. Link per-requirement conclusions and evidenced tradeoffs through context_refs; do not invent new required ledger fields or treat the checker as a linguistic evaluator.
 
 Hashes use exact Unicode field values with no whitespace, punctuation, newline, or normalization changes. Missing/duplicate IDs, unknown review IDs, malformed fields, and stale fingerprints are integrity errors. Missing reviews and legitimate limited/pending reviews are coverage gaps. Non-editable rows are reported separately, never counted as fully reviewed prose.
 

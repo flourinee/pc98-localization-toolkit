@@ -58,7 +58,7 @@ def check(report, coverage=False):
     suites = [
         ('pc98-integration', 'skills/build-pc98-release/scripts', 'test_pc98_suite.py'),
         ('ne-audits', 'skills/build-pc98-ne-toolchain/tests', 'test_ne_tools.py'),
-        ('review-ledger', 'skills/localize-game-text-two-pass/scripts', 'test_audit_review_ledger.py'),
+        ('review-ledger', 'skills/localize-game-text-two-pass/scripts', 'test_*.py'),
         ('font-canvas', 'skills/compose-native-font-canvas/scripts', 'test_font_canvas.py'),
         ('distribution', 'tests', 'test_*.py'),
     ]

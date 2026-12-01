@@ -1,4 +1,4 @@
 interface:
-  display_name: "Two-Pass Game Localization"
-  short_description: "结合上下文保证忠实准确、术语一致与完整覆盖，可选两遍翻译和润色"
-  default_prompt: "Use $localize-game-text-two-pass to translate this game text in contextual batches and polish it accurately."
+  display_name: "游戏一遍翻译与质量校对"
+  short_description: "一遍翻译完成忠实、角色、自然表达和文风要求，由校对逐项验收并核验必要退让"
+  default_prompt: "Use $localize-game-text-two-pass to translate this game text once with all four quality requirements, then proofread and correct it against the source."

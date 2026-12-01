@@ -28,6 +28,17 @@ def review(current, **updates):
 
 
 class ReviewLedgerTests(unittest.TestCase):
+    def test_single_translation_proofreading_does_not_require_a_second_translation(self):
+        current = row()
+        record = review(current, second_pass_reviewed=False)
+        self.assertTrue(tool.audit([current], [record])["coverage_complete"])
+        self.assertFalse(tool.audit([current], [record], require_two_pass=True)["coverage_complete"])
+        del record["first_pass_reviewed"]
+        del record["second_pass_reviewed"]
+        self.assertTrue(tool.audit([current], [record])["coverage_complete"])
+        record["pending_actions"] = ["Resolve unnatural Chinese before accepting this row"]
+        self.assertFalse(tool.audit([current], [record])["coverage_complete"])
+
     def test_current_two_pass_review_and_reasoned_exclusion(self):
         current = row()
         structural = row("condition:1", original_text="F1=3", translation_final="", scope="structural", scope_reason="event expression")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit two-pass localization, terminology, placeholders, punctuation, and bytes."""
+"""Audit final translations, terminology, placeholders, punctuation, and bytes."""
 
 from __future__ import annotations
 
@@ -163,7 +163,7 @@ def main() -> int:
     parser.add_argument("--map", type=Path)
     parser.add_argument("--encoding", default="shift_jis")
     parser.add_argument("--first-field", default="translation_first")
-    parser.add_argument("--require-two-pass", action="store_true")
+    parser.add_argument("--require-two-pass", action="store_true", help="Legacy explicit two-translation check; not needed for translation plus proofreading")
     parser.add_argument("--final-field", default="translation_polished")
     parser.add_argument("--placeholder-regex", default=DEFAULT_PLACEHOLDERS)
     parser.add_argument("--max-total-bytes", type=int)
