@@ -14,6 +14,8 @@ Repeated source strings may need different Chinese translations in different con
 
 Keep terminology and the character bible in separate versioned files. The terminology table should retain source term, approved translation, scope, exceptions, and reviewer status. The character bible should retain voice evidence rather than stereotypes.
 
+新术语先记作待确认，附首次出现的文本 ID、义项及候选译法的取舍。新一批命中相同词形时，先核对义项和适用范围。批量汇入候选词要保护已审定的译名。角色矩阵中分开记「通常怎么说」与「在哪段原文里发生了什么变化」。一次性的语气留在场景记录，跨章再次出现时再补进人物条目。
+
 ## First-pass accuracy checklist
 
 Apply these accuracy criteria across the delivery scope:
@@ -43,11 +45,15 @@ Derive voice from the script rather than stereotypes. Track formality, sentence 
 - Do not add sensory detail, gore, jokes, threats, motives or explanatory padding absent from the source.
 - Follow the scene's actual progression and pacing; do not invent an escalation pattern.
 
+恐怖场景可通过原有的停顿、具体意象和人物反应维持紧张感。原作若有 B 级片式的俏皮话或惊慌语气，可保留其节奏，情节事实与因果关系仍须准确。
+
 ### Continuity
 
 Check how each line answers or causes the next. Restore subjects or connectives only where Chinese requires them. Ensure pronouns and demonstratives have clear antecedents. Compare parallel scenes—such as two revival procedures—for deliberate similarities and meaningful differences.
 
 Use decoded branch edges and call targets to add nonlocal context. Offset neighbors are insufficient when a choice, conditional jump, or shared subroutine changes the next spoken line.
+
+若引擎会把所选选项接成下一句的开头，按已验证的跳转目标，将各选项与其后实际显示的正文连读。检查重复、漏接、标点和人称。仅按导出行序生成的预览可以校读文字，但分支衔接仍应标为待核。互斥分支始终分别审读。
 
 ## Punctuation review
 
@@ -62,30 +68,37 @@ Treat punctuation as semantic and technical data.
 
 ## Accuracy review
 
-Review the polished text against the original, not only against the draft. Mark each change as one of:
+按实际执行的审读范围记录覆盖。全量校对需沿可达场景逐语义块对照原文，核对施受关系、条件、否定、线索和有据的称呼变化。可另按分支、说话人、界面类型和技术风险分层抽样评分。先看准确完整，再看术语与人设，最后看可读性。抽样评分只代表抽到的条目。
 
-- grammar/word order;
-- character voice;
-- continuity;
-- punctuation;
-- terminology;
-- technical shortening.
+需要找出译文中读不顺、又容易被原文或译者解释掩盖的问题时，可采用以下两步审读。沿用项目已有审校安排，使用相同版本的文本。
 
-Any content addition, deletion, stronger certainty, changed relationship, or altered clue must be reverted unless the source supports it.
+1. 先按玩家阅读顺序看去掉原文、译者备注和定调说明的中文稿。保留文本 ID、说话人和分支分隔，记下卡顿、指代不清或声线突变的位置。此时记录的是疑点。
+2. 再打开原文、相应分支和审定术语表，逐项核真。语义问题指向具体词句，声线问题给出与该场景关系或语气相冲突的依据。原作刻意的重复、短句和称呼变化照留。没有硬伤时可直接通过。
+
+分别判断「问题是否成立」和「建议改句是否修对」。例如原文是“如果他回来”，改句即使更顺，只要写成“等他回来”，便把假设改成了预期。可以采纳问题、自拟最小修订，也可以采纳整句或保留原译。在校对记录中按 ID 并列问题类型（语义、语序、声线、衔接、标点、术语或长度）、改前／改后、决定和一句理由。避免凭同义词偏好重写整段或统一删除所有“被”字。
+
+复盘时对比初译与已接受的人工定稿。一次性的语境选择留在该条。反复出现、跨场景仍成立的问题可提为项目用词或文风规则，附一例原译、改后及适用范围。经项目审定后更新相应术语表或风格说明。
 
 ## Byte-budget review
 
 Calculate lengths after final encoding. Track both row growth and total file/archive/disk growth. Prefer compact synonyms, remove redundant Chinese subjects, and tighten word order. Do not remove essential facts or control instructions. A shorter Unicode string is not necessarily fewer encoded bytes.
 
+## 定稿的静态门禁
+
+- 用项目检查脚本覆盖全部待交付条目。逐 ID 核对格式、动态姓名／数值占位符、外字标记及等待／清屏等控制的数量、顺序和附着位置，并按引擎计数方式检查 `max_chars`、显示字格及最终编码字节预算。结构调整按项目已批准的映射和控制方案另行验收。
+- 全量扫描术语和源语残留，套用已审定的义项、范围和保留名单。多义词、同形字及疑似残留要回到源文判读。命中项须有裁决，确认的漏译、异译与未豁免的残留须修复后放行。
+- 每批定稿与上一版的用字集合取差集，用最终码表编码并核对实际字模。处理不可编码、缺字、错字形和保留码冲突，再读回重建后的文本、控制指令位置与分支目标。边框、居中、说话人前缀和跨屏引号按引擎字格与清屏时机核对。项目关闭动态验证时，单列未实测的显示效果。
+- 用项目已有的检查器和构建回归补足通用脚本的覆盖。记录实际执行的项目、失败项和未覆盖项。技术错误修复后重验，文风评分不能抵消失败。
+
 ## Completion gates
 
-- every editable nonempty source row has an actually reviewed first pass and polished pass; structural/resource-key exclusions are counted separately;
+- for a full two-pass review, check both versions of every editable nonempty source row. Report draft-only rows and structural/resource-key exclusions separately;
 - approved terminology is consistent or exceptions are documented;
 - characters maintain recognizable voices across scenes;
 - source meaning survives the polish pass;
 - punctuation is correct in rendered output, including macro effects;
 - encoded text has no reserved-code or parser-boundary collisions;
-- critical timed scenes and branches pass play testing;
+- when runtime checks are selected, verify critical timed scenes and branches in play;
 - final output fits all storage limits.
 
 ## Technical audit inputs
