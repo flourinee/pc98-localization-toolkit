@@ -108,7 +108,7 @@ def execution_plan(entry):
             "draft": "local-model" if backend == "local-openai" else actor,
             "draft_coordinator": actor,
             "backend": backend,
-            "second_pass": "skipped" if skip else "required" if values.get("require_two_pass", False) else "agent-selected",
+            "second_pass": "skipped" if skip else "required" if values.get("require_two_pass", False) else "not-requested",
             "review": "skipped" if skip else "independent-review" if values.get("require_independent_review", False) else actor,
             "review_required": not skip,
             "subagents_allowed": values["translation_subagents"],

@@ -44,9 +44,11 @@
 
 | 配置键 | 启用后的要求 |
 |---|---|
-| `require_two_pass` | 记录完成的两遍翻译／复核 |
-| `require_independent_review` | 审阅者与翻译者不同 |
+| `require_two_pass` | 旧兼容选项；仅在用户另行明确要求额外翻译时记录实际工作，校对不算第二遍 |
+| `require_independent_review` | 实际审阅者与翻译者不同 |
 | `require_full_read` | 完整源文与术语表的阅读记录绑定当前上下文 |
+
+现行流程一次翻译完成全部四项质量要求，再由校对逐项验收并作必要修正；按[质量契约](../localize-game-text-two-pass/SKILL.md#翻译质量与取舍优先级)核验严格退让门槛与 4→3→2→1 顺序。保持 require_two_pass=false、skip_second_pass_and_review=false。用户另行明确要求额外翻译时才启用旧 require_two_pass；配置化项目的 polish 阶段也仅在此时启用。其他方法选项不免除质量目标，且均与显式跳过校对冲突。旧项目图需按本次实际选择显式协调，不能伪造历史记录。
 
 ## 创建、优先级与 CLI 覆盖
 

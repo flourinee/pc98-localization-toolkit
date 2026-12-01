@@ -4,6 +4,7 @@ import csv
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -186,6 +187,21 @@ class AdapterTests(unittest.TestCase):
     def test_legacy_self_tests(self):engine.self_test()
 
 class TranslationTests(unittest.TestCase):
+    def test_single_translation_with_current_proofreading_passes_without_second_text(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);data=fixture(root);row=data['files'][0]['records'][1]
+            row.update(translation_draft='Beta',translation_final='Beta')
+            row.pop('translation_second',None)
+            record=review(row);record['second_pass_reviewed']=False
+            master=dump(root/'master.json',data);glossary=dump(root/'terms.json',term_data())
+            ledger=dump(root/'ledger.json',[record]);op_report=make_op_report(root,data)
+            result=unified.audit(master,glossary,ledger,op_report=op_report)
+            self.assertTrue(result['ok'],result)
+            self.assertTrue(result['review_complete'])
+            self.assertFalse(unified.audit(master,glossary,ledger,op_report=op_report,require_two_pass=True)['ok'])
+            record['pending_actions']=['Resolve the source-style finding'];dump(ledger,[record])
+            self.assertFalse(unified.audit(master,glossary,ledger,op_report=op_report)['ok'])
+
     def test_explicit_target_encoding(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);data=fixture(root);row=data['files'][0]['records'][1]
@@ -216,6 +232,36 @@ class TranslationTests(unittest.TestCase):
             result=unified.audit(master,glossary,ledger);self.assertFalse(result['review_evidence']['integrity_ok'])
             current=review(row);current['review_agent']=current['translation_agent'];dump(ledger,[current])
             self.assertEqual(unified.audit(master,glossary,ledger)['independent_review_missing'],['f0:text'])
+
+class TranslationWorkflowTests(unittest.TestCase):
+    def resolve(self,root,values):
+        path=dump(root/'translation.json',{'format':run_options.CONFIG_FORMAT,'skill':'translate-pc98-text','options':values,'context':{}})
+        return run_options.resolve(path)['translate-pc98-text']
+
+    def test_default_plan_has_one_translation_and_keeps_review(self):
+        with tempfile.TemporaryDirectory() as temp:
+            entry=self.resolve(Path(temp),{})
+        plan=entry['execution_plan']
+        self.assertEqual(plan['translation']['draft'], 'agent-selected')
+        self.assertEqual(plan['translation']['second_pass'],'not-requested')
+        self.assertTrue(plan['translation']['review_required'])
+        data=projects.create('single','localization',run_options=entry['options'])
+        self.assertNotIn('polish',data['stages'])
+        self.assertEqual(data['stages']['review']['depends_on'],['translate'])
+        self.assertEqual(data['stages']['translation_gaps']['depends_on'],['review'])
+
+    def test_explicit_extra_translation_and_explicit_review_skip_remain_distinct(self):
+        for values,polish,review_required in (({'require_two_pass':True},True,True),
+                                             ({'skip_second_pass_and_review':True},False,False)):
+            with self.subTest(values=values),tempfile.TemporaryDirectory() as temp:
+                entry=self.resolve(Path(temp),values)
+                plan=entry['execution_plan']
+                self.assertEqual(plan['translation']['second_pass'], 'required' if polish else 'skipped')
+                self.assertEqual(plan['translation']['review_required'],review_required)
+                data=projects.create('explicit','localization',run_options=entry['options'])
+                self.assertEqual('polish' in data['stages'],polish)
+                self.assertEqual('review' in data['stages'],review_required)
+
 
 class ImageTests(unittest.TestCase):
     def test_palette_transparency_and_unused_colors(self):
@@ -457,7 +503,8 @@ class FontReleaseTests(unittest.TestCase):
         font_root=SKILLS/'build-pc98-fonts'
         profile=sources.wqy_profile(font_root)
         if multi:
-            extra=SKILLS.parent/'tests'/'fixtures'/'fonts'/'boutique9'
+            fixtures = Path(os.environ.get('PC98_TEST_FIXTURES', SKILLS.parent/'tests'/'fixtures'))
+            extra = fixtures/'fonts'/'boutique9'
             font=extra/'BoutiqueBitmap9x9.ttf';license=extra/'OFL-BoutiqueBitmap9x9.txt'
             self.assertTrue(font.is_file() and license.is_file(), 'bundled licensed font fixture is required')
             profile['sources'].append({'id':'small','path':str(font),'sha256':sources.sha(font),'font_size':10,'license':'LicenseRef-BoutiqueBitmap9x9-Upstream','license_files':[{'path':str(license),'sha256':sources.sha(license)}],'notice':'Unmodified BoutiqueBitmap9x9 source used for an explicit test glyph.'})

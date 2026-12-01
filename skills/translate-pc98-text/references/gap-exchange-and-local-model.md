@@ -41,7 +41,7 @@ python scripts/translation_gaps.py import --manifest work/text-manifest.json --b
 
 导入验证全部返回 ID、固定列、源与术语版本、覆盖层顺序和当前待写行的基线，保留主线未选行的新修改。任何接受行冲突，整批不写；文件在准备写入期间变化也拒绝。占位符数量和字面控制／换行序列必须保留。重复应用已经成功的同一批次、同一结果保持幂等；主线之后又修改了该行则不能用旧结果覆盖。
 
-回写使用原子文件替换，在主清单 translation_imports 中记录批次、行指纹和评论，不额外生成 .bak。导入不会修改原始游戏字节、控制记录、术语表或审校账本，也不自动将候选升级为“已校对”。改动会令旧目标文本指纹失效；总控重登记主清单后按依赖重做字库、编码、容量和打包检查。
+含 structures.json 的纯文本候选目录不能直接 import；先完成正文校对并运行 restore_text_structure.py，使用其新目录中的 CSV。回写使用原子文件替换，在主清单 translation_imports 中记录批次、行指纹和评论，不额外生成 .bak。导入不会修改原始游戏字节、控制记录、术语表或审校账本，也不自动将候选升级为“已校对”。改动会令旧目标文本指纹失效；总控重登记主清单后按依赖重做字库、编码、容量和打包检查。
 
 ## 本地模型配置
 
@@ -73,11 +73,23 @@ LM Studio 常见基址为 `http://127.0.0.1:1234/v1`，Ollama 兼容接口可用
 python scripts/local_model.py --batch work/gaps --csv work/gaps/translations.csv --out-dir work/local-draft --config work/options/project.json
 ```
 
-每次请求都提供完整原文、当前译文、术语表及上下文，只限制本次需要生成的目标 ID 数量；不截断全文，也不自动缩减术语表。输入超过 local_max_input_chars 时停止，需选择能承载全文的模型／服务配置。该参数是字符门限，不是 tokenizer；服务端也必须配置足够上下文并关闭自动截断。服务拒绝、输出截断、ID 缺失／重复、占位符丢失或错误响应都会失败，不回写主线。
+每次请求提供全文与当前译文的纯文本视图、完整术语表及场景／分支上下文，只限制本次目标 ID 数量，不截断正文或术语。调用前按 --placeholder-regex（默认复用既有规则）及可重复的 --structural-symbol 分离内联结构；先核对项目规则覆盖，普通标点保留。原始全文、独立控制记录与源身份仍在原批次，结构项另存 structures.json。输入超过 local_max_input_chars 时停止，需选择能承载全文的模型／服务配置。该参数是字符门限，不是 tokenizer；服务端也必须配置足够上下文并关闭自动截断。服务拒绝、输出截断、ID 缺失／重复、占位符丢失或错误响应都会失败，不回写主线。
 
-成功后输出 translations.csv 和请求／响应指纹记录，所有新候选仍为 pending。失败保留 run.json 说明已完成请求和失败原因，不生成可当作整批完成的 CSV。敏感 API 密钥不写入日志。local_json_mode=false 仅省略请求的 response_format 字段，返回 JSON 的结构校验仍执行。
+成功后输出纯文本 translations.csv、structures.json、plain-review.json 及请求／响应记录，translation_stage=plain-unreviewed，所有新候选仍为 pending。模型不得补回已分离的结构，纯结构条目不调用模型且不计为翻译条数。失败保留 run.json 说明已完成请求和失败原因，不生成可当作整批完成的 CSV。敏感 API 密钥不写入日志。local_json_mode=false 仅省略请求的 response_format 字段，返回 JSON 的结构校验仍执行。
 
 translation_subagents 允许执行者按需安排子代理，false 由主执行者工作；独立校对仅由 require_independent_review 明确要求。模型候选沿用同一质量契约。allow_runtime_checks 控制游戏／模拟器验证，不控制已选择的本地翻译请求。
+
+## 正文校对后恢复结构
+
+按[结构分离与回插契约](../../localize-game-text-two-pass/references/text-structure-roundtrip.md)完成纯文本校对后执行：
+
+```sh
+python scripts/restore_text_structure.py --batch work/gaps --reviewed-csv work/local-draft/translations.csv --structure work/local-draft/structures.json --out-dir work/restored
+```
+
+回插位置为保存的纯文本 Unicode 码点偏移与校对后正文长度的较小值。越界项目放在该句／单元末尾，同位置保持原顺序，不按插入后的字符串重新累计偏移。脚本核对批次／源身份并输出恢复后的 CSV 与 restoration.json；保留逐条采用决定，不修改主清单、不自动认定已校对。使用 work/restored/translations.csv 进行既有 import --check 和回写，再执行控制符、OP、字库与编码验收。
+
+纯文本修改后应重新核验对应校对结论并重新回插。最终审校账本绑定回插后的文本指纹，同时引用纯文本校对及结构恢复证据，不能把二者的哈希混用。主清单字段保留结构化最终文本，结构分离只存在于专门的翻译／校对视图。
 
 ## 全文阅读与校对证据
 
@@ -89,10 +101,10 @@ translation_subagents 允许执行者按需安排子代理，false 由主执行�
 python scripts/prepare_full_context.py --manifest work/text-manifest.json --terminology work/terms.json --out work/full-review-context.json
 ```
 
-补译／本地候选准备校对快照：
+本地纯文本候选先结合 plain-review.json、最新候选 CSV 和完整术语进行语言校对。校对后回插结构，再对回插后的完整文本准备最终指纹快照：
 
 ```sh
-python scripts/translation_gaps.py review-context --manifest work/text-manifest.json --batch work/gaps --csv work/local-draft/translations.csv --terminology work/terms.json --out work/candidate-review-context.json
+python scripts/translation_gaps.py review-context --manifest work/text-manifest.json --batch work/gaps --csv work/restored/translations.csv --terminology work/terms.json --out work/candidate-review-context.json
 ```
 
 快照包含未被导出的其他文本和全部术语，可用于跨场景理解及显式全文阅读。实际完成全文与术语阅读后，可在审校记录中加入：
@@ -111,6 +123,6 @@ audit_translation.py 的配置调用和直接调用均默认不要求全文阅�
 
 ## 五列交接与固定静态验收
 
-项目索引 translation_options.text_csv_layout=minimal（默认 full）作用于文本视图与补译导出。minimal 仅含 id、offset、translation_draft、translation_second、translation_final；补译的 decision/comment 放在返回 CSV 同目录的 decisions.json。源信息和指纹保存在 batch.json，完整原文与术语仍随 full-context.json 提供。accept 才回写三个阶段，pending/skip 保留主线。本地模型只写 gap_target_field 选择的阶段并保持 pending；第二遍跳过时不填充 translation_second。详见[完整导出与回导命令](../../build-pc98-text-toolchain/references/minimal-csv.md)。
+项目索引 translation_options.text_csv_layout=minimal（默认 full）作用于文本视图与补译导出。minimal 仅含 id、offset、translation_draft、translation_second、translation_final；补译的 decision/comment 放在返回 CSV 同目录的 decisions.json。源信息和指纹保存在 batch.json，完整原文与术语仍随 full-context.json 提供。accept 才回写三个阶段，pending/skip 保留主线。本地模型一次生成须完成全部四项质量目标的候选，只写 gap_target_field 指定字段并保持 pending，由校对逐项验收；现行流程不新增 translation_second 值，校对修正进入最终采用文本，不冒充额外翻译。详见[完整导出与回导命令](../../build-pc98-text-toolchain/references/minimal-csv.md)。
 
 启用 enable_project_vcs 后，所有工程文件更新前后提交到 Git／SVN，不生成旧文件备份。重建后还须提供 --op-report，检查最终编码不会被解释为 OP，且源控制符、参数、顺序与目标一致；缺少或过期时统一审计不通过。关闭动态检查、跳过校对和最小 CSV 都不关闭此要求。见[OP 验收](../../build-pc98-text-toolchain/references/op-static-audit.md)。

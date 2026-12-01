@@ -274,6 +274,8 @@ def merge(data, meta, rows, *, overrides=(), terminology, placeholder_regex=None
 
 
 def import_batch(manifest, folder, csv_path, terminology, *, overrides=(), placeholder_regex=None, check=False):
+    if (Path(csv_path).parent / "structures.json").exists():
+        raise ValueError("plain-text candidate directory requires post-review structure restoration before import")
     manifest = Path(manifest)
     raw = manifest.read_bytes(); data = tm.validate(json.loads(raw.decode("utf-8-sig")))
     before = tm.digest(raw)
@@ -289,6 +291,8 @@ def import_batch(manifest, folder, csv_path, terminology, *, overrides=(), place
 
 
 def review_context(manifest, folder, csv_path, terminology, out, overrides=()):
+    if (Path(csv_path).parent / "structures.json").is_file():
+        raise ValueError("restore plain candidates before recording a final review context")
     data = tm.load(manifest); terms = validate_terms(read_json(terminology))
     meta, _ = load_batch(folder); rows = read_csv(csv_path, meta)
     current = bind_current(data, meta, overrides, terms)

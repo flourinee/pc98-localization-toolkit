@@ -18,9 +18,11 @@ Use a single project manifest as the handoff contract between phases. On a resum
 
 翻译前把 `translation_options.allow_localized_adaptation` 作为关键契约项向开发者明确询问，复用本会话适用的回答。null 不能当成 false 或许可；字段随文本、翻译及共享交接传递。正文与控制符先分离，翻译只处理正文，构建时由项目适配器合并。允许并实际采用跨条目／控制调整时，总控接收映射、变更计划和对应的静态验收；不把当前严格的一对一报告当作扩展路径已通过。见[本地化调整契约](../translate-pc98-text/references/translation-contract.md#localized-adaptation)。
 
-翻译后端和补译设置由本技能配置或项目索引 `translation_options` 提供，与翻译技能共用 translation_backend、local_api_base、local_model、请求预算、目标语言和补译字段等选项。选择本地后端不自动跳过校对；译者和校对者都必须忠实、可靠、准确，执行者自主组织上下文和复核；显式方法要求随配置传递。
+翻译后端和补译设置由本技能配置或项目索引 `translation_options` 提供，与翻译技能共用 translation_backend、local_api_base、local_model、请求预算、目标语言和补译字段等选项。选择本地后端不自动跳过校对。一次翻译完成[全部四项质量要求](../localize-game-text-two-pass/SKILL.md#翻译质量与取舍优先级)，由校对逐项验收及核验严格退让依据；require_two_pass=false 且 skip_second_pass_and_review=false。额外翻译仅在用户另行明确要求时启用。
 
-按本次任务选择项目索引 `run_options` 中的八项开关，并将有效值传给各模块，见[八项运行开关](../pc98-runtime/USAGE.md#八项运行开关)。它们决定双模拟器字库、翻译代理、复译／校对、动态检查、音乐、CG、HDI 及工程版本管理的范围。
+翻译前分离已确认的特殊符号、控制符和占位符，正文校对后按[结构回插契约](../localize-game-text-two-pass/references/text-structure-roundtrip.md)恢复：保存偏移超过当前正文长度时追加该句末尾，同位置保持原顺序。打包采用恢复后的文本，保留纯文本审校和回插证据，继续执行最终 OP／控制符验收。
+
+按本次任务选择项目索引 `run_options` 中的八项开关，并将有效值传给各模块，见[八项运行开关](../pc98-runtime/USAGE.md#八项运行开关)。它们决定双模拟器字库、翻译代理、校对及显式额外翻译、动态检查、音乐、CG、HDI 及工程版本管理的范围。
 
 含字库工作时同步 `run_options.font_deployment=emulator|embedded`，默认保持模拟器字体流程。`embedded` 将 `font_embedded` 加入字体构建与后续打包／验收之间，登记游戏自带资源、目录及必要的加载／取字补丁；具体构建由项目适配器实现。按[内置字库契约](../build-pc98-fonts/references/embedded-fonts.md)交接，不把中性点阵或组件测试当成完整运行验收。
 
@@ -74,9 +76,9 @@ Read [references/handoff-contract.md](references/handoff-contract.md) for artifa
 
 读 [项目清单 v2](references/project-v2.md)。`project_manifest.py init --workflow localization|music|images|font|disk` 为不同任务建立依赖；自定义阶段使用 `--stages-file`。输入或证据变化使受影响的下游失效，`verify` 只读，最终完成使用 `--require-complete` 核验。
 
-配置初始化会根据开关加入双字库、音乐、CG 分支，或移除不运行的复译／校对与动态检查阶段；`project.run_options` 和 `omitted_checks` 保存实际范围。`ready` / `--require-complete` 只表示所选阶段完成，不把跳过的检查当作通过。原有项目保留既有图和历史证据，修改范围时明确更新项目计划，不能用一份新配置把旧清单的范围悄悄改掉。自定义图保留未知阶段，需要对这些阶段逐项确认是否涉及被禁用的动态执行。
+配置初始化会根据开关加入双字库、音乐、CG 分支，按现行一遍翻译流程省去独立 polish 阶段，并按用户选择保留或跳过校对与动态检查；`project.run_options` 和 `omitted_checks` 保存实际范围。`ready` / `--require-complete` 只表示所选阶段完成，不把跳过的检查当作通过。原有项目保留既有图和历史证据，修改范围时明确更新项目计划，不能用一份新配置把旧清单的范围悄悄改掉。自定义图保留未知阶段，需要对这些阶段逐项确认是否涉及被禁用的动态执行。
 
-项目索引 `translation_options.text_csv_layout` 可选 full／minimal，并传给文本及翻译模块。minimal 只有 `id,offset,translation_draft,translation_second,translation_final`；源身份由配套文件保留，补译决定放在 decisions.json。总控沿用该布局与三个真实阶段，不把列有值当成完成二次翻译或审校，见[五列 CSV 用法](../build-pc98-text-toolchain/references/minimal-csv.md)。
+项目索引 `translation_options.text_csv_layout` 可选 full／minimal，并传给文本及翻译模块。minimal 只有 `id,offset,translation_draft,translation_second,translation_final`；源身份由配套文件保留，补译决定放在 decisions.json。总控保留该兼容布局，一遍提交译文和校对采用文本分别存入 draft/final，second 保留历史且不虚填；列有值不代表额外翻译或审校完成，见[五列 CSV 用法](../build-pc98-text-toolchain/references/minimal-csv.md)。
 
 文本整体容量检查迁到 `scripts/audit_capacity.py`。音乐重建与图像重建分别路由到 [音乐](../rebuild-pc98-music/SKILL.md) 和 [图像](../rebuild-pc98-images/SKILL.md)。HDI/FDI 容器和常见 FAT 文件提取／回插交给 [磁盘工具链](../build-pc98-disk-toolchain/SKILL.md)；未知磁盘格式、游戏资源构建器和安装器继续由项目提供。
 

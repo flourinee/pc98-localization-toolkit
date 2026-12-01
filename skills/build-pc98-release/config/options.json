@@ -27,7 +27,7 @@
     "skip_second_pass_and_review": {
       "type": "boolean",
       "default": false,
-      "description": "跳过二次翻译、润色及语义校对，仍执行术语、占位符、编码和容量等静态检查；不生成已审校声明。",
+      "description": "仅在用户另行选择时跳过语义校对（保留旧键名）；一次翻译仍须完成全部四项质量要求并执行静态检查，不生成已审校声明。",
       "used_by": "翻译工作流 / audit_translation.py / 项目阶段选择"
     },
     "allow_runtime_checks": {
@@ -267,13 +267,13 @@
         "full",
         "minimal"
       ],
-      "description": "minimal 仅导出 id、offset、初翻、二次翻译、最终文本五列；身份/冲突指纹与补译采用决定保存在配套文件。",
+      "description": "minimal 保留 id、offset、一次译文、兼容的二次译文字段和最终文本五列；未做额外翻译时不新增二次字段值，身份/冲突指纹与采用决定在配套文件。",
       "used_by": "text_manifest.py export/import / translation_gaps.py export / 交接说明"
     },
     "require_two_pass": {
       "type": "boolean",
       "default": false,
-      "description": "要求记录实际完成的两遍翻译／复核；默认由执行者选择方法。",
+      "description": "旧兼容选项，仅在用户另行明确要求额外翻译时启用；默认 false，一遍翻译加校对不启用。",
       "used_by": "审校契约 / audit_translation.py / 项目工作流"
     },
     "require_independent_review": {

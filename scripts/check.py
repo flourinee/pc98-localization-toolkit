@@ -57,6 +57,7 @@ def check(report, coverage=False):
                            '--rcfile', str(ROOT / 'pyproject.toml')]
     suites = [
         ('pc98-integration', 'skills/build-pc98-release/scripts', 'test_pc98_suite.py'),
+        ('translation-structure', 'skills/translate-pc98-text/scripts', 'test_structure_workflow.py'),
         ('ne-audits', 'skills/build-pc98-ne-toolchain/tests', 'test_ne_tools.py'),
         ('review-ledger', 'skills/localize-game-text-two-pass/scripts', 'test_*.py'),
         ('font-canvas', 'skills/compose-native-font-canvas/scripts', 'test_font_canvas.py'),

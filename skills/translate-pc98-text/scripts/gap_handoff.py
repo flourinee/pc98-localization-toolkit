@@ -80,7 +80,7 @@ def render(info, meta, context, report):
         f"- 当前主清单扫描：缺少终稿 {len(report['missing'])} 条，疑似项 {len(report['suspects'])} 条，范围排除 {len(report['excluded'])} 条。",
         f"- 锁定或覆盖层控制的缺项／疑似项共 {len(blocked)} 条；详见 scan.json。",
         (
-            "- 本批为五列最小 CSV：id、offset、translation_draft、translation_second、translation_final。"
+            "- 本批为五列最小 CSV：id、offset、translation_draft、translation_second、translation_final。second 保留历史兼容，另行复译时才写入新值。"
             if minimal
             else f"- 本批回写字段：{code(meta['target_field'])}。"
         ),
@@ -122,14 +122,21 @@ def render(info, meta, context, report):
         lines.append("- [decisions.json](decisions.json)：编辑各 ID 的 decision（pending / accept / skip）与 comment。")
     if "notes_source" in info:
         lines.append("- [project-notes.md](project-notes.md)：项目补充说明。")
+    lines += [
+        "", "## 翻译与校对", "",
+        "按完整场景翻译一次，在同一译文中依次保证忠实准确、人物声线、目标语自然和原作文风。日译中按中文语序和衔接组织句子，保留有依据的被动、停顿、语域及歧义。",
+        "只有在核对上下文、尝试合理译法后仍有明确依据表明四项极难兼顾时，才按 4→3→2→1 作最小退让。逐 ID 记下依据、尝试、影响与版本。忠实度未决时保持 pending。",
+        "语言校对检查纯文本并作必要修正。固定文本单元的原标记按剥离后的 Unicode 码点偏移回插，越界追加句末，同位置保持原序。普通标点保留在正文。",
+        "本地模型输出的 structures.json 与候选 CSV 配套。使用 restore_text_structure.py 输出恢复后的 CSV，再做 review-context 或 import --check。核对占位符、OP 和最终编码，审校结论绑定恢复后的文本。",
+    ]
     if settings:
         lines += ["", "## 运行配置快照", ""]
         lines += [f"- {code(key)} = {code(json.dumps(value, ensure_ascii=False))}" for key, value in settings.items()]
     if settings.get("skip_second_pass_and_review") is True:
-        lines += ["", "当前配置跳过复译与语义校对（draft-only/unreviewed），仍执行静态编码与占位符检查。"]
+        lines += ["", "当前配置跳过语义校对（draft-only/unreviewed）。一次翻译仍需达到四项质量要求，采用前回插结构并执行静态检查。"]
     else:
         for key, description in (
-            ("require_two_pass", "执行两遍翻译／复核"),
+            ("require_two_pass", "另行翻译并记录实际结果，校对本身不计作第二次翻译"),
             ("require_independent_review", "由独立审阅者完成复核"),
             ("require_full_read", "基于全文与完整术语完成审阅"),
         ):

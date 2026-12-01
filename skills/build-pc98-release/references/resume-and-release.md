@@ -12,7 +12,7 @@ The stage manifest is an index. Supplement it with row/action review status, a d
 
 | Change | Evidence that normally needs updating |
 |---|---|
-| Text or accepted override | effective-value reconciliation, two-pass evidence for changed text, encoding, slot limits, pointers, rebuilt controls, affected display |
+| Text or accepted override | effective-value reconciliation, current proofreading of all four quality requirements for changed text, encoding, slot limits, pointers, rebuilt controls, affected display |
 | Font map/glyph source | stable allocation, protected slots, coverage, source-pixel comparisons, every consumer using those codes |
 | Renderer/EXE patch | input bytes, changed instruction windows, relocation/ABI, real call sites, impacted UI and runtime state |
 | Compression/container | no-edit byte preservation, edited native decode, offsets/lengths, allocation capacity |

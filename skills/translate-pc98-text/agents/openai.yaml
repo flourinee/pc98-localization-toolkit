@@ -1,4 +1,4 @@
 interface:
-  display_name: "PC-98 翻译与校对"
-  short_description: "检查 PC-98 漏译、补译回写与忠实准确校对，按交付契约自主组织复核"
+  display_name: "PC-98 一遍翻译与质量校对"
+  short_description: "一遍翻译完成四项质量目标，由校对逐项验收，支持 PC-98 漏译补译与回写"
   default_prompt: "使用 $translate-pc98-text 完成当前 PC-98 工作，并保留输入身份、适用范围与验证证据。"

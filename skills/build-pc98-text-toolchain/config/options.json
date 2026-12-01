@@ -67,7 +67,7 @@
         "full",
         "minimal"
       ],
-      "description": "minimal 仅导出 id、offset、初翻、二次翻译、最终文本五列；身份/冲突指纹与补译采用决定保存在配套文件。",
+      "description": "minimal 保留 id、offset、一次译文、兼容的二次译文字段和最终文本五列；未做额外翻译时不新增二次字段值，身份/冲突指纹与采用决定在配套文件。",
       "used_by": "text_manifest.py export/import / translation_gaps.py export / 交接说明"
     },
     "allow_localized_adaptation": {

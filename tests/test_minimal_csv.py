@@ -8,6 +8,7 @@ import unittest
 import test_translation_exchange as exchange
 from test_translation_exchange import ExchangeFixture, edit_csv, gaps, local_model, suite
 from test_run_options import SKILLS, cli, dump, options
+from restore_text_structure import restore_batch
 
 
 def decide(path, index=0):
@@ -131,10 +132,15 @@ class MinimalCsvTests(ExchangeFixture):
         meta, _ = gaps.load_batch(self.batch)
         rows = gaps.read_csv(out / "translations.csv", meta)
         self.assertTrue(all(row["decision"] == "pending" for row in rows))
-        self.assertEqual(rows[0]["_phases"]["translation_draft"], "Beta {NAME}")
+        self.assertEqual(rows[0]["_phases"]["translation_draft"], "第二句")
         self.assertEqual(rows[0]["_phases"]["translation_second"], "")
         self.assertEqual(rows[0]["_phases"]["translation_final"], "")
-        self.assertTrue(received)
+        self.assertNotIn("{NAME}", json.loads(received[0][1]["messages"][1]["content"])["targets"][0]["original_text"])
+        restored = self.root / "restored"
+        restore_batch(self.batch, out / "translations.csv", out / "structures.json", restored)
+        final_rows = gaps.read_csv(restored / "translations.csv", meta)
+        self.assertEqual(final_rows[0]["_phases"]["translation_draft"], "第二句{NAME}")
+        self.assertTrue(all(row["decision"] == "pending" for row in final_rows))
 
     def test_configured_minimal_cli_uses_the_shared_layout_option(self):
         config = dump(self.root / "config.json", {"format": options.CONFIG_FORMAT, "skill": "build-pc98-text-toolchain",
