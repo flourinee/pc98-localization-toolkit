@@ -13,12 +13,12 @@
 
 从下表选出本次工作涉及的问题。对应配置键和默认值见[八项运行开关](#八项运行开关)。
 
-复杂项目可将[完整开工问卷（36 项 CSV）](assets/build-questions.template.csv)复制到工程目录，用表格软件按 UTF-8 打开并启用自动换行。
+复杂项目可将[完整开工问卷（36 项，5 列精简 CSV）](assets/build-questions.template.csv)复制到工程目录，用表格软件按 UTF-8 打开并启用自动换行；也可搭配[开工问卷 GPT 提示词](assets/build-questions-gpt-prompt.md)引导填写或把已填表格转为项目配置。
 
-1. 先按 `stage` 和 `when_to_ask` 筛选本次范围，再看 `required`。对命中的问题，`blocking` 表示开始相应工作前确定，`conditional` 表示启用对应功能时确定，`optional` 表示按项目需要补充。其他行可留空或在 `answer` 填 `N/A`。
-2. 在 `answer` 填作者的决定，在 `notes` 记已有确认、原件哈希、报告路径或待查证据。编码、保留码、分区尾界和调色板格式优先从项目证据取得。模型鉴权只记录环境变量名。
-3. 多键题的 `config_key`、`allowed_values`、`default_value` 按单元格内的行一一对应。例如 `FONT-01` 可以回答 `font_deployment=emulator, build_both_emulator_fonts=true`。选项列中的 `|` 分隔可选值，默认值供参考，作者的确认填在答案列。
-4. `run_options.*` 和 `translation_options.*` 属于项目索引。`技能名.options.*` 和 `技能名.context.*` 指向该技能配置中的选项和上下文文件。“未绑定”表示默认配置没有指定该上下文文件。配置键留空的行记录项目约定。将已确认的设置填入工作配置，再用 `pc98_options.py show --config ...` 核对。
+1. 先按 `分类与时机` 筛选本次范围：命中的 `【必答】` 项须在开工前确定，`【按需】` 项在启用对应功能时确定，`【可选】` 项按项目需要补充；未涉及的行可留空或在 `开发者回答与备注` 填 `N/A`。
+2. 在 `开发者回答与备注` 一栏直接写决定，并顺手附原件哈希、报告路径、证据或待查项。编码、保留码、分区尾界和调色板格式优先从项目证据取得；模型鉴权只记环境变量名，不写明文密钥。
+3. `可选值与默认（含配置键）` 中同时标出了精确配置键、`|` 分隔的可选值和 `(默认)` 参考值。多键行只需写出偏离默认值的 `键=值`（例如 `FONT-01` 可写 `font_deployment=emulator, build_both_emulator_fonts=true`），其余沿用默认。
+4. `run_options.*` 与 `translation_options.*` 写入项目索引，`<技能名>.options.*` 与 `<技能名>.context.*` 写入对应技能配置，“未绑定”表示默认未指定上下文文件，标为“项目约定”的行记入项目说明。落地后用 `pc98_options.py show --config ...` 核对生效值。
 
 | 何时询问 | 向作者确认 |
 |---|---|
