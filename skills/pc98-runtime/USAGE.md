@@ -13,6 +13,13 @@
 
 从下表选出本次工作涉及的问题。对应配置键和默认值见[八项运行开关](#八项运行开关)。
 
+复杂项目可将[完整开工问卷（36 项 CSV）](assets/build-questions.template.csv)复制到工程目录，用表格软件按 UTF-8 打开并启用自动换行。
+
+1. 先按 `stage` 和 `when_to_ask` 筛选本次范围，再看 `required`。对命中的问题，`blocking` 表示开始相应工作前确定，`conditional` 表示启用对应功能时确定，`optional` 表示按项目需要补充。其他行可留空或在 `answer` 填 `N/A`。
+2. 在 `answer` 填作者的决定，在 `notes` 记已有确认、原件哈希、报告路径或待查证据。编码、保留码、分区尾界和调色板格式优先从项目证据取得。模型鉴权只记录环境变量名。
+3. 多键题的 `config_key`、`allowed_values`、`default_value` 按单元格内的行一一对应。例如 `FONT-01` 可以回答 `font_deployment=emulator, build_both_emulator_fonts=true`。选项列中的 `|` 分隔可选值，默认值供参考，作者的确认填在答案列。
+4. `run_options.*` 和 `translation_options.*` 属于项目索引。`技能名.options.*` 和 `技能名.context.*` 指向该技能配置中的选项和上下文文件。“未绑定”表示默认配置没有指定该上下文文件。配置键留空的行记录项目约定。将已确认的设置填入工作配置，再用 `pc98_options.py show --config ...` 核对。
+
 | 何时询问 | 向作者确认 |
 |---|---|
 | 开始或续做项目 | 以哪个版本、哪些原件或已有验收记录为基线？本次要交付哪些产物？ |

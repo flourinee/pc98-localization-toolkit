@@ -1,0 +1,193 @@
+﻿id,stage,when_to_ask,required,config_key,question,allowed_values,default_value,impact,answer,notes
+PROJ-01,项目基线,开始或续做项目,blocking,,采用哪个游戏版本和不可变原件？续做时可复用哪次提取、构建或验收记录？,版本、原件路径、哈希与报告引用,,记录版本、路径、哈希和报告位置，后续产物据此追溯来源。,,
+PROJ-02,项目基线,确定工作范围,blocking,"build-pc98-release.options.workflow
+build-pc98-release.context.stages_file",这次做整包汉化、音乐、图像、字库还是磁盘？若阶段依赖有特殊要求，请给出阶段图。,"localization | music | images | font | disk
+JSON 文件路径","localization
+未绑定",工作流决定默认阶段。自定义阶段图用 stages_file 或 --stages-file 提供。,,
+PROJ-03,项目基线,确定交付物,blocking,build-pc98-release.options.delivery,最终要交付可覆盖安装的目录、差分补丁、磁盘镜像，还是单独的资源？,overlay | patch | disk-image | assets-only,overlay,据此确定成品、安装与还原验收的对象。,,
+PROJ-04,项目基线,选定运行目标,blocking,,需要支持纯 DOS、PC-98 Windows 3.x／Win16 NE，还是共用资源的双版本？各版本要在哪种环境验收？,程序可选 DOS、Win16 NE 或双版本。环境可选真机、PC-98 模拟器或现代宿主兼容层，可多选。,,分别记录程序形态和验证环境，供 DOS 取字、Windows GDI 及双版本读回使用。,,
+PROJ-05,项目基线,续做或重译,conditional,translate-pc98-text.options.overrides,保留现有译文做局部修复、继续补译，还是对指定范围从原文重译？已有覆盖层按什么顺序生效？,路径数组,[],按实际应用顺序列出路径。另记保留的译稿、术语版本和重译的 ID 范围。,,
+PROJ-06,项目基线,准备分发,conditional,,哪些产物允许分发？哪些原件、混编素材或字体模板仅用于本地构建？,分发清单、本地保留清单和依据,,按产物记录许可依据，以此确定补丁、字形及随附源码、许可文件的边界。,,
+REV-01,逆向与文本,涉及引擎分析,conditional,reverse-pc98-ida.options.connection,现有分析报告和项目版本是否匹配？证据不足时，采用哪种分析方式？,existing-evidence | mcp | cli | local-static,existing-evidence,优先核对已有证据的哈希。需要连接 IDA 时，在备注里写明目标会话或数据库。,,
+TEXT-01,逆向与文本,提取、编码或写回文本,conditional,"build-pc98-text-toolchain.options.encoding
+build-pc98-text-toolchain.options.font_map",解析器和原样回环支持哪一种基础编码？哪些表或文本区域使用项目码表？,"文本
+文件路径 | null","shift_jis
+null",附适配器或样本证据。encoding 填已证实的编解码器名（如 cp932），使用字库映射时另填 font_map 路径。,,
+TEXT-02,逆向与文本,选择文本解析和 OP 验收方式,conditional,"build-pc98-text-toolchain.context.op_spec
+build-pc98-text-toolchain.context.op_profile",沿用哪个项目适配器？若已有可执行的 OP 规格，是否用它生成静态解释器？最终审计使用哪份 profile？,"JSON 文件路径
+JSON 文件路径","未绑定
+未绑定",手工适配器引用项目实现和审计 profile；自动生成路径另提供绑定逆向证据的 op_spec。,,
+TEXT-03,逆向与文本,文本含控制码、变量或特殊标记,conditional,"build-pc98-text-toolchain.options.reserved_hex
+build-pc98-text-toolchain.options.reserved_json
+translate-pc98-text.options.placeholder_regex",引擎确认了哪些保留字节、占位符和需分离的特殊符号？尚未识别的部分在哪里？,"字符串数组
+文件路径 | null
+文本 | null","[]
+null
+null",附样本与规则。项目特殊符号可用 local_model.py 的 --structural-symbol 逐项传入；保留码审计与占位符匹配各自验收。,,
+TEXT-04,逆向与文本,译文或介质有容量约束,conditional,"translate-pc98-text.options.max_total_bytes
+build-pc98-release.options.allocation_unit
+build-pc98-release.options.capacity_bytes
+build-pc98-release.options.max_growth",有效译文的字节预算是多少？介质的分配单位、实测总容量和允许增长量分别是多少字节？,"整数 ≥ 0 | null
+整数 ≥ 1
+整数 ≥ 0 | null
+整数 ≥ 0","null
+1
+null
+0",脚本文字预算与介质分配分别核算。capacity_bytes 留作 null 时，报告仅按已声明的约束检查。,,
+TRANS-01,翻译与排版,涉及翻译,blocking,translation_options.target_language,本次采用哪种目标语言和书写规范？,文本,简体中文,指导术语、标点与目标字集的选择。,,
+TRANS-02,翻译与排版,生成新译文,blocking,translation_options.translation_backend,由代理翻译，还是调用项目指定的本地兼容服务生成候选？,agent | local-openai,agent,本地服务只生成待校对候选，采用与回写另按项目流程执行。,,
+TRANS-03,翻译与排版,translation_backend 为 local-openai,conditional,"translation_options.local_api_base
+translation_options.local_model
+translation_options.local_api_key_env
+translation_options.local_max_input_chars
+translation_options.local_json_mode",服务基址和确切模型 ID 是什么？如需鉴权，只填密钥环境变量名。服务可接受多少输入字符，是否启用 JSON 模式？,"文本
+文本 | null
+文本 | null
+整数 ≥ 1
+true | false","http://127.0.0.1:1234/v1
+null
+null
+120000
+true",先核对服务能力。超过输入预算时保留全文与术语，调整批次或预算；请勿在问卷中填写密钥。,,
+TRANS-04,翻译与排版,涉及翻译或校对,blocking,run_options.translation_subagents,允许按需委派翻译或校对子代理吗？,true | false,true,关闭时由主执行者工作。需要独立审阅时另填 TRANS-05。,,
+TRANS-05,翻译与排版,选择翻译与校对方法,blocking,"run_options.skip_second_pass_and_review
+translation_options.require_two_pass
+translation_options.require_independent_review
+translation_options.require_full_read",默认翻译一次后校对。是否跳过语义校对？若保留校对，是否要求额外翻译、独立审阅或全文阅读取证？,"true | false
+true | false
+true | false
+true | false","false
+false
+false
+false",每项单独填写。跳过校对与后三项互斥；后三项可按需组合。只有要求额外翻译时才启用对应的 polish 阶段。,,
+TRANS-06,翻译与排版,生成新译文前,blocking,translation_options.allow_localized_adaptation,是否允许在忠实准确的前提下调整呈现顺序、增补合乎语境的俚语或短注，并相应调整控制符，即使不再逐条对应？,true | false | null,null,null 表示尚未回答。若实际跨条目重排或改写控制，项目适配器须提供映射、计划与验收依据。,,
+TRANS-07,翻译与排版,需划定内容范围或保留原文词项,conditional,,哪些分支需按 ID 复核范围？哪些笔名、缩写或其他术语应保留原文？是否另有后续编辑交付？,分支／ID、术语范围、后续编辑要求,,记录分支、ID 与已批准词项。忠实翻译和后续内容编辑分别留存。,,
+TRANS-08,翻译与排版,项目需要段内重新排版,optional,,是否启用段内排版？若启用，哪些文本框适用句末分行、续行缩进或超宽折半？哪些星号框线须保留？,启用并列明范围和证据，或沿用原排版,,仅对明确选用且已核对字格、控制边界的区域应用排版规则。,,
+TRANS-09,翻译与排版,补译交换或对外交接,conditional,"translation_options.text_csv_layout
+translate-pc98-text.options.handoff_mode",采用完整 CSV 还是五列最小 CSV？交接仅在本地保存，还是已明确要求发给指定接收方？,"full | minimal
+local | external-requested","full
+local",最小格式随附身份或决定文件。外发时在备注中列明接收方、材料范围与授权。,,
+TRANS-10,翻译与排版,导出补译批次,optional,"translation_options.gap_project_name
+translate-pc98-text.context.handoff_notes
+translation_options.gap_include_suspects
+translation_options.gap_target_field",交接使用哪个项目名和补充说明？是否同时导出疑似漏译项？采用的条目写回哪个译文字段？,"文本 | null
+文件路径
+true | false
+translation_draft | translation_second | translation_final","null
+未绑定
+false
+translation_final",项目名、批次基线和说明随 HANDOFF.md 交接。只有明确接受的候选才写回。,,
+FONT-01,字库构建,构建或部署字库,blocking,"run_options.font_deployment
+run_options.build_both_emulator_fonts",使用模拟器外部字库还是游戏内置字库？若选模拟器，交付单一目标还是同时交付 NP2 和 DOSBox-X？,"emulator | embedded
+true | false","emulator
+false",单一目标请在备注指明模拟器。embedded 与双模拟器输出互斥。,,
+FONT-02,字库构建,需决定字体源码包的交付,conditional,"build-pc98-release.options.font_sources
+build-pc98-release.context.font_profile",随包提供 WQY 字体来源、使用多来源 profile，还是省略字体源码包？各来源对应哪些许可文件？,"wqy | profile | none
+JSON 文件路径","wqy
+未绑定",profile 模式需要逐来源清单。许可决定可随包分发的字体、源码和声明。,,
+FONT-03,字库构建,构建稳定码表和点阵,conditional,"build-pc98-fonts.options.selection
+build-pc98-fonts.options.donor_policy
+build-pc98-fonts.options.reserve
+build-pc98-fonts.options.clear_unused
+build-pc98-fonts.options.render_mode
+build-pc98-fonts.options.extras",哪些字符和补充来源要入库？哪些原生码位必须保留？可使用哪些捐赠槽、能否清空未用槽、采用哪种渲染方式？,"cjk | unencodable | all
+assigned-cjk | assigned | all | null
+字符串数组
+true | false
+native-mask | native | fit
+路径数组","cjk
+null
+[]
+false
+native-mask
+[]",在备注引用布局、UI、姓名或片尾清单。donor_policy 为 null 时沿用布局规定，并核对原生字形。,,
+FONT-04,字库构建,font_deployment 为 embedded,conditional,build-pc98-fonts.context.deployment_profile,哪份部署规格描述了资源格式、索引、加载内存、取字接口及差异字形验证？哪些仍待恢复？,JSON 文件路径,未绑定,以实际消费者和读回证据验证内置字形，记录尚待解决的取字或内存限制。,,
+NE-01,Win16 NE,目标包含 Win16 NE,conditional,"build-pc98-ne-toolchain.options.source_encoding
+build-pc98-ne-toolchain.options.target_encoding",NE 字符串资源使用哪些源和目标编码？窗口菜单／对话框与游戏画布是否须分别处理？,"文本 | null
+文本 | null","null
+null",附客体环境及 GDI 或游戏字体依据。目标编码为 null 时沿用源编码。,,
+NE-02,Win16 NE,Win16 NE 的资源增长或代码修改,conditional,build-pc98-ne-toolchain.options.allocation_policy,RT_STRING 超过原槽容量时能否追加到文件尾？还要扫描哪些原生界面文字，哪些修改涉及代码或重定位审计？,in-place | append,in-place,选择 append 前核对实际加载器、文件尾和布局；将扫描或补丁审计范围写入备注。,,
+DISK-01,磁盘映像,发行或单独处理磁盘镜像,blocking,"run_options.build_hdi_image
+build-pc98-release.context.hdi_template
+build-pc98-disk-toolchain.options.image_format",是否交付 HDI 发行镜像？若交付，请指定模板及哈希；独立磁盘操作处理的是 HDI 还是 FDI？,"true | false
+文件路径
+auto | hdi | fdi","false
+未绑定
+auto",HDI 发行开关与输入镜像格式分开填写。复用已确认的原始模板。,,
+DISK-02,磁盘映像,多分区或尾界有歧义,conditional,"build-pc98-disk-toolchain.options.partition_index
+build-pc98-disk-toolchain.options.partition_end_mode",目标 IPL1 分区是哪个原始槽？根据分区表、BPB 和现有读回，使用哪种结束边界？,"整数 ≥ 0 | null
+auto | chs-inclusive | cylinder-inclusive | cylinder-exclusive","null
+auto",在备注引用证据；选择会改变文件提取和写回的卷边界。,,
+DISK-03,磁盘映像,提取或打包磁盘文件,conditional,"build-pc98-disk-toolchain.options.export_layout
+build-pc98-disk-toolchain.options.allocation_policy
+build-pc98-disk-toolchain.options.capacity_policy
+build-pc98-disk-toolchain.options.allow_structure_changes
+build-pc98-disk-toolchain.options.max_image_bytes
+build-pc98-disk-toolchain.context.changes_plan",工作区按文件树还是稳定 ID 导出？文件变大时能否调整簇链、扩充 HDI？允许哪些目录变更，镜像上限是多少字节？,"tree | ids
+preserve-chain | resize-chain
+fixed | grow-hdi
+true | false
+整数 ≥ 32
+JSON 文件路径","tree
+preserve-chain
+fixed
+false
+536870912
+未绑定",grow-hdi 需要 HDI 和 resize-chain。增删文件或新建目录时提供绑定源镜像的变更计划。,,
+MEDIA-01,图像与音乐,确定媒体交付范围,conditional,"run_options.build_music
+run_options.extract_cg
+rebuild-pc98-music.options.compression
+rebuild-pc98-images.options.compression",本次重建音乐、提取 CG，还是两者都做？音频与图像分别要求保留原压缩还是允许重编码？,"true | false
+true | false
+preserve | reencode
+preserve | reencode","false
+false
+preserve
+preserve",两个媒体开关可分别选择。压缩策略分别传给音频和图像项目适配器。,,
+MEDIA-02,图像与音乐,重建音乐或验收已有音频,conditional,"rebuild-pc98-music.options.source_kind
+rebuild-pc98-music.options.duration_tolerance_seconds
+rebuild-pc98-music.options.tail_seconds
+rebuild-pc98-music.options.fade_seconds
+rebuild-pc98-music.options.max_full_scale_samples
+rebuild-pc98-music.options.ffmpeg
+rebuild-pc98-music.context.audio_plan",音源是采样还是驱动序列？哪份音轨计划规定时长容差、尾音、淡出和满幅样本上限？项目是否指定 FFmpeg？,"identify | samples | sequence
+数值 ≥ 0 | null
+数值 ≥ 0
+数值 ≥ 0
+整数 ≥ 0
+文件路径 | null
+JSON 文件路径","identify
+null
+0
+0
+0
+null
+未绑定",时间单位为秒。容差 null 时按一个采样周期，逐轨设置优先。放宽满幅上限时附削波复核依据。,,
+DBG-01,动态调试与验收,确定是否需要动态验证,blocking,run_options.allow_runtime_checks,允许在哪些目标环境启动游戏、原驱动或模拟器进行验证？,true | false,true,选择 false 时使用静态检查与已有证据，并在交付记录中标出未执行的动态验证。,,
+DBG-02,动态调试与验收,使用 DOSBox-X 探针或比较已采集事件／显存,conditional,"debug-pc98-dosbox-x.options.palette_format
+debug-pc98-dosbox-x.options.font_port_readback
+debug-pc98-dosbox-x.options.cycles
+debug-pc98-dosbox-x.options.memsize
+debug-pc98-dosbox-x.options.cpu_core
+debug-pc98-dosbox-x.options.compare_addresses
+debug-pc98-dosbox-x.options.compare_text
+debug-pc98-dosbox-x.context.probe_plan",调色板捕获格式依据是什么？项目是否指定字库端口回读、周期、内存或 CPU 核心？事件比较是否包括地址和正文？,"brg4-planar | rgb8-interleaved | null
+true | false
+整数 ≥ 1
+整数 ≥ 1 且 ≤ 63
+normal | simple | full | dynamic | auto
+true | false
+true | false
+JSON 文件路径","null
+false
+12000
+16
+normal
+false
+false
+未绑定",分别记录捕获方法和比较口径。普通探针参数沿用计划；只在结果依赖特定环境时请作者确认。,,
+VCS-01,工程历史与维护,确定工程历史管理方式,blocking,"run_options.enable_project_vcs
+build-pc98-release.options.project_vcs_backend",本工程是否启用版本管理？若启用，复用哪个仓库，选择自动检测、Git 还是本地 SVN？,"true | false
+auto | git | svn","false
+auto",记录工程根与已有仓库位置。启用时用显式提交追踪工程更新。,,
+MAINT-01,工程历史与维护,调整本工具包源码质量门禁,optional,,Ruff 的首批规则和目录是什么？哪些核心模块先补 mypy 签名？哪些检查先提示，满足什么条件后开始阻断 CI？,规则集、目录或模块、提示期及 CI 阻断条件,,仅在维护工具包时由维护者填写。普通游戏项目沿用当前检查策略。,,
