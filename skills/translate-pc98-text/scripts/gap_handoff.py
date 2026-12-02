@@ -6,6 +6,9 @@ from pathlib import Path
 import re
 from pc98_toolkit.options import translation_contract
 
+QUALITY_CONTRACT = (Path(__file__).resolve().parents[2] / "localize-game-text-two-pass" /
+                    "references" / "translation-quality.md").read_text(encoding="utf-8").partition("\n")[2].strip()
+
 HANDOFF_FORMAT = "pc98-project-gap-handoff-v1"
 SETTING_KEYS = (
     "target_language",
@@ -124,9 +127,8 @@ def render(info, meta, context, report):
         lines.append("- [project-notes.md](project-notes.md)：项目补充说明。")
     lines += [
         "", "## 翻译与校对", "",
-        "按完整场景翻译一次，在同一译文中依次保证忠实准确、人物声线、目标语自然和原作文风。日译中按中文语序和衔接组织句子，保留有依据的被动、停顿、语域及歧义。",
-        "只有在核对上下文、尝试合理译法后仍有明确依据表明四项极难兼顾时，才按 4→3→2→1 作最小退让。逐 ID 记下依据、尝试、影响与版本。忠实度未决时保持 pending。",
-        "语言校对检查纯文本并作必要修正。固定文本单元的原标记按剥离后的 Unicode 码点偏移回插，越界追加句末，同位置保持原序。普通标点保留在正文。",
+        QUALITY_CONTRACT, "",
+        "按完整场景校对纯文本及普通标点，保留对应的结构侧录供回插工具使用。",
         "本地模型输出的 structures.json 与候选 CSV 配套。使用 restore_text_structure.py 输出恢复后的 CSV，再做 review-context 或 import --check。核对占位符、OP 和最终编码，审校结论绑定恢复后的文本。",
     ]
     if settings:

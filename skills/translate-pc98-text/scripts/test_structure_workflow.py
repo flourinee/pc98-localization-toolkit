@@ -33,7 +33,13 @@ class PC98StructureTests(unittest.TestCase):
                 batch, candidates = work/'batch', work/'candidates'
                 gaps.export_batch(manifest,terms,batch,csv_layout=layout,
                                   handoff_options={'allow_localized_adaptation':False})
+                quality_path = (Path(__file__).resolve().parents[2] / 'localize-game-text-two-pass' /
+                                'references' / 'translation-quality.md')
+                quality = quality_path.read_text(encoding='utf-8').partition('\n')[2].strip()
+                self.assertIn(quality, (batch / 'HANDOFF.md').read_text(encoding='utf-8'))
+
                 def endpoint(url,payload,**kwargs):
+                    self.assertIn(quality, payload['messages'][0]['content'])
                     request = json.loads(payload['messages'][1]['content'])
                     self.assertEqual(request['targets'][0]['original_text'],'先生、はまだ来ません。')
                     self.assertEqual(request['full_text'][0]['original_text'],'先生、はまだ来ません。')

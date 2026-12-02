@@ -14,13 +14,13 @@ Use a single project manifest as the handoff contract between phases. On a resum
 
 按任务选择 `enable_project_vcs` 和适用的 `project_vcs_backend=auto|git|svn`。启用时通过 `project_manifest.py init --project-root ...` 或 `project_vcs.py init` 为工程复用／建立版本库；所有工程文件更新前后提交明确文件，不建立旧文件备份。按[版本管理用法](references/project-version-control.md)处理已有仓库、不可用环境及本地 SVN；`verify` 不初始化、不提交、不改文件。
 
-翻译采用[完整提取契约](../build-pc98-text-toolchain/references/full-extraction-gate.md)：文本模块负责全量提取和覆盖结论，总控复用当前有效的交接与项目依赖。结论缺失、源版本变化或发现遗漏时回到相关提取任务，补齐后继续翻译。
+总控在进入翻译阶段前复用文本模块的[完整提取交接](../build-pc98-text-toolchain/references/full-extraction-gate.md)，将缺口退回负责提取的模块。
 
-翻译前把 `translation_options.allow_localized_adaptation` 作为关键契约项向开发者明确询问，复用本会话适用的回答。null 不能当成 false 或许可；字段随文本、翻译及共享交接传递。正文与控制符先分离，翻译只处理正文，构建时由项目适配器合并。允许并实际采用跨条目／控制调整时，总控接收映射、变更计划和对应的静态验收；不把当前严格的一对一报告当作扩展路径已通过。见[本地化调整契约](../translate-pc98-text/references/translation-contract.md#localized-adaptation)。
+把作者的 `allow_localized_adaptation` 选择随项目交接传给文本与翻译模块。实际调整条目或控制时，接收项目适配器的[映射与验收计划](../translate-pc98-text/references/translation-contract.md#localized-adaptation)。
 
-翻译后端和补译设置由本技能配置或项目索引 `translation_options` 提供，与翻译技能共用 translation_backend、local_api_base、local_model、请求预算、目标语言和补译字段等选项。选择本地后端不自动跳过校对。一次翻译完成[全部四项质量要求](../localize-game-text-two-pass/SKILL.md#翻译质量与取舍优先级)，由校对逐项验收及核验严格退让依据；require_two_pass=false 且 skip_second_pass_and_review=false。额外翻译仅在用户另行明确要求时启用。
+总控向翻译技能传递 `translation_options` 中选定的后端、模型、预算、目标语言、审校方法和补译字段。核对交付中的[翻译质量结论](../localize-game-text-two-pass/references/translation-quality.md)。
 
-翻译前分离已确认的特殊符号、控制符和占位符，正文校对后按[结构回插契约](../localize-game-text-two-pass/references/text-structure-roundtrip.md)恢复：保存偏移超过当前正文长度时追加该句末尾，同位置保持原顺序。打包采用恢复后的文本，保留纯文本审校和回插证据，继续执行最终 OP／控制符验收。
+打包使用[回插后的文本](../localize-game-text-two-pass/references/text-structure-roundtrip.md)，关联纯文本校对记录、回插报告和[最终 OP 验收](../build-pc98-text-toolchain/references/op-static-audit.md)。
 
 按本次任务选择项目索引 `run_options` 中的八项开关，并将有效值传给各模块，见[八项运行开关](../pc98-runtime/USAGE.md#八项运行开关)。它们决定双模拟器字库、翻译代理、校对及显式额外翻译、动态检查、音乐、CG、HDI 及工程版本管理的范围。
 
@@ -53,7 +53,7 @@ PC-98 上的 Windows 3.x／Win16 游戏属于本工具链的 NE 分支。识别 
 - Require complete parser coverage and explicit unknown records.
 - Require blank-translation byte identity.
 - Require stable control/event traces except reviewed intentional changes.
-- Require a current [OP static report](../build-pc98-text-toolchain/references/op-static-audit.md) for final consumer streams: text must parse as intended text, and source OPs, operands, order and semantic targets must remain intact except validated structural relocation. Register `text_manifest`, `op_static_report` and every covered rebuilt stream. Missing, failed or stale evidence blocks static completion and localization readiness, including custom graphs and skipped runtime/review modes.
+- Register `text_manifest`, `op_static_report` and every covered rebuilt stream. Use the [OP acceptance contract](../build-pc98-text-toolchain/references/op-static-audit.md) to determine readiness, including custom stage graphs.
 - Require static terminology, punctuation, placeholder, and byte-budget audits. Perform character-voice and bilingual review according to the confirmed review scope; list omitted semantic checks explicitly.
 - Require stable font codes, collision-free parsing, and glyph coverage.
 - When runtime checks are enabled, require emulator regression results for timed scenes, branches, save/load, names, UI, endings, and credits. Otherwise record them as omitted, and limit completion claims to the selected scope.

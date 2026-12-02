@@ -16,7 +16,7 @@ Build the extractor and packer from the recovered engine parser. Do not begin fr
 
 ## 提取交付契约
 
-本模块负责全游戏来源盘点和完整原文提取，交付源身份、适配器版本、原文索引及覆盖结论。范围包括正文、分支、UI、姓名、片尾和图像文字，具体依据见[完整提取契约](references/full-extraction-gate.md)。关闭可能含文字的未知项及漏文后交接；未完成时说明实际缺口并继续提取。下游复用有效结论，仅在源版本或提取规则变化、发现遗漏时重新核验受影响部分。
+文本模块交付源身份、适配器版本、原文索引和覆盖结论。按[完整提取契约](references/full-extraction-gate.md)核验可交接范围并记录缺口。
 
 发现受限内容或旧排除范围过宽时，读取[分支细化审核](../localize-game-text-two-pass/references/restricted-content-scope-review.md)。按实际分支与源跨度登记逐条结论；受限记录仅保留源引用和非露骨理由，不把整页或共用资源自动排除。需要引用型清单时由项目适配器显式处理，不向要求原文/raw_hex 的通用工具填假值，也不把受限记录伪装成空行或非文字数据。
 
@@ -24,7 +24,7 @@ Build the extractor and packer from the recovered engine parser. Do not begin fr
 
 翻译前分离正文与控制符，仅把纯正文放入可翻译字段。控制字节、参数、原位置、变量绑定和呈现作用保留在结构层，构建时由适配器按原映射或已选调整计划合并；不凭正则猜测未知引擎的控制语法。见[分离契约](references/extractor-packer-contract.md#text-and-control-separation)。
 
-翻译前向开发者明确询问 `allow_localized_adaptation`；null 是未回答，false 保持对应与控制语义，true 允许准确反映原意的本地化重排、增补和相应控制调整。具体范围与项目适配器交付见[本地化调整](../translate-pc98-text/references/translation-contract.md#localized-adaptation)。下述通用 CSV、EngineAdapter 和 OP 工具仍是严格逐条对应接口，选项不会将其变成通用多对多构建器。
+从[开工问题](../pc98-runtime/USAGE.md#技能的第一步)取得作者对 `allow_localized_adaptation` 的选择。通用 CSV、EngineAdapter 和 OP 接口逐条对应，项目结构调整另交付[源／目标映射与控制计划](../translate-pc98-text/references/translation-contract.md#localized-adaptation)。
 
 ## Artifact contract
 
@@ -49,7 +49,7 @@ The full CSV retains source identity, bytes and context alongside `translation_d
 9. Prove that a blank/no-edit translation rebuild is byte-identical, then prove that translated files preserve ordered control records and parser boundaries.
 10. Emit an engine-adapter revision and a full-disk capacity report with the release evidence.
 
-Use `scripts/pc98_text_tool.py` for full CSV/source validation and reserved-code candidate screening. It cannot establish OP safety. Run `scripts/audit_ops.py` on every final consumer stream as specified in [OP static acceptance](references/op-static-audit.md): encoded text must remain text, and all source controls, parameters, ordering and semantic targets must match. Missing, failed or stale evidence blocks static completion even when runtime checks or review are disabled. Standalone `pack-spans` is retired; all rebuilding uses a verified engine adapter.
+Use `scripts/pc98_text_tool.py` for CSV/source validation and reserved-code candidate screening. Supply every final consumer stream to `scripts/audit_ops.py` and publish its [OP static acceptance report](references/op-static-audit.md). Rebuild through the verified engine adapter. The standalone `pack-spans` command is retired.
 Use `scripts/engine_adapter.py` as the parser/rebuilder interface and `scripts/export_stream_records.py` to turn adapter records into separated CSV/control/manifest artifacts.
 Use `../build-pc98-release/scripts/audit_capacity.py` to compare original/rebuilt trees and enforce byte, allocation-unit, and maximum-growth limits before building the disk image.
 

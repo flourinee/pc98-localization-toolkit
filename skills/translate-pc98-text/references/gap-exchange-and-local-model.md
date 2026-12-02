@@ -87,7 +87,7 @@ translation_subagents 允许执行者按需安排子代理，false 由主执行�
 python scripts/restore_text_structure.py --batch work/gaps --reviewed-csv work/local-draft/translations.csv --structure work/local-draft/structures.json --out-dir work/restored
 ```
 
-回插位置为保存的纯文本 Unicode 码点偏移与校对后正文长度的较小值。越界项目放在该句／单元末尾，同位置保持原顺序，不按插入后的字符串重新累计偏移。脚本核对批次／源身份并输出恢复后的 CSV 与 restoration.json；保留逐条采用决定，不修改主清单、不自动认定已校对。使用 work/restored/translations.csv 进行既有 import --check 和回写，再执行控制符、OP、字库与编码验收。
+脚本按[结构回插契约](../../localize-game-text-two-pass/references/text-structure-roundtrip.md)核对批次和源身份，输出恢复后的 CSV 和 `restoration.json`，保留逐条采用决定。将 `work/restored/translations.csv` 交给 `import --check`，再执行回写、OP、字库与编码验收。
 
 纯文本修改后应重新核验对应校对结论并重新回插。最终审校账本绑定回插后的文本指纹，同时引用纯文本校对及结构恢复证据，不能把二者的哈希混用。主清单字段保留结构化最终文本，结构分离只存在于专门的翻译／校对视图。
 

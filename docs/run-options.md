@@ -1,6 +1,6 @@
 # 运行选项
 
-翻译前通过 `allow_localized_adaptation=null|false|true`（默认 null）确认是否允许在准确反映原意的基础上进行本地化语序重排、俚语／短注释增补及相应控制调整。正文与控制符先分离，仅翻译正文，构建时合并；见[契约说明](../skills/translate-pc98-text/references/translation-contract.md#localized-adaptation)。
+开工前使用随技能安装的[作者问题清单](../skills/pc98-runtime/USAGE.md#开工前询问作者的问题)，复用已确认的构建方式。翻译项目的本地化调整由[调整契约](../skills/translate-pc98-text/references/translation-contract.md#localized-adaptation)定义。
 
 开始翻译前需满足[游戏原文全部提取](../skills/build-pc98-text-toolchain/references/full-extraction-gate.md)。完整的格式、优先级与命令示例见[配置用法](../skills/pc98-runtime/USAGE.md)。
 

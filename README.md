@@ -85,19 +85,20 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 
 ## 运行契约与选项
 
-**全游戏原文提取前置条件**：所有翻译活动必须等待全游戏原文完整提取并核验（含分支、原生界面及图像文字）。此前统一标记 `blocked`，覆盖主执行者、子代理、本地模型、术语译名、翻译／校对及补译回写；详见 [完整提取契约](skills/build-pc98-text-toolchain/references/full-extraction-gate.md)。
+翻译从文本工具链已验收的[全游戏提取交接](skills/build-pc98-text-toolchain/references/full-extraction-gate.md)开始。
 
-**任务契约、配置优先级与运行开关**：技能开工前集中询问主要关键契约项，沿用本会话已有确认；常规实现参数由执行者自主决定。翻译保持忠实可靠，正式打包前必须通过适用静态校验。`--config` 提供默认参数与上下文绑定，命令行显式参数可覆盖配置值。项目索引的 `run_options` 包含八项布尔开关（双模拟器字库、翻译子代理、跳过校对／复译、允许动态检查、构建音乐、提取 CG、构建 HDI 映像、工程 Git/SVN 版本管理）与字库部署模式 `font_deployment=emulator|embedded`；完整说明见 [运行选项](docs/run-options.md) 与 [执行契约](skills/pc98-runtime/USAGE.md)。
+开工前与作者确定本次构建方式，已有会话决定可直接沿用。见[首步问题与配置](skills/pc98-runtime/USAGE.md#技能的第一步)和[各技能选项](docs/run-options.md)。
 
-**纯文本一遍翻译、质量校对与结构回插**：现行翻译与审校流程为 **结构分离 → 一遍纯文本翻译 → 纯文本校对 → 按偏移回插 → 技术验收**（共享技能沿用 `localize-game-text-two-pass` 名称以保持兼容）。
-- 一次翻译同时满足四项质量要求（准确忠实贴近原义 → 角色身份与个性化用语 → 自然目标语阅读习惯与中日语言差异润色 → 基于全文理解的原作风格），仅在充分分析并尝试合理方案后仍极大概率无法兼顾时，才按 4→3→2→1 逐级作最小范围退让并记录依据；校对逐项验收并作必要修正，不计作第二遍翻译。默认保持 `require_two_pass=false`、`skip_second_pass_and_review=false`；`require_independent_review` 与 `require_full_read` 为显式可选方法开关。语言润色与按项目启用的段内排版见 [中日语言差异与本地化讨论](skills/localize-game-text-two-pass/references/japanese-chinese-localization.md) 与 [按项目启用的段内排版](skills/localize-game-text-two-pass/references/project-paragraph-reflow.md)。
-- 翻译前按已确认规则分离内联控制符、特殊符号、变量与占位符，普通标点留在正文；校对完成后按保存的纯文本 Unicode 码点偏移 `min(保存偏移, 校对后正文长度)` 回插（越界追加句末、同位置保持原顺序），再执行技术与 OP 验收。共用工具为 `skills/localize-game-text-two-pass/scripts/text_structure.py`，PC-98 批次使用 `skills/translate-pc98-text/scripts/restore_text_structure.py`；含 `structures.json` 的纯文本候选目录禁止直接导入主清单，必须先回插。详见 [分离、回插与工具契约](skills/localize-game-text-two-pass/references/text-structure-roundtrip.md)。
-- 翻译前须向开发者确认 `allow_localized_adaptation=null|false|true`（默认 `null` 表示未回答），明确是否允许在准确反映原意的基础上进行本地化重排、俚语／短注释及相应控制调整；实际跨条目与控制改写由项目适配器按源／目标映射及变更计划实现，见 [翻译调整契约](skills/translate-pc98-text/references/translation-contract.md#localized-adaptation)。
+正文分离后翻译一次，校对后回插结构，再对最终消费者字节做 OP 验收。各阶段依据如下。
+
+- 译者与校对者按同一份[质量与取舍契约](skills/localize-game-text-two-pass/references/translation-quality.md)工作。日译中例句和按项目启用的段内排版分别见[语言差异](skills/localize-game-text-two-pass/references/japanese-chinese-localization.md)和[排版约定](skills/localize-game-text-two-pass/references/project-paragraph-reflow.md)。
+- PC-98 批次用 `restore_text_structure.py` 恢复最终文本。字段、偏移和回导条件见[结构回插契约](skills/localize-game-text-two-pass/references/text-structure-roundtrip.md)。
+- 作者对 `allow_localized_adaptation` 的选择决定是否允许跨条目调整。见[项目适配器的映射和交付要求](skills/translate-pc98-text/references/translation-contract.md#localized-adaptation)。
 - 忠实翻译与后续内容编辑分离，项目声明注明来源，问题单独记录，见 [忠实翻译与后续复核](skills/localize-game-text-two-pass/references/faithfulness-and-content-notes.md)；遇到受限内容或范围争议时按实际分支与完整语义单元逐 ID 审核，见 [分支细化审核](skills/localize-game-text-two-pass/references/restricted-content-scope-review.md)。
 
 **本地模型、漏译导出与单项目交接**：翻译和构建总控共用 `translation_options`，支持 `agent` 或本机 OpenAI 兼容后端（`local-openai`）生成纯文本候选（输出 `structures.json`、`plain-review.json` 与待校对 CSV，所有新候选保持 `pending`），以及扫描漏译、导出补译批次和冲突校验原子回写主线。导出未翻译项时自动生成项目专用 `HANDOFF.md`，绑定项目名称、补充说明、导出范围、审校设置和回写要求。详见 [补译与本地模型](skills/translate-pc98-text/references/gap-exchange-and-local-model.md) 与 [单项目交接](skills/translate-pc98-text/references/project-gap-handoff.md)。
 
-**五列最小 CSV 与 OP 静态验收**：`translation_options.text_csv_layout=minimal` 仅导出五列：`id`、`offset`（原始文件偏移）、`translation_draft`、`translation_second`（历史兼容／显式额外翻译字段，现行流程不新增值）、`translation_final`；身份指纹与补译采用决定由配套文件保留，主清单与常规回导使用已恢复结构的文本，见 [五列最小 CSV](skills/build-pc98-text-toolchain/references/minimal-csv.md)。静态验收必须验证最终编码字节不被解释为 OP，并与源控制符、操作数、顺序和语义目标逐项一致；翻译审计、本地化 `pack` 阶段与发行门槛均要求当前有效的 OP 报告，关闭动态检查或跳过校对均不豁免，见 [OP 静态验收](skills/build-pc98-text-toolchain/references/op-static-audit.md)。
+五列交换使用 `text_csv_layout=minimal`，身份与采用决定保存在配套文件中。构建采用已回插的文本，翻译审计、打包与发行共用当前的 OP 报告。见[五列 CSV](skills/build-pc98-text-toolchain/references/minimal-csv.md)和[OP 静态验收](skills/build-pc98-text-toolchain/references/op-static-audit.md)。
 
 **字库部署、Win16 NE、HDI 扩容与工程版本管理**：
 - `run_options.font_deployment` 可选 `emulator`（兼容旧配置的默认值）或 `embedded`（游戏自带点阵资源）。内置方式复用点阵生成工具，由项目实现资源加载与取字适配，与双模拟器外部字库构建互斥；取字接口、缓存／分段内存、差异字体验证及最终包验收见 [内置字库经验与用法](skills/build-pc98-fonts/references/embedded-fonts.md)。

@@ -6,7 +6,7 @@ Resolve precedence before auditing: immutable source -> master field -> explicit
 
 Use stable resource IDs as keys. CSV record numbers, physical file line numbers, spreadsheet row numbers, character offsets, byte offsets, and compressed bit offsets are different coordinates. Multiline cells change physical line numbers; spreadsheet edits can coerce IDs/raw hex into numbers. Export those fields as text, retain original byte fingerprints, and reject a changed identity instead of silently repairing it from a guess.
 
-For [structure-separated translation](text-structure-roundtrip.md), retain raw source, plain source, the structure map, reviewed plain text, and restored final text as distinct representations. Review language before reinsertion; restore at saved plain-source code-point offsets clamped to the reviewed unit length and retain insertion order. Bind the final ledger to the restored text and reference the plain-text review and restoration report. A plain-text hash must never substitute for the restored-final hash.
+For [structure-separated translation](text-structure-roundtrip.md), retain the raw source, plain source, structure map, reviewed prose and restored final text. Bind the final ledger to the restored text and reference the plain-text review and restoration report.
 
 ## Review records
 
@@ -20,7 +20,7 @@ Record what was read and decided, not just that a checkpoint advanced:
 
 Report unique rows and action counts separately. An item may have several issues, an accepted local correction, and an unresolved runtime question. A complete locator inventory is not a complete bilingual export. Rules, candidate scans, imported historical comments, actual rereading, and emulator execution have different coverage.
 
-The current workflow is one translation followed by proofreading against all four requirements. Review corrections do not count as a second translation. Verify any proposed relaxation against the strict inability threshold and 4→3→2→1 order in [the quality contract](../SKILL.md#翻译质量与取舍优先级). Distinguish full compliance, an evidenced limited tradeoff, and unresolved work; a mechanically complete ledger does not erase a recorded quality limitation.
+Record each reviewed revision as fully meeting the [quality contract](translation-quality.md), containing an evidenced limited tradeoff, or unresolved. Include the affected IDs and the reviewer’s reasoning.
 
 For restricted-content exclusions and their reassessment, use the separate [branch-level scope ledger](restricted-content-scope-review.md). Its source/context decisions do not satisfy bilingual review fields below. A supplied `out_of_scope` flag is not evidence that the exclusion was semantically justified; the ledger checker does not adjudicate scope.
 

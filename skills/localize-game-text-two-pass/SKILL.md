@@ -9,18 +9,7 @@ description: Translate game scripts once in contextual batches, then proofread a
 
 ## 翻译质量与取舍优先级
 
-以下四项全部需要达到，适用于一次翻译及其校对验收。序号表示发生不可兼顾情况时的保留优先级，不表示后两项可以默认省略：
-
-1. 保证准确、忠实，不添加原文不存在的内容或细节，不遗漏原有信息；以直译的语义和词义为基准，使用的词汇不要与原义、语域和表达强度相差过大。
-2. 在第1项的基础上，准确体现角色身份与原文的个性化用语，包括自称、称呼、敬语、语气和说话习惯；不凭角色类型另造口吻。
-3. 在前两项的基础上，使译文符合中文读者的阅读习惯；按需要调整语序、措辞、衔接、节奏和普通标点，同时保持原意、信息量和人物特点。避免将日语谓语后置语序（SOV）机械搬进中文，避免机械被动式，以及破坏语义连贯的断裂碎句；按语义关系组织自然的中文句式。必要的被动表达和有原文依据的停顿、短句不作机械删改。目标语言不是中文时，遵循相应目标语言的阅读习惯。
-4. 在前三项的基础上，基于对全部文本的理解充分体现原作已有的风格。可用适度自由发挥改善表达方式与节奏，但不得增加原文没有的事实、细节、意象、笑点或解释，也不得改变人物关系、原意或语气强度。风格表达是目标，自由发挥是可选手段；译文已经准确体现原作风格时，本项即已满足，无需强行改写。
-
-自然表达不等于逐字照搬；惯用语结合语境理解，必要的意译仍须贴近原文的词义和表达分寸。第 4 项要求理解任务所涉全部文本及必要上下文，全游戏任务指全游戏文本；理解不足时先补读和核对，不能从局部推定全局风格或直接放弃本项。文采或流畅度不能抵消事实错误、漏译、擅自增写或角色口吻失真。
-
-只有充分分析并尝试合理方案后，仍有明确依据判断无论怎样调整都极大概率无法同时完成要求，才属于“实在不能达到”。费时、难译、初稿不理想、暂时缺少上下文或暂时找不到译法均不足以触发退让；先补足可取得的依据并解决问题。达到该门槛后，按 **第 4 项 → 第 3 项 → 第 2 项 → 第 1 项** 的顺序逐级退让，每次仅退让不可避免的最小部分；不能跳过较低优先级直接牺牲较高项，也不能把个别句子的困难推广到整批文本。
-
-逐条记录退让项、原文与语境依据、已尝试的合理方案、极大概率无法完成的具体理由、影响和当前译文版本。校对必须核验门槛、顺序和最小范围，分别标明“四项全部达标”“有依据的有限退让”“未解决”；退让不计为全部达标。若连第 1 项也无法保证，明确标为不可靠或未决，不能猜测补齐并宣称翻译完成。独立校对与额外翻译轮次仅在用户另行明确要求时启用。
+翻译和校对共用[四项质量要求、退让条件与记录方式](references/translation-quality.md)。校对时把每项结论绑定到实际审读的文本版本。
 
 ### 日译中的语言差异与润色
 
@@ -32,10 +21,7 @@ description: Translate game scripts once in contextual batches, then proofread a
 
 ### 翻译前分离与校对后回插
 
-翻译前按项目解析器或已确认规则，把特殊符号、控制符、内联命令、变量和占位符等结构化信息从文本单元中分离，另存原始内容、顺序、稳定 ID 和偏移；普通标点留在正文。译者与语言校对处理纯文本，结构的必要语义作为独立上下文提供，不让模型补回标记。
-
-校对完成后，以“剥离结构后的原正文字符数”为保存偏移，按 Unicode 码点从 0 计数，在校对后的纯文本上取 `min(保存偏移, 正文长度)` 回插。越界项目追加到该句／文本单元末尾，同位置项目保持原顺序；所有位置基于尚未回插的同一份正文计算。文件字节偏移另存，不能混用。执行前阅读[分离、回插与工具契约](references/text-structure-roundtrip.md)，使用 `scripts/text_structure.py` 或等价的项目适配器，并验证无改动往返。
-
+译者和校对者读取纯正文及独立的语义上下文。按[结构分离与回插契约](references/text-structure-roundtrip.md)保存结构映射，在校对后恢复结构并交付最终文本。
 
 ## 调用契约
 
@@ -71,10 +57,10 @@ When restricted content is encountered, bulk exclusions are proposed, or old exc
 Complete one contextual translation, then review that translation against the source and all four quality requirements. The translator owns accuracy, voice, naturalness, and style together; review is verification and necessary correction, not a scheduled second translation.
 
 1. **Context and structure preparation:** read scene order, speakers, branches, terminology and structural semantics. Separate confirmed inline structure into a fingerprinted sidecar; preserve ordinary punctuation in the plain prose. Keep raw source and native offsets independently, and prove no-edit restoration.
-2. **Translation:** translate only the plain prose in scene-sized batches and meet all four requirements in this translation. Preserve facts, intent, relationships, uncertainty, register, and line function; use close vocabulary, source-supported character speech, natural target-language structures, and the source's established style. Apply approved terminology within its scope. Do not defer naturalness or style to another translation pass or regenerate removed structure.
-3. **Quality review:** compare every plain translated line with its plain source and relevant context. Check fidelity and lexical closeness, character identity and speech, requirement 3's natural Chinese syntax and coherence, and source style with its full-text basis. Natural style can satisfy requirement 4 without creative rewriting. Review every claimed tradeoff against the strict inability threshold and the 4→3→2→1 order; unresolved findings remain open.
+2. Translate the plain prose in complete scenes. Use the [quality contract](references/translation-quality.md) and apply approved terms within their scope. Leave structural items in the sidecar for restoration.
+3. Proofread each translated line against its plain source and context. Record findings against the [quality contract](references/translation-quality.md) and leave unresolved findings open.
 4. **Corrections and acceptance:** correct identified problems, reread affected context, and bind findings to the actual final text. A correct line can remain unchanged. Corrections do not constitute a second translation pass and must not be recorded as one. Resolve pronouns, omitted subjects, tense/aspect, negation, quantities, clues, and branch conditions without inventing information.
-5. **Structure restoration:** after plain-text proofreading, restore each exact structural item at its saved plain-text character offset, clamped to the reviewed sentence length. Preserve source order for ties and overflow. Record the actual insertions and both plain and restored fingerprints; do not silently substitute semantic or proportional positioning.
+5. After proofreading, use the [structure restoration contract](references/text-structure-roundtrip.md). Record the insertions and the fingerprints of the reviewed prose and restored text.
 6. **Technical review:** check restored structure, control-rendered punctuation and any accidental literal duplicates, encode through the final font map, audit parser collisions, and enforce the total byte budget. Structural validity is checked after reinsertion; plain candidates are not importable final text.
 7. **Branch review:** follow branch targets and restored variable substitutions, not only neighboring file offsets. Verify every reachable variant without dropping or relocating structural items outside the restoration contract.
 

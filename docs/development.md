@@ -40,4 +40,6 @@ python -m pip check
 
 Source release construction requires committed tracked files, or an explicit hashed inventory for a tree without Git. See [release procedure](releasing.md). Release tests use disposable source snapshots; ordinary edits and deployments do not create persistent source archives.
 
-check_quality.py also type-checks owned script groups and font asset code in separate invocations, preserving flat import names. Legacy dynamic function signatures are allowed, but their bodies and declared types are checked. JSON/profile extension data may remain dynamic at loaders; nested manifest, font-map and parsed CSV types describe established core inputs. CLI main functions present all uncaught implementation failures once, while expected domain checks and transaction cleanup retain their own responsibilities.
+Changes to the Ruff scope, mypy signature priorities or blocking CI checks are author decisions in the [kickoff question list](../skills/pc98-runtime/USAGE.md#开工前询问作者的问题).
+
+`check_quality.py` also type-checks owned script groups and font asset code in separate invocations, preserving flat import names. Legacy dynamic function signatures are allowed, but their bodies and declared types are checked. JSON/profile extension data may remain dynamic at loaders; nested manifest, font-map and parsed CSV types describe established core inputs. CLI main functions present all uncaught implementation failures once, while expected domain checks and transaction cleanup retain their own responsibilities.

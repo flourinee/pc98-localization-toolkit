@@ -42,7 +42,7 @@ The disk workflow selects baseline → disk_extract → disk_pack → disk_verif
 
 ## Mandatory OP evidence and project history
 
-For localization, register text_manifest, op_static_report and every rebuilt consumer stream covered by the report. The [OP validator](../../build-pc98-text-toolchain/references/op-static-audit.md) checks source/effective-final identities, encoding/map/parser/spec dependencies and actual file hashes. Missing, failed or stale evidence blocks parser_verify, op_verify and release completion; completed custom graphs cannot become ready without it. Original outer containers must be linked to decoded streams through project decoder/readback evidence. Asset-only workflows keep their own scope.
+For localization, register `text_manifest`, `op_static_report` and every covered rebuilt consumer stream. The project checks the [OP acceptance report](../../build-pc98-text-toolchain/references/op-static-audit.md) before marking `pack`, `parser_verify`, `op_verify` or `release` complete. Custom localization graphs also require current OP evidence for readiness. Link outer containers to their decoded streams through project-specific decoder and readback evidence.
 
 v1 migration preserves historical stages as stale when new OP evidence is absent, while still rejecting old integrity errors. Reattach current evidence before completing stages; do not relabel historical tests.
 

@@ -19,7 +19,7 @@ description: "分析 PC-98 Windows 3.x／Win16 的 NE EXE/DLL/FON，提取资源
 3. Windows NE 的段、入口、导入、重定位及资源偏移按 [格式与地址](references/ne-layout.md) 解释。地址必须注明文件偏移、NE 段号:段内偏移，或运行时 selector:offset；不能把 selector 当实模式 segment 左移四位。
 4. 标准资源先用本技能导出。正文若在自定义资源、外部脚本或压缩块中，使用 [逆向](../reverse-pc98-ida/SKILL.md) 和 [文本工具链](../build-pc98-text-toolchain/SKILL.md) 建立消费者证明。覆盖清单还应包括菜单、对话框、自绘标签及 EXE/DLL 内固定提示；扫描出的字串只是候选，不能自动当作完整剧本。
    排查漏文时用 `scan-native-strings` 补充有界 NUL 字串候选，注意全角空格、全角拉丁字符和混合编码；`scan_completed` 不表示完整原文提取通过。具体边界见 [运行诊断](references/win16-runtime-diagnostics.md#原生界面漏文与编码)。
-5. 翻译、两遍审校及后续内容问题记录统一交给 [PC-98 翻译](../translate-pc98-text/SKILL.md)。NE 资源条目 ID、字符串 ID、快捷键、格式参数及原始编码字节都应保留。
+5. 将 NE 文本交给 [PC-98 翻译与校对](../translate-pc98-text/SKILL.md)，随交接保留资源条目 ID、字符串 ID、快捷键、格式参数和原始编码字节。
 6. 按 [Win16 消费者与字库](references/win16-consumers.md) 定位 USER/GDI 或自绘路径，逐项指定编码、字体和显示宽度规则。同一 NE 文件的窗口菜单与游戏画布可以使用不同编码；Windows GDI 字体与裸 DOS CGROM 分开适配。
 7. 按 [命令与回插](references/commands-and-rebuild.md) 重建到新文件；菜单、对话框和固定槽由有消费者证据的项目适配器处理。重新解析资源，比较段内容、重定位和未编辑区域。组合字体与 UI 补丁后，报告绑定最终 EXE/DLL 哈希；磁盘回插、安装/恢复、许可及最终验收交给 [构建发行版](../build-pc98-release/SKILL.md)。
 8. 涉及指令、调用或 fixup 改动时，读 [代码补丁审计](references/ne-code-patch-audit.md)，用 `audit-relocations` 展开各段源位置，再以 `audit-patch` 核验独立声明的字节及目标变化。两者不修改程序，也不自动证明 ABI、导入 DLL 导出或运行行为正确。

@@ -1,8 +1,6 @@
 # Single-translation and proofreading rubric
 
-Complete all four [translation requirements](../SKILL.md#翻译质量与取舍优先级) in one translation: faithfulness and close lexical meaning, character identity and individual speech, natural Chinese, and source style grounded in the full text. Proofreading verifies all four and makes necessary corrections. Style is required; creative rewriting is only a means and is unnecessary when the translation already conveys the style.
-
-A tradeoff is allowed only after thorough analysis and reasonable attempts provide clear evidence that, however the expression is adjusted, meeting all requirements is overwhelmingly unlikely. Difficulty, effort, an unsatisfactory draft, temporarily missing context, or a translator's inability to find a solution yet do not meet that threshold. Relax only the unavoidable part, in order 4→3→2→1, and record source evidence, attempted alternatives, the reason for the high-confidence inability judgment, impact, and current revision. Proofreading must verify this claim; a justified compromise is not full compliance. Unreliable meaning remains unresolved rather than being guessed or certified complete.
+Use the [translation quality contract](translation-quality.md) for the requirements and the evidence needed for a tradeoff. Apply the checks below to the submitted translation and its reviewed revision.
 
 ## Context contract
 
@@ -75,7 +73,7 @@ Use decoded branch edges and call targets to add nonlocal context. Offset neighb
 
 ## Structure preparation, restoration, and punctuation review
 
-Before translation and linguistic review, follow [text structure roundtrip](text-structure-roundtrip.md): separate confirmed special symbols, controls, inline commands and placeholders; preserve ordinary punctuation as prose. Review the plain translation first, then restore exact items at saved plain-source code-point offsets, using the reviewed sentence length as the upper bound. Maintain original order at equal/clamped offsets. Check structure and native parser behavior on the restored final text, not on intentionally stripped candidates.
+Proofread the separated prose, then use the [structure restoration contract](text-structure-roundtrip.md) to prepare the final text for native parser checks.
 
 Treat punctuation as semantic and technical data.
 
