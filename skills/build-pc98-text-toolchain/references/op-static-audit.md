@@ -2,6 +2,8 @@
 
 本文描述当前通用工具的严格逐条对应路径。翻译前仍先分离正文与控制符、构建时合并；`allow_localized_adaptation=true` 不改变本工具的比较语义。项目若实际改变文本对应或控制结构，须由自己的适配器提供[调整映射、控制计划及对应验收接线](../../translate-pc98-text/references/translation-contract.md#localized-adaptation)。该扩展路径不是下面的通用报告格式已经支持的能力；不得伪造计数或通过标志。
 
+已有结构化逆向 OP 规格时，可以先用[静态解释器生成器](static-interpreter.md)构建 `adapter.py` 和 `op-profile.json`，直接接入本文接口。生成适配器固定规格、证据与运行库哈希，拒绝未知语义和未经项目验证的地址重定位；生成报告、CFG 和单路径事件轨迹均不能代替本验收报告。
+
 验收在进程内按唯一模块名加载项目适配器（`create_adapter(profile, file_entry)`），并在加载与校验完成后清理新增的本地辅助模块，避免不同项目的同名模块冲突。辅助文件列入 `profile.dependencies` 并绑定哈希。
 
 本工具的以下两项都是固定要求，不能被 allow_runtime_checks=false、skip_second_pass_and_review=true 或最小 CSV 模式关闭：

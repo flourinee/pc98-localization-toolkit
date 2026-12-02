@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: GPL-2.0-only
+"""Build, decode, graph and execute an evidence-bound static opcode interpreter."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path, PurePosixPath
+import tempfile
+from collections.abc import Iterable, Sequence
+from typing import Any
+
+from .io import atomic_json, digest, json_bytes, read_json, sha256_file
+from .options import configured_args
+from .static_adapter import SpecAdapter
+from .static_op_spec import load_spec, require
+from .static_vm import control_flow, execute, token_record
+
+RUNTIME_FILES = ("__init__.py", "static_op_spec.py", "static_adapter.py", "static_vm.py", "static_interpreter.py",
+                 "engine_adapter.py", "contracts.py", "io.py", "errors.py", "options.py")
+
+
+def runtime_inputs() -> list[dict[str, str]]:
+    return [{"role": "interpreter_runtime", "path": str(Path(__file__).with_name(name).resolve()),
+             "sha256": sha256_file(Path(__file__).with_name(name))} for name in RUNTIME_FILES]
+
+
+def verify_inputs(inputs: Iterable[dict[str, str]]) -> None:
+    for item in inputs:
+        require(sha256_file(item["path"]) == item["sha256"], "input changed: " + item["path"])
+
+
+def relative(path: str | Path, directory: Path) -> str:
+    try:
+        return Path(os.path.relpath(path, directory)).as_posix()
+    except ValueError:  # Windows cannot express a relative path across drives.
+        return str(Path(path).resolve())
+
+
+def build(spec_path: str | Path, output: Path) -> dict[str, Any]:
+    spec = load_spec(spec_path)
+    output = Path(output).resolve()
+    require(not output.exists(), "build output directory already exists; choose a new destination")
+    inputs = [*spec.inputs, *runtime_inputs()]
+    bindings = [(relative(item["path"], output), item["sha256"]) for item in inputs]
+    module_paths = {"pc98_toolkit" if name == "__init__.py" else "pc98_toolkit." + Path(name).stem:
+                    relative(Path(__file__).with_name(name).resolve(), output) for name in RUNTIME_FILES}
+    runtime = relative(Path(__file__).resolve().parents[1], output)
+    source = relative(spec.path, output)
+    # All paths are Python literals. OP data is read as JSON, never interpolated as code.
+    generated = (
+        '# SPDX-License-Identifier: GPL-2.0-only\n'
+        '"""Generated static interpreter; regenerate after changing its bound inputs."""\n'
+        'import hashlib\nfrom pathlib import Path\nimport sys\n\n'
+        f'_INPUTS = {bindings!r}\n'
+        f'_MODULE_PATHS = {module_paths!r}\n\n'
+        'def _verify_inputs():\n'
+        '    for name, expected in _INPUTS:\n'
+        '        path = (Path(__file__).parent / name).resolve()\n'
+        '        if hashlib.sha256(path.read_bytes()).hexdigest() != expected:\n'
+        '            raise ValueError("generated interpreter input changed: " + str(path))\n\n'
+        '    for name, relative_path in _MODULE_PATHS.items():\n'
+        '        loaded = sys.modules.get(name)\n'
+        '        if loaded is not None and Path(loaded.__file__).resolve() != (Path(__file__).parent / relative_path).resolve():\n'
+        '            raise ValueError("a different interpreter runtime is already imported: " + name)\n\n'
+        '_verify_inputs()\n'
+        'if "pc98_toolkit" not in sys.modules:\n'
+        f'    sys.path.insert(0, str((Path(__file__).parent / {runtime!r}).resolve()))\n'
+        'from pc98_toolkit.static_adapter import create_adapter as _create_adapter\n'
+        'from pc98_toolkit.static_interpreter import main\n\n'
+        'def create_adapter(profile, file_entry):\n'
+        '    _verify_inputs()\n'
+        f'    if hashlib.sha256(Path(profile["_paths"]["op_spec"]).read_bytes()).hexdigest() != {spec.inputs[0]["sha256"]!r}:\n'
+        '        raise ValueError("generated interpreter spec differs from profile")\n'
+        '    return _create_adapter(profile, file_entry)\n\n'
+        'if __name__ == "__main__":\n'
+        f'    raise SystemExit(main(default_spec=(Path(__file__).parent / {source!r}).resolve(),\n'
+        f'                          expected_spec_sha256={spec.inputs[0]["sha256"]!r}))\n'
+    ).encode("utf-8")
+    profile = {"format": "pc98-op-audit-profile-v1", "adapter_id": spec.data["adapter_id"],
+               "encoding": spec.data["encoding"], "adapter": {"path": "adapter.py", "sha256": digest(generated)},
+               "op_spec": {"path": source, "sha256": spec.inputs[0]["sha256"]},
+               "dependencies": [{"path": relative(item["path"], output), "sha256": item["sha256"]}
+                                for item in inputs if item["role"] != "op_spec"], "fixups": {}}
+    profile_bytes = json_bytes(profile)
+    receipt = {"format": "pc98-static-interpreter-build-v1", "ok": True,
+               "adapter_id": spec.data["adapter_id"], "semantics_complete": spec.semantics_complete,
+               "inputs": inputs, "outputs": [{"path": "adapter.py", "sha256": digest(generated)},
+                                               {"path": "op-profile.json", "sha256": digest(profile_bytes)}],
+               "scope": "Generated from declared recovered semantics; native behavior remains unverified."}
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".pc98-interpreter-", dir=output.parent) as temporary:
+        staging = Path(temporary) / "bundle"
+        staging.mkdir()
+        (staging / "adapter.py").write_bytes(generated)
+        (staging / "op-profile.json").write_bytes(profile_bytes)
+        (staging / "build.json").write_bytes(json_bytes(receipt))
+        verify_inputs(inputs)
+        require(not output.exists(), "build output appeared during generation")
+        staging.rename(output)
+    return receipt
+
+
+def decode(adapter: SpecAdapter, data: bytes, file_name: str) -> dict[str, Any]:
+    tokens = adapter.parse(data)
+    unknown = [t.offset for t in tokens if t.kind == "unknown"]
+    return {"format": "pc98-stream-manifest-v1", "adapter_id": adapter.adapter_id,
+            "ok": not unknown, "decode_complete": not unknown, "unknown_offsets": unknown,
+            "semantics_complete": adapter.spec.semantics_complete,
+            "lossless_decode": b"".join(t.raw for t in tokens) == data,
+            "files": [{"file": file_name, "size": len(data), "sha256": digest(data),
+                       "records": [token_record(token) for token in tokens]}],
+            "scope": "Consumer stream decoding only; no all-game extraction or native behavior claim."}
+
+
+def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
+         expected_spec_sha256: str | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    for command in ("build", "decode", "cfg", "run"):
+        child = subparsers.add_parser(command)
+        child.add_argument("--spec", type=Path, default=default_spec, required=default_spec is None)
+        if command == "build":
+            child.add_argument("--out-dir", type=Path, required=True)
+            continue
+        child.add_argument("--input", type=Path, required=True)
+        child.add_argument("--output", type=Path, required=True)
+        child.add_argument("--file-name", help="Source-relative stream name used in stable record IDs")
+        if command in ("cfg", "run"):
+            child.add_argument("--entry", type=lambda value: int(value, 0), default=0)
+        if command == "run":
+            child.add_argument("--state", type=Path, help="JSON object with declared initial state overrides")
+            child.add_argument("--max-steps", type=int, default=10000)
+            child.add_argument("--max-call-depth", type=int, default=128)
+    args = configured_args(parser, "build-pc98-text-toolchain", "static_interpreter.py", argv)
+    try:
+        if expected_spec_sha256 is not None:
+            require(sha256_file(args.spec) == expected_spec_sha256, "generated interpreter spec changed")
+        if args.command == "build":
+            result = build(args.spec, args.out_dir)
+        else:
+            spec = load_spec(args.spec)
+            data = args.input.read_bytes()
+            file_name = args.file_name or args.input.name
+            parts = PurePosixPath(file_name)
+            require(file_name and not parts.is_absolute() and ".." not in parts.parts
+                    and ":" not in file_name and "\\" not in file_name, "file-name must be source-relative")
+            inputs = [*spec.inputs, *runtime_inputs(),
+                      {"role": "consumer_stream", "path": str(args.input.resolve()), "sha256": digest(data)}]
+            adapter = SpecAdapter(spec, file_name)
+            initial = None
+            if args.command == "run" and args.state:
+                state_hash = sha256_file(args.state)
+                initial = read_json(args.state)
+                inputs.append({"role": "initial_state", "path": str(args.state.resolve()), "sha256": state_hash})
+            require(args.output.resolve() not in {Path(item["path"]) for item in inputs}, "output must differ from all inputs")
+            if args.command == "decode":
+                result = decode(adapter, data, file_name)
+            elif args.command == "cfg":
+                result = control_flow(adapter, data, args.entry)
+            else:
+                result = execute(adapter, data, entry=args.entry, initial_state=initial,
+                                 max_steps=args.max_steps, max_call_depth=args.max_call_depth)
+            result.update(adapter_id=adapter.adapter_id, inputs=inputs)
+            verify_inputs(inputs)
+            atomic_json(args.output, result)
+        print(json.dumps({"ok": result["ok"], "command": args.command,
+                          "output": str(args.out_dir if args.command == "build" else args.output),
+                          "status": result.get("status")}, ensure_ascii=False))
+        return 0 if result["ok"] else 1
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

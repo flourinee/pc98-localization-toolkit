@@ -1,6 +1,6 @@
 ---
 name: build-pc98-text-toolchain
-description: "构建 PC-98 文本主清单、CSV 视图、无损提取与游戏适配器写回，验证指针语义、控制和编码碰撞。"
+description: "构建 PC-98 文本主清单、CSV 视图、无损提取与游戏适配器写回；从逆向 OP 规格生成静态解释器，验证指针语义、控制和编码碰撞。"
 ---
 
 # Build PC-98 Text Toolchain
@@ -11,6 +11,8 @@ description: "构建 PC-98 文本主清单、CSV 视图、无损提取与游戏�
 依据[执行契约与配置](../pc98-runtime/USAGE.md)，复用用户任务、项目配置及有效上游交接。开工前集中询问主要关键契约项，当前会话已确认的项直接沿用；常规实现参数自主决定。参数说明见[本技能选项](references/options.md)，通过 `--config` 提供默认配置，命令行显式参数优先覆盖。
 
 Build the extractor and packer from the recovered engine parser. Do not begin from a guessed text encoding.
+
+已恢复结构化 OP 规格时，可[生成静态解释器](references/static-interpreter.md)，导出记录、控制流图和离线事件轨迹，并将生成的适配器交给 OP 验收。
 
 ## 提取交付契约
 

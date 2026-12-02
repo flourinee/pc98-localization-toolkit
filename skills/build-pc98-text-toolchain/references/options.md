@@ -34,6 +34,8 @@
 - `pc98_text_tool.py:audit`：`--encoding` ← `encoding`, `--field` ← `field`, `--map` ← `font_map`, `--reserved-hex` ← `reserved_hex`, `--reserved-json` ← `reserved_json`
 - `audit_ops.py`：无额外选项绑定；`--profile` ← `context.op_profile`
 
+- `static_interpreter.py:build/decode/cfg/run`：`--spec` ← `context.op_spec`。输入、输出和执行预算见[静态解释器契约](static-interpreter.md)。
+
 ## 核心不变量
 
 - 游戏原文全部提取并确认完整性前，翻译阶段保持 blocked（full-source-extraction-incomplete）。

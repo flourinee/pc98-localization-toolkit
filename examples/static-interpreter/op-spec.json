@@ -1,0 +1,270 @@
+{
+  "format": "pc98-static-op-spec-v1",
+  "adapter_id": "synthetic-static-v1",
+  "encoding": "ascii",
+  "description": "Synthetic recovered OP fixture; no native engine claim.",
+  "evidence": [
+    {
+      "id": "fixture",
+      "path": "evidence.md",
+      "sha256": "936e2040e7573b030a6ff1c317166bd900dd8f03cf93300f1fdfabf0b766d0e4",
+      "location": "Synthetic OP table and path expectations"
+    }
+  ],
+  "state": {
+    "counter": {
+      "type": "int",
+      "bits": 8,
+      "signed": false,
+      "initial": 0
+    },
+    "elapsed": {
+      "type": "int",
+      "bits": 16,
+      "signed": false,
+      "initial": 0
+    },
+    "choice": {
+      "type": "bool"
+    }
+  },
+  "rules": [
+    {
+      "name": "halt",
+      "kind": "control",
+      "match": {
+        "hex": "00"
+      },
+      "operands": [],
+      "semantics": {
+        "effects": [],
+        "flow": {
+          "type": "halt"
+        }
+      },
+      "evidence": [
+        "fixture"
+      ]
+    },
+    {
+      "name": "set_counter",
+      "kind": "control",
+      "match": {
+        "hex": "10"
+      },
+      "operands": [
+        {
+          "name": "value",
+          "type": "u8"
+        }
+      ],
+      "semantics": {
+        "effects": [
+          {
+            "type": "set",
+            "var": "counter",
+            "value": {
+              "param": "value"
+            }
+          }
+        ],
+        "flow": {
+          "type": "next"
+        }
+      },
+      "evidence": [
+        "fixture"
+      ]
+    },
+    {
+      "name": "add_counter",
+      "kind": "control",
+      "match": {
+        "hex": "11"
+      },
+      "operands": [
+        {
+          "name": "value",
+          "type": "i8"
+        }
+      ],
+      "semantics": {
+        "effects": [
+          {
+            "type": "set",
+            "var": "counter",
+            "value": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "counter"
+                },
+                {
+                  "param": "value"
+                }
+              ]
+            }
+          }
+        ],
+        "flow": {
+          "type": "next"
+        }
+      },
+      "evidence": [
+        "fixture"
+      ]
+    },
+    {
+      "name": "branch",
+      "kind": "control",
+      "match": {
+        "hex": "20"
+      },
+      "operands": [
+        {
+          "name": "address",
+          "type": "u16le",
+          "target": {
+            "base": "file"
+          }
+        }
+      ],
+      "semantics": {
+        "effects": [],
+        "flow": {
+          "type": "branch",
+          "target": "address",
+          "condition": {
+            "var": "choice"
+          }
+        }
+      },
+      "evidence": [
+        "fixture"
+      ]
+    },
+    {
+      "name": "call",
+      "kind": "control",
+      "match": {
+        "hex": "21"
+      },
+      "operands": [
+        {
+          "name": "address",
+          "type": "u16le",
+          "target": {
+            "base": "file"
+          }
+        }
+      ],
+      "semantics": {
+        "effects": [],
+        "flow": {
+          "type": "call",
+          "target": "address"
+        }
+      },
+      "evidence": [
+        "fixture"
+      ]
+    },
+    {
+      "name": "return",
+      "kind": "control",
+      "match": {
+        "hex": "22"
+      },
+      "operands": [],
+      "semantics": {
+        "effects": [],
+        "flow": {
+          "type": "return"
+        }
+      },
+      "evidence": [
+        "fixture"
+      ]
+    },
+    {
+      "name": "message",
+      "kind": "text",
+      "match": {
+        "hex": "30"
+      },
+      "operands": [
+        {
+          "name": "size",
+          "type": "u8"
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "length": {
+            "param": "size"
+          }
+        }
+      ],
+      "semantics": {
+        "effects": [],
+        "flow": {
+          "type": "next"
+        }
+      },
+      "evidence": [
+        "fixture"
+      ],
+      "text": {
+        "operand": "value"
+      }
+    },
+    {
+      "name": "wait",
+      "kind": "control",
+      "match": {
+        "hex": "40"
+      },
+      "operands": [
+        {
+          "name": "frames",
+          "type": "u8"
+        }
+      ],
+      "semantics": {
+        "effects": [
+          {
+            "type": "set",
+            "var": "elapsed",
+            "value": {
+              "op": "add",
+              "args": [
+                {
+                  "var": "elapsed"
+                },
+                {
+                  "param": "frames"
+                }
+              ]
+            }
+          },
+          {
+            "type": "emit",
+            "kind": "wait",
+            "name": "wait_frames",
+            "parameters": {
+              "frames": {
+                "param": "frames"
+              }
+            }
+          }
+        ],
+        "flow": {
+          "type": "next"
+        }
+      },
+      "evidence": [
+        "fixture"
+      ]
+    }
+  ]
+}

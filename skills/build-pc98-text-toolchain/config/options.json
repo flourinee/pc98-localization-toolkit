@@ -131,12 +131,40 @@
       "context": {
         "profile": "op_profile"
       }
+    },
+    "static_interpreter.py:build": {
+      "arguments": {},
+      "context": {
+        "spec": "op_spec"
+      }
+    },
+    "static_interpreter.py:decode": {
+      "arguments": {},
+      "context": {
+        "spec": "op_spec"
+      }
+    },
+    "static_interpreter.py:cfg": {
+      "arguments": {},
+      "context": {
+        "spec": "op_spec"
+      }
+    },
+    "static_interpreter.py:run": {
+      "arguments": {},
+      "context": {
+        "spec": "op_spec"
+      }
     }
   },
   "context": {
     "op_profile": {
       "json": true,
       "description": "源身份、实际编码、字体码表、OP 规格及项目解析器版本绑定的静态验收计划。"
+    },
+    "op_spec": {
+      "json": true,
+      "description": "自动构建静态解释器所用的结构化 OP 规格，包含规则优先级、参数、状态、语义与逆向证据哈希。"
     }
   },
   "shared": {},

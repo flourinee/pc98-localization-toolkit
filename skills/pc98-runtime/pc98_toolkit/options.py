@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 import copy
 import json
 import math
@@ -257,7 +257,8 @@ def _parsers(parser):
                 yield from _parsers(sub)
 
 
-def configured_args(parser, skill, script, argv=None, skills_root=SKILLS):
+def configured_args(parser: argparse.ArgumentParser, skill: str, script: str,
+                    argv: Sequence[str] | None = None, skills_root: Path = SKILLS) -> argparse.Namespace:
     """Resolve a CLI invocation; --config provides defaults, explicit CLI flags win."""
     arguments = list(sys.argv[1:] if argv is None else argv)
     meta = argparse.ArgumentParser(add_help=False, allow_abbrev=False)

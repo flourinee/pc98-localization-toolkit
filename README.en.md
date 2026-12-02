@@ -54,6 +54,8 @@ Git manages source history and recovery. The installer deploys all fourteen skil
 
 Native game decoders, driver execution, chip synthesis, runtime inputs, and installer adapters remain project-specific. Tool tests do not certify a game's full playthrough or redistribution rights.
 
+Recovered, hash-bound OP specifications can now generate a parser and static interpreter, including conservative control-flow graphs, bounded state execution and semantic event traces. Generated adapters integrate with existing OP audits. See the [specification and CLI contract](skills/build-pc98-text-toolchain/references/static-interpreter.md) and [runnable synthetic example](examples/static-interpreter/README.md).
+
 ## Versions and releases
 
 The [GitHub repository](https://github.com/flourinee/pc98-localization-toolkit) tracks source history through commits and version tags. Identify the tag and commit for each release. GitHub Releases automatically provide `Source code (zip)` and `Source code (tar.gz)` for the tag, so uploading another copy of the same source is usually unnecessary.

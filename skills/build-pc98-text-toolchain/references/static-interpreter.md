@@ -1,0 +1,199 @@
+# 从逆向 OP 规格构建静态解释器
+
+`scripts/static_interpreter.py` 将结构化的逆向结果构建为可调用的
+`EngineAdapter` 与离线解释器。输入是 `pc98-static-op-spec-v1` JSON；
+输出包括生成的 `adapter.py`、可直接交给 `audit_ops.py` 的
+`op-profile.json` 和记录输入／输出哈希的 `build.json`。
+
+逆向阶段负责确认匹配优先级、操作数和语义，再填写规格；工具不会从 OP 名称、
+自然语言笔记或反编译文本猜测语义。可以先用 `semantics: null` 标出尚未恢复
+的行为，完成解码和缺口定位，但这类模型不能通过生成适配器的 OP 验收。
+
+## 命令
+
+命令在包含本技能的目录运行；仓库使用 `skills/build-pc98-text-toolchain/`
+前缀，安装后使用实际技能目录。下面路径是项目输入／输出示例：
+
+```sh
+python scripts/static_interpreter.py build --spec work/op-spec.json --out-dir work/interpreter
+python work/interpreter/adapter.py decode --input original/SCENE.BIN --output work/decoded.json
+python work/interpreter/adapter.py cfg --input original/SCENE.BIN --entry 0 --output work/cfg.json
+python work/interpreter/adapter.py run --input original/SCENE.BIN --state work/initial-state.json --max-steps 10000 --output work/events.json
+```
+
+也可以直接用本技能脚本执行 `decode/cfg/run`，显式传 `--spec`。生成入口默认
+绑定构建时的规格，后续源文件、证据或运行库变化时拒绝运行，需重新构建到新目录。
+构建目录必须不存在；临时暂存自动清理，不建立长期源码备份。
+
+四个子命令都可通过 `--config` 读取 `context.op_spec`，显式的 `--spec` 优先。
+`allow_runtime_checks=false` 时仍可解码、构图和离线运行。
+
+`--file-name` 设置消费者流在源根目录内的相对路径，默认取输入文件名。包含
+子目录时必须使用同一相对名称，以便解码导出和 OP 审计复用相同记录 ID。
+`--entry` 是流内字节偏移，接受十进制和 `0x` 表示法。
+`--state` 是包含已声明变量的 JSON 对象；省略它使用规格中的初始值。
+
+## 最小规格
+
+下面的证据哈希需替换为实际文件 SHA-256；`location` 记录真实函数、地址空间、
+反汇编范围或分析记录位置。路径相对规格文件。每条规则至少关联一项证据。
+真实项目应同时绑定引擎／解包层版本和解释语义的分析记录，不用示例代替原生证据。
+
+```json
+{
+  "format": "pc98-static-op-spec-v1",
+  "adapter_id": "game-engine-v1",
+  "encoding": "shift_jis",
+  "evidence": [
+    {
+      "id": "dispatcher",
+      "path": "engine-analysis.md",
+      "sha256": "替换为实际 SHA-256",
+      "location": "版本绑定的解释器与 handler 地址"
+    }
+  ],
+  "state": {
+    "elapsed": {"type": "int", "bits": 16, "signed": false, "initial": 0}
+  },
+  "rules": [
+    {
+      "name": "halt",
+      "kind": "control",
+      "match": {"hex": "00"},
+      "operands": [],
+      "semantics": {"effects": [], "flow": {"type": "halt"}},
+      "evidence": ["dispatcher"]
+    },
+    {
+      "name": "wait",
+      "kind": "control",
+      "match": {"hex": "f0"},
+      "operands": [{"name": "frames", "type": "u8"}],
+      "semantics": {
+        "effects": [
+          {"type": "set", "var": "elapsed",
+           "value": {"op": "add", "args": [{"var": "elapsed"}, {"param": "frames"}]}},
+          {"type": "emit", "kind": "wait", "name": "wait_frames",
+           "parameters": {"frames": {"param": "frames"}}}
+        ],
+        "flow": {"type": "next"}
+      },
+      "evidence": ["dispatcher"]
+    },
+    {
+      "name": "ascii",
+      "kind": "text",
+      "match": {"ranges": [[32, 126]]},
+      "operands": [],
+      "text": {"length": 1, "encoding": "ascii"},
+      "semantics": {"effects": [], "flow": {"type": "next"}},
+      "evidence": ["dispatcher"]
+    }
+  ]
+}
+```
+
+字段名、操作名、重复 JSON 键和参数引用均严格校验。所有 hex 字段必须是无空格、
+非空、偶数长度的十六进制字符串。
+
+## 解码契约
+
+`rules` 是原引擎优先级顺序，先匹配者消费整个记录，包括它的操作数。不会自动
+改成最长匹配或按数值排序。`match` 选择精确 `hex` 前缀或首字节 `ranges`；
+重叠匹配按顺序处理。已选规则缺参数、字符串截断、字形尾字节或编码非法会报错，
+不会退回另一规则。完全不匹配的字节按单字节 `unknown` 显式保留，解码退出码为 1。
+这是未解码区域的字节覆盖，不是确认了这些字节的原生指令边界。
+
+`kind` 支持 `text/control/expression/literal`。`text` 才是可翻译文字；
+资源名等字符串参数应保留在非文字规则中。`unknown` 是保留名称。
+
+| 操作数 type | 格式 |
+| --- | --- |
+| `u8/i8` | 无符号／有符号单字节 |
+| `u16le/i16le/u16be/i16be` | 明确符号与字节序的 16 位整数 |
+| `u32le/i32le/u32be/i32be` | 明确符号与字节序的 32 位整数 |
+| `bytes` | `length` 指定长度，结果以 hex 保留 |
+| `string` | `length` 指定长度，严格按 `encoding` 解码 |
+| `cstring` | 由 `terminator_hex` 结束的字节串，严格解码内容 |
+
+`length` 是非负整数字节数或 `{"param":"先前的整数参数"}`。字符串的
+`encoding` 可覆盖顶层编码。终止符按原始字节序列匹配；带转义、按码元对齐、
+压缩或状态相关的字符串读取器需要项目适配器。
+
+文字有两种声明：
+
+- 字形单元：`text: {"length":2,"encoding":"cp932","trail_ranges":[[64,126],[128,252]]}`。
+  `length` 为 1–4 字节且包含匹配前缀。规则无其他操作数，尾字节范围可省略。
+  结合首字节范围才能描述真正的双字节解析优先级。
+- 带封装文字：先在 `operands` 中声明字符串，再设
+  `text: {"operand":"message"}`。长度前缀作为先前的独立整数参数。
+
+解码结果可交给现有 `export_stream_records.py`，生成主清单、CSV 和控制表。
+同一流的记录 ID 按“文件名／规则名／出现序号”产生，控制身份不依赖文本字节长度。
+解码结果只证明所给消费者流的覆盖，不构成全游戏原文提取结论。
+
+## 状态、表达式与控制流
+
+`state` 声明标量 `int/bool/str`。整数须给出 `bits:8|16|32|64` 和
+`signed:true|false`。状态赋值按位宽回绕；传入的初始值必须处于范围内。
+省略 `initial` 的变量为未知，报告用 `null` 和 `unknown_state` 明示，绝不默认零。
+
+表达式使用整数、布尔、字符串常量，`{"param":"name"}`、`{"var":"name"}`，
+或 `{"op":"add","args":[表达式,表达式]}`。支持：
+
+- `add/sub/mul/div/mod/neg`，除法向零截断，余数与被除数同号；
+- `bit_and/bit_or/bit_xor/bit_not/shl/shr`，右移保留整数符号，移位量 0–63；
+- `eq/ne/lt/le/gt/ge/and/or/not`，逻辑运算短路，条件只接受整数／布尔值。
+
+整数中间值上限 128 位，表达式嵌套上限 32 层；运算错误作为失败诊断。
+未确认的状态值传播为未知。字符串不做算术或隐式类型转换。
+
+`effects` 按顺序执行 `set` 状态赋值和 `emit` 语义事件。
+`flow` 在效果之后执行：
+
+| type | 附加字段与行为 |
+| --- | --- |
+| `next` | 下一条记录 |
+| `halt` | 明确终止 |
+| `jump` | `target` 跳转 |
+| `branch` | `condition` 为真时去 `target`，否则顺序执行 |
+| `call` | 保存下一条地址并进入 `target` |
+| `return` | 弹出调用栈；空栈报错 |
+| `unresolved` | 提供 `reason`，停止执行并报告未恢复语义 |
+
+直接目标用操作数字段 `target: {"base":"file|instruction|next","addend":0}`
+声明，流的 `target` 填该参数名。目标 = 对应基址 + 参数值 + addend。
+单位是字节，`next` 指整条指令结束处。目标必须是已解码的记录起点，不能只
+检查它在文件范围内。登记的非跳转地址参数也会参与引用验证。
+
+流的 `target` 也可用表达式，结果解释为绝对流偏移。CFG 解析可由参数／常量
+确定的目标；依赖变量的目标保留为未决边。执行时可用具体状态求值。
+文字规则只能使用 `next`；有控制流的文本消费者应在项目模型中明确分离。
+
+CFG 包含两条条件分支、调用及可能的返回边，是保守近似。不会凭一次执行删除
+未走分支；有未决目标时，`unreached_offsets` 不能当作不可达证明。
+执行器按当前状态走一条路径；不知道条件或目的地址时返回 `needs_input`。
+循环受 `--max-steps` 限制，递归受 `--max-call-depth` 限制，耗尽限制均不算成功。
+默认分别为 10000 和 128，最大分别为 1000000 和 4096。
+
+## 输出和现有验收
+
+- `decode`：逐字节原始记录、参数、文字和未知偏移；可导入文本工具链。
+- `cfg`：节点、边、保守可达范围和未决／非法目标。
+- `run`：兼容 `pc98-engine-event-trace-v1` 的事件、状态前后值、调用栈和停止原因。
+  `ok/complete` 只表示给定状态下的路径正常 halt，不证明全部路径或原生游戏正确。
+- 各报告绑定消费者流、规格、证据、解释器源码及实际传入的初始状态文件哈希。
+  正常成功返回 0，未知／未完成分析返回 1，非法规格或输入返回 2。
+
+生成的 `op-profile.json` 接入[现有 OP 静态验收](op-static-audit.md)；
+构建清单、CFG 和执行轨迹不能代替该验收报告。生成适配器支持无编辑字节一致、
+控制比较、直接目标身份和文本编码边界检查。长度前缀字符串可更新自身长度，
+定长字符串必须保持长度，终止符不得出现在新内容中。
+
+包含地址规则的流暂不自动重定位：改变记录边界时要求项目提供经过验证的
+重定位与 fixup 实现。带转义文本、嵌套表达式字节码、数组／原生内存、跨文件
+调用、图像或音频的原生副作用，也由项目适配器补充；明确用未恢复语义表示缺口。
+规格、运行库或路径布局变化后重新构建，并重做受影响验收。
+
+事件轨迹可交给调试模块的 `compare_event_traces.py` 比较；仍须按项目范围做
+原生消费者／模拟器验证，静态解释器不是游戏模拟器。

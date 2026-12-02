@@ -43,6 +43,8 @@ python scripts/run_example.py --out .artifacts/example
 
 合成示例不调用在线服务、IDA 或模拟器。输出包含主清单、CSV、OP 与翻译审计、重建二进制、字形组件和项目清单，详见 [示例说明](examples/minimal-project/README.md)。示例中的审校账本是明确标记的静态测试数据；真实翻译应按实际流程执行校对，并保留真实校对证据。
 
+新增[静态解释器](skills/build-pc98-text-toolchain/references/static-interpreter.md)：将带证据哈希的逆向 OP JSON 自动构建为解析器和离线解释器，导出控制流图、状态变化及语义事件，并接入现有 OP 审计。[可运行示例](examples/static-interpreter/README.md)包含分支、调用／返回、整数回绕和等待事件。
+
 ## 安装为技能
 
 在已配置好依赖的 Python 环境运行：
