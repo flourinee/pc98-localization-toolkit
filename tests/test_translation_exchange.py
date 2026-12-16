@@ -277,7 +277,7 @@ class LocalModelTests(ExchangeFixture):
     def test_loopback_model_gets_full_text_each_time_and_never_approves_or_writes_mainline(self):
         self.export(); before = self.master.read_bytes()
         base, requests = self.server()
-        with patch.dict(os.environ, {"PC98_TEST_LOCAL_KEY": "synthetic-secret"}):
+        with patch.object(os, "environ", dict(os.environ, PC98_TEST_LOCAL_KEY="synthetic-secret")):
             result = local_model.generate(self.batch, self.batch / "translations.csv", self.root / "model", base=base,
                 model="fixture-model", batch_items=1, api_key_env="PC98_TEST_LOCAL_KEY")
         self.assertEqual(result["translated"], 2)

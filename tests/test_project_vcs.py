@@ -76,7 +76,8 @@ class ProjectVcsTests(unittest.TestCase):
         selected.write_text("selected", encoding="utf-8")
         (self.project / "text1.json").write_text("unrelated", encoding="utf-8")
         self.git_command("add", "--", "text1.json")
-        with patch.dict(os.environ, {"GIT_GLOB_PATHSPECS": "1"}):
+        # Restoring os.environ in place drops inherited empty Git values on Windows.
+        with patch.object(os, "environ", dict(os.environ, GIT_GLOB_PATHSPECS="1")):
             result = vcs.checkpoint(self.project, [selected.name], "Synthetic literal path")
         committed = self.git_command("ls-tree", "--name-only", result["revision"]).splitlines()
         self.assertIn("text[1].json", committed)
@@ -111,7 +112,8 @@ class ProjectVcsTests(unittest.TestCase):
 
     def test_git_environment_cannot_redirect_project_updates_to_another_repository(self):
         other = self.root / "other";vcs.ensure(other, True)
-        with patch.dict(os.environ, {"GIT_DIR": str(other / ".git"), "GIT_WORK_TREE": str(other)}):
+        env = dict(os.environ, GIT_DIR=str(other / ".git"), GIT_WORK_TREE=str(other))
+        with patch.object(os, "environ", env):
             state = vcs.ensure(self.project, True, "git")
         self.assertEqual(Path(state["repository_root"]), self.project)
         self.assertTrue((self.project / ".git").is_dir())
