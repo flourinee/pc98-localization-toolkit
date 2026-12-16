@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager, redirect_stdout
 import copy
 import importlib.util
 import json
 from pathlib import Path
+import re
 import sys
 from threading import RLock
 from typing import Any, cast
@@ -18,12 +20,13 @@ from . import engine_adapter as engine
 from . import text_manifest as tm
 from .contracts import AdapterFactory, AuditReport, TextManifest
 from .errors import ToolkitError
-from .io import CLI_ERRORS, read_json
+from .io import CLI_ERRORS, sha256_file
 from .options import configured_args
 
 FORMAT = "pc98-op-audit-v1"
 PROFILE_FORMAT = "pc98-op-audit-profile-v1"
 CHECKS = ("encoded_text", "controls", "no_edit_roundtrip")
+PROFILE_ROLES = {"op_profile", "adapter", "op_spec", "font_map", "adapter_dependency"}
 
 
 def effective_projection(data: TextManifest, overrides: Sequence[str | Path] = ()) -> list[dict[str, str]]:
@@ -42,11 +45,20 @@ def input_record(path, role, expected=None, *, content=None, **extra):
     return {"role": role, "path": str(path), "sha256": actual, **extra}
 
 
+def _file_binding(entry: Any, role: str) -> dict[str, Any]:
+    if not isinstance(entry, dict) or not isinstance(entry.get("path"), str) or not entry["path"] or "\x00" in entry["path"]:
+        raise ToolkitError(f"{role} requires a file path")
+    if not isinstance(entry.get("sha256"), str) or not re.fullmatch(r"[0-9a-fA-F]{64}", entry["sha256"]):
+        raise ToolkitError(f"{role} requires a SHA-256")
+    return entry
+
+
 def load_profile(path):
     path = Path(path).resolve()
     content = path.read_bytes()
     data = json.loads(content.decode("utf-8-sig"))
-    if data.get("format") != PROFILE_FORMAT or not data.get("adapter_id") or not data.get("encoding"):
+    if (not isinstance(data, dict) or data.get("format") != PROFILE_FORMAT or
+            not all(isinstance(data.get(key), str) and data[key] for key in ("adapter_id", "encoding"))):
         raise ToolkitError("expected a versioned OP profile with adapter_id and encoding")
     inputs = [input_record(path, "op_profile", content=content)]
     resolved: dict[str, Any] = {}
@@ -54,8 +66,7 @@ def load_profile(path):
         entry = data.get(key)
         if key == "font_map" and entry is None:
             continue
-        if not isinstance(entry, dict) or not entry.get("path") or not entry.get("sha256"):
-            raise ToolkitError(key + " requires a path and SHA-256")
+        entry = _file_binding(entry, key)
         source = path.parent / entry["path"]
         content = source.read_bytes()
         record = input_record(source, key, entry["sha256"], content=content)
@@ -64,7 +75,11 @@ def load_profile(path):
         inputs.append(record)
         resolved[key] = record["path"]
     resolved["dependencies"] = []
-    for entry in data.get("dependencies", []):
+    dependencies = data.get("dependencies", [])
+    if not isinstance(dependencies, list):
+        raise ToolkitError("OP profile dependencies must be a list")
+    for entry in dependencies:
+        _file_binding(entry, "adapter_dependency")
         record = input_record(path.parent / entry["path"], "adapter_dependency", entry["sha256"])
         inputs.append(record)
         resolved["dependencies"].append(record["path"])
@@ -201,72 +216,136 @@ def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Pat
     })
 
 
-def load_report(path: str | Path) -> AuditReport:
-    report: Any = read_json(path)
+def _read_report(path: str | Path) -> tuple[AuditReport, str]:
+    raw = Path(path).read_bytes()
+    report = json.loads(raw.decode("utf-8-sig"))
     if not isinstance(report, dict) or report.get("format") != FORMAT or not isinstance(report.get("ok"), bool):
         raise ToolkitError("invalid OP report header")
-    if not isinstance(report.get("checks"), dict) or not isinstance(report.get("files"), list) or not isinstance(report.get("inputs"), list):
+    if (not isinstance(report.get("checks"), dict) or not isinstance(report.get("files"), list)
+            or not isinstance(report.get("inputs"), list)):
         raise ToolkitError("invalid OP report body")
-    return cast(AuditReport, report)
+    if report["ok"] and not {"adapter_id", "encoding", "source_fingerprint", "effective_text_fingerprint",
+                             "override_sha256"} <= report.keys():
+        raise ToolkitError("incomplete OP report identity")
+    for item in report["inputs"]:
+        _file_binding(item, "OP input")
+        if not isinstance(item.get("role"), str) or not item["role"]:
+            raise ToolkitError("OP input requires a role")
+        if item["role"] == "override" and type(item.get("order")) is not int:
+            raise ToolkitError("OP override requires an integer order")
+        if item["role"] in ("original", "rebuilt") and not isinstance(item.get("file"), str):
+            raise ToolkitError("OP stream input requires a file name")
+    for result in report["files"]:
+        if not isinstance(result, dict) or not isinstance(result.get("file"), str) or not isinstance(result.get("checks"), dict):
+            raise ToolkitError("invalid OP file result")
+        if report["ok"] and (not all(isinstance(result.get(key), str) for key in ("original_sha256", "rebuilt_sha256"))
+                             or not all(type(result.get(key)) is int for key in ("source_controls", "rebuilt_controls"))):
+            raise ToolkitError("incomplete OP file fingerprints or control counts")
+    return cast(AuditReport, report), tm.digest(raw)
+
+
+def load_report(path: str | Path) -> AuditReport:
+    return _read_report(path)[0]
+
+
+def _verify_profile(report: AuditReport) -> None:
+    inputs = report["inputs"]
+    profiles = [item for item in inputs if item["role"] == "op_profile"]
+    if len(profiles) != 1 or sum(item["role"] == "manifest" for item in inputs) != 1:
+        raise ToolkitError("OP report requires one profile and one manifest")
+    profile, expected = load_profile(profiles[0]["path"])
+
+    def bindings(records):
+        return Counter((item["role"], Path(item["path"]).resolve(), item["sha256"].lower()) for item in records)
+
+    if bindings(item for item in inputs if item["role"] in PROFILE_ROLES) != bindings(expected):
+        raise ToolkitError("OP report inputs differ from profile bindings")
+    if report["adapter_id"] != profile["adapter_id"] or report["encoding"] != profile["encoding"]:
+        raise ToolkitError("OP report adapter or encoding differs from profile")
+    font_hash = next((item["sha256"] for item in expected if item["role"] == "font_map"), None)
+    if report.get("font_map_sha256") != font_hash:
+        raise ToolkitError("OP report font map differs from profile")
+
+
+def _verify_streams(report: AuditReport, data: TextManifest) -> None:
+    files = report["files"]
+    names = [entry["file"] for entry in data["files"]]
+    if [item["file"] for item in files] != names:
+        raise ToolkitError("OP report file coverage differs")
+    for result, entry in zip(files, data["files"]):
+        if result.get("ok") is not True or any(result["checks"].get(key) is not True for key in CHECKS):
+            raise ToolkitError("OP file checks are incomplete or failed")
+        count = sum(record["kind"] != "text" for record in entry["records"])
+        if (result["original_sha256"].lower() != entry["sha256"].lower() or
+                result["source_controls"] != count or result["rebuilt_controls"] != count):
+            raise ToolkitError("OP source/control coverage differs from the master")
+    for role in ("original", "rebuilt"):
+        relevant = [item for item in report["inputs"] if item["role"] == role]
+        if [item["file"] for item in relevant] != names:
+            raise ToolkitError("OP report stream input set differs")
+        for item, result in zip(relevant, files):
+            stream_hash = result["original_sha256"] if role == "original" else result["rebuilt_sha256"]
+            if item["sha256"].lower() != stream_hash.lower():
+                raise ToolkitError("OP file/input fingerprints differ")
+
+
+def _check_report(path, data, *, overrides=(), encoding=None, font_map=None, use_report_inputs=False):
+    report, checksum = _read_report(path)
+    if not report["ok"]:
+        return {
+            "ok": False,
+            "status": "failed",
+            "path": str(Path(path).resolve()),
+            "problems": [{"file": item["file"], "details": item.get("problems", [])} for item in report["files"]],
+        }
+    if any(report["checks"].get(key) is not True for key in CHECKS):
+        raise ToolkitError("OP report is incomplete or failed")
+    if report["adapter_id"] != data["adapter_id"] or report["source_fingerprint"] != tm.fingerprint(tm.source_projection(data)):
+        raise ToolkitError("OP report source/adapter is stale")
+    _verify_profile(report)
+    _verify_streams(report, data)
+    inputs = report["inputs"]
+    layers = sorted((item for item in inputs if item["role"] == "override"), key=lambda item: item["order"])
+    if [item["order"] for item in layers] != list(range(len(layers))):
+        raise ToolkitError("OP override order is incomplete or duplicated")
+    layer_hashes = [item["sha256"].lower() for item in layers]
+    if report["override_sha256"] != layer_hashes:
+        raise ToolkitError("OP override fingerprints differ from report inputs")
+    if use_report_inputs:
+        overrides = [item["path"] for item in layers]
+    else:
+        if encoding is not None and report["encoding"] != encoding:
+            raise ToolkitError("OP report encoding differs")
+        if report.get("font_map_sha256") != (sha256_file(font_map) if font_map else None):
+            raise ToolkitError("OP report font map differs")
+        if layer_hashes != [sha256_file(item) for item in overrides]:
+            raise ToolkitError("OP report override order/content is stale")
+    for item in inputs:
+        # load_profile already checked its bindings. Draft-only manifest edits are allowed.
+        if item["role"] == "manifest" or item["role"] in PROFILE_ROLES:
+            continue
+        if sha256_file(item["path"]) != item["sha256"].lower():
+            raise ToolkitError("OP evidence changed: " + item["role"])
+    if report["effective_text_fingerprint"] != tm.fingerprint(effective_projection(data, overrides)):
+        raise ToolkitError("OP report does not cover current final translations")
+    return {
+        "ok": True, "status": "verified", "path": str(Path(path).resolve()), "sha256": checksum,
+        "checks": report["checks"], "files_checked": len(report["files"]), "inputs": inputs,
+    }
 
 
 def validate_report(path, data, overrides=(), *, encoding=None, font_map=None):
     if path is None:
         return {"ok": False, "status": "unverified", "problems": ["missing OP static audit; run audit_ops.py on final consumer streams"]}
     try:
-        report = load_report(path)
-        if report["ok"] is False:
-            return {
-                "ok": False,
-                "status": "failed",
-                "path": str(Path(path).resolve()),
-                "problems": [{"file": item.get("file"), "details": item.get("problems", [])} for item in report.get("files", [])],
-            }
-        if any(report["checks"].get(key) is not True for key in CHECKS):
-            raise ToolkitError("OP report is incomplete or failed")
-        if report.get("adapter_id") != data["adapter_id"] or report.get("source_fingerprint") != tm.fingerprint(tm.source_projection(data)):
-            raise ToolkitError("OP report source/adapter is stale")
-        if report.get("effective_text_fingerprint") != tm.fingerprint(effective_projection(data, overrides)):
-            raise ToolkitError("OP report does not cover current final translations")
-        if report.get("override_sha256") != [tm.digest(Path(item).read_bytes()) for item in overrides]:
-            raise ToolkitError("OP report override order/content is stale")
-        if encoding is not None and report.get("encoding") != encoding:
-            raise ToolkitError("OP report encoding differs")
-        if report.get("font_map_sha256") != (tm.digest(Path(font_map).read_bytes()) if font_map else None):
-            raise ToolkitError("OP report font map differs")
-        files = report.get("files", [])
-        if [item["file"] for item in files] != [item["file"] for item in data["files"]] or any(
-            item.get("ok") is not True or any(item.get("checks", {}).get(key) is not True for key in CHECKS) for item in files
-        ):
-            raise ToolkitError("OP report file coverage differs")
-        for result, entry in zip(files, data["files"]):
-            count = sum(record["kind"] != "text" for record in entry["records"])
-            if result.get("original_sha256") != entry["sha256"] or result.get("source_controls") != count or result.get("rebuilt_controls") != count:
-                raise ToolkitError("OP source/control coverage differs from the master")
-        inputs = report.get("inputs", [])
-        roles = {item["role"] for item in inputs}
-        if not {"manifest", "original", "rebuilt", "adapter", "op_spec", "op_profile"} <= roles:
-            raise ToolkitError("OP report lacks required input provenance")
-        for role in ("original", "rebuilt"):
-            relevant = [item for item in inputs if item["role"] == role]
-            if [item.get("file") for item in relevant] != [item["file"] for item in files]:
-                raise ToolkitError("OP report stream input set differs")
-            if any(item["sha256"] != (result["original_sha256"] if role == "original" else result["rebuilt_sha256"]) for item, result in zip(relevant, files)):
-                raise ToolkitError("OP file/input fingerprints differ")
-        for item in inputs:
-            if item["role"] != "manifest" and tm.digest(Path(item["path"]).read_bytes()) != item["sha256"]:
-                raise ToolkitError("OP evidence changed: " + item["role"])
-        return {
-            "ok": True,
-            "status": "verified",
-            "path": str(Path(path).resolve()),
-            "sha256": tm.digest(Path(path).read_bytes()),
-            "checks": report["checks"],
-            "files_checked": len(files),
-            "inputs": inputs,
-        }
-    except (OSError, ToolkitError, KeyError, TypeError, UnicodeError, json.JSONDecodeError) as error:
-        return {"ok": False, "status": "unverified", "problems": [str(error)]}
+        return _check_report(path, data, overrides=overrides, encoding=encoding, font_map=font_map)
+    except (OSError, ToolkitError, UnicodeError, json.JSONDecodeError) as error:
+        return {"ok": False, "status": "unverified", "problems": [f"{error}. Rerun audit_ops.py."]}
+
+
+def validate_project_report(path, data):
+    """Check the project's recorded layers and map against the current profile and files."""
+    return _check_report(path, data, use_report_inputs=True)
 
 
 def main():

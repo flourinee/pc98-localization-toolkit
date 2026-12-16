@@ -295,7 +295,8 @@ def current_hashes(data: ProjectManifest, manifest: str | Path) -> tuple[dict[st
     return actual, problems
 
 
-def _inspect_artifacts(data: ProjectManifest, manifest: str | Path) -> tuple[dict[str, str | None], list[str], set[str]]:
+def _inspect_artifacts(data: ProjectManifest, manifest: str | Path,
+                       verified: dict[Path, str] | None = None) -> tuple[dict[str, str | None], list[str], set[str]]:
     actual: dict[str, str | None] = {}
     problems: list[str] = []
     invalid: set[str] = set()
@@ -307,7 +308,8 @@ def _inspect_artifacts(data: ProjectManifest, manifest: str | Path) -> tuple[dic
     for role, entry in data['artifacts'].items():
         try:
             path = resolve_artifact(manifest, entry['path'])
-            actual[role] = sha256(path)
+            checked = verified.get(path.resolve()) if verified else None
+            actual[role] = checked or sha256(path)
             if actual[role] != entry['sha256'].upper() or path.stat().st_size != entry['bytes']:
                 problem(role, 'file hash/size differs')
         except OSError as error:
@@ -333,23 +335,32 @@ def op_gate(data, manifest):
     try:
         master = text_manifest.load(resolve_artifact(manifest, roles['text_manifest']['path']))
         path = resolve_artifact(manifest, roles['op_static_report']['path'])
-        report = op_static.load_report(path)
-        inputs = report.get('inputs', [])
-        overrides = [entry['path'] for entry in sorted((item for item in inputs if item['role'] == 'override'), key=lambda item: item['order'])]
-        font_map = next((item['path'] for item in inputs if item['role'] == 'font_map'), None)
-        state = op_static.validate_report(path, master, overrides, encoding=report.get('encoding'), font_map=font_map)
+        state = op_static.validate_project_report(path, master)
         if state['ok']:
-            registered = {(resolve_artifact(manifest, entry['path']).resolve(), str(entry['sha256']).lower()) for entry in roles.values()}
-            if any((Path(entry['path']).resolve(), entry['sha256']) not in registered for entry in inputs if entry['role'] == 'rebuilt'):
+            registered = {(resolve_artifact(manifest, entry['path']).resolve(), entry['sha256'].lower()) for entry in roles.values()}
+            if any((Path(entry['path']).resolve(), entry['sha256'].lower()) not in registered
+                   for entry in state['inputs'] if entry['role'] == 'rebuilt'):
                 raise ManifestError('register every rebuilt consumer stream covered by the OP report')
         return {'required': True, **state}
     except (OSError, ToolkitError, UnicodeError, json.JSONDecodeError) as error:
-        return {'required': True, 'ok': False, 'status': 'unverified', 'problems': [str(error)]}
+        return {'required': True, 'ok': False, 'status': 'unverified', 'problems': [f'{error}. Rerun audit_ops.py.']}
 
 
 def verify(data: ProjectManifest, manifest: str | Path) -> ProjectReport:
     _validate(data)
     return _verify_current(data, manifest)
+
+
+def _project_evidence(data, manifest):
+    ops = op_gate(data, manifest)
+    verified = {}
+    if ops['required'] and ops['ok']:
+        # Only reuse bytes actually checked in this call. The master allows draft-only edits.
+        verified[Path(ops['path'])] = ops['sha256'].upper()
+        for item in ops['inputs']:
+            if item['role'] in ('original', 'rebuilt'):
+                verified[Path(item['path']).resolve()] = item['sha256'].upper()
+    return (*_inspect_artifacts(data, manifest, verified), ops)
 
 
 def _stale_stages(data, dependencies, actual, invalid, *, op_failed):
@@ -390,8 +401,7 @@ def _stale_stages(data, dependencies, actual, invalid, *, op_failed):
 
 
 def _verify_current(data: ProjectManifest, manifest: str | Path) -> ProjectReport:
-    actual, problems, invalid = _inspect_artifacts(data, manifest)
-    ops = op_gate(data, manifest)
+    actual, problems, invalid, ops = _project_evidence(data, manifest)
     stale = _stale_stages(data, graph(data), actual, invalid, op_failed=not ops['ok'])
     complete = all(v['status'] == 'complete' for v in data['stages'].values())
     return {
@@ -436,13 +446,13 @@ def add_artifact(data, manifest, role, path, sources=()):
     }
     candidate: ProjectManifest = data.copy()
     candidate['artifacts'] = {**data['artifacts'], role: entry}
-    actual, _, invalid = _inspect_artifacts(candidate, manifest)
+    actual, _, invalid, ops = _project_evidence(candidate, manifest)
     for source in sources:
         if source in invalid:
             raise ManifestError(f'source {source} is stale')
     if role in invalid:
         raise ManifestError(f'artifact {role} changed during registration')
-    stale = _stale_stages(candidate, graph(data), actual, invalid, op_failed=not op_gate(candidate, manifest)['ok'])
+    stale = _stale_stages(candidate, graph(data), actual, invalid, op_failed=not ops['ok'])
     previous = data['artifacts'].get(role)
     data['artifacts'][role] = entry
     if previous and previous != entry:
@@ -459,12 +469,12 @@ def set_stage(data, manifest, name, status, evidence):
         raise ManifestError('complete requires evidence')
     dependencies = graph(data)
     roles = _evidence_roles(data, dependencies, name, evidence)
-    actual, _, invalid = _inspect_artifacts(data, manifest)
+    actual, _, invalid, ops = _project_evidence(data, manifest)
     stage = data['stages'][name].copy()
     stage.update(status=status, evidence=list(evidence), input_hashes={r: actual[r] for r in roles}, updated_utc=now())
     stage.pop('invalidated_reason', None)
     candidate = {**data, 'stages': {**data['stages'], name: stage}}
-    stale = _stale_stages(candidate, dependencies, actual, invalid, op_failed=not op_gate(candidate, manifest)['ok'])
+    stale = _stale_stages(candidate, dependencies, actual, invalid, op_failed=not ops['ok'])
     if status == 'complete' and name in stale:
         raise ManifestError(f'{name}: {stale[name]}')
     data['stages'][name] = stage

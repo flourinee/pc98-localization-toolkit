@@ -161,8 +161,8 @@ class AuditReport(TypedDict, total=False):
     format: Required[str]
     ok: Required[bool]
     checks: Required[AuditChecks]
-    files: list[FileAudit]
-    inputs: list[ReportInput]
+    files: Required[list[FileAudit]]
+    inputs: Required[list[ReportInput]]
     adapter_id: str
     source_fingerprint: str
     effective_text_fingerprint: str

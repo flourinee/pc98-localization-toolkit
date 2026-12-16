@@ -6,11 +6,13 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from test_run_options import SKILLS, cli, dump, options
 sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
 import test_pc98_suite as suite
 from engine_adapter import AdapterError, EngineAdapter, Reference, Token, StructuralFixup
+from pc98_toolkit import audit_ops
 
 
 class ByteAdapter(EngineAdapter):
@@ -160,6 +162,127 @@ class OpReportTests(unittest.TestCase):
         row.update(translation_draft="Beta", translation_final="Beta")
         self.master = dump(self.root / "master.json", self.data)
         self.terms = dump(self.root / "terms.json", suite.term_data())
+
+    def project_for_report(self, report_path):
+        project = suite.projects.create('test', dependencies={'pack': []})
+        path = self.root / 'project.json'
+        for role, source in [('text_manifest', self.master), ('rebuilt', self.root / 'op-rebuilt/F0.BIN'),
+                             ('op_static_report', report_path)]:
+            suite.projects.add_artifact(project, path, role, source)
+        return project, path
+
+    def test_report_must_cover_the_profile_and_every_declared_dependency(self):
+        report_path = suite.make_op_report(self.root, self.data)
+        profile_path = self.root / 'op-profile.json'
+        profile = options.read_json(profile_path)
+        helper = self.root / 'helper.dat'
+        helper.write_bytes(b'helper')
+        profile['dependencies'] = [{'path': helper.name, 'sha256': suite.tm.digest(helper.read_bytes())}]
+        dump(profile_path, profile)
+        report = audit_ops.audit(self.master, self.root, self.root / 'op-rebuilt', profile_path)
+        dump(report_path, report)
+        self.assertTrue(audit_ops.validate_report(report_path, self.data)['ok'])
+        partial = copy.deepcopy(report)
+        partial['inputs'] = [item for item in partial['inputs'] if item['role'] != 'adapter_dependency']
+        swapped = copy.deepcopy(report)
+        other = self.root / 'other.dat'
+        other.write_bytes(helper.read_bytes())
+        next(e for e in swapped['inputs'] if e['role'] == 'adapter_dependency')['path'] = str(other)
+        duplicate = copy.deepcopy(report)
+        duplicate['inputs'].append(duplicate['inputs'][0])
+        missing_encoding = copy.deepcopy(report)
+        del missing_encoding['encoding']
+        for case, value in [('omitted', partial), ('wrong path', swapped), ('duplicate', duplicate),
+                            ('no encoding', missing_encoding), ('wrong encoding', dict(report, encoding='utf-8'))]:
+            with self.subTest(case=case):
+                dump(report_path, value)
+                self.assertEqual(audit_ops.validate_report(report_path, self.data)['status'], 'unverified')
+        helper.write_bytes(b'changed')
+        dump(report_path, partial)
+        project, path = self.project_for_report(report_path)
+        self.assertFalse(suite.projects.op_gate(project, path)['ok'])
+        with self.assertRaisesRegex(ValueError, 'OP static'):
+            suite.projects.set_stage(project, path, 'pack', 'complete', ['text_manifest'])
+
+    def test_nested_report_errors_are_unverified_at_both_entry_points(self):
+        report_path = suite.make_op_report(self.root, self.data)
+        report = options.read_json(report_path)
+        project, path = self.project_for_report(report_path)
+        for key, value in [('inputs', [None]), ('inputs', [{}]), ('files', [None]),
+                           ('files', [dict(report['files'][0], checks=None)]),
+                           ('inputs', [dict(report['inputs'][0], role='override')])]:
+            with self.subTest(field=key, value=value):
+                dump(report_path, {**report, key: value})
+                for result in (audit_ops.validate_report(report_path, self.data), suite.projects.op_gate(project, path)):
+                    self.assertEqual(result['status'], 'unverified')
+                    self.assertTrue(result['problems'])
+        report['ok'] = False
+        report['files'][0]['ok'] = False
+        report['files'][0]['problems'] = [{'error': 'invalid operand'}]
+        dump(report_path, report)
+        failed = audit_ops.validate_report(report_path, self.data)
+        self.assertEqual(failed['status'], 'failed')
+        self.assertIn('invalid operand', str(failed['problems']))
+
+    def test_uppercase_master_and_single_report_read(self):
+        self.data['files'][0]['sha256'] = self.data['files'][0]['sha256'].upper()
+        dump(self.master, self.data)
+        report_path = suite.make_op_report(self.root, self.data)
+        project, path = self.project_for_report(report_path)
+        watched = {report_path.resolve(), (self.root / 'op-rebuilt/F0.BIN').resolve()}
+        reads = []
+        original_open = Path.open
+
+        def tracked_open(source, *args, **kwargs):
+            if source.resolve() in watched:
+                reads.append(source.resolve())
+            return original_open(source, *args, **kwargs)
+
+        with patch.object(Path, 'open', tracked_open):
+            result = suite.projects.verify(project, path)['op_static']
+        self.assertTrue(result['ok'], result)
+        self.assertCountEqual(reads, watched)
+        self.assertEqual(result['sha256'], suite.tm.digest(report_path.read_bytes()))
+
+    def test_programming_errors_in_report_verification_propagate(self):
+        report_path = suite.make_op_report(self.root, self.data)
+        for error in (KeyError, TypeError):
+            with self.subTest(error=error), patch.object(audit_ops, 'effective_projection', side_effect=error('bug')):
+                with self.assertRaisesRegex(error, 'bug'):
+                    audit_ops.validate_report(report_path, self.data)
+
+    def test_invalid_external_layer_is_an_input_error(self):
+        report_path = suite.make_op_report(self.root, self.data)
+        layer = dump(self.root / 'override.json', [{}])
+        report = options.read_json(report_path)
+        layer_hash = suite.tm.digest(layer.read_bytes())
+        report['inputs'].append(dict(role='override', order=0, path=str(layer), sha256=layer_hash))
+        report['override_sha256'] = [layer_hash]
+        dump(report_path, report)
+        result = audit_ops.validate_report(report_path, self.data, [layer])
+        self.assertEqual(result['status'], 'unverified')
+        self.assertIn('override', result['problems'][0])
+
+    def test_project_reuses_declared_map_and_ordered_layers_while_translation_checks_its_own(self):
+        layer = dump(self.root / 'override.json', [{'id': 'f0:text', 'translation_final': 'Gamma',
+                    'source_sha256': suite.tm.digest(b'Alpha'), 'expected_translation_sha256': suite.tm.digest(b'Beta')}])
+        report_path = suite.make_op_report(self.root, self.data, overrides=[layer])
+        profile_path = self.root / 'op-profile.json'
+        profile = options.read_json(profile_path)
+        font = dump(self.root / 'map.json', {})
+        profile['font_map'] = {'path': font.name, 'sha256': suite.tm.digest(font.read_bytes())}
+        dump(profile_path, profile)
+        report = audit_ops.audit(self.master, self.root, self.root / 'op-rebuilt', profile_path, [layer])
+        dump(report_path, report)
+        project, path = self.project_for_report(report_path)
+        self.assertTrue(suite.projects.op_gate(project, path)['ok'])
+        self.data['files'][0]['records'][1]['translation_draft'] = 'Updated draft'
+        self.assertTrue(audit_ops.validate_report(report_path, self.data, [layer], font_map=font)['ok'])
+        self.assertFalse(audit_ops.validate_report(report_path, self.data, [layer])['ok'])
+        self.assertFalse(audit_ops.validate_report(report_path, self.data, font_map=font)['ok'])
+        next(item for item in report['inputs'] if item['role'] == 'override')['order'] = 1
+        dump(report_path, report)
+        self.assertEqual(suite.projects.op_gate(project, path)['status'], 'unverified')
 
     def test_report_binds_all_streams_actual_translations_map_and_adapter(self):
         report_path = suite.make_op_report(self.root, self.data)

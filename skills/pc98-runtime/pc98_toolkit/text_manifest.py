@@ -269,6 +269,9 @@ def effective_records(data: TextManifest, overrides: Sequence[str | Path] = ()) 
             raise ToolkitError('override layer must contain an overrides list')
         seen = set()
         for item in items:
+            if (not isinstance(item, dict) or not isinstance(item.get('id'), str)
+                    or not isinstance(item.get('translation_final'), str)):
+                raise ToolkitError(f'{path}: override requires a string id and translation_final')
             identifier = item['id']
             if identifier in seen or identifier not in records:
                 raise ToolkitError(f'duplicate/unknown override: {identifier}')
