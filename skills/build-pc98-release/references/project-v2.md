@@ -6,6 +6,8 @@ Artifacts keep path,bytes,sha256,sources and snapshot source_hashes. Stages carr
 
 Changed inputs invalidate affected completed downstream stages, retaining their evidence and a reason. Unrelated results remain complete. verify is read-only: ok means consistent, ready additionally requires all stages complete. Use --require-complete for delivery. Localization readiness additionally requires current OP evidence even for a custom graph. These flags do not prove native execution, bilingual review or rights.
 
+Both add-artifact and set-stage check the original manifest revision when publishing. If another writer has updated it, the command leaves that revision intact. Review the latest state and reapply the intended change. When OP evidence expires, verification also marks dependent completed and in-progress stages stale, including custom stages.
+
 ```powershell
 python scripts/project_manifest.py init --manifest work/project.json --name GAME --workflow localization
 python scripts/project_manifest.py add-artifact --manifest work/project.json --role original_executable --path original/GAME.EXE

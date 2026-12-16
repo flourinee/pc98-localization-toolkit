@@ -193,6 +193,31 @@ class OpReportTests(unittest.TestCase):
         result = cli(SKILLS / "build-pc98-text-toolchain/scripts/pc98_text_tool.py", "audit", "--csv", csv_path, expected=1)
         self.assertFalse(json.loads(result.stdout)["ok"])
 
+    def test_stale_profile_invalidates_all_dependent_stages_in_one_pass(self):
+        path = self.root / 'project.json'
+        graph = {'next': ['custom'], 'custom': ['playtest'], 'playtest': ['parser_verify'],
+                 'parser_verify': ['pack'], 'pack': [], 'running': ['custom'], 'side': []}
+        data = suite.projects.create('fixture', dependencies=graph)
+        report = suite.make_op_report(self.root, self.data)
+        for role, source in [('text_manifest', self.master), ('rebuilt', self.root / 'op-rebuilt/F0.BIN'),
+                             ('op_static_report', report)]:
+            suite.projects.add_artifact(data, path, role, source)
+        for stage in ('pack', 'parser_verify', 'playtest', 'custom', 'side'):
+            suite.projects.set_stage(data, path, stage, 'complete', ['text_manifest'])
+        suite.projects.set_stage(data, path, 'running', 'in_progress', [])
+        self.assertTrue(suite.projects.verify(data, path)['ok'])
+        profile = self.root / 'op-profile.json'
+        profile.write_bytes(profile.read_bytes() + b' ')
+        before = copy.deepcopy(data)
+        result = suite.projects.verify(data, path)
+        self.assertEqual(set(result['stale_stages']), {'pack', 'parser_verify', 'playtest', 'custom', 'running'})
+        with self.assertRaisesRegex(ValueError, 'dependency'):
+            suite.projects.set_stage(data, path, 'next', 'complete', ['text_manifest'])
+        self.assertEqual(data, before)
+        suite.projects.invalidate(data, path)
+        self.assertEqual(data['stages']['custom']['status'], 'stale')
+        self.assertEqual(data['stages']['side']['status'], 'complete')
+
     def test_release_gate_rejects_missing_or_stale_op_evidence(self):
         path = self.root / 'project.json'
         data = suite.projects.create('fixture', dependencies={'baseline': [], 'parser_verify': ['baseline'], 'release': ['parser_verify']})

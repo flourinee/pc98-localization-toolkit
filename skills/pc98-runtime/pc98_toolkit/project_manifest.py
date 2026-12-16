@@ -11,9 +11,9 @@ from pathlib import Path
 
 from . import audit_ops as op_static
 from . import text_manifest
-from .contracts import ProjectManifest, ProjectReport
+from .contracts import Artifact, ProjectManifest, ProjectReport
 from .errors import ManifestError, ToolkitError
-from .io import CLI_ERRORS, atomic_json, read_json, sha256_file
+from .io import CLI_ERRORS, atomic_json, digest, read_json, sha256_file
 from .options import RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS, configured_args, validate_review_options, validate_run_options
 from .project_vcs import ensure as ensure_project_vcs
 
@@ -42,12 +42,25 @@ def sha256(path):
     return sha256_file(path).upper()
 
 
-def load(path: str | Path) -> ProjectManifest:
-    data = read_json(path)
+def _validate(data: ProjectManifest) -> None:
     validate_shape(data)
     validate_graph(graph(data))
-    validate_graph({k: v.get('sources', []) for k, v in data['artifacts'].items()})
-    return data
+    validate_graph({k: v['sources'] for k, v in data['artifacts'].items()})
+
+
+def _read_revision(path: str | Path) -> tuple[ProjectManifest, str]:
+    raw = Path(path).read_bytes()
+    data = json.loads(raw.decode('utf-8-sig'))
+    _validate(data)
+    return data, digest(raw)
+
+
+def load(path: str | Path) -> ProjectManifest:
+    return _read_revision(path)[0]
+
+
+def _valid_snapshot(value):
+    return isinstance(value, dict) and all(v is None or isinstance(v, str) for v in value.values())
 
 
 def validate_shape(data):
@@ -67,12 +80,12 @@ def validate_shape(data):
         if not isinstance(stage, dict) or not isinstance(stage.get('status'), str) or stage['status'] not in STATUSES:
             raise ManifestError(f'{name}: invalid stage status')
         if not isinstance(stage.get('evidence'), list) or (data['format'] == FORMAT and
-                (not isinstance(stage.get('depends_on'), list) or not isinstance(stage.get('input_hashes'), dict))):
+                (not isinstance(stage.get('depends_on'), list) or not _valid_snapshot(stage.get('input_hashes')))):
             raise ManifestError(f'{name}: invalid stage evidence or dependencies')
     for role, artifact in artifacts.items():
         if not isinstance(artifact, dict) or not isinstance(artifact.get('path'), str) or type(artifact.get('bytes')) is not int or not isinstance(artifact.get('sha256'), str):
             raise ManifestError(f'{role}: invalid artifact identity')
-        if not isinstance(artifact.get('sources'), list) or (data['format'] == FORMAT and not isinstance(artifact.get('source_hashes'), dict)):
+        if not isinstance(artifact.get('sources'), list) or (data['format'] == FORMAT and not _valid_snapshot(artifact.get('source_hashes'))):
             raise ManifestError(f'{role}: invalid artifact sources')
     if data['format'] == LEGACY and set(stages) != set(DEPENDENCIES):
         raise ManifestError('legacy stage set differs')
@@ -249,49 +262,66 @@ def create(name, workflow='localization', dependencies=None, run_options=None, p
 
 
 def evidence_roles(data: ProjectManifest, stage: str, evidence: Sequence[str] | None = None) -> set[str]:
+    return _evidence_roles(data, graph(data), stage, evidence)
+
+
+def _evidence_roles(data: ProjectManifest, dependencies: dict[str, list[str]], stage: str,
+                    evidence: Sequence[str] | None = None) -> set[str]:
     roles = set(evidence if evidence is not None else data['stages'][stage]['evidence'])
-
-    def stage_inputs(name):
-        for dep in graph(data)[name]:
+    visited = set()
+    pending = [stage]
+    while pending:
+        for dep in dependencies[pending.pop()]:
+            if dep in visited:
+                continue
+            visited.add(dep)
             roles.update(data['stages'][dep]['evidence'])
-            stage_inputs(dep)
+            pending.append(dep)
 
-    stage_inputs(stage)
-
-    def artifact_inputs(role):
+    pending = list(roles)
+    while pending:
+        role = pending.pop()
         if role not in data['artifacts']:
             raise ManifestError(f'unknown evidence/source role {role}')
         for dep in data['artifacts'][role]['sources']:
             if dep not in roles:
                 roles.add(dep)
-                artifact_inputs(dep)
-
-    for role in list(roles):
-        artifact_inputs(role)
+                pending.append(dep)
     return roles
 
 
 def current_hashes(data: ProjectManifest, manifest: str | Path) -> tuple[dict[str, str | None], list[str]]:
+    actual, problems, _ = _inspect_artifacts(data, manifest)
+    return actual, problems
+
+
+def _inspect_artifacts(data: ProjectManifest, manifest: str | Path) -> tuple[dict[str, str | None], list[str], set[str]]:
     actual: dict[str, str | None] = {}
     problems: list[str] = []
+    invalid: set[str] = set()
+
+    def problem(role: str, detail: str) -> None:
+        invalid.add(role)
+        problems.append(f'{role}: {detail}')
+
     for role, entry in data['artifacts'].items():
         try:
             path = resolve_artifact(manifest, entry['path'])
             actual[role] = sha256(path)
-            if actual[role] != str(entry['sha256']).upper() or path.stat().st_size != entry['bytes']:
-                problems.append(f'{role}: file hash/size differs')
+            if actual[role] != entry['sha256'].upper() or path.stat().st_size != entry['bytes']:
+                problem(role, 'file hash/size differs')
         except OSError as error:
             actual[role] = None
-            problems.append(f'{role}: {error}')
-    for role, entry in data['artifacts'].items():
-        if data['format'] == FORMAT:
+            problem(role, str(error))
+    if data['format'] == FORMAT:
+        for role, entry in data['artifacts'].items():
             snapshots = entry['source_hashes']
             if set(snapshots) != set(entry['sources']):
-                problems.append(f'{role}: source fingerprint set differs')
+                problem(role, 'source fingerprint set differs')
             for dep, expected in snapshots.items():
-                if actual.get(dep) != expected:
-                    problems.append(f'{role}: source {dep} changed')
-    return actual, problems
+                if expected is None or actual.get(dep) != expected.upper():
+                    problem(role, f'source {dep} changed')
+    return actual, problems, invalid
 
 
 def op_gate(data, manifest):
@@ -318,48 +348,52 @@ def op_gate(data, manifest):
 
 
 def verify(data: ProjectManifest, manifest: str | Path) -> ProjectReport:
-    validate_shape(data)
-    validate_graph(graph(data))
-    validate_graph({k: v.get('sources', []) for k, v in data['artifacts'].items()})
+    _validate(data)
     return _verify_current(data, manifest)
 
 
-def _verify_current(data: ProjectManifest, manifest: str | Path) -> ProjectReport:
-    actual, problems = current_hashes(data, manifest)
+def _stale_stages(data, dependencies, actual, invalid, *, op_failed):
     stale = {}
-    for name in graph(data):
+    for name, parents in dependencies.items():
         stage = data['stages'][name]
         if stage['status'] == 'stale':
             stale[name] = stage.get('invalidated_reason', 'stale evidence')
         if stage['status'] == 'complete':
-            if not stage.get('evidence'):
+            if not stage['evidence']:
                 stale[name] = 'complete without evidence'
-            for dep in graph(data)[name]:
+            for dep in parents:
                 if data['stages'][dep]['status'] != 'complete':
                     stale[name] = f'dependency {dep} incomplete'
             try:
-                roles = evidence_roles(data, name)
+                roles = _evidence_roles(data, dependencies, name)
                 if data['format'] == FORMAT:
                     snapshot = stage['input_hashes']
-                    if set(snapshot) != roles or any(actual.get(role) != snapshot.get(role) for role in roles):
+                    if snapshot.keys() != roles or any(value is None or actual[role] != value.upper()
+                                                       for role, value in snapshot.items()):
                         stale[name] = 'input/evidence fingerprints changed or missing'
-                    if any(any(msg.startswith(role + ':') for msg in problems) for role in roles):
-                        stale[name] = 'artifact or its lineage is invalid'
+                    if roles & invalid:
+                        stale[name] = 'completion evidence or source lineage is invalid'
             except ManifestError as error:
                 stale[name] = str(error)
-    changed = True
-    while changed:
-        changed = False
-        for name, deps in graph(data).items():
-            if name not in stale and any(dep in stale for dep in deps) and data['stages'][name]['status'] in ('complete', 'in_progress'):
-                stale[name] = 'upstream evidence invalid'
-                changed = True
-    ops = op_gate(data, manifest)
-    complete = all(v['status'] == 'complete' for v in data['stages'].values())
-    if ops['required'] and not ops['ok']:
+    if op_failed:
         for name in ('pack', 'parser_verify', 'op_verify', 'release'):
             if name in data['stages'] and data['stages'][name]['status'] == 'complete':
                 stale.setdefault(name, 'OP static evidence missing, failed or stale')
+    changed = True
+    while changed:
+        changed = False
+        for name, deps in dependencies.items():
+            if name not in stale and any(dep in stale for dep in deps) and data['stages'][name]['status'] in ('complete', 'in_progress'):
+                stale[name] = 'upstream dependency has invalid evidence'
+                changed = True
+    return stale
+
+
+def _verify_current(data: ProjectManifest, manifest: str | Path) -> ProjectReport:
+    actual, problems, invalid = _inspect_artifacts(data, manifest)
+    ops = op_gate(data, manifest)
+    stale = _stale_stages(data, graph(data), actual, invalid, op_failed=not ops['ok'])
+    complete = all(v['status'] == 'complete' for v in data['stages'].values())
     return {
         'format': data['format'],
         'artifacts': len(data['artifacts']),
@@ -369,13 +403,16 @@ def _verify_current(data: ProjectManifest, manifest: str | Path) -> ProjectRepor
         'ok': not problems and not stale and (not complete or ops['ok']),
         'ready': not problems and not stale and complete and ops['ok'],
         'op_static': ops,
-        'omitted_checks': data.get('project', {}).get('omitted_checks', []),
+        'omitted_checks': data['project'].get('omitted_checks', []),
     }
 
 
 def invalidate(data, manifest):
-    result = _verify_current(data, manifest)
-    for name, reason in result['stale_stages'].items():
+    _mark_stale(data, _verify_current(data, manifest)['stale_stages'])
+
+
+def _mark_stale(data, stale):
+    for name, reason in stale.items():
         stage = data['stages'][name]
         stage.update(status='stale', invalidated_reason=reason, updated_utc=now())
 
@@ -386,21 +423,31 @@ def add_artifact(data, manifest, role, path, sources=()):
         raise ManifestError('artifact does not exist')
     if len(set(sources)) != len(sources) or any(x not in data['artifacts'] for x in sources):
         raise ManifestError('duplicate/unknown source role')
-    actual, problems = current_hashes(data, manifest)
-    for source in sources:
-        if any(p.startswith(source + ':') for p in problems):
-            raise ManifestError(f'source {source} is stale')
+    dependencies = {k: v['sources'] for k, v in data['artifacts'].items()}
+    dependencies[role] = list(sources)
+    validate_graph(dependencies)
     try:
         stored = path.relative_to(Path(manifest).parent.resolve()).as_posix()
     except ValueError:
         stored = str(path)
-    entry = {'path': stored, 'bytes': path.stat().st_size, 'sha256': sha256(path), 'sources': list(sources), 'source_hashes': {r: actual[r] for r in sources}, 'registered_utc': now()}
+    entry: Artifact = {
+        'path': stored, 'bytes': path.stat().st_size, 'sha256': sha256(path), 'sources': list(sources),
+        'source_hashes': {r: data['artifacts'][r]['sha256'].upper() for r in sources}, 'registered_utc': now(),
+    }
+    candidate: ProjectManifest = data.copy()
+    candidate['artifacts'] = {**data['artifacts'], role: entry}
+    actual, _, invalid = _inspect_artifacts(candidate, manifest)
+    for source in sources:
+        if source in invalid:
+            raise ManifestError(f'source {source} is stale')
+    if role in invalid:
+        raise ManifestError(f'artifact {role} changed during registration')
+    stale = _stale_stages(candidate, graph(data), actual, invalid, op_failed=not op_gate(candidate, manifest)['ok'])
     previous = data['artifacts'].get(role)
     data['artifacts'][role] = entry
-    validate_graph({k: v.get('sources', []) for k, v in data['artifacts'].items()})
     if previous and previous != entry:
         data.setdefault('artifact_history', []).append({'role': role, 'entry': previous})
-    invalidate(data, manifest)
+    _mark_stale(data, stale)
 
 
 def set_stage(data, manifest, name, status, evidence):
@@ -408,37 +455,37 @@ def set_stage(data, manifest, name, status, evidence):
         raise ManifestError('unknown stage/status')
     if len(evidence) != len(set(evidence)) or any(r not in data['artifacts'] for r in evidence):
         raise ManifestError('duplicate/unknown evidence')
-    report = _verify_current(data, manifest)
-    if status == 'complete':
-        if not evidence:
-            raise ManifestError('complete requires evidence')
-        for dep in graph(data)[name]:
-            if data['stages'][dep]['status'] != 'complete' or dep in report['stale_stages']:
-                raise ManifestError(f'dependency {dep} is incomplete/stale')
-        if name in ('pack', 'parser_verify', 'op_verify', 'release') and report['op_static']['required'] and not report['op_static']['ok']:
-            raise ManifestError('OP static checks are unverified; cannot complete this stage')
-    roles = evidence_roles(data, name, evidence)
-    actual, problems = current_hashes(data, manifest)
-    if status == 'complete' and any(any(p.startswith(r + ':') for p in problems) for r in roles):
-        raise ManifestError('completion evidence or source lineage is invalid')
-    stage = data['stages'][name]
+    if status == 'complete' and not evidence:
+        raise ManifestError('complete requires evidence')
+    dependencies = graph(data)
+    roles = _evidence_roles(data, dependencies, name, evidence)
+    actual, _, invalid = _inspect_artifacts(data, manifest)
+    stage = data['stages'][name].copy()
     stage.update(status=status, evidence=list(evidence), input_hashes={r: actual[r] for r in roles}, updated_utc=now())
     stage.pop('invalidated_reason', None)
-    invalidate(data, manifest)
+    candidate = {**data, 'stages': {**data['stages'], name: stage}}
+    stale = _stale_stages(candidate, dependencies, actual, invalid, op_failed=not op_gate(candidate, manifest)['ok'])
+    if status == 'complete' and name in stale:
+        raise ManifestError(f'{name}: {stale[name]}')
+    data['stages'][name] = stage
+    _mark_stale(data, stale)
 
 
 def migrate(data, manifest):
     if data['format'] != LEGACY:
         raise ManifestError('migration requires v1')
-    report = verify(data, manifest)
-    if report['problems'] or any(reason != 'OP static evidence missing, failed or stale' for reason in report['stale_stages'].values()):
-        raise ManifestError('legacy integrity failed: ' + str(report))
+    _validate(data)
+    actual, problems, invalid = _inspect_artifacts(data, manifest)
+    # v1 has no OP gate. Historical completions are invalidated below, never approved.
+    stale = _stale_stages(data, DEPENDENCIES, actual, invalid, op_failed=False)
+    if problems or stale:
+        raise ManifestError(f'legacy integrity failed: {problems}, {stale}')
     result = copy.deepcopy(data)
     result['format'] = FORMAT
     result['artifact_history'] = []
     for entry in result['artifacts'].values():
         entry['path'] = str(resolve_artifact(manifest, entry['path']).resolve())
-        entry['source_hashes'] = {r: result['artifacts'][r]['sha256'].upper() for r in entry.get('sources', [])}
+        entry['source_hashes'] = {r: result['artifacts'][r]['sha256'].upper() for r in entry['sources']}
     for name, stage in result['stages'].items():
         stage['depends_on'] = DEPENDENCIES[name]
         stage['input_hashes'] = {}
@@ -465,7 +512,7 @@ def main():
             data = create(a.name, a.workflow, dependencies, a.pc98_options or None, a.project_root or a.manifest.parent, a.svn_repository)
             atomic_json(a.manifest, data, overwrite=a.force)
         else:
-            data = load(a.manifest)
+            data, revision = _read_revision(a.manifest)
             if a.command == 'verify':
                 result = _verify_current(data, a.manifest)
                 print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -481,7 +528,7 @@ def main():
                 add_artifact(data, a.manifest, a.role, a.path, a.source)
             else:
                 set_stage(data, a.manifest, a.stage, a.status, a.evidence)
-            atomic_json(a.manifest, data)
+            atomic_json(a.manifest, data, expected=revision)
         print('project manifest updated')
         return 0
     except CLI_ERRORS as e:
