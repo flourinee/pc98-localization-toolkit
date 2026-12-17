@@ -22,7 +22,7 @@
 
 ## 上下文文件 (`context`)
 
-- `audio_plan`：完整音频验收计划；每轨明确值覆盖同名配置默认值。
+- `audio_plan`：完整音频验收计划，可逐轨提供 loop、volume_events 和 volume_events_before。每轨明确值覆盖同名配置默认值。
 - `adapter_profile`：项目驱动、芯片、循环、混音和重采样参数；由项目执行器消费。
 
 ## 工具参数绑定

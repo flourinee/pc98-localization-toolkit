@@ -2,7 +2,6 @@
 """Read complete rendered audio and validate declared ending evidence and sample statistics."""
 import argparse
 from typing import Any
-import hashlib
 import json
 import math
 from pathlib import Path
@@ -14,10 +13,11 @@ import wave
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
-from pc98_toolkit.io import CLI_ERRORS
+from pc98_toolkit.io import CLI_ERRORS, atomic_write, digest, json_bytes, sha256_file
+from pc98_toolkit.music import audit_loop, check_volume
 
 def sha(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    return sha256_file(path)
 
 def nonnegative(value,label):
     if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) or value < 0:
@@ -51,9 +51,10 @@ def scan_wav(path, read_frames=65536):
         return {'channels':channels,'sample_width':width,'sample_rate':rate,'frames':frames,'duration_seconds':frames/rate,'nonzero_samples':nonzero,'full_scale_samples':full_scale,'peak':peak,'rms':math.sqrt(square/count),'fully_read':True}
 
 def audit_track(track, root, ffmpeg=None, read_frames=65536, decode_codec="pcm_s16le"):
-    path = (root/track['path']).resolve()
-    report: dict[str, Any] = {'path':str(path),'status':'failed','problems':[]}
+    report: dict[str, Any] = {'status':'failed','problems':[], 'runtime_playback':'unverified'}
     try:
+        path = (root/track['path']).resolve()
+        report['path'] = str(path)
         if sha(path) != track['sha256'].lower():
             raise ValueError('audio source hash mismatch')
         ending = track.get('ending')
@@ -67,7 +68,7 @@ def audit_track(track, root, ffmpeg=None, read_frames=65536, decode_codec="pcm_s
             raise ValueError('ending evidence hash mismatch')
         if ending == 'loop':
             active, loops = track['active_channels'],track['loops_per_channel']
-            if not active or len(set(active)) != len(active) or set(active) != set(loops) or any(not isinstance(v, int) or v < 1 for v in loops.values()):
+            if not isinstance(active,list) or not active or not isinstance(loops,dict) or len(set(active)) != len(active) or set(active) != set(loops) or any(type(v) is not int or v < 1 for v in loops.values()):
                 raise ValueError('loop termination must cover every active channel')
         duration = nonnegative(track['expected_duration_seconds'],'expected duration')
         tail = nonnegative(track.get('tail_seconds',0),'tail')
@@ -92,6 +93,19 @@ def audit_track(track, root, ffmpeg=None, read_frames=65536, decode_codec="pcm_s
                 if result.returncode:
                     raise ValueError('full decode failed: '+result.stderr.strip())
                 stats = scan_wav(decoded, read_frames)
+        if 'loop' in track:
+            report['loop'] = audit_loop(path, track)
+        if 'volume_events_before' in track or 'volume_events' in track:
+            events = track['volume_events']
+            report['volume_issues'] = check_volume(events)
+            if report['volume_issues']:
+                report['problems'].append('volume dispatch mismatch')
+            if 'volume_events_before' in track:
+                before = track['volume_events_before']
+                report['volume_issues_before'] = check_volume(before)
+                keys = ('tick','channel','kind','level','software_envelope')
+                if [[e[k] for k in keys] for e in before] != [[e[k] for k in keys] for e in events]:
+                    raise ValueError('volume command identities differ')
         tolerance = nonnegative(track.get('duration_tolerance_seconds',1/stats['sample_rate']),'duration tolerance')
         if abs(stats['duration_seconds']-duration) > tolerance + 1e-12:
             report['problems'].append('duration mismatch')
@@ -103,15 +117,24 @@ def audit_track(track, root, ffmpeg=None, read_frames=65536, decode_codec="pcm_s
         if stats['full_scale_samples'] > maximum:
             report['problems'].append('full-scale samples require clipping review')
         report.update(statistics=stats,decoder=str(decoder),ending=ending,status='failed' if report['problems'] else 'verified',sha256=track['sha256'])
-    except (OSError,ValueError,subprocess.TimeoutExpired,wave.Error,EOFError) as e:
+    except (OSError,ValueError,TypeError,KeyError,OverflowError,AttributeError,subprocess.TimeoutExpired,wave.Error,EOFError) as e:
         report['problems'].append(f'{type(e).__name__}: {e}')
     return report
 
-def audit(plan_path,ffmpeg=None,defaults=None,read_frames=65536,decode_codec="pcm_s16le"):
+def audit(plan_path,ffmpeg=None,defaults=None,read_frames=65536,decode_codec="pcm_s16le",report_path=None):
     plan_path = Path(plan_path)
-    data = json.loads(plan_path.read_text(encoding='utf-8-sig'))
-    if data.get('format') != 'pc98-audio-validation-v1' or not isinstance(data.get('tracks'),list) or not data['tracks']:
+    raw = plan_path.read_bytes()
+    data = json.loads(raw.decode('utf-8-sig'))
+    if not isinstance(data,dict) or data.get('format') != 'pc98-audio-validation-v1' or not isinstance(data.get('tracks'),list) or not data['tracks']:
         raise ValueError('expected nonempty pc98-audio-validation-v1 tracks')
+    if any(not isinstance(t,dict) or not isinstance(t.get('path'),str)
+           or not isinstance(t.get('ending_evidence'),dict) or not isinstance(t['ending_evidence'].get('path'),str)
+           for t in data['tracks']):
+        raise ValueError('expected track and ending evidence paths')
+    if report_path is not None:
+        inputs=[plan_path]+[plan_path.parent/t['path'] for t in data['tracks']]+[plan_path.parent/t['ending_evidence']['path'] for t in data['tracks']]
+        if Path(report_path).resolve() in {x.resolve() for x in inputs}:
+            raise ValueError('report must differ from all inputs')
     names = [t['path'] for t in data['tracks']]
     if len(names) != len(set(names)):
         raise ValueError('duplicate tracks')
@@ -120,7 +143,7 @@ def audit(plan_path,ffmpeg=None,defaults=None,read_frames=65536,decode_codec="pc
     if decode_codec not in ('pcm_u8','pcm_s16le'):
         raise ValueError('unsupported PCM decoder precision')
     reports = [audit_track({**(defaults or {}),**t},plan_path.parent,ffmpeg,read_frames,decode_codec) for t in data['tracks']]
-    return {'format':'pc98-audio-report-v1','plan_sha256':sha(plan_path),'tracks':reports,'ok':all(r['status']=='verified' for r in reports)}
+    return {'format':'pc98-audio-report-v1','plan_sha256':digest(raw),'tracks':reports,'ok':all(r['status']=='verified' for r in reports)}
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -134,15 +157,10 @@ def main():
     p.add_argument('--max-full-scale-samples', type=int, default=0)
     a=configured_args(p, "rebuild-pc98-music", "audit_audio.py")
     try:
-        data=json.loads(a.plan.read_text(encoding='utf-8-sig'))
-        inputs=[a.plan]+[(a.plan.parent/t['path']).resolve() for t in data['tracks']]+[(a.plan.parent/t['ending_evidence']['path']).resolve() for t in data['tracks']]
-        if a.report.resolve() in {x.resolve() for x in inputs}:
-            raise ValueError('report must differ from all inputs')
         defaults={key:getattr(a,key) for key in ('decode_timeout_seconds','duration_tolerance_seconds','tail_seconds','fade_seconds','max_full_scale_samples') if getattr(a,key) is not None}
-        report=audit(a.plan,a.ffmpeg,defaults,a.read_frames,a.decode_codec)
+        report=audit(a.plan,a.ffmpeg,defaults,a.read_frames,a.decode_codec,a.report)
         report['run_options']={'defaults':defaults,'read_frames':a.read_frames,'decode_codec':a.decode_codec}
-        a.report.parent.mkdir(parents=True,exist_ok=True)
-        a.report.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+        atomic_write(a.report, json_bytes(report))
         print(json.dumps(report,ensure_ascii=False))
         return 0 if report['ok'] else 1
     except CLI_ERRORS as e:

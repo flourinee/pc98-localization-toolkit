@@ -124,7 +124,7 @@
   "context": {
     "audio_plan": {
       "json": true,
-      "description": "完整音频验收计划；每轨明确值覆盖同名配置默认值。"
+      "description": "完整音频验收计划，可逐轨提供 loop、volume_events 和 volume_events_before。每轨明确值覆盖同名配置默认值。"
     },
     "adapter_profile": {
       "json": true,
