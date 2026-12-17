@@ -4,6 +4,8 @@
 
 [English overview](README.en.md) · [安装与卸载](docs/installation.md) · [模块与数据流](docs/architecture.md) · [运行选项](docs/run-options.md) · [开发与校验](docs/development.md) · [版本迁移](docs/migration.md) · [发行流程](docs/releasing.md)
 
+设计提案：[C++ 计算内核分批迁移方案](docs/cpp-migration.md)
+
 ## 环境
 
 - Python 3.11 或更高；CI 配置覆盖 Windows/Linux 与 Python 3.11/3.13。
