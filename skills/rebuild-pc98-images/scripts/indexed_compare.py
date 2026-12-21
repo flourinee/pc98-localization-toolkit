@@ -10,6 +10,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
 from pc98_toolkit.io import CLI_ERRORS
+from pc98_toolkit.native import resolve
+
+_SKILLS = Path(__file__).resolve().parents[2]
 
 @dataclass(frozen=True)
 class Frame:
@@ -43,12 +46,24 @@ def pixel_difference(left, right, width, height):
             x0,y0,x1,y1 = min(x0,x),min(y0,y),max(x1,x),max(y1,y)
     return {'count': count, 'bbox_inclusive': [x0,y0,x1,y1] if count else None}
 
+def _colors(frame):
+    # Transparent entries compare as zero irrespective of the hidden RGB value.
+    return [0 if i == frame.transparent_index else (r << 24 | g << 16 | b << 8 | 255)
+            for i, (r, g, b) in enumerate(frame.palette)]
+
+
 def compare_frames(before, after):
     """Compare valid frames; loaders/Frame.validate establish pixel and palette shape."""
     if (before.width,before.height) != (after.width,after.height):
         raise ValueError('geometry differs; resampling/alignment must be explicit outside comparison')
-    indices = pixel_difference(before.indices, after.indices, before.width, before.height)
-    rgba = pixel_difference(before.rgba(), after.rgba(), before.width, before.height)
+    fn = resolve('compare_indexed', _SKILLS)
+    if fn:
+        differences = fn(bytes(before.indices), bytes(after.indices), before.width, before.height,
+                         _colors(before), _colors(after))
+        indices, rgba = (dict(count=count, bbox_inclusive=box) for count, box in differences)
+    else:
+        indices = pixel_difference(before.indices, after.indices, before.width, before.height)
+        rgba = pixel_difference(before.rgba(), after.rgba(), before.width, before.height)
     changed = [i for i in range(max(len(before.palette),len(after.palette))) if (before.palette[i] if i < len(before.palette) else None) != (after.palette[i] if i < len(after.palette) else None)]
     transparency_equal = before.transparent_index == after.transparent_index
     return {'pixel_indices': indices, 'visible_rgba': rgba, 'palette_equal': not changed, 'palette_changed_indices': changed, 'transparency_equal': transparency_equal, 'visible_rgba_identical': not rgba['count'], 'identical': not indices['count'] and not changed and transparency_equal, 'geometry': {'width': before.width, 'height': before.height}}

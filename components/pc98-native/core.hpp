@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #pragma once
+#include <array>
 #include <cstdint>
 #include <cstddef>
 #include <span>
@@ -21,4 +22,11 @@ struct Lzss {
 };
 Bytes decompress(View src, size_t size, const Lzss& p);
 Bytes compress(View data, const Lzss& p);
+Bytes decode_planar(View raw);
+struct Diff {
+    size_t count;
+    std::array<size_t, 4> bounds;
+};
+std::array<Diff, 2> compare(View, View, size_t, size_t,
+                            std::span<const uint32_t>, std::span<const uint32_t>);
 } // namespace pc98

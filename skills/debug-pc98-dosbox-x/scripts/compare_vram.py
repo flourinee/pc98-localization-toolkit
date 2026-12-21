@@ -13,6 +13,9 @@ from indexed_compare import Frame, compare_frames, pixel_difference, prepare_out
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
 from pc98_toolkit.io import CLI_ERRORS
+from pc98_toolkit.native import resolve
+
+_SKILLS = Path(__file__).resolve().parents[2]
 
 WIDTH, HEIGHT, STRIDE, PLANE_BYTES = 640, 400, 80, 0x8000
 
@@ -20,6 +23,9 @@ WIDTH, HEIGHT, STRIDE, PLANE_BYTES = 640, 400, 80, 0x8000
 def decode(raw):
     if len(raw) != 4 * PLANE_BYTES:
         raise ValueError('Expected exactly four concatenated 0x8000-byte planes')
+    fn = resolve('decode_planar', _SKILLS)
+    if fn:
+        return fn(bytes(raw))
     return bytes(
         sum(((raw[p * PLANE_BYTES + y * STRIDE + x // 8] >> (7 - x % 8)) & 1) << p for p in range(4))
         for y in range(HEIGHT)

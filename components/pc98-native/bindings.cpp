@@ -39,5 +39,18 @@ PYBIND11_MODULE(_pc98_native, m) {
         auto p = params(values);
         return as_bytes(compute([&] { return compress(input, p); }));
     });
+    m.def("decode_planar", [](py::bytes src) {
+        auto input = view(src);
+        return as_bytes(compute([&] { return decode_planar(input); }));
+    });
+    m.def("compare_indexed", [](py::bytes a, py::bytes b, size_t width, size_t height,
+                                std::vector<uint32_t> left, std::vector<uint32_t> right) {
+        auto first = view(a), second = view(b);
+        auto diffs = compute([&] { return compare(first, second, width, height, left, right); });
+        py::list results;
+        for (auto& diff : diffs)
+            results.append(py::make_tuple(diff.count, diff.count ? py::cast(diff.bounds) : py::none()));
+        return results;
+    });
     m.attr("API_VERSION") = api_version();
 }

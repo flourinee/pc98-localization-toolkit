@@ -16,6 +16,29 @@ import lzss_toolkit as z
 
 
 class Differential(unittest.TestCase):
+    def test_images(self):
+        from compare_vram import decode
+        from indexed_compare import compare_frames, Frame
+        rng = random.Random(98)
+        raw = bytearray(rng.randbytes(4 * 0x8000))
+        with patch.dict(os.environ, PC98_BACKEND='python'):
+            reference = decode(raw)
+        self.assertEqual(decode(raw), reference)
+        raw[32000] ^= 1
+        self.assertEqual(decode(raw), reference)
+        with self.assertRaises(ValueError):
+            decode(raw[:-1])
+        palette = ((0, 0, 0), (10, 20, 30), (10, 20, 30))
+        for i in range(75):
+            data = bytes(rng.randrange(3) for _ in range(11 * 13))
+            a = Frame(11, 13, data, palette, i % 3 if i % 2 else None)
+            b = Frame(11, 13, data[::-1] if i % 3 else data,
+                      palette[::-1] if i % 4 else palette, None if i % 5 else 2)
+            with patch.dict(os.environ, PC98_BACKEND='python'):
+                expected = compare_frames(a, b)
+            self.assertEqual(compare_frames(a, b), expected)
+        self.assertTrue({'decode_planar', 'compare_indexed'} <= native.used_capabilities())
+
     def test_lzss(self):
         rng = random.Random(98)
         for i in range(360):

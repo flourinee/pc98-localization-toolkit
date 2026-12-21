@@ -78,6 +78,10 @@ def selftest() -> None:
     packed = bytes.fromhex("01 41 00 0f")
     if module.lzss_compress(b"A" * 19, p) != packed or module.lzss_decompress(packed, 19, p) != b"A" * 19:
         raise ValueError("native LZSS self-test failed")
+    if module.decode_planar(bytes(131072)) != bytes(256000):
+        raise ValueError("native VRAM self-test failed")
+    if module.compare_indexed(b'\0', b'\1', 1, 1, [1], [0, 1]) != [(1, [0, 0, 0, 0]), (0, None)]:
+        raise ValueError("native palette self-test failed")
 
 
 def used_capabilities() -> frozenset[str]:
