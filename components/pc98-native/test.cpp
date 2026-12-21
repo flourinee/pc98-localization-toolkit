@@ -8,6 +8,14 @@ void check(bool ok) {
     if (!ok) throw std::runtime_error("core test failed");
 }
 
+template<class F>
+void rejects(F fn) {
+    try {
+        fn();
+        check(false);
+    } catch (const std::invalid_argument&) {}
+}
+
 int main() {
     check(api_version() == 1);
     Bytes pixels{0x81, 0xff, 0xff, 0xff}, clear(4);
@@ -16,10 +24,14 @@ int main() {
     check(bmp.changed == 3 && bmp.outside == 2 && bmp.empty == std::vector<size_t>{1});
     auto stats = pcm_stats(Bytes{0,0,0,128, 0,0,0,128, 0,0,0,128, 0,0,0,128}, 4);
     check(stats.high == 1 && stats.low == 0 && stats.peak == 2147483648 && stats.full == 4);
-    try {
-        pcm_stats(Bytes{0}, 3);
-        check(false);
-    } catch (const std::invalid_argument&) {}
+    rejects([] { pcm_stats(Bytes{0}, 3); });
+    rejects([] { pcm_stats({}, 0); });
+    rejects([] { decode_planar(Bytes(12)); });
+    rejects([] { compare({}, {}, SIZE_MAX, 2, {}, {}); });
+    rejects([] { compare(Bytes{1}, Bytes{0}, 1, 1, {}, {}); });
+    rejects([&] { verify_bitmap({pixels, 0, false, true}, {}, 9, 1, 1, 1, {}); });
+    rejects([&] { verify_bitmap({pixels, 4, false, true}, {}, 9, 1, 1, 1,
+                                 std::array<Point, 1>{{{SIZE_MAX, 0}}}); });
     Bytes raw(4 * 0x8000);
     raw[0] = 0x80;
     raw[3 * 0x8000 + 31999] = 1;
@@ -31,8 +43,18 @@ int main() {
     Lzss p{4096, 18, 3, 4078, 1, 2, 0, false, false};
     check(compress(Bytes(19, 'A'), p) == Bytes({1, 'A', 0, 15}));
     check(decompress(Bytes{1, 'A', 0, 15}, 19, p) == Bytes(19, 'A'));
-    try {
-        decompress(Bytes{0, 1}, 5, p);
-        check(false);
-    } catch (const std::invalid_argument&) {}
+    rejects([&] { decompress(Bytes{0, 1}, 5, p); });
+    rejects([&] { decompress(Bytes{1, 'A'}, SIZE_MAX, p); });
+    for (unsigned mode = 0; mode < 3; ++mode) {
+        p.mode = mode;
+        for (auto n : {1, 2, 16, 4096}) {
+            p.n = n;
+            p.r0 = n - 1;
+            Bytes source(17000);
+            for (size_t i = 0; i < source.size(); ++i) source[i] = Byte((i / 37) % 5);
+            check(decompress(compress(source, p), source.size(), p) == source);
+        }
+    }
+    p.n = 0;
+    rejects([&] { compress(Bytes{1}, p); });
 }

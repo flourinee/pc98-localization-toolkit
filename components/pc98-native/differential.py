@@ -16,8 +16,13 @@ import lzss_toolkit as z
 
 
 class Differential(unittest.TestCase):
+    def setUp(self):
+        usage = patch.object(native, '_used', set())
+        usage.start()
+        self.addCleanup(usage.stop)
+
     def test_auto_policy(self):
-        with patch.dict(os.environ, PC98_BACKEND="auto"):
+        with patch.object(os, 'environ', dict(os.environ, PC98_BACKEND="auto")):
             for name in native.ENABLED:
                 self.assertIsNotNone(native.resolve(name, SKILLS))
             self.assertIsNone(native.resolve('lzss_decompress', SKILLS))
@@ -28,7 +33,7 @@ class Differential(unittest.TestCase):
         from indexed_compare import compare_frames, Frame
         rng = random.Random(98)
         raw = bytearray(rng.randbytes(4 * 0x8000))
-        with patch.dict(os.environ, PC98_BACKEND='python'):
+        with patch.object(os, 'environ', dict(os.environ, PC98_BACKEND='python')):
             reference = decode(raw)
         self.assertEqual(decode(raw), reference)
         raw[32000] ^= 1
@@ -41,7 +46,7 @@ class Differential(unittest.TestCase):
             a = Frame(11, 13, data, palette, i % 3 if i % 2 else None)
             b = Frame(11, 13, data[::-1] if i % 3 else data,
                       palette[::-1] if i % 4 else palette, None if i % 5 else 2)
-            with patch.dict(os.environ, PC98_BACKEND='python'):
+            with patch.object(os, 'environ', dict(os.environ, PC98_BACKEND='python')):
                 expected = compare_frames(a, b)
             self.assertEqual(compare_frames(a, b), expected)
         self.assertTrue({'decode_planar', 'compare_indexed'} <= native.used_capabilities())
@@ -62,7 +67,7 @@ class Differential(unittest.TestCase):
                     with wave.open(str(path), 'wb') as stream:
                         stream.setparams((channels, width, 44100, 0, 'NONE', ''))
                         stream.writeframesraw(raw)
-                    with patch.dict(os.environ, PC98_BACKEND='python'):
+                    with patch.object(os, 'environ', dict(os.environ, PC98_BACKEND='python')):
                         expected = scan_wav(path)
                     for chunk in (1, 7, 65536, 1048576):
                         self.assertEqual(scan_wav(path, chunk), expected)
@@ -86,7 +91,7 @@ class Differential(unittest.TestCase):
                     rendered = Bmp1Image(bytearray(buf), 62, width, -height, stride, black)
                     rendered.clear(1, 1, 9, 9)
                     for template in (None, original):
-                        with patch.dict(os.environ, PC98_BACKEND='python'):
+                        with patch.object(os, 'environ', dict(os.environ, PC98_BACKEND='python')):
                             expected = verify_bmp(mapping, rendered, template)
                         self.assertEqual(verify_bmp(mapping, rendered, template), expected)
         self.assertIn('verify_bitmap', native.used_capabilities())
