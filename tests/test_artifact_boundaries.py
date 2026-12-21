@@ -116,6 +116,13 @@ class ArtifactBoundaryTests(unittest.TestCase):
         self.assertEqual(out.read_bytes(), b'previous')
         self.assertEqual(source.read_bytes(), raw)
 
+    def test_lzss_golden_tokens(self):
+        for data, expected in [(b'ABCABCABC', '07 41 42 43 02 03'),
+                               (b'ABCABCXABCY', '57 41 42 43 02 00 58 06 00 59'),
+                               (b'A' * 19, '01 41 00 0F')]:
+            self.assertEqual(lzss.compress(data, lzss.Params()), bytes.fromhex(expected))
+            self.assertEqual(lzss.decompress(bytes.fromhex(expected), len(data), lzss.Params()), data)
+
     def test_lzss_size_window_and_ring_position(self):
         with self.assertRaises(ValueError):
             lzss.Params(n=8192)
