@@ -31,7 +31,7 @@ check_cxx_source_compiles("
         std::meta::nonstatic_data_members_of(^^Op, std::meta::access_context::current())))
       return op.[:m:] - 1;
   }" PC98_REFLECTION)
-add_library(pc98_core STATIC core.cpp lzss.cpp graphics.cpp)
+add_library(pc98_core STATIC core.cpp lzss.cpp graphics.cpp pcm.cpp)
 set_target_properties(pc98_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_options(pc98_core PUBLIC "${dialect}")
 if(BUILD_TESTING)

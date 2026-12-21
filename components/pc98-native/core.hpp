@@ -29,4 +29,10 @@ struct Diff {
 };
 std::array<Diff, 2> compare(View, View, size_t, size_t,
                             std::span<const uint32_t>, std::span<const uint32_t>);
+struct Stats {
+    uint64_t count, nonzero, full;
+    int64_t peak;
+    uint64_t high, low;
+};
+Stats pcm_stats(View data, unsigned width);
 } // namespace pc98

@@ -52,5 +52,10 @@ PYBIND11_MODULE(_pc98_native, m) {
             results.append(py::make_tuple(diff.count, diff.count ? py::cast(diff.bounds) : py::none()));
         return results;
     });
+    m.def("pcm_stats", [](py::bytes raw, unsigned width) {
+        auto input = view(raw);
+        auto s = compute([&] { return pcm_stats(input, width); });
+        return py::make_tuple(s.count, s.nonzero, s.full, s.peak, s.high, s.low);
+    });
     m.attr("API_VERSION") = api_version();
 }

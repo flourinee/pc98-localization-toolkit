@@ -39,6 +39,31 @@ class Differential(unittest.TestCase):
             self.assertEqual(compare_frames(a, b), expected)
         self.assertTrue({'decode_planar', 'compare_indexed'} <= native.used_capabilities())
 
+    def test_pcm(self):
+        import tempfile
+        import wave
+        from audit_audio import scan_wav
+        rng = random.Random(98)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'pcm.wav'
+            for width in (1, 2, 3, 4):
+                for channels in (1, 2):
+                    limit = 1 << (8 * width - 1)
+                    samples = [-limit] * 12 + [limit - 1, 0, -1, 1]
+                    raw = b''.join((i + (128 if width == 1 else 0)).to_bytes(width, 'little', signed=width > 1)
+                                   for i in samples) + rng.randbytes(width * 64)
+                    with wave.open(str(path), 'wb') as stream:
+                        stream.setparams((channels, width, 44100, 0, 'NONE', ''))
+                        stream.writeframesraw(raw)
+                    with patch.dict(os.environ, PC98_BACKEND='python'):
+                        expected = scan_wav(path)
+                    for chunk in (1, 7, 65536, 1048576):
+                        self.assertEqual(scan_wav(path, chunk), expected)
+                    path.write_bytes(path.read_bytes()[:-1])
+                    with self.assertRaises(ValueError):
+                        scan_wav(path)
+        self.assertIn('pcm_stats', native.used_capabilities())
+
     def test_lzss(self):
         rng = random.Random(98)
         for i in range(360):

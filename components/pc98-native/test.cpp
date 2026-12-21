@@ -10,6 +10,12 @@ void check(bool ok) {
 
 int main() {
     check(api_version() == 1);
+    auto stats = pcm_stats(Bytes{0,0,0,128, 0,0,0,128, 0,0,0,128, 0,0,0,128}, 4);
+    check(stats.high == 1 && stats.low == 0 && stats.peak == 2147483648 && stats.full == 4);
+    try {
+        pcm_stats(Bytes{0}, 3);
+        check(false);
+    } catch (const std::invalid_argument&) {}
     Bytes raw(4 * 0x8000);
     raw[0] = 0x80;
     raw[3 * 0x8000 + 31999] = 1;

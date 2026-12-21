@@ -15,6 +15,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
 from pc98_toolkit.io import CLI_ERRORS, atomic_write, digest, json_bytes, sha256_file
 from pc98_toolkit.music import audit_loop, check_volume
+from pc98_toolkit.native import resolve
+
+_SKILLS = Path(__file__).resolve().parents[2]
 
 def sha(path):
     return sha256_file(path)
@@ -35,6 +38,7 @@ def scan_wav(path, read_frames=65536):
         read_bytes = count = full_scale = nonzero = 0
         peak, square = 0, 0
         low, high = -(1 << (width*8-1)), (1 << (width*8-1))-1
+        scan = resolve('pcm_stats', _SKILLS)
         while True:
             raw = audio.readframes(read_frames)
             if not raw:
@@ -42,6 +46,14 @@ def scan_wav(path, read_frames=65536):
             read_bytes += len(raw)
             if len(raw) % (channels*width):
                 raise ValueError('truncated PCM frame')
+            if scan:
+                samples, active, full, maximum, upper, lower = scan(raw, width)
+                count += samples
+                nonzero += active
+                full_scale += full
+                peak = max(peak, maximum)
+                square += (upper << 64) | lower
+                continue
             for pos in range(0,len(raw),width):
                 sample = raw[pos]-128 if width == 1 else int.from_bytes(raw[pos:pos+width],'little',signed=True)
                 count += 1; nonzero += sample != 0; full_scale += sample in (low,high)
