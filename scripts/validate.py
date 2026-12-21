@@ -14,10 +14,10 @@ import yaml
 
 from bundle import ROOT, ROOT_FILES, SOURCE_DIRS, load_bundle, read_json, sha256, source_files
 
-TEXT_SUFFIXES = {".py", ".md", ".txt", ".json", ".yaml", ".yml", ".toml", ".conf", ".ini", ".in", ".lock", ".c", ".h"}
+TEXT_SUFFIXES = {".py", ".md", ".txt", ".json", ".yaml", ".yml", ".toml", ".conf", ".ini", ".in", ".lock", ".c", ".h", ".cpp", ".hpp", ".cmake"}
 PRIVATE_PATH = re.compile(r"(?i)(?:[a-z]:[\\/]+Users[\\/]+[A-Za-z0-9_. -]+|/(?:Users|home)/[A-Za-z0-9_.-]+|\.codex[\\/]+(?:tmp|skill-backups)[\\/])")
 CREDENTIAL = re.compile(r"\b(?:ghp_|github_pat_|sk-proj-)[A-Za-z0-9_]{20,}")
-FORBIDDEN = {".exe", ".dll", ".idb", ".i64", ".hdi", ".fdi", ".d88", ".pyc"}
+FORBIDDEN = {".exe", ".dll", ".idb", ".i64", ".hdi", ".fdi", ".d88", ".pyc", ".pyd", ".so", ".o", ".a", ".obj"}
 
 
 def validate(root=ROOT, check_git=True, source_manifest=None):

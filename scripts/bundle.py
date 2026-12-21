@@ -33,7 +33,8 @@ ROOT_FILES = {
 }
 SOURCE_DIRS = {".github", "skills", "scripts", "tests", "examples", "docs", "LICENSES", "components"}
 COMPONENT_TRANSIENT_DIRS = {".git", ".artifacts", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "dist", "build"}
-COMPONENT_ARTIFACT_SUFFIXES = {".exe", ".dll", ".idb", ".i64", ".id0", ".id1", ".id2", ".nam", ".til", ".zip", ".pyc", ".pyo"}
+COMPONENT_ARTIFACT_SUFFIXES = {".exe", ".dll", ".idb", ".i64", ".id0", ".id1", ".id2", ".nam", ".til", ".zip", ".pyc", ".pyo",
+                               ".pyd", ".so", ".o", ".a", ".obj"}
 
 
 def component_source_files(directory: Path) -> Iterator[Path]:

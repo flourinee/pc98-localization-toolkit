@@ -7,6 +7,7 @@
 *.BIN -text
 LICENSE -text -whitespace
 components/ida-mcp/LICENSE -text -whitespace
+components/pc98-native/LICENSE -text -whitespace
 # Retain upstream runtime whitespace to keep local changes comparable.
 components/ida-mcp/ida_mcp/** whitespace=-blank-at-eol,-blank-at-eof
 LICENSES/** -text -whitespace
