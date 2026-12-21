@@ -16,6 +16,13 @@ import lzss_toolkit as z
 
 
 class Differential(unittest.TestCase):
+    def test_auto_policy(self):
+        with patch.dict(os.environ, PC98_BACKEND="auto"):
+            for name in native.ENABLED:
+                self.assertIsNotNone(native.resolve(name, SKILLS))
+            self.assertIsNone(native.resolve('lzss_decompress', SKILLS))
+            self.assertEqual(z.decompress(z.compress(b'123' * 100, z.Params()), 300, z.Params()), b'123' * 100)
+
     def test_images(self):
         from compare_vram import decode
         from indexed_compare import compare_frames, Frame

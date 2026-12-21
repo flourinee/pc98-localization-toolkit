@@ -38,6 +38,7 @@ def check(manifest, benchmark):
         invoke('auto')
         install.install(ROOT, target, codec, native_manifest=manifest)
         invoke('native')
+        invoke('auto')
         require(install.verify(target)['ok'], 'bad receipt')
         require(not install.install(ROOT, target, codec, native_manifest=manifest)['updated_components'],
                 'redundant replacement')
@@ -75,6 +76,10 @@ def check(manifest, benchmark):
             stream.write(b'changed')
         require(not install.verify(target)['ok'], 'undetected binary drift')
         invoke('python')
+        damaged = subprocess.run([sys.executable, '-B', str(script), 'selftest'],
+                                 env=dict(os.environ, PC98_BACKEND='auto'), capture_output=True)
+        require(damaged.returncode and b'hash mismatch' in damaged.stdout + damaged.stderr,
+                'auto silently accepted a broken extension')
         install.uninstall(target, force=True)
         require(not runtime.exists(), 'orphaned native runtime')
     print('Native deployment, differential tests, drift and rollback OK')

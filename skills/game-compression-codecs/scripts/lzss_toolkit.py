@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 import os
+from functools import cache
 from pathlib import Path
 import random
 import sys
@@ -80,13 +81,18 @@ class Params:
         return self
 
 
-_SKILLS = Path(__file__).resolve().parents[2]
+_SKILLS = Path(__file__).resolve().parent.parent.parent
 _RUNTIME = _SKILLS / "pc98-runtime"
+
+
+@cache
+def _has_runtime() -> bool:
+    return (_RUNTIME / "pc98_toolkit/native.py").is_file()
 
 
 def _resolve(name: str):
     # This codec also ships on its own, without pc98-runtime.
-    if not (_RUNTIME / "pc98_toolkit/native.py").is_file():
+    if not _has_runtime():
         if os.environ.get("PC98_BACKEND", "auto") not in ("python", "auto"):
             raise ValueError("standalone LZSS requires PC98_BACKEND=python or auto")
         return None

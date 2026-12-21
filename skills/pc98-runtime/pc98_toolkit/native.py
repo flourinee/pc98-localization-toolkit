@@ -18,7 +18,8 @@ MANIFEST = 'native-manifest.json'
 MODULE = '_pc98_native'
 PACKAGE = Path(__file__).resolve().parent
 FILENAME = MODULE + importlib.machinery.EXTENSION_SUFFIXES[0]
-ENABLED: frozenset[str] = frozenset()
+# LZSS decode remains opt-in. A single 128 KiB job missed the startup-inclusive gate.
+ENABLED = frozenset({'lzss_compress', 'decode_planar', 'compare_indexed', 'pcm_stats', 'verify_bitmap'})
 _used: set[str] = set()
 
 
