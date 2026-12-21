@@ -1,8 +1,51 @@
 # Python 主流程与 C++26 计算核心分批迁移方案
 
-**架构已确定，迁移尚未实施。** 当前工具链仍使用 Python。下文新增的文件、环境变量、命令参数和 CI 作业均待实现。
+**实现状态**　Python 主流程、可选 C++26 扩展和 B0–B7 首轮评估已落地。下文保留设计与后续验证范围。普通安装只需 Python。启用扩展后，默认加速 LZSS 压缩、显存解码、索引图比较、PCM 统计和字库校验。LZSS 解压可在强制原生模式使用。字库写入、VM、NE、FAT 和二进制差分仍使用 Python。
 
-## 1. 目标与顺序
+## 构建、安装与恢复
+
+使用标准的 64 位 CPython 3.11 或 3.13、CMake 3.25+、Ninja、支持 C++26 模式的 GCC，以及与解释器匹配的开发头文件。Windows 先在当前终端启用 MinGW-w64，确保 `g++` 指向目标编译器。更换编译器或 Python ABI 时给 `build_native.py` 指定新的 `--out` 目录。CI 和本地都在构建时单独探测反射。
+
+在已提交的工具链源码根目录、已安装普通依赖的虚拟环境中执行以下命令。示例使用仓库内忽略的本地目标，便于验证。
+
+```sh
+python -m pip install -r components/pc98-native/requirements-build.txt
+python scripts/build_native.py
+python scripts/check_native.py
+python scripts/install.py install --target .artifacts/accelerated --native-manifest .artifacts/native/package/native-manifest.json
+python scripts/install.py verify --target .artifacts/accelerated
+python scripts/benchmark_native.py --skills-dir .artifacts/accelerated --compare --quick
+```
+
+- 运行安装目标内的命令才能使用该扩展。源码树的 Skill 继续使用纯 Python。空目录、空格和中文路径都支持。只信任自己构建或已单独核验的本地二进制，清单内的哈希用于验证一致性。构建输出仅限当前平台和 Python ABI。
+- `PC98_BACKEND=auto` 是默认值。用新进程设置 `PC98_BACKEND=python` 即可临时关闭加速，`native` 用于强制验证六项能力，缺少所需模块会报错。卸载某个扩展前先退出已加载它的进程，使用相同安装范围重跑安装命令并省略 `--native-manifest`。可先加 `--dry-run` 查看 `remove_native`。
+- 安装时检查工具链提交和所选 Skill 的文件清单。Git 跟踪的更改未提交、清单与源码版本不一致或出现未跟踪的安装输入时，先核对源码再重新构建。无 Git 元数据的发布源码需要与之配套、可验证的 `SOURCE_MANIFEST.json`。普通安装方式不受影响。
+
+## 首轮性能与取舍
+
+以下为 Windows x64、i5-12600K、CPython 3.11.6、GCC 16.2.0 Release 的合成样本实测。每个样本交替启动两种后端，丢弃前三轮。取 11 次调用中位数和前 5 次有效进程耗时中位数。进程时间包含解释器、输入准备、扩展加载与完整性检查、结果摘要和退出。调用时间排除首次扩展加载，保留 Python 包装和数据转换。PCM 包含 WAV 读取。表格只覆盖基准程序所调用的 API，不代表实际游戏重建、PNG 预览或外部解码的耗时。
+
+| 样本 | Python 调用 ms | C++26 调用 ms | 进程总耗时下降 |
+|---|---:|---:|---:|
+| LZSS 压缩 128 KiB | 105.56 | 0.88 | 35.5% |
+| LZSS 解压 128 KiB | 25.73 | 0.40 | 12.9% |
+| 四平面解码 32 次 | 6963.04 | 1.47 | 97.9% |
+| 索引图比较 32 次 | 3855.45 | 11.80 | 94.9% |
+| 双声道 PCM16，180 秒 | 5833.00 | 67.55 | 96.3% |
+| 1024 字槽模板校验 | 779.60 | 1.92 | 83.2% |
+
+六项结果摘要一致。解压进程耗时另外两轮分别下降 11.3% 和 11.3%，均低于 15% 门槛，保留按需启用。执行 `python scripts/check_native.py --benchmark .artifacts/native/benchmark.json` 可在一次临时部署内复测全部主样本。实际项目仍需分别验证资源容量、原生消费者和显示或播放结果。
+
+B7 通过 `python scripts/profile_candidates.py` 测得以下合成样本。耗时为独立计时中位数，占比为 cProfile 函数自身时间占比。扫描和执行使用仓库合成夹具，结论仅适用于该负载。
+
+| 候选 | 单次耗时 | 主要观察和下一步 |
+|---|---:|---|
+| 静态 VM | 0.081 ms | `execute` 自身约 20%，包括事件记录。先用长轨迹区分调度与报告开销，保留动态 JSON 规则 |
+| NE | 0.085 ms | `_suffix` 约 6%，保留 Python 严格解码 |
+| FAT16 | 9.71 ms | 簇链低于 1%，`get_fat` 约 27%。可先合并空闲和孤立簇统计的重复扫描 |
+| 二进制差分 | 85.35 ms | 1 MiB 每 4096 字节变化一处，`difference_runs` 自身约 75%。下一轮优先比较分块跳过相同数据与原生区间扫描 |
+
+## 1. 设计目标与原定批次
 
 Python 继续作为工具链入口。14 个 Skill 共享一个可选的 C++26 计算核心，每项算法保留可独立运行的 Python 实现，作为兼容路径和差分测试基准。
 
@@ -28,9 +71,9 @@ Python 继续作为工具链入口。14 个 Skill 共享一个可选的 C++26 �
 
 按一名开发者估算，首个可安装试点 B0–B3 约 12–19 人日，全部候选进入实施时共 21–34 人日。估算含测试和文档，未计入等待真实游戏样本、外部评审或 B7 后续开发。B4–B6 共用基础设施，彼此不依赖。
 
-## 2. B0 先建立可重复的对照
+## 2. B0 基准设计与扩展验证范围
 
-新增 `scripts/benchmark_native.py`，以独立进程选择后端。默认使用固定种子 98 生成合成输入。记录 Git 提交与脏状态、系统、CPU、Python、编译器及优化选项、实际后端、输入哈希、原始计时、输出摘要和峰值内存。结果存放在 `.artifacts/native/`，小型固定向量和预期结果进入 Git。禁止把项目游戏原始文件放入测试包。
+`scripts/benchmark_native.py` 以独立进程选择后端。默认使用固定种子 98 生成合成输入。记录 Git 提交与脏状态、系统、CPU、Python、编译器、构建类型、实际后端、输入哈希、原始计时、输出摘要和峰值内存。结果存放在 `.artifacts/native/`，小型固定向量和预期结果进入 Git。禁止把项目游戏原始文件放入测试包。下表是后续验证矩阵，当前自动化覆盖上文列出的主样本和快速模式。
 
 | 对照组 | 输入与测量边界 |
 |---|---|

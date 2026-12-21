@@ -8,6 +8,20 @@ The repository is the canonical source. Installing creates deployment copies rat
 
 The independent IDA-MCP source component is included in components/ida-mcp and source releases. It is not a skill and is installed separately into the user's selected IDA; ordinary skill installation leaves existing IDA plugins and gateway processes alone. See [IDA-MCP setup](ida-mcp.md) for its license, local package and isolated offline tests.
 
+## Optional native kernels
+
+Use a clean checkout with CMake 3.25+, Ninja, a C++26 compiler and CPython development headers. The C++ compiler is needed only to build the extension. The [migration notes](cpp-migration.md) cover measured workloads and backend selection.
+
+```sh
+python -m pip install -r components/pc98-native/requirements-build.txt
+python scripts/build_native.py
+python scripts/check_native.py
+python scripts/install.py install --native-manifest .artifacts/native/package/native-manifest.json --target .artifacts/accelerated
+python scripts/install.py verify --target .artifacts/accelerated
+```
+
+Only install trusted local binaries. The manifest pins the source revision, ABI, file hash and capabilities. The installer runs a staged self-test before replacing the runtime. Run the deployed scripts to use the extension. The default `PC98_BACKEND=auto` uses five kernels, leaving LZSS decompression in Python. Force `native` to exercise all six or `python` to bypass loading. Start a new process after changing deployments. Reinstall the same selection without `--native-manifest` to return to Python-only operation.
+
 ## Targets and selection
 
 install.py uses --target when supplied. Otherwise it reads CODEX_HOME/skills, falling back to the user's .codex/skills directory. It never changes CODEX_HOME or installs Python packages globally.

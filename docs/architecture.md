@@ -1,6 +1,6 @@
 # Repository layout and interfaces
 
-The [phased migration plan](cpp-migration.md) keeps Python in charge of the CLI, project adapters and workflows. It calls for an optional C++26 compute library behind a private pybind11 extension. The current distribution remains Python-only.
+The [optional C++26 core](cpp-migration.md) provides six in-memory kernels through a private pybind11 extension. Python retains the CLI, project adapters, validation, file I/O and reference implementations. The runtime selects a backend per operation. Standard installation remains Python-only.
 
 The shared runtime now contains the `pc98_toolkit` Python namespace. Text manifests, project manifests, run options, project history and OP adapters use relative imports inside that namespace. Historical script paths remain CLI/import facades, and the installer still deploys the same flat skill layout. Use one deployment per interpreter; the standalone example selects its requested runtime before importing toolkit code.
 
