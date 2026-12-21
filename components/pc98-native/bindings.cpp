@@ -6,6 +6,38 @@
 namespace py = pybind11;
 using namespace pc98;
 
+// The binding accepts immutable Python bytes only. The wrapper snapshots mutable inputs.
+static View view(const py::bytes& input) {
+    return {reinterpret_cast<const Byte*>(PyBytes_AS_STRING(input.ptr())),
+            static_cast<size_t>(PyBytes_GET_SIZE(input.ptr()))};
+}
+
+template<class F> auto compute(F fn) {
+    py::gil_scoped_release release;
+    return fn();
+}
+
+static py::bytes as_bytes(const Bytes& b) {
+    return py::bytes(reinterpret_cast<const char*>(b.data()), b.size());
+}
+
+static Lzss params(const py::tuple& p) {
+    if (p.size() != 9) throw py::value_error("invalid parameter count");
+    return {p[0].cast<size_t>(), p[1].cast<size_t>(), p[2].cast<size_t>(),
+            p[3].cast<size_t>(), p[4].cast<size_t>(), p[5].cast<unsigned>(),
+            p[6].cast<Byte>(), p[7].cast<bool>(), p[8].cast<bool>()};
+}
+
 PYBIND11_MODULE(_pc98_native, m) {
+    m.def("lzss_decompress", [](py::bytes src, size_t size, py::tuple values) {
+        auto input = view(src);
+        auto p = params(values);
+        return as_bytes(compute([&] { return decompress(input, size, p); }));
+    });
+    m.def("lzss_compress", [](py::bytes src, py::tuple values) {
+        auto input = view(src);
+        auto p = params(values);
+        return as_bytes(compute([&] { return compress(input, p); }));
+    });
     m.attr("API_VERSION") = api_version();
 }

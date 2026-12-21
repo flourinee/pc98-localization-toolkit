@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-2.0-only
+"""Run only against a staged deployment in a fresh interpreter."""
+from pathlib import Path
+import os
+import random
+import sys
+import unittest
+from unittest.mock import patch
+
+SKILLS = Path(sys.argv.pop(1)).resolve()
+sys.path[:0] = [str(SKILLS / "pc98-runtime"), str(SKILLS / "build-pc98-fonts/assets")]
+sys.path.extend(str(folder) for folder in SKILLS.glob("*/scripts"))
+os.environ["PC98_BACKEND"] = "native"
+from pc98_toolkit import native
+import lzss_toolkit as z
+
+
+class Differential(unittest.TestCase):
+    def test_lzss(self):
+        rng = random.Random(98)
+        for i in range(360):
+            n = 1 << rng.randrange(13)
+            low = rng.randrange(1, 7)
+            p = z.Params(n=n, f=low + rng.randrange(16), len_add=low,
+                         r0=rng.randrange(n), bias=rng.randint(-20000, 20000),
+                         pos_mode=('abs', 'sub', 'add')[i % 3], flags_msb=bool(i & 1),
+                         len_high=bool(i & 2), fill=rng.randrange(256))
+            block = rng.randbytes(rng.randrange(32))
+            data = block * rng.randrange(50) + rng.randbytes(rng.randrange(100))
+            self.cross(data, p)
+        for block in (b'A' * 100000, rng.randbytes(4096) * 3, b'ABCABCXABCY', b''):
+            self.cross(block, z.Params())
+        for raw in (b'', b'\x00', b'\x00\x05', b'\x01A'):
+            with self.assertRaisesRegex(ValueError, 'expected 10 output bytes'):
+                z.decompress(raw, 10, z.Params())
+        self.assertEqual(z.decompress(bytes.fromhex('0141eef0'), 2, z.PRESETS['okumura']()), b'AA')
+        self.assertTrue({'lzss_compress', 'lzss_decompress'} <= native.used_capabilities())
+
+    def cross(self, data, p):
+        with self.subTest(size=len(data), params=p):
+            a = z._compress_python(data, p)
+            b = z.compress(data, p)
+            self.assertEqual(a, b)
+            for packed in (a, b):
+                self.assertEqual(z._decompress_python(packed, len(data), p), data)
+                self.assertEqual(z.decompress(packed, len(data), p), data)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

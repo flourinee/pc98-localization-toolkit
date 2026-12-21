@@ -42,6 +42,8 @@ CLI:
 from __future__ import annotations
 
 import argparse
+import os
+from pathlib import Path
 import random
 import sys
 from dataclasses import dataclass
@@ -78,7 +80,39 @@ class Params:
         return self
 
 
+_SKILLS = Path(__file__).resolve().parents[2]
+_RUNTIME = _SKILLS / "pc98-runtime"
+
+
+def _resolve(name: str):
+    # This codec also ships on its own, without pc98-runtime.
+    if not (_RUNTIME / "pc98_toolkit/native.py").is_file():
+        if os.environ.get("PC98_BACKEND", "auto") not in ("python", "auto"):
+            raise ValueError("standalone LZSS requires PC98_BACKEND=python or auto")
+        return None
+    if str(_RUNTIME) not in sys.path:
+        sys.path.insert(0, str(_RUNTIME))
+    from pc98_toolkit.native import resolve
+    return resolve(name, _SKILLS)
+
+
+def _params(p: Params, limit: int) -> tuple:
+    # Very large biases are legal. Only the bits inside the window participate.
+    return (p.n, min(p.f, limit + 1), min(p.len_add, limit + 1), p.r0, p.bias & (p.n - 1),
+            ("abs", "add", "sub").index(p.pos_mode), p.fill, bool(p.flags_msb), bool(p.len_high))
+
+
 def decompress(src: bytes, size: int, p: Params) -> bytes:
+    p.validate()
+    if size < 0:
+        raise ValueError(f"expected {size} output bytes, decoded 0")
+    fn = _resolve("lzss_decompress")
+    if fn:
+        return cast(bytes, fn(bytes(src), size, _params(p, size)))
+    return _decompress_python(src, size, p)
+
+
+def _decompress_python(src: bytes, size: int, p: Params) -> bytes:
     mask = p.n - 1
     ring = bytearray(bytes([p.fill]) * p.n)
     r = cast(int, p.r0)
@@ -154,6 +188,14 @@ def _pack_flags(bits, msb):
 
 def compress(data: bytes, p: Params) -> bytes:
     """Greedy LZSS compressor; output valid for decompress(., ., p)."""
+    p.validate()
+    fn = _resolve("lzss_compress")
+    if fn:
+        return cast(bytes, fn(bytes(data), _params(p, len(data))))
+    return _compress_python(data, p)
+
+
+def _compress_python(data: bytes, p: Params) -> bytes:
     mask = p.n - 1
     n_min = p.len_add
     hlen = max(3, min(n_min, 4))
@@ -307,7 +349,6 @@ def main(argv=None):
         print(f"selftest: {total - bad}/{total} OK")
         return 1 if bad else 0
 
-    from pathlib import Path
     if Path(args.dst).resolve() == Path(args.src).resolve():
         raise ValueError("dst must differ from src")
     p = PRESETS[args.preset]() if getattr(args, "preset", None) else \
