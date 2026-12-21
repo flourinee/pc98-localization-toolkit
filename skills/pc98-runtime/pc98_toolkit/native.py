@@ -45,7 +45,7 @@ def _extension() -> ModuleType | None:
     if binary.is_symlink() or sha256_file(binary) != info.get('sha256'):
         raise ValueError("native extension hash mismatch")
     module = importlib.import_module('.' + MODULE, __package__)
-    if (module.__file__ != str(binary) or module.API_VERSION != API
+    if (not module.__file__ or Path(module.__file__).resolve() != binary or module.API_VERSION != API
             or capabilities(module) != info.get('capabilities')):
         raise ValueError("native extension differs from manifest")
     return module
