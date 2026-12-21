@@ -146,6 +146,15 @@ def source_files(root: Path, *, source_manifest: str | Path | None = None, requi
     return sorted(result)
 
 
+def native_revision(root: Path) -> SourceGit | None:
+    """A binary can be installed only against identifiable, matching source."""
+    state = source_git(root)
+    if state is None and (root / 'SOURCE_MANIFEST.json').is_file():
+        source_files(root, require_manifest=True)
+        state = read_json(root / 'SOURCE_MANIFEST.json').get('source_git')
+    return state
+
+
 def load_bundle(root: Path) -> dict[str, Any]:
     data = read_json(root / "toolkit.json")
     if data.get("format") != "pc98-skill-bundle-v1":

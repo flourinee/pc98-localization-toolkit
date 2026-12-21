@@ -96,7 +96,7 @@ def _resolve(name: str):
     return resolve(name, _SKILLS)
 
 
-def _params(p: Params, limit: int) -> tuple:
+def _params(p: Params, limit: int) -> tuple[int | None, ...]:
     # Very large biases are legal. Only the bits inside the window participate.
     return (p.n, min(p.f, limit + 1), min(p.len_add, limit + 1), p.r0, p.bias & (p.n - 1),
             ("abs", "add", "sub").index(p.pos_mode), p.fill, bool(p.flags_msb), bool(p.len_high))

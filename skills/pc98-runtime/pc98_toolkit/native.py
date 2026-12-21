@@ -69,5 +69,16 @@ def resolve(name: str, skills: Path) -> Callable[..., Any] | None:
     return cast(Callable[..., Any], fn)
 
 
+def selftest() -> None:
+    """Test the installed extension directly before publishing a staged runtime."""
+    module = _extension()
+    if module is None:
+        raise ValueError("missing or incompatible native extension")
+    p = (4096, 18, 3, 4078, 1, 2, 0, False, False)
+    packed = bytes.fromhex("01 41 00 0f")
+    if module.lzss_compress(b"A" * 19, p) != packed or module.lzss_decompress(packed, 19, p) != b"A" * 19:
+        raise ValueError("native LZSS self-test failed")
+
+
 def used_capabilities() -> frozenset[str]:
     return frozenset(_used)
