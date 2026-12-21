@@ -57,5 +57,18 @@ PYBIND11_MODULE(_pc98_native, m) {
         auto s = compute([&] { return pcm_stats(input, width); });
         return py::make_tuple(s.count, s.nonzero, s.full, s.peak, s.high, s.low);
     });
+    using Image = std::tuple<py::bytes, size_t, bool, bool>;
+    m.def("verify_bitmap", [](Image rendered, std::optional<Image> original,
+                              size_t width, size_t height, size_t gw, size_t gh, std::vector<Point> slots) {
+        auto bitmap = [](const Image& data) -> Bitmap {
+            const auto& [bytes, stride, bottom, black] = data;
+            return {view(bytes), stride, bottom, black};
+        };
+        auto image = bitmap(rendered);
+        std::optional<Bitmap> before;
+        if (original) before = bitmap(*original);
+        auto diff = compute([&] { return verify_bitmap(image, before, width, height, gw, gh, slots); });
+        return py::make_tuple(diff.empty, diff.changed, diff.outside);
+    });
     m.attr("API_VERSION") = api_version();
 }

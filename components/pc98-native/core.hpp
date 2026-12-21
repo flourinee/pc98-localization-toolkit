@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <span>
+#include <optional>
 #include <vector>
 
 namespace pc98 {
@@ -35,4 +36,16 @@ struct Stats {
     uint64_t high, low;
 };
 Stats pcm_stats(View data, unsigned width);
+using Point = std::array<size_t, 2>;
+struct Bitmap {
+    View data;
+    size_t stride;
+    bool bottom_up, black;
+};
+struct BitmapDiff {
+    std::vector<size_t> empty;
+    size_t changed, outside;
+};
+BitmapDiff verify_bitmap(Bitmap, const std::optional<Bitmap>&, size_t, size_t,
+                         size_t, size_t, std::span<const Point>);
 } // namespace pc98

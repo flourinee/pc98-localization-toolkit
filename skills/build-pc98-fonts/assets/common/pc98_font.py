@@ -11,6 +11,7 @@ from __future__ import annotations
 import codecs
 import json
 import os
+import sys
 import tempfile
 import unicodedata
 from dataclasses import asdict, dataclass
@@ -816,6 +817,26 @@ class Bmp1Image:
         atomic_write(path, bytes(self.data))
 
 
+def _pixels(image: Bmp1Image) -> tuple[bytes, int, bool, bool]:
+    start = image.pixel_offset
+    return (bytes(memoryview(image.data)[start:start + image.stride * image.abs_height]),
+            image.stride, image.height > 0, bool(image.black_bit))
+
+
+def _bitmap_backend():
+    # This library is also used outside the skill bundle by standalone adapters.
+    skills = Path(__file__).resolve().parent.parent.parent.parent
+    runtime = skills / "pc98-runtime"
+    if not (runtime / "pc98_toolkit/native.py").is_file():
+        if os.environ.get("PC98_BACKEND", "auto") not in ("python", "auto"):
+            raise FontToolError("standalone bitmap validation requires Python backend")
+        return None
+    if str(runtime) not in sys.path:
+        sys.path.insert(0, str(runtime))
+    from pc98_toolkit.native import resolve
+    return resolve("verify_bitmap", skills)
+
+
 def verify_bmp(
     font_map: FontMap,
     rendered: Bmp1Image,
@@ -823,6 +844,22 @@ def verify_bmp(
 ) -> dict[str, object]:
     """Verify dimensions, non-empty glyphs, and optional template protection."""
     rendered.require_layout(font_map.layout)
+    if template is not None:
+        template.require_layout(font_map.layout)
+    fn = _bitmap_backend()
+    if fn:
+        positions = [(e["glyph_x"], e["glyph_y"]) for e in font_map.entries]
+        try:
+            indices, changed, outside = fn(
+                _pixels(rendered), _pixels(template) if template is not None else None,
+                rendered.abs_width, rendered.abs_height, font_map.layout.glyph_width,
+                font_map.layout.glyph_height, positions)
+        except ValueError as exc:
+            raise FontToolError(str(exc)) from exc
+        return {"ok": not indices and outside == 0, "mapped_glyphs": len(font_map),
+                "empty_glyphs": [str(font_map.entries[i]["char"]) for i in indices],
+                "changed_pixels": changed, "outside_glyph_changes": outside}
+
     empty: list[str] = []
     allowed: set[tuple[int, int]] = set()
     for entry in font_map.entries:
@@ -831,15 +868,15 @@ def verify_bmp(
         y = entry["glyph_y"]
         if rendered.black_pixels(x, y, font_map.layout.glyph_width, font_map.layout.glyph_height) == 0:
             empty.append(ch)
-        allowed.update(
-            (xx, yy)
-            for yy in range(y, y + font_map.layout.glyph_height)
-            for xx in range(x, x + font_map.layout.glyph_width)
-        )
+        if template is not None:
+            allowed.update(
+                (xx, yy)
+                for yy in range(y, y + font_map.layout.glyph_height)
+                for xx in range(x, x + font_map.layout.glyph_width)
+            )
     outside_changes = 0
     changed_pixels = 0
     if template is not None:
-        template.require_layout(font_map.layout)
         for y in range(rendered.abs_height):
             for x in range(rendered.abs_width):
                 if rendered.get_bit(x, y) != template.get_bit(x, y):

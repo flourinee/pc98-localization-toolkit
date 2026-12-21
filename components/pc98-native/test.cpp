@@ -10,6 +10,10 @@ void check(bool ok) {
 
 int main() {
     check(api_version() == 1);
+    Bytes pixels{0x81, 0xff, 0xff, 0xff}, clear(4);
+    auto bmp = verify_bitmap({pixels, 4, false, true}, Bitmap{clear, 4, false, true},
+                             9, 1, 1, 1, std::array<Point, 2>{{{0, 0}, {1, 0}}});
+    check(bmp.changed == 3 && bmp.outside == 2 && bmp.empty == std::vector<size_t>{1});
     auto stats = pcm_stats(Bytes{0,0,0,128, 0,0,0,128, 0,0,0,128, 0,0,0,128}, 4);
     check(stats.high == 1 && stats.low == 0 && stats.peak == 2147483648 && stats.full == 4);
     try {

@@ -84,6 +84,9 @@ def selftest() -> None:
         raise ValueError("native palette self-test failed")
     if module.pcm_stats(b'\0\0\0\x80' * 4, 4) != (4, 4, 4, 1 << 31, 1, 0):
         raise ValueError("native PCM self-test failed")
+    sample = (bytes(4), 4, True, True)
+    if module.verify_bitmap(sample, None, 8, 1, 1, 1, [(0, 0)]) != ([0], 0, 0):
+        raise ValueError("native bitmap self-test failed")
 
 
 def used_capabilities() -> frozenset[str]:

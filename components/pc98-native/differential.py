@@ -64,6 +64,26 @@ class Differential(unittest.TestCase):
                         scan_wav(path)
         self.assertIn('pcm_stats', native.used_capabilities())
 
+    def test_bitmap(self):
+        from common.pc98_font import FontLayout, FontMap, Bmp1Image, verify_bmp
+        rng = random.Random(98)
+        for width in (15, 16, 17, 33):
+            stride = ((width + 31) // 32) * 4
+            layout = FontLayout('test', width, 11, 9, 9, 9, 9, 0, 0, 0, 0, 33, 33, 33, 33, 'cp932')
+            entries = tuple(dict(char=str(i), glyph_x=x, glyph_y=1) for i, x in enumerate((1, 3, 1)))
+            mapping = FontMap(layout, entries, {}, {})
+            for black in (0, 1):
+                for height in (-11, 11):
+                    buf = bytearray(rng.randbytes(11 * stride + 62))
+                    original = Bmp1Image(buf, 62, width, height, stride, black)
+                    rendered = Bmp1Image(bytearray(buf), 62, width, -height, stride, black)
+                    rendered.clear(1, 1, 9, 9)
+                    for template in (None, original):
+                        with patch.dict(os.environ, PC98_BACKEND='python'):
+                            expected = verify_bmp(mapping, rendered, template)
+                        self.assertEqual(verify_bmp(mapping, rendered, template), expected)
+        self.assertIn('verify_bitmap', native.used_capabilities())
+
     def test_lzss(self):
         rng = random.Random(98)
         for i in range(360):
