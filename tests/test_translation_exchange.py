@@ -60,6 +60,9 @@ class ExchangeTests(ExchangeFixture):
         override = dump(self.root / "override.json", {"overrides": [{"id": records[0]["id"],
             "source_sha256": suite.tm.digest(records[0]["original_text"].encode()),
             "expected_translation_sha256": suite.tm.digest(records[0]["original_text"].encode()), "translation_final": "已翻译 {NAME}"}]})
+        with self.assertRaisesRegex(ValueError, "locked"):
+            gaps.scan(data, [override])
+        records[0]["locked"] = False
         self.assertTrue(gaps.scan(data, [override])["ok"])
         dump(self.master, data)
         result = self.export(overrides=[override], include_suspects=True)
