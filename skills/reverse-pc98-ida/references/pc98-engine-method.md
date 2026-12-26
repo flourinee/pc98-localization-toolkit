@@ -12,7 +12,7 @@ Record:
 - DOS calls, interrupts, PIT/timer use, keyboard, mouse, FM/PCM audio;
 - engine version differences between executables.
 
-Check for multiple packing layers. A recognizable DOS header after the first unpack does not prove that the inner program or resources are uncompressed.
+Inspect the outer and inner packing layers independently. Check the recovered DOS header, program body and resources against the active loader.
 
 ## Recover the resource loader
 

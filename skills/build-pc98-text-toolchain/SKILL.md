@@ -3,14 +3,13 @@ name: build-pc98-text-toolchain
 description: "构建 PC-98 文本主清单、CSV 视图、无损提取与游戏适配器写回；从逆向 OP 规格生成静态解释器，验证指针语义、控制和编码碰撞。"
 ---
 
-# Build PC-98 Text Toolchain
-
+# PC-98 文本工具链
 
 ## 执行契约
 
 依据[执行契约与配置](../pc98-runtime/USAGE.md)，复用用户任务、项目配置及有效上游交接。开工前集中询问主要关键契约项，当前会话已确认的项直接沿用；常规实现参数自主决定。参数说明见[本技能选项](references/options.md)，通过 `--config` 提供默认配置，命令行显式参数优先覆盖。
 
-Build the extractor and packer from the recovered engine parser. Do not begin from a guessed text encoding.
+以已恢复的引擎解析器为提取与回写依据，按实际优先级识别控制、表达式、字面量及正文。
 
 已恢复结构化 OP 规格时，可[生成静态解释器](references/static-interpreter.md)，导出记录、控制流图和离线事件轨迹，并将生成的适配器交给 OP 验收。
 
@@ -26,42 +25,31 @@ Build the extractor and packer from the recovered engine parser. Do not begin fr
 
 从[开工问题](../pc98-runtime/USAGE.md#技能的第一步)取得作者对 `allow_localized_adaptation` 的选择。通用 CSV、EngineAdapter 和 OP 接口逐条对应，项目结构调整另交付[源／目标映射与控制计划](../translate-pc98-text/references/translation-contract.md#localized-adaptation)。
 
-## Artifact contract
+## 交付文件
 
-- `text-manifest.json`: canonical versioned source, record, context and translation data.
-- `text.csv`: a fingerprinted editable view of the manifest.
-- `controls.csv` or `controls.json`: decoded control records, never editable as prose.
-- `stream_manifest.json`: the complete ordered interleaving of text, control, expression, literal, and unknown records.
-- an extractor, packer, parser-boundary verifier, collision audit, and no-edit round-trip test.
+| 文件 | 内容 |
+|---|---|
+| `text-manifest.json` | 主清单，保存源身份、记录、上下文及各阶段译文 |
+| `text.csv` | 可编辑视图。完整布局带源字节、上下文与指纹，精简布局使用[五列和身份文件](references/minimal-csv.md) |
+| `controls.json` 或 `controls.csv` | 控制记录、解码参数与作用 |
+| `stream_manifest.json` | 按源顺序交错排列的文本、控制、表达式、字面量和未知跨度 |
+| `op-audit.json` | 最终消费者字节、解析器版本、覆盖层及控制语义的验收结果 |
 
-The full CSV retains source identity, bytes and context alongside `translation_draft`, `translation_second`, `translation_final` and notes. Select `text_csv_layout=minimal` for exactly `id,offset,translation_draft,translation_second,translation_final`; the master and companion identity file retain source data and conflict checks. Read [the five-column contract](references/minimal-csv.md) before export/import. Offsets and lengths always describe the original file; the packer reconstructs output in source order.
+## 提取、回写与验收
 
-## Approach
+1. 清点所有原始文件和有效文本来源。逐字节解析，以稳定 ID 留存偏移、长度和连续十六进制原始字节，检查范围重叠、路径和文件哈希。
+2. 通过 `scripts/engine_adapter.py` 实现项目接口，用 `scripts/export_stream_records.py` 生成主清单及视图。按[提取和回写约定](references/extractor-packer-contract.md)先验证无编辑重建逐字节一致。
+3. 确认稳定字码和保留序列，包括 OP、宏、表达式前缀、终止符与转义。用 `scripts/pc98_text_tool.py audit --manifest text-manifest.json` 或完整 CSV 核查映射及碰撞，传入项目保留码表和字体映射。未入表汉字、被重分配的回退码和保留字节冲突均需处理。
+4. 从原跨度重建，逐字节复制未改动的控制和未知记录。用实际解析器重放最终编码，检查文字边界、控制顺序、参数和引用目标。将每条最终消费者流交给 `scripts/audit_ops.py`，生成[OP 验收报告](references/op-static-audit.md)。
+5. 逐级核对记录、段、文件、归档及磁盘容量。默认沿用已确认的容量限制，扩容需要项目寻址模型支持。用 `../build-pc98-release/scripts/audit_capacity.py` 比较构建前后的完整目录，交付适配器版本及容量报告。
 
-1. Read the interpreter specification and implement token rules in exact engine precedence.
-2. Inventory every source and parse every byte of each relevant resource. Export all original text before translating any of it; keep all records in the stream manifest so reconstruction is lossless. Unresolved potentially textual data keeps translation blocked.
-3. Validate each CSV row against source bytes. Reject overlap, unsafe paths, raw-length mismatches, and duplicate IDs.
-4. Implement encoding with a stable Unicode-to-engine map. Never reassign an existing character code when appending new glyphs.
-5. Reserve every opcode, macro, expression prefix, terminator, escape, and special byte sequence before allocating font codes.
-6. Re-run the real parser on every encoded translation. Reject any sequence whose tokenization differs from the intended text units.
-7. Rebuild from original spans while preserving non-text semantics. Copy unchanged controls verbatim; explicitly relocate verified pointers and update lengths, compression, checksums, and archive tables. Revalidate each fixup against its intended target, not merely an in-range address.
-8. Enforce per-record, segment, file, archive, and applicable storage limits. Keep conservative no-growth behavior until the adapter has established permissible growth. A directory-only source cannot prove floppy-image capacity.
-9. Prove that a blank/no-edit translation rebuild is byte-identical, then prove that translated files preserve ordered control records and parser boundaries.
-10. Emit an engine-adapter revision and a full-disk capacity report with the release evidence.
-
-Use `scripts/pc98_text_tool.py` for CSV/source validation and reserved-code candidate screening. Supply every final consumer stream to `scripts/audit_ops.py` and publish its [OP static acceptance report](references/op-static-audit.md). Rebuild through the verified engine adapter. The standalone `pack-spans` command is retired.
-Use `scripts/engine_adapter.py` as the parser/rebuilder interface and `scripts/export_stream_records.py` to turn adapter records into separated CSV/control/manifest artifacts.
-Use `../build-pc98-release/scripts/audit_capacity.py` to compare original/rebuilt trees and enforce byte, allocation-unit, and maximum-growth limits before building the disk image.
-
-Read [references/extractor-packer-contract.md](references/extractor-packer-contract.md) for schemas, parser pseudocode, collision rules, and release gates.
-
-When text lives in EXE slots, pointer tables, compressed archives, or several runtime name/rendering paths, read [references/consumer-aware-rebuilding.md](references/consumer-aware-rebuilding.md). Include all effective text sources and locked overrides in glyph collection and release verification. Classify condition strings and binary fields from consumers before exposing them as editable prose.
+EXE 定长槽、指针表、压缩包和多条姓名渲染路径参见[按消费者回写](references/consumer-aware-rebuilding.md)。字库收集使用所有生效文本及适用覆盖层。
 
 ## 主清单与结构修正
 
 先读 [版本化主清单契约](references/manifest-v2.md)。CSV 和控制表均由主清单派生，回导检查完整 ID 集、源身份和导出时的译文指纹。旧三件套必须显式迁移，不覆盖旧输入。
 
-复杂写回使用 `Reference`、`StructuralFixup` 与 `validate_fixup`：原生消费者确定稳定目标身份，适配器独立证明每项地址／长度／校验字段修正。未知记录始终逐字节保留；声明不等于验证通过。
+用 `Reference` 描述语义目标，用 `StructuralFixup` 声明地址、长度或校验字段的修正，由适配器的 `validate_fixup` 根据消费者布局核验原值、新值和目标。
 
 启用 `enable_project_vcs` 时，主清单、工具和其他工程文件更新前后按[工程版本管理](../build-pc98-release/references/project-version-control.md)提交明确文件，不创建旧文件备份；保留不可变原始输入。禁用该开关的旧接口维持原恢复语义。
 

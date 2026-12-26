@@ -50,7 +50,7 @@
       "default": 2,
       "minimum": 1,
       "maximum": 4096,
-      "description": "NUL 字串候选的最小 Unicode 字符数；过滤项仍记录，不能据此确认全量提取。",
+      "description": "NUL 字串候选的最小 Unicode 字符数。报告保留过滤统计。",
       "used_by": "scan-native-strings → --min-chars"
     },
     "scan_max_candidates": {

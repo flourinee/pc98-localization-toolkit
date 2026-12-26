@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+
+- Generate a static OP interpreter, control-flow graph, bounded event traces and an audit adapter from a versioned specification and its evidence. Audit reports resolve portable input paths relative to the report.
+- Add an optional C++26 core and pybind11 extension with locked build dependencies, staged installation, rollback, forced differential tests and workload benchmarks. Automatic selection covers LZSS compression, planar decoding, indexed comparison and PCM statistics. LZSS decoding and bitmap checks remain available in native mode.
+- Align font encoding and audit rules, check donor collisions and glyph masks, compare logical ink across opposite palettes and publish reproducible source packages with one runtime.
+- Bound FAT allocation below reserved values, release zero-length chains, batch directory updates, tighten NE identification and separate RT_STRING handling.
+- Support safe replacement of derived outputs, resumable local translation, loopback-only plaintext credentials, protected text layers and validated five-column imports.
+- Unify comparison exit codes (0 equal, 1 different, 2 invalid input). Remove constant report disclaimers while preserving measured results, identities and stage decisions.
+- Move tests and fixtures out of deployed skills. Check the full runtime under strict mypy and expand Ruff, schema, deployment and CLI regression coverage.
+
 
 - Require prose/control separation before translation and structural merging at build time. Add a nullable developer choice for faithful localized adaptation, inherited by configurations and handoffs; structural remapping remains a project-adapter capability.
 

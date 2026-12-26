@@ -11,7 +11,7 @@
     "encoding": {
       "type": "string",
       "default": "shift_jis",
-      "description": "无字体映射时的基础编码；必须符合已恢复的引擎。",
+      "description": "依据已恢复的引擎选择基础编码。",
       "used_by": "pc98_text_tool.py audit → --encoding"
     },
     "field": {
@@ -49,7 +49,7 @@
     "reserved_json": {
       "type": "string",
       "default": null,
-      "description": "保留序列文件路径；不能用空配置绕过引擎保留码审计。",
+      "description": "项目保留字节序列文件。审计要求至少一条已确认的保留序列。",
       "used_by": "pc98_text_tool.py audit → --reserved-json",
       "nullable": true,
       "path": true

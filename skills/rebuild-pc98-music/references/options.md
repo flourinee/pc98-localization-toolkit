@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | `build_music` | `false` | boolean | 本次是否构建音乐；关闭时不启动重建，既有音频的静态验收仍可执行。 | 音乐工作流 reconstruct 条件 / 项目 music_rebuild、audio_verify 阶段 |
 | `allow_runtime_checks` | `true` | boolean | 允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。 | 动态验证工作流 / run_probe.py 启动条件 / 项目阶段选择 |
-| `source_kind` | `"identify"` | identify / samples / sequence | 先凭数据和驱动识别采样或序列，不能从扩展名猜测。 | 工作流 → 项目音乐适配器 |
+| `source_kind` | `"identify"` | identify / samples / sequence | 依据数据与驱动识别采样或序列。 | 工作流 → 项目音乐适配器 |
 | `compression` | `"preserve"` | preserve / reencode | 未编辑资源保留压缩原字节；编辑后重压需原生验证。 | 工作流 → game-compression-codecs |
 | `read_frames` | `65536` | 1..1048576 | 每批读取的 PCM 帧数；始终读取全部数据。 | audit_audio.py → scan_wav |
 | `decode_timeout_seconds` | `120` | 0.001..不限 | 压缩音频完整解码时限，超时为失败。 | audit_audio.py → 每轨默认 |
@@ -17,10 +17,13 @@
 | `tail_seconds` | `0` | 0..不限 | 释放尾音声明的默认秒数，已包含在预期总时长。 | audit_audio.py → 每轨默认 |
 | `fade_seconds` | `0` | 0..不限 | 淡出声明的默认秒数，已包含在预期总时长。 | audit_audio.py → 每轨默认 |
 | `max_full_scale_samples` | `0` | 0..不限 | 允许的满幅采样计数；放宽值仍须保留削波复核依据。 | audit_audio.py → 每轨默认 |
-| `ffmpeg` | `null` | string | null | FFmpeg 可执行文件；null 使用 PATH 搜索。 | audit_audio.py → --ffmpeg |
+| `ffmpeg` | `null` | string \| null | FFmpeg 可执行文件；null 使用 PATH 搜索。 | audit_audio.py → --ffmpeg |
 | `enable_project_vcs` | `false` | boolean | 为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。 | project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py |
 
 ## 上下文文件 (`context`)
+
+
+`adapter_profile` 由调用方通过配置解析结果或共享交接读取，记录路径和文件指纹，供项目适配器使用。
 
 - `audio_plan`：完整音频验收计划，可逐轨提供 loop、volume_events 和 volume_events_before。每轨明确值覆盖同名配置默认值。
 - `adapter_profile`：项目驱动、芯片、循环、混音和重采样参数；由项目执行器消费。

@@ -47,7 +47,7 @@
     "cpu_core": {
       "type": "string",
       "default": "normal",
-      "description": "CPU 核心；切换后必须重新绑定运行证据。",
+      "description": "CPU 核心。切换后重新绑定运行证据。",
       "used_by": "run_probe.py → [cpu] core",
       "choices": [
         "normal",
@@ -105,7 +105,7 @@
     "palette_format": {
       "type": "string",
       "default": null,
-      "description": "必须依据捕获方式明确选定，不能按文件长度猜。",
+      "description": "按显存捕获方式选择调色板格式。",
       "used_by": "compare_vram.py → --palette-format",
       "nullable": true,
       "choices": [
@@ -142,7 +142,7 @@
     "ignore_fields": {
       "type": "strings",
       "default": [],
-      "description": "事件比较中明确忽略的字段；报告必须列出比较范围。",
+      "description": "事件比较时忽略的字段。报告列出比较范围。",
       "used_by": "compare_event_traces.py → --ignore-field"
     },
     "compare_addresses": {

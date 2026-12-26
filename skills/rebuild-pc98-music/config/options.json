@@ -17,7 +17,7 @@
     "source_kind": {
       "type": "string",
       "default": "identify",
-      "description": "先凭数据和驱动识别采样或序列，不能从扩展名猜测。",
+      "description": "依据数据与驱动识别采样或序列。",
       "used_by": "工作流 → 项目音乐适配器",
       "choices": [
         "identify",

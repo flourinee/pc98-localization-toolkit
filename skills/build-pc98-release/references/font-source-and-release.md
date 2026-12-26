@@ -61,7 +61,7 @@ The bundled packager creates a minimal release containing only:
 
 It deliberately excludes `.BMP`, `.SEL`, `.EXE`, `.COM`, `.MES`, disk images, and translated game data. If a future release adds a pure WenQuanYi-derived glyph component, include its exact format, build source, input map/character list, hashes, and modification notice; keep any original game pixels out of that component.
 
-`build_wqy_interchange.py` emits an optional neutral WQY-derived 1bpp interchange for the supplied map. It does not claim to be any game's native component. Its manifest records explicit dimensions, stride, ordering, Unicode/code assignments, per-glyph hashes, map/font hashes, renderer parameters, and license expression. Convert it through a game-specific `FontContainerAdapter` and prove native encode/decode and container round trips.
+`build_wqy_interchange.py` emits an optional neutral WQY-derived 1bpp interchange for the supplied map. A project adapter converts it into the target container. Its manifest records explicit dimensions, stride, ordering, Unicode/code assignments, per-glyph hashes, map/font hashes, renderer parameters, and license expression. Convert it through a game-specific `FontContainerAdapter` and prove native encode/decode and container round trips.
 
 ## Release checklist
 

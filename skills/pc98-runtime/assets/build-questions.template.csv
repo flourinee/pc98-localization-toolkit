@@ -96,4 +96,3 @@ debug-pc98-dosbox-x.options.compare_text: false(默认) | true
 debug-pc98-dosbox-x.context.probe_plan: JSON 路径 | 未绑定(默认)",
 VCS-01,【必答】工程历史与维护｜版本管理,本工程是否启用版本管理？若启用，复用哪个仓库，选择自动检测、Git 还是本地 SVN？（启用后不再留旧文件备份）,"run_options.enable_project_vcs: false(默认) | true
 build-pc98-release.options.project_vcs_backend: auto(默认) | git | svn",
-MAINT-01,【可选】工程历史与维护｜调整工具包门禁,仅维护本工具包时填写：Ruff 首批规则与目录、mypy 优先补签名的核心模块、以及从提示升级为 CI 阻断的条件？,维护约定：规则集、目录／模块清单、提示期及 CI 阻断节点（普通游戏项目留空）,

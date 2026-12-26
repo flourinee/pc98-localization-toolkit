@@ -169,7 +169,7 @@
     "gap_target_field": {
       "type": "string",
       "default": "translation_final",
-      "description": "补译回写字段；终稿列表示构建用文本，不代表已经校对。",
+      "description": "补译回写字段。构建使用终稿列，审校状态由账本记录。",
       "used_by": "translation_gaps.py export → --target-field",
       "choices": [
         "translation_draft",

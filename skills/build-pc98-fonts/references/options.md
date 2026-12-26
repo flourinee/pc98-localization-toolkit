@@ -7,13 +7,13 @@
 | 配置键 | 默认值 | 类型或范围 | 说明 | 消费位置 |
 |---|---|---|---|---|
 | `font_deployment` | `"emulator"` | emulator / embedded | 字库部署方式：emulator 生成项目选择的模拟器字体；embedded 生成游戏自带点阵资源并由项目适配器接入加载/取字。 | 技能工作流 / pc98_options.py execution_plan / project_manifest.py 的 font_embedded 阶段 |
-| `build_both_emulator_fonts` | `false` | boolean | 仅用于 font_deployment=emulator；同时构建 NP2 与 DOSBox-X 字库。false 沿用项目的单个模拟器目标；不能与 embedded 同时启用。 | 字库工作流 / project_manifest.py 的 font_np2、font_dosbox_x 阶段 |
+| `build_both_emulator_fonts` | `false` | boolean | 仅适用于 emulator。true 同时构建 NP2 与 DOSBox-X 字库，false 使用项目指定的单个目标。 | 字库工作流 / project_manifest.py 的 font_np2、font_dosbox_x 阶段 |
 | `allow_runtime_checks` | `true` | boolean | 允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。 | 动态验证工作流 / run_probe.py 启动条件 / 项目阶段选择 |
 | `encoding` | `"shift_jis"` | string | 原生回退编码。 | collect_effective_chars.py / fontmap_tool.py collect |
 | `selection` | `"cjk"` | cjk / unencodable / all | 选择需自定义槽的字符；不省略原文保留槽审计。 | collect_effective_chars.py / fontmap_tool.py collect |
 | `overrides` | `[]` | strings | 按顺序应用的有效译文覆盖层。 | collect_effective_chars.py → --overrides |
 | `extras` | `[]` | strings | 显式 UI、姓名、片尾等补充来源。 | collect_effective_chars.py → --extras |
-| `font_size` | `18` | 1..不限 | WQY 预设字号；多来源必须在每个 source 指定字号。 | build_wqy_interchange.py → --font-size / fontmap_tool.py verify 原生来源核验 |
+| `font_size` | `18` | 1..不限 | WQY 预设字号。多来源配置为每个 source 指定字号。 | build_wqy_interchange.py → --font-size / fontmap_tool.py verify 原生来源核验 |
 | `render_mode` | `"native-mask"` | native-mask / native / fit | 默认保持原生点阵；native/fit 需要本次任务明确选择并保留参数。 | WQY / 多来源缺省 source.render_mode |
 | `threshold` | `128` | 0..255 | native/fit 的阈值；native-mask 仍要求原生 0/255 点阵。 | WQY / 多来源缺省 source.threshold |
 | `x_offset` | `0` | integer | 字形横向偏移，越界仍拒绝。 | WQY / 多来源缺省 source.x_offset / fontmap_tool.py verify 原生来源核验 |
@@ -21,8 +21,8 @@
 | `font_index` | `0` | 0..不限 | 多来源缺省的集合字体索引。 | build_font_interchange.py → source.font_index / fontmap_tool.py verify 原生来源核验 |
 | `columns` | `32` | 1..不限 | 中性字形预览图每行列数，不改变字形字节。 | 两个 interchange 构建器 → --columns |
 | `donor_policy` | `null` | assigned-cjk / assigned / all | null 沿用已确认布局 profile 的捐赠槽策略。 | fontmap_tool.py build-map → --donor-policy |
-| `reserve` | `[]` | strings | 必须保留原生字形的代码。 | fontmap_tool.py build-map → --reserve |
-| `target` | `[]` | strings | 显式 CHAR=SJISHEX 分配；不可改动既有码位。 | fontmap_tool.py build-map → --target |
+| `reserve` | `[]` | strings | 保留原生字形的代码。 | fontmap_tool.py build-map → --reserve |
+| `target` | `[]` | strings | 显式 CHAR=SJISHEX 分配，保持既有码位稳定。 | fontmap_tool.py build-map → --target |
 | `mapping_policy` | `"cjk"` | cjk / unencodable / non-ascii / all | 编码时使用自定义码表的字符范围。 | fontmap_tool.py encode → --mapping-policy |
 | `decode_errors` | `"strict"` | strict / replace | replace 仅用于诊断预览，不用于无损重建。 | fontmap_tool.py decode → --errors |
 | `canvas_enabled` | `false` | boolean | 需要整名/整句画布时启用，共享技能复用已确认尺寸与渲染选择。 | 工作流 → compose-native-font-canvas |
@@ -33,11 +33,14 @@
 | `clear_unused` | `false` | boolean | 是否清空未使用捐赠槽；须符合原字形保留审计。 | fontmap_tool.py render → --clear-unused |
 | `legacy_fields` | `[]` | strings | 旧 CSV/JSON 收集器的译文列；空数组沿用其字段规则。 | fontmap_tool.py collect → --field |
 | `all_json_strings` | `false` | boolean | 旧 JSON 收集器是否收集全部非来源字符串；须确认范围。 | fontmap_tool.py collect → --all-json-strings |
-| `map_encoding` | `null` | string | null | null 使用码表自己的回退编码；显式值覆盖该编码。 | fontmap_tool.py encode/decode → --encoding |
+| `map_encoding` | `null` | string \| null | null 使用码表自己的回退编码；显式值覆盖该编码。 | fontmap_tool.py encode/decode → --encoding |
 | `legacy_collect_selection` | `"cjk"` | cjk / unencodable / non-ascii / all | 旧收集器额外支持 non-ascii；主清单收集使用 selection。 | fontmap_tool.py collect → --selection |
 | `enable_project_vcs` | `false` | boolean | 为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。 | project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py |
 
 ## 上下文文件 (`context`)
+
+
+`canvas_recipe`、`deployment_profile` 由调用方通过配置解析结果或共享交接读取，记录路径和文件指纹，供项目适配器使用。
 
 - `font_profile`：多来源字体及逐字选择；source 显式值覆盖配置的默认值。
 - `layout_profile`：已恢复的原生布局和稳定码位范围。

@@ -4,7 +4,7 @@
 
 通过当前版本的导入名称/序号与调用点区分 `LoadString`、`FindResource`/`LoadResource`/`LockResource`、USER 菜单/对话框、GDI `TextOut`/`ExtTextOut`/`DrawText`，或自有脚本/位图字体。Win16 导入通常没有 Win32 的 A/W 后缀；不能因为 PE 中存在同名 API 就照抄调用约定或 ordinal。
 
-检查 FAR PASCAL 参数、16 位句柄、near/far/huge 指针、DS 自动数据段、可动内存锁定和 `UnlockResource` 生命周期。针对远指针，分别记录 selector 和 offset 的来源；修复 near 字符串地址不代表同时修复了所有 far 引用。
+检查 FAR PASCAL 参数、16 位句柄、near/far/huge 指针、DS 自动数据段、可动内存锁定和 `UnlockResource` 生命周期。分别记录各 far 引用的 selector 和 offset 来源，逐项核对 near 与 far 字符串地址。
 
 Win16 `LOGFONT` 的五个整数通常为 16 位：`lfCharSet` 位于偏移 13，`lfFaceName` 位于 18；Win32 对应偏移不同。先证明实际结构/函数，再修改字符集、字重或字体名。SHIFTJIS_CHARSET=128、GB2312_CHARSET=134 只是参数值，不保证该 Windows 客体有对应字体或 DBCS 支持。
 
@@ -14,7 +14,7 @@ Win16 `LOGFONT` 的五个整数通常为 16 位：`lfCharSet` 位于偏移 13，
 
 - NE 不携带可直接信任的正文代码页。依据目标 Windows 语言、实际解码路径与文本证据选择 CP932、CP936 或自定义码表；避免使用宿主 ACP。
 - DBCS 前导字节检查、字符游标推进、`strlen` 字节计数、截断和固定缓冲区需要一起核验。只改 CreateFont 的 charset 不会修复错误的单字节扫描。
-- STRINGTABLE 的长度前缀、LoadString 输出缓冲区容量和窗口显示宽度是三个不同预算。工具通过 255 字节上限不等于界面可读。
+- 分别计算 STRINGTABLE 长度前缀上限（255 字节）、LoadString 缓冲区和窗口显示宽度。
 - 保留菜单 `&` 快捷键、`\t` 加速键展示、格式参数、换行、控制和脚本分支语义。窗口资源翻译和脚本翻译分别绑定实际消费者。
 
 ## 按显示路径选择编码和字体
@@ -32,13 +32,13 @@ Win16 `LOGFONT` 的五个整数通常为 16 位：`lfCharSet` 位于偏移 13，
 
 布局预算从实际循环恢复：读取几个字节、是否先将假名/空格转成双字节码、每次绘制后游标加多少。某些引擎把 ASCII 空格和单字节假名也按完整字格推进；按 `len(encoded)/2` 估宽会破坏居中、姓名按钮和菜单间距。将字节容量、解码字形数、字格宽度分别记录，GDI 比例字体路径使用它自己的度量。
 
-离线字体检查可证明 cmap 到字形的映射、轮廓/像素来源、保护槽和静态度量；报告应写明使用的字体引擎与尺寸。现代 FreeType/Pillow 能读取 TTF，不证明旧版 GDI 的加载、字体匹配或最终栅格结果。跨 DOS/NE 共享码表的具体证据见 [双版本案例](dual-runtime-localization.md#已验证案例及适用边界)。
+离线记录字体引擎、尺寸、cmap、像素来源、保护槽和静态度量。实际客体检查 GDI 加载、字体匹配及栅格效果。详见[双版本案例](dual-runtime-localization.md#已验证案例及适用边界)。
 
 ## 原生环境
 
 优先复用已有的 PC-98 Windows 3.x/95 客体环境和用户提供的安装介质。记录 Windows 语言、版本、WIN.INI 字体设置、程序与依赖 DLL 哈希。PC-98 DOSBox-X/NP2 的 DOS 支持不自动证明所需的 Windows 驱动、保护模式或图形环境可用。
 
-字体须安装到实际执行 Win16 的客体或兼容环境；仅在现代宿主安装 TTF 不代表客体已注册。原生窗口资源使用 CP936 时，交付说明也需声明相应中文系统/兼容层要求。复制字体文件、注册客体字体和修改模拟器字库配置是不同操作，分别说明实际完成项。
+在实际 Win16 客体或兼容环境中安装并注册字体。使用 CP936 的原生窗口需注明中文系统或兼容层要求。交付时分列字体文件复制、客体注册和模拟器配置。
 
 64 位现代 Windows 通常不能直接运行 Win16；32 位宿主、兼容层或 WineVDM 的运行成功也不代替目标 PC-98 Windows 的验证。不得因文件名为 EXE 就用宿主 CreateProcess 试跑，也不自动下载/安装系统镜像或修改用户现有虚拟机。
 

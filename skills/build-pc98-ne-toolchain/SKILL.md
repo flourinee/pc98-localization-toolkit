@@ -1,11 +1,11 @@
 ---
 name: build-pc98-ne-toolchain
-description: "分析 PC-98 Windows 3.x／Win16 的 NE EXE/DLL/FON，提取资源与原生文字候选，审计重定位和代码补丁，适配 GDI 字库并诊断运行兼容性；支持 DOS／NE 共用脚本。普通 DOS MZ、PE 和 NEC 机型名称不等于 NE 格式。"
+description: "分析 PC-98 Windows 3.x／Win16 的 NE EXE/DLL/FON，提取资源与原生文字候选，审计重定位和代码补丁，适配 GDI 字库并诊断运行兼容性，支持 DOS／NE 共用脚本。"
 ---
 
 # PC-98 Windows NE 工具链
 
-这是 PC-98 汉化工具链的 Windows/Win16 分支。NE 是程序格式，PC-98 是目标平台；单凭 NE 头不能证明硬件平台。Win95 后 PE 成为主流，但仍可能通过兼容机制运行 NE，不能只按操作系统年份或 EXE 后缀分流。
+按 MZ 二级签名、段表及资源表选择文件适配器。另用项目证据确认硬件平台、Windows 版本、加载器和兼容层。
 
 ## 选择执行路径
 

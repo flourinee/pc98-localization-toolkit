@@ -32,7 +32,7 @@ Equal original/translated behavior can reveal an original bug. Report it separat
 
 ## CINEMA evidence index
 
-- `work/adaptation-trigger-20260919/NOTES.md`: both known ST consumers skip eight header strings; native checks do not prove all-program unreachability. Later experiments explicitly displaying those fields are new behavior.
+- `work/adaptation-trigger-20260919/NOTES.md`: both known ST consumers skip eight header strings; other callers remain unexamined. Later experiments explicitly displaying those fields are new behavior.
 - `work/player-name-sharing-20260912/README.md`: constructor/vtable tracing corrected a mistaken name-origin attribution.
 - `work/translation-consumer-audit-20260908/README.md`: interpreter-bound text and menu consumers prevented deleting a seemingly repeated tail word.
 - `work/full-guide-20260922/汉化判定核查报告.md`: original/mainline numeric, RNG, event-state, route and emulator comparisons, with separate coverage limits.

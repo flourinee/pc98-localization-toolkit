@@ -27,7 +27,7 @@ target OS=2 为 Windows，4 为 Windows/386；1 为 OS/2。未确认的 target O
 
 `flags & 0x0008` 表示迭代数据；不能用展开后的概念长度直接定位压缩负载末尾或重定位表。当前工具仅报告此类段并拒绝资源写回，具体解码交给适配器。
 
-普通段的 `flags & 0x0100` 表示段数据之后有 u16 重定位数量及 8 字节记录。记录包含源地址类型、标志、源偏移、两组目标字段。标志低两位区分内部引用、按序号导入、按名称导入和 OS fixup；additive 与链式 fixup 不可互换。解析记录不代表已经验证源位置串链或运行时加载结果。
+普通段的 `flags & 0x0100` 表示段数据之后有 u16 重定位数量及 8 字节记录。记录包含源地址类型、标志、源偏移、两组目标字段。标志低两位区分内部引用、按序号导入、按名称导入和 OS fixup；additive 与链式 fixup 不可互换。对源位置串链和加载结果分别核验。
 
 入口表按 bundle 组织：count=0 结束，segment=0 跳过空序号；固定段每项 3 字节，movable bundle（segment=FF）每项 6 字节并带段号/偏移。模块引用是**从 1 开始**的索引；其值是相对导入名称表的 Pascal 字符串偏移。不要从另一版 KERNEL/USER/GDI 复制 ordinal 名称。
 
@@ -45,4 +45,4 @@ Windows NE 的 `RT_STRING`（类型 6）每块有 16 个字符串，每个用 u8
 
 `RT_MENU`、`RT_DIALOG`、`RT_FONTDIR`、`RT_FONT`、`RT_ACCELERATOR` 和自定义资源各有布局；当前提取器只无损保存其字节。Win16 对话框/菜单不能按 Win32 DIALOGEX/MENUEX 模板重建。FON 可能是零代码段的合法 NE 资源模块。
 
-依据：Microsoft `IMAGE_OS2_HEADER`/Windows NE 格式定义；实现中的字段边界及后续消费者仍须对实际源文件核验。Windows SDK 的结构名称含 OS2，不代表所有采用该结构的文件都是 OS/2 程序。
+字段依据为 Microsoft `IMAGE_OS2_HEADER` 和 Windows NE 格式定义。按目标文件的 OS 字段及实际加载器识别运行环境。

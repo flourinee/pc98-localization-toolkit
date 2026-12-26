@@ -15,7 +15,7 @@
     "build_both_emulator_fonts": {
       "type": "boolean",
       "default": false,
-      "description": "仅用于 font_deployment=emulator；同时构建 NP2 与 DOSBox-X 字库。false 沿用项目的单个模拟器目标；不能与 embedded 同时启用。",
+      "description": "仅适用于 emulator。true 同时构建 NP2 与 DOSBox-X 字库，false 使用项目指定的单个目标。",
       "used_by": "字库工作流 / project_manifest.py 的 font_np2、font_dosbox_x 阶段"
     },
     "translation_subagents": {
@@ -64,7 +64,7 @@
     "require_complete": {
       "type": "boolean",
       "default": false,
-      "description": "续做时可检查未完成清单；最终发行验收必须启用。",
+      "description": "最终发行时要求全部阶段完成。续做时可核对待完成清单。",
       "used_by": "project_manifest.py verify → --require-complete"
     },
     "allocation_unit": {
@@ -122,7 +122,7 @@
     "build_hdi_image": {
       "type": "boolean",
       "default": false,
-      "description": "是否构建 HDI 发行镜像；必须提供已确认的目标 HDI 模板与分区，静态验证始终执行。",
+      "description": "使用已确认的 HDI 模板及分区构建发行映像并执行静态验证。",
       "used_by": "项目 hdi_template / hdi_build / hdi_verify 阶段"
     },
     "translation_backend": {
@@ -228,7 +228,7 @@
     "gap_target_field": {
       "type": "string",
       "default": "translation_final",
-      "description": "补译回写字段；终稿列表示构建用文本，不代表已经校对。",
+      "description": "补译回写字段。构建使用终稿列，审校状态由账本记录。",
       "used_by": "translation_gaps.py export → --target-field",
       "choices": [
         "translation_draft",

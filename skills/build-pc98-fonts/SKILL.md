@@ -5,16 +5,15 @@ description: "为 PC-98 构建稳定码表、多来源点阵及模拟器字库�
 
 # PC-98 字库构建
 
-
 ## 执行契约
 
 依据[执行契约与配置](../pc98-runtime/USAGE.md)，复用用户任务、项目配置及有效上游交接。开工前集中询问主要关键契约项，当前会话已确认的项直接沿用；常规实现参数自主决定。参数说明见[本技能选项](references/options.md)，通过 `--config` 提供默认配置，命令行显式参数优先覆盖。
 
-Use the bundled `assets/common` library with the verified WQY preset or an explicit multi-source profile. Discover each game's native font layout and container before rendering; never assume a fixed character set, glyph count, cell size, bit layout, or target component format.
+使用 `assets/common` 和已验证的 WQY 预设或明确的多来源配置。以游戏加载器、取字接口及实际字形为布局依据。
 
-先确定 `font_deployment`，复用用户或项目已明确的选择。`emulator` 为兼容旧配置的默认方式，生成项目选择的模拟器字体；`embedded` 生成游戏自带点阵资源，并由项目适配器接入资源加载及取字接口。部署方式与字形来源分别选择，不自动改变码表、字体来源或全角／半角宽度。选择内置方式时读[游戏内置字库](references/embedded-fonts.md)；中性 `glyphs.bin` 本身不代表游戏已能读取它。
+`font_deployment=emulator` 为默认方案，按目标模拟器生成字库。`embedded` 由项目适配器把中性点阵接入资源加载和取字接口，详见[游戏内置字库](references/embedded-fonts.md)。字体来源、码表和显示宽度分别配置。
 
-内置适配先证明实际取字码域、字模排列、调用约定与缓冲生命周期；绘制效果不得改坏共享缓存。字符覆盖从最终消费者及动态替换核对，不能只覆盖新捐赠槽。运行验收区分资源／补丁静态正确、实际显示正确和不依赖定制 ROM，并用已证实生效的差异字体检验最后一项；相关边界与回归场景见上述参考。
+内置方案先确认取字码域、点阵排列、调用约定和缓冲区生命周期。检查共享缓存、动态替换、资源加载、实际显示及与模拟器字体的独立性。
 
 `font_deployment=emulator` 时再确定 `build_both_emulator_fonts`：true 同时安排 NP2 和 DOSBox-X 两个独立目标，共用稳定码表和中性字形，各自使用项目适配器输出并记录产物哈希；false 只保留项目原定目标，未指定时确认单个目标，不擅自选格式。不能把一个 BMP 改名后宣称两个模拟器均已支持。发行项目清单为双目标建立 `font_np2` 和 `font_dosbox_x` 阶段。`embedded` 使用 `font_embedded` 阶段，不能同时设置 `build_both_emulator_fonts=true`；需要两种部署成品时分别构建，运行兼容性按实际模拟器逐项验收。
 
@@ -22,29 +21,22 @@ Use the bundled `assets/common` library with the verified WQY preset or an expli
 
 码表候选检查之后，必须使用该码表编码最终文本并执行[OP 静态验收](../build-pc98-text-toolchain/references/op-static-audit.md)：确认文字未被解释为其他 OP，源控制符及目标保持一致。报告绑定实际码表和最终消费者流；码表变化使相关证据失效，动态检查开关不豁免。启用 `enable_project_vcs` 时，字库配置、码表、适配器等工程文件更新使用 Git／SVN 提交，不创建旧版本备份，见[工程版本管理](../build-pc98-release/references/project-version-control.md)。
 
-## Approach
+## 构建流程
 
-### WQY 字形风格一致性
+1. 记录尺寸、位深、位序、行序、平面、槽序、编码查找和容器头。对照实际加载器核验偏移与保留区域。
+2. 从最终译文、UI、姓名、职员表、运行时替换及替代资源收集字符。保留活跃原字形，排除 OP、宏、终止符、表达式前缀和未知码域。
+3. 基于项目布局增量分配码位，沿用既有码表。核对仍在使用的原文和 Shift-JIS 回退字节，处理供体槽冲突。标准换行、回车和制表符按原文往返。
+4. 按来源生成掩码。`native-mask` 使用原生二值字形和实际 bearing，保留完整像素。显式选择缩放或阈值模式时记录参数。
+5. 项目适配器将中性点阵转换为目标容器。检查像素极性、未使用位、保留单元、原生容器读回、字形覆盖和显示结果。
+6. 将来源、许可和构建记录交给[发行模块](../build-pc98-release/SKILL.md)，分开保存混合模板和可分发的纯源组件。
 
-采用 WQY 方案时，主表覆盖的全部普通文字字位统一从 WQY 生成，包括已有原生 Shift-JIS 编码的汉字、假名、标点和拉丁字符；不能只替换新增捐赠槽而沿用模板中的日文字形。稳定字码、原文语义保护与字形来源是不同约束：保留编码和字符含义不等于保留旧像素。除非用户明确选择其他来源方案，不混入原生日文字形。
+### WQY 主表一致性
 
-构建前逐字核验 WQY 覆盖；普通文字缺字不得静默回退到日文字库、自制字形或空框。特殊字符允许使用游戏原生字形，须以明确的字符／字码白名单记录来源和像素；此例外不能扩展到普通汉字、假名或拉丁文字。可使用有来源和许可记录的其他 WQY 字体补齐，并记录字号及像素证据；仍无法覆盖时报告具体缺字。游戏专用外字、控制图块及未纳入主表的区域单列审计，不擅自猜测语义或宣称全 ROM 已统一。验收必须比较每个普通主表字位与声明的 WQY 来源像素，原生码位也须覆盖；特殊字符按白名单比对原生来源。仅验证新槽或模板未变不足以通过。
+选择 WQY 时，主表中的普通汉字、假名、标点和拉丁字符均使用声明的 WQY 来源，包括沿用原生编码的字符。逐字比对来源像素。缺字可由有来源和许可记录的其他 WQY 字体补齐，记录字号与像素依据，列出剩余缺口。游戏专用外字、控制图块和显式保留的特殊字形按白名单单列来源、字码和像素。
 
-1. Reverse the target font system: dimensions, bpp, bit/row/plane order, glyph ordering, code lookup, headers, compression, checksums, and protected native glyphs.
-2. Collect required characters from that game's final translations, UI, names, credits, and alternate branches. Do not reuse another project's character list.
-3. Build or stably extend the Unicode-to-engine map with a game-specific layout profile. Preserve previous assignments within that project.
-4. Reserve active native glyphs and exclude opcodes, macros, terminators, expression prefixes, and unsafe byte sequences.
-5. Audit active original text against the proposed map. A reused Japanese code cannot remain active with its old meaning.
-6. Render masks from each declared source with parameters proven for the target. Use `native-mask` only when the source strike and recovered geometry match.
-7. Convert neutral masks with a game-specific adapter: in `emulator` mode, implement the selected emulator container; in `embedded` mode, implement the game's resource/index format and necessary loader/provider integration. Reuse `scripts/font_container_adapter.py` where its interface fits. A user-supplied mixed template is for local use.
-8. Verify map coverage, adapter round trips, rendering, protected cells, native container integrity, and parser-safe text.
-9. Hand source profiles and evidence to [the release module](../build-pc98-release/SKILL.md). Keep local mixed fonts separate from pure-source artifacts.
+受限姓名区域与模拟器格式见[原生姓名及字库](references/native-names-and-emulator-fonts.md)。整名或短语使用[原生字体画布](../compose-native-font-canvas/SKILL.md)排版、切块，再由项目适配器关联显示码和语义文本，逐入口核验坐标和回退。
 
-For constrained portrait/name canvases, native bitmap strikes, or DOSBox-X/NP2 interchange, read [references/native-names-and-emulator-fonts.md](references/native-names-and-emulator-fonts.md). Keep display-only name blocks separate from semantic text codes, verify actual caller geometry, and test the target loader rather than assuming a valid BMP/ROM is accepted.
-
-Use [compose-native-font-canvas](../compose-native-font-canvas/SKILL.md) when composing full names/phrases on a fixed pixel canvas, inspecting native-size spacing, and slicing the result into neutral glyph blocks. Its output still needs this skill's project map, native container, and renderer validation.
-
-## Commands
+## 常用命令
 
 ```powershell
 python assets/common/fontmap_tool.py collect --csv work/text.csv `
@@ -61,9 +53,7 @@ python scripts/font_container_adapter.py self-test
 python ../build-pc98-release/scripts/package_gpl_release.py package --out work/pc98-wqy-common-gpl.zip
 ```
 
-`build_wqy_interchange.py` emits a documented neutral 1bpp interchange driven by the supplied map and render options. It is not the target game's native font. Implement and verify the native adapter after reversing that game.
-
-Read [font source release guide](../build-pc98-release/references/font-source-and-release.md) before distributing anything. This skill provides a practical compliance workflow, not legal advice.
+`build_wqy_interchange.py` 按映射生成 v1 中性 1bpp 组件、清单与图集。分发前按[字体源码发行说明](../build-pc98-release/references/font-source-and-release.md)整理对应源码。
 
 ## 多来源构建与有效文本
 
@@ -71,4 +61,4 @@ Read [font source release guide](../build-pc98-release/references/font-source-an
 
 `build_font_interchange.py wqy-profile` 生成 WQY 预设；`build` 按来源配置构建中性字形，记录逐字源哈希、字号、bearing、advance 和许可。保留 `build_wqy_interchange.py` 的 WQY v1 参数及输出语义。中间字形还需原生容器适配与渲染验证。
 
-整名画布和自定义姓名原有渲染／回退继续验证；新增拼音或候选字输入器的扩展流程已退役。
+逐项测试整名画布、自定义姓名渲染和回退路径。

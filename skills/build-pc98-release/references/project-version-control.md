@@ -1,6 +1,6 @@
 # 汉化工程 Git／SVN 版本管理
 
-按任务选择 enable_project_vcs（默认 false）。启用时，总控在初始化项目清单时检测环境并为工程复用或建立仓库；project_vcs_backend 为 auto、git 或 svn，默认 auto。实际结果记录在 project.version_control 和工程根目录的 .pc98-vcs.json 中，不把“找到可执行文件”冒充已建库。
+`enable_project_vcs` 默认关闭。启用后总控复用或初始化项目仓库，`project_vcs_backend` 可选 `auto`、`git` 或 `svn`。在 `project.version_control` 和工程根目录的 `.pc98-vcs.json` 中核对实际结果。
 
 ```json
 "run_options": {"enable_project_vcs": true}
@@ -33,9 +33,9 @@ python scripts/project_vcs.py checkpoint --project-root work/game --path tools/a
 python scripts/project_vcs.py checkpoint --project-root work/game --path tools/adapter.py --path text-manifest.json --message "Apply accepted translations and verify OPs"
 ```
 
-checkpoint 只处理显式列出的工程文件及工具自己的版本管理状态文件；不递归接收整目录，不提交其他已暂存的用户改动。文件删除也应明确列出。Git 身份／签名按现有配置使用，缺失时停止并说明，不冒充用户设置作者。自动 SVN 提交仅用于本地 file:// 仓库；已有远程 SVN 的提交是另一个需明确授权的操作。本工具不推送 Git 远端。
+`checkpoint` 仅提交显式列出的文件、删除项及工具的版本管理状态。Git 沿用现有身份和签名设置，保留其他暂存内容。自动 SVN 提交仅用于本地 `file://` 仓库，远程提交和推送须单独授权。
 
-正常初始化只是建库，不等于所有文件已经提交；查看 checkpoint_required，并在修改前完成基线提交。Git／SVN 命令失败时保留现有文件及历史，停止依赖该提交的更新，不改用备份文件绕过。
+初始化后查看 `checkpoint_required`，在修改前完成基线提交。命令失败时保留文件和历史，先解决失败原因。
 
 ## 工具联动
 

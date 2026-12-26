@@ -21,9 +21,7 @@ python work/interpreter/adapter.py cfg --input original/SCENE.BIN --entry 0 --ou
 python work/interpreter/adapter.py run --input original/SCENE.BIN --state work/initial-state.json --max-steps 10000 --output work/events.json
 ```
 
-也可以直接用本技能脚本执行 `decode/cfg/run`，显式传 `--spec`。生成入口默认
-绑定构建时的规格，后续源文件、证据或运行库变化时拒绝运行，需重新构建到新目录。
-构建目录必须不存在；临时暂存自动清理，不建立长期源码备份。
+也可直接用技能脚本执行 `decode/cfg/run` 并传入 `--spec`。生成入口核对公开规格版本和构建时的 `op_spec` 哈希，加载器按规格验证证据。规格或证据变更后重新构建。兼容版本的运行库可直接更新。生成目录可复用，暂存后替换同名派生文件，目录须与规格和证据分开。
 
 四个子命令都可通过 `--config` 读取 `context.op_spec`，显式的 `--spec` 优先。
 `allow_runtime_checks=false` 时仍可解码、构图和离线运行。
@@ -130,7 +128,7 @@ python work/interpreter/adapter.py run --input original/SCENE.BIN --state work/i
 
 解码结果可交给现有 `export_stream_records.py`，生成主清单、CSV 和控制表。
 同一流的记录 ID 按“文件名／规则名／出现序号”产生，控制身份不依赖文本字节长度。
-解码结果只证明所给消费者流的覆盖，不构成全游戏原文提取结论。
+将流覆盖结果汇入项目的完整提取清单。
 
 ## 状态、表达式与控制流
 
@@ -181,8 +179,8 @@ CFG 包含两条条件分支、调用及可能的返回边，是保守近似。�
 - `decode`：逐字节原始记录、参数、文字和未知偏移；可导入文本工具链。
 - `cfg`：节点、边、保守可达范围和未决／非法目标。
 - `run`：兼容 `pc98-engine-event-trace-v1` 的事件、状态前后值、调用栈和停止原因。
-  `ok/complete` 只表示给定状态下的路径正常 halt，不证明全部路径或原生游戏正确。
-- 各报告绑定消费者流、规格、证据、解释器源码及实际传入的初始状态文件哈希。
+  `ok/complete` 表示给定状态下的路径正常 halt。
+- 各报告记录消费者流、规格、证据及实际传入的初始状态文件哈希。
   正常成功返回 0，未知／未完成分析返回 1，非法规格或输入返回 2。
 
 生成的 `op-profile.json` 接入[现有 OP 静态验收](op-static-audit.md)；
@@ -193,7 +191,6 @@ CFG 包含两条条件分支、调用及可能的返回边，是保守近似。�
 包含地址规则的流暂不自动重定位：改变记录边界时要求项目提供经过验证的
 重定位与 fixup 实现。带转义文本、嵌套表达式字节码、数组／原生内存、跨文件
 调用、图像或音频的原生副作用，也由项目适配器补充；明确用未恢复语义表示缺口。
-规格、运行库或路径布局变化后重新构建，并重做受影响验收。
+项目路径布局变化时检查相对引用，按需重新生成。
 
-事件轨迹可交给调试模块的 `compare_event_traces.py` 比较；仍须按项目范围做
-原生消费者／模拟器验证，静态解释器不是游戏模拟器。
+用调试模块的 `compare_event_traces.py` 比较事件轨迹，并关联对应环境的运行记录。

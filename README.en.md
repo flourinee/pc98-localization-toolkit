@@ -2,7 +2,7 @@
 
 Ten PC-98 workflow skills, four bundled shared skills, a shared Python runtime (`pc98-runtime` / `pc98_toolkit`), and runnable tools for lossless text handling, evidence-backed translation, asset validation, fonts, disk/NE toolchains, and source releases.
 
-The locally modified IDA-MCP 0.8.1 source is included as a separate GPL-3.0-only program in [components/ida-mcp](components/ida-mcp/README.md), with upstream provenance, tests, and plugin packaging. See [installation and offline verification](docs/ida-mcp.md). The skill installer does not install or restart that plugin, and the toolkit's GPLv2 license does not relicense it.
+The [IDA-MCP component](components/ida-mcp/README.md) is a separately installed GPL-3.0-only program. Its [installation and offline checks](docs/ida-mcp.md) use an independent environment.
 
 [中文文档](README.md) · [Installation](docs/installation.md) · [Architecture](docs/architecture.md) · [Run options](docs/run-options.md) · [Development](docs/development.md) · [Migration](docs/migration.md) · [Releases](docs/releasing.md)
 
@@ -19,11 +19,13 @@ python scripts/check.py
 python scripts/run_example.py --out .artifacts/example
 ```
 
-Install [requirements.txt](requirements.txt) for runtime tools only, or [requirements-dev.txt](requirements-dev.txt) for full tests and static checks. Both entry points install hash-checked universal lockfiles (`requirements.lock`, `requirements-dev.lock`, and `components/ida-mcp/requirements.lock`), regenerated with `python scripts/lock_dependencies.py`.
+For runtime tools use [requirements.txt](requirements.txt). For development use [requirements-dev.txt](requirements-dev.txt). The toolkit, development environment, native build and IDA-MCP have separate hash-checked locks.
 
-`scripts/check.py` runs bundle validation, six required `unittest` suites (requiring structured nonempty results with zero failures/skips), tool self-tests, and flat-install smoke tests; pass `--coverage` for shared-runtime branch coverage reports. For code maintenance, also run `python scripts/check_quality.py` (Ruff + grouped Mypy checks) and `python -m pip check`. See [development and verification](docs/development.md).
+`scripts/check.py` validates the bundle, discovers all tests under `tests/`, checks nonempty results with zero failures and skips, runs self-tests and exercises a flat installation. Add `--coverage` for branch coverage. Run `python scripts/check_quality.py` and `python -m pip check` for [development checks](docs/development.md).
 
-The synthetic example runs locally with no game files, online model service, IDA, or emulator. Its review records are explicitly static fixtures, not a real review.
+Synthetic tests verify tool behavior. Each project supplies evidence for native decoding, timing, playthrough coverage and distribution rights.
+
+Copy [config.example.json](config.example.json) to the Git-ignored `config.local.json` and run `python scripts/doctor.py --config config.local.json` to check the local tools and paths. Executable names such as `ffmpeg` can resolve through PATH.
 
 ## Skill installation
 
@@ -35,7 +37,36 @@ python scripts/run_example.py --skills-dir /path/to/skills --out .artifacts/inst
 python scripts/install.py uninstall --target /path/to/skills
 ```
 
-Git manages source history and recovery. The installer deploys all fourteen skills plus the `pc98-runtime` resource directory (without adding an extra skill entrypoint) into one flat sibling layout; no private `.codex`/`.agents` source tree is needed. It records the source commit and deployed file hashes in receipt v2, uses isolated temporary staging beside the target for rollback, skips unchanged components during updates, creates no persistent backups, and checks modified files before replacement or removal.
+The installer deploys fourteen skills and the shared runtime as sibling directories. The v2 receipt records the Git revision and file hashes. Updates use temporary staging for rollback and skip unchanged components. Keep source history in Git and project files outside the installation.
+
+## Optional C++26 core
+
+Use a clean checkout, CMake, Ninja, a C++26 compiler and matching CPython headers. See [build instructions and benchmarks](docs/cpp-migration.md).
+
+```sh
+python -m pip install -r components/pc98-native/requirements-build.txt
+python scripts/build_native.py
+python scripts/check_native.py
+python scripts/install.py install --target .artifacts/accelerated --native-manifest .artifacts/native/package/native-manifest.json
+python scripts/install.py verify --target .artifacts/accelerated
+```
+
+Run the deployed scripts in a fresh process. `PC98_BACKEND=auto` selects LZSS compression, planar decoding, indexed comparison and PCM statistics. `native` forces the extension, including LZSS decompression and bitmap checks. `python` uses the reference implementation. Installation and verification check binary hashes and capabilities. Startup checks platform, ABI and API compatibility.
+
+## PC-98 skills
+
+| Skill | Main task |
+|---|---|
+| [build-pc98-disk-toolchain](skills/build-pc98-disk-toolchain/SKILL.md) | Inspect FDI and HDI containers, edit FAT12/16 and grow terminal HDI volumes |
+| [build-pc98-ne-toolchain](skills/build-pc98-ne-toolchain/SKILL.md) | Inspect Win16 NE resources, strings and relocation records |
+| [reverse-pc98-ida](skills/reverse-pc98-ida/SKILL.md) | Recover loaders, script semantics and resource consumers |
+| [build-pc98-text-toolchain](skills/build-pc98-text-toolchain/SKILL.md) | Build manifests, interpreters and OP acceptance reports |
+| [rebuild-pc98-music](skills/rebuild-pc98-music/SKILL.md) | Track driver events and validate audio, loops and volume |
+| [rebuild-pc98-images](skills/rebuild-pc98-images/SKILL.md) | Rebuild indexed assets and compare palettes and pixels |
+| [translate-pc98-text](skills/translate-pc98-text/SKILL.md) | Prepare context, translate prose, proofread and restore structure |
+| [build-pc98-fonts](skills/build-pc98-fonts/SKILL.md) | Assign stable codes and build emulator or embedded glyphs |
+| [debug-pc98-dosbox-x](skills/debug-pc98-dosbox-x/SKILL.md) | Collect isolated probe outputs and compare state, events and VRAM |
+| [build-pc98-release](skills/build-pc98-release/SKILL.md) | Track evidence, capacity, dependencies and release materials |
 
 ## Contracts and workflow options
 
@@ -52,8 +83,6 @@ Git manages source history and recovery. The installer deploys all fourteen skil
 - **Win16 NE branch**: PC-98 Windows 3.x / Win16 games use [build-pc98-ne-toolchain](skills/build-pc98-ne-toolchain/SKILL.md), preserving protected-mode selector/far-pointer and GDI font constraints (distinct from DOS MZ and PE), with offline `RT_STRING` rebuilding, native-string candidate scanning, relocation expansion, and code-patch auditing; see [code patch audit](skills/build-pc98-ne-toolchain/references/ne-code-patch-audit.md).
 - **HDI dynamic growth and opt-in project VCS**: HDI packing supports dynamic cluster allocation and optional growth of the terminal FAT12/16 volume and image, preserving cluster identities and verified with an independent FAT reader in tests; see [growth configuration and limits](skills/build-pc98-disk-toolchain/references/hdi-growth.md). The opt-in `enable_project_vcs` switch reuses or initializes Git or local SVN for each project so updates use explicit checkpoints instead of old-file backups; see [project version control](skills/build-pc98-release/references/project-version-control.md).
 
-Native game decoders, driver execution, chip synthesis, runtime inputs, and installer adapters remain project-specific. Tool tests do not certify a game's full playthrough or redistribution rights.
-
 Recovered, hash-bound OP specifications can now generate a parser and static interpreter, including conservative control-flow graphs, bounded state execution and semantic event traces. Generated adapters integrate with existing OP audits. See the [specification and CLI contract](skills/build-pc98-text-toolchain/references/static-interpreter.md) and [runnable synthetic example](examples/static-interpreter/README.md).
 
 ## Versions and releases
@@ -67,7 +96,7 @@ For offline delivery, a per-file manifest and separate checksums, or release-too
 ```sh
 python scripts/build_release.py --out dist
 python scripts/build_release.py --verify-dir dist
-python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.2.0.zip
+python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.3.0.zip
 ```
 
 This custom ZIP includes source, licenses, tests, and synthetic examples, with an internal `SOURCE_MANIFEST.json` and atomically published `SHA256SUMS`. Fixed entry order, timestamps, permissions, and stored members make it reproducible without depending on zlib versions; `--verify-dir` verifies both `SHA256SUMS` and every ZIP in the directory. GitHub's automatic source archives do not contain these extra manifests and cannot be checked with `--verify` / `--verify-dir`. See the [release procedure](docs/releasing.md).
@@ -87,6 +116,7 @@ Thank you to the authors and maintainers of these projects for the code, fonts, 
 | [yaml/pyyaml](https://github.com/yaml/pyyaml) | Skill metadata and YAML configuration validation. |
 | [imageio/imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg), [FFmpeg/FFmpeg](https://github.com/FFmpeg/FFmpeg) | Audio decoding and output verification; tests obtain an independently installed FFmpeg through imageio-ffmpeg. |
 | [nathanhi/pyfatfs](https://github.com/nathanhi/pyfatfs) | Independent FAT file readback in disk-growth regression tests. |
+| [pybind11](https://github.com/pybind/pybind11) | Python bindings for the optional C++26 core. |
 | [astral-sh/ruff](https://github.com/astral-sh/ruff), [python/mypy](https://github.com/python/mypy), [coveragepy/coveragepy](https://github.com/coveragepy/coveragepy), [python-jsonschema/jsonschema](https://github.com/python-jsonschema/jsonschema), [astral-sh/uv](https://github.com/astral-sh/uv) | Static diagnostics, grouped type checking, branch coverage reporting, schema contract tests, and universal dependency locking. |
 
 The separate IDA-MCP component also uses [FastMCP](https://github.com/PrefectHQ/fastmcp), [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk), [Starlette](https://github.com/Kludex/starlette), [Uvicorn](https://github.com/Kludex/uvicorn), [Pydantic](https://github.com/pydantic/pydantic), [pytest](https://github.com/pytest-dev/pytest), and [Colorama](https://github.com/tartley/colorama). Thank you for the protocol, server, validation, and testing support.

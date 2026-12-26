@@ -33,6 +33,6 @@ FAT 镜像副本不一致、循环链、交叉链、越界、损坏目录或错�
 
 先在未编辑工作区执行 pack/join --no-edit，证明整镜像逐字节一致。编辑后重新解析 FAT、逐文件读回并核验目标清单；扩容时核验声明的布局搬移、原数据哈希和未声明写入范围。使用独立 FAT 读取器复核文件。静态通过不表示可启动：允许动态检查时，对最终镜像使用项目支持的 NP2/DOSBox-X 启动与正常路线验证，并绑定实际输出哈希。
 
-[build-pc98-release](../build-pc98-release/SKILL.md) 仍是总控。它通过 `build_hdi_image` 决定发行阶段是否另行生成 HDI；启用时需要用户提供或项目已有的目标 HDI 模板、卷选择和文件映射，安排模板核验、构建与静态验收。不能把 FDI 改后缀冒充 HDI，也不内置来源不明的 DOS 启动文件。磁盘专用项目使用 `--workflow disk`，可独立处理 HDI 或 FDI。
+[发行总控](../build-pc98-release/SKILL.md)通过 `build_hdi_image` 选择 HDI 交付。启用后使用已确认的目标模板、卷和文件映射，执行模板核验、构建和静态验收。
 
 交付提取工作区、源身份、变更计划、重建镜像和报告；将它们注册为总流程的 original_disk、disk_workspace、disk_changes、rebuilt_disk、disk_report 等产物。实际容量以 FAT 卷、空闲簇及目录容量为准。

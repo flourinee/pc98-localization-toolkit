@@ -6,7 +6,7 @@ Export native dimensions, indexed pixels, palette, transparent index, x/y origin
 
 On import, reject unsupported geometry, color precision, palette size and alpha instead of silently quantizing. Repack into a new archive, recompute all sizes/offsets, preserve untouched compressed bytes, and report unmatched input images. Verify edited entries immediately through decoding, then use the original decoder/rendering code where practical. Compare pixels, plane layout, palette writes and transparency, not just whether an image opens.
 
-CINEMA's GPH case (`tools/cinema_gph_format.md`) covers 14 archives / 1,134 images. Its directory packs 24-bit length and 8-bit flags; transparent index precedes an optional packed palette. Four-bit B/R/G palette channels and B/R/G/I planar output require separate conversion. Images without palettes inherit runtime state; preserved RGB output in a viewer does not prove a game's palette call will apply the same colors.
+CINEMA's GPH case (`tools/cinema_gph_format.md`) covers 14 archives / 1,134 images. Its directory packs 24-bit length and 8-bit flags; transparent index precedes an optional packed palette. Four-bit B/R/G palette channels and B/R/G/I planar output require separate conversion. Images without palettes inherit runtime state. Capture the palette at the game’s drawing call.
 
 For image text, validate the changed region's legibility, spacing, palette indices and unchanged surroundings, then check the target consumer and scene. Do not turn a shared palette edit for one label into unreviewed recoloring of every layer. Record file growth and actual disk-image availability.
 

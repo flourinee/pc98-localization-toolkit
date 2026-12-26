@@ -131,8 +131,8 @@ def render(info, meta, context, report):
     lines += [
         "", "## 翻译与校对", "",
         QUALITY_CONTRACT, "",
-        "按完整场景校对纯文本及普通标点，保留对应的结构侧录供回插工具使用。",
-        "本地模型输出的 structures.json 与候选 CSV 配套。使用 restore_text_structure.py 输出恢复后的 CSV，再做 review-context 或 import --check。核对占位符、OP 和最终编码，审校结论绑定恢复后的文本。",
+        "按场景校对正文和普通标点，保留结构映射。",
+        "候选 CSV 与 structures.json 配套。用 restore_text_structure.py 回插，再执行 review-context 或 import --check。核对占位符、OP 和编码，将审校记录绑定到最终文本。",
     ]
     if settings:
         lines += ["", "## 运行配置快照", ""]
@@ -141,7 +141,7 @@ def render(info, meta, context, report):
         lines += ["", "当前配置跳过语义校对（draft-only/unreviewed）。一次翻译仍需达到四项质量要求，采用前回插结构并执行静态检查。"]
     else:
         for key, description in (
-            ("require_two_pass", "另行翻译并记录实际结果，校对本身不计作第二次翻译"),
+            ("require_two_pass", "另行完成第二次翻译并记录结果"),
             ("require_independent_review", "由独立审阅者完成复核"),
             ("require_full_read", "基于全文与完整术语完成审阅"),
         ):

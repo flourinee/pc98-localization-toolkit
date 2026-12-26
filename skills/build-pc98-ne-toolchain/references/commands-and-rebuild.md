@@ -27,7 +27,7 @@ python scripts/ne_tool.py rebuild-strings --input ORIGINAL.EXE --manifest string
 
 目标编码由项目选择，示例不表示已适配 GBK 字体和 DBCS 扫描器。编码后的单串不得超过 255 字节。
 
-`source_encoding`/`target_encoding` 只作用于当前 STRINGTABLE 操作，不是整个 NE 文件的全局代码页。不同消费者的菜单、自绘标签和固定消息由各自适配器编码。没有 `RT_STRING` 或导出零行，不代表程序没有待翻译界面。
+`source_encoding` 与 `target_encoding` 作用于当前 STRINGTABLE 操作。另按各消费者核对菜单、自绘标签和固定消息的编码。
 
 无 RT_STRING 或排查固定提示漏文时，可用 `scan-native-strings` 生成有界 NUL 候选，不能代替模板解析或完整性核验。用法和扫描限制见 [运行诊断](win16-runtime-diagnostics.md#原生界面漏文与编码)。涉及代码改动时，另用 [重定位与补丁审计](ne-code-patch-audit.md)，不要把资源回读结果当作 ABI 证明。
 
@@ -51,7 +51,7 @@ alias/重叠、与段或 fixup 相交、非零 checksum、迭代段和需要移�
 
 解析必须限于该资源的已声明范围，检查截断、终止和嵌套；不能在整个 EXE 中搜索下一个 NUL 后继续解析。序列化后回读完整树并比较 flags、命令 ID、层次、快捷键及文本，资源尾部只使用已证明的填充空间。
 
-若字体适配要求固定字体，先追踪所有菜单命令与配置入口。只有选定方案需要时才删除或合并备选字体项，保留实际命令 ID 并修正各层结束标志。把有意删除的节点单独列入行为差异；“菜单文字可解码”不证明命令树仍正确。
+固定字体适配先追踪菜单命令与配置入口。删除或合并字体项时保留命令 ID，修正各层结束标志，按节点记录行为变化。
 
 ### 对话框与定长字符串
 

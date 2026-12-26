@@ -6,9 +6,9 @@
 
 先定位用户实际游玩的 EXE/DLL、数据目录和启动文件。对照工程输出、发行包和该目录的哈希，指出它们是否相同。发行包可以提供隔离输入，但不能替代尚未匹配的故障副本；无法从现有证据确定实际入口时再询问路径。
 
-记录运行环境种类：PC-98 Windows 客体、其他 Win16 Windows 客体、现代 Windows 上的 winevdm，或其他已确认兼容层。NE 头证明格式，不能证明硬件平台。匹配用户环境的测试可用于该目标，不能推广成 PC-98 Windows 实机兼容证明。
+记录实际运行环境、PC-98 Windows 或其他 Win16 客体版本，以及宿主使用的 winevdm 等兼容层。
 
-保留启动链、参数、工作目录、兼容层/依赖版本及哈希。区分启动器进程退出与游戏子进程退出；日志中的“启动成功”不等于原生窗口出现。
+记录启动链、参数、工作目录、兼容层与依赖版本、文件哈希、子进程退出状态及原生窗口出现时间。
 
 ### 路径与字体
 
@@ -38,7 +38,7 @@ python scripts/ne_tool.py scan-native-strings --input ORIGINAL.EXE --encoding cp
 
 此扫描只支持与 ASCII 兼容、单字节 NUL 终止的无状态编码。UTF-16、状态编码、压缩串、长度字段串、运行时拼接及没有 NUL 的文字仍需适配器。`RT_STRING` 使用既有 `export-strings`；菜单、对话框和固定缓冲区继续按各自模板解释。
 
-`scan_completed=true` 仅表示所选 NUL 扫描完成。报告始终保持 `full_source_extraction_verified=false`、`translation_approved=false`；不得据此解除完整原文提取门槛。
+`scan_completed=true` 表示已完成选定区域的 NUL 扫描。按候选的地址、来源编码和歧义列表追踪消费者，汇入完整提取清单。
 
 ## 时序、消息处理与输入
 

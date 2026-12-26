@@ -4,7 +4,7 @@
 
 [English overview](README.en.md) · [安装与卸载](docs/installation.md) · [模块与数据流](docs/architecture.md) · [运行选项](docs/run-options.md) · [开发与校验](docs/development.md) · [版本迁移](docs/migration.md) · [发行流程](docs/releasing.md)
 
-[可选 C++26 计算核心的构建、安装与性能实测](docs/cpp-migration.md)。普通安装只需 Python。安装扩展后，默认加速 LZSS 压缩、VRAM 解码、索引图比较、PCM 统计和字库校验。
+普通安装只需 Python。[可选 C++26 计算核心](docs/cpp-migration.md)在自动模式加速 LZSS 压缩、四平面解码、索引图比较和 PCM 统计。设置 `PC98_BACKEND=native` 还可使用原生 LZSS 解压和位图校验。
 
 ## 环境
 
@@ -39,9 +39,9 @@ python scripts/check.py
 python scripts/run_example.py --out .artifacts/example
 ```
 
-仅使用运行工具时安装 [requirements.txt](requirements.txt)；运行完整回归与静态校验安装 [requirements-dev.txt](requirements-dev.txt)。依赖入口使用包含版本、平台条件及发行文件 SHA-256 哈希的独立通用锁文件（`requirements.lock`、`requirements-dev.lock` 及 `components/ida-mcp/requirements.lock`），可用 `python scripts/lock_dependencies.py` 更新。
+仅运行工具时安装 [requirements.txt](requirements.txt)，开发和验收使用 [requirements-dev.txt](requirements-dev.txt)。工具包、开发环境、原生扩展与 IDA-MCP 分别使用带发行文件哈希的依赖锁，维护命令见[开发说明](docs/development.md)。
 
-`scripts/check.py` 执行结构校验、全部 6 组必需的 `unittest` 套件（要求非空结构化结果且零失败／零跳过）、工具自检和平面部署冒烟测试；加 `--coverage` 生成共享运行库分支覆盖报告。维护代码时另运行 `python scripts/check_quality.py` 执行 Ruff 静态诊断与分组 Mypy 类型检查，并运行 `python -m pip check`。详见 [开发与校验](docs/development.md)。
+`scripts/check.py` 从 `tests/` 统一发现测试，要求非空、零失败及零跳过，并执行结构检查、工具自检和平面安装冒烟。加 `--coverage` 生成运行库分支覆盖报告。维护时另运行 `python scripts/check_quality.py` 和 `python -m pip check`。
 
 合成示例不调用在线服务、IDA 或模拟器。输出包含主清单、CSV、OP 与翻译审计、重建二进制、字形组件和项目清单，详见 [示例说明](examples/minimal-project/README.md)。示例中的审校账本是明确标记的静态测试数据；真实翻译应按实际流程执行校对，并保留真实校对证据。
 
@@ -116,9 +116,9 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 python scripts/doctor.py --config config.local.json
 ```
 
-`doctor.py` 只检查配置、路径和 Python 依赖，不启动外部程序。源码中的 CINEMA 路径、计数与地址属于限定版本的历史案例，非仓库输入或通用默认值。
+`doctor.py` 检查 Python 依赖、配置路径及 PATH 中的程序。CINEMA 案例中的地址和计数按记录的版本使用。
 
-脚本测试证明工具行为。真实游戏的消费者、压缩解码、时序、字库加载和自然路线需要项目级证据。音乐驱动执行器、芯片合成、游戏编解码器和安装器由具体项目实现。
+合成测试验证工具行为，实机解码、运行时序、自然路线通关和分发授权由具体项目证据确认。
 
 ## 版本与发行
 
@@ -131,7 +131,7 @@ python scripts/doctor.py --config config.local.json
 ```sh
 python scripts/build_release.py --out dist
 python scripts/build_release.py --verify-dir dist
-python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.2.0.zip
+python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.3.0.zip
 ```
 
 此命令生成的源码包包含源代码、许可、测试与合成示例，附内部 `SOURCE_MANIFEST.json` 并与外部 `SHA256SUMS` 一起原子发布。ZIP 使用固定顺序、时间戳、权限和不依赖 zlib 版本的存储方式；`--verify-dir` 同时校验 `SHA256SUMS` 与目录内归档。GitHub 自动生成的源码归档不带这些额外清单，不能使用此处的 `--verify` / `--verify-dir` 校验。详细步骤见 [发行流程](docs/releasing.md)。
@@ -151,6 +151,7 @@ python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.2.0.zi
 | [yaml/pyyaml](https://github.com/yaml/pyyaml) | 技能元数据与 YAML 配置校验。 |
 | [imageio/imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg)、[FFmpeg/FFmpeg](https://github.com/FFmpeg/FFmpeg) | 音频解码与成品验证；测试通过 imageio-ffmpeg 提供独立安装的 FFmpeg。 |
 | [nathanhi/pyfatfs](https://github.com/nathanhi/pyfatfs) | 在磁盘扩容回归测试中独立读回 FAT 文件，核验重建结果。 |
+| [pybind11](https://github.com/pybind/pybind11) | 在 Python 和 C++26 计算核心之间传递缓冲区与计算结果。 |
 | [astral-sh/ruff](https://github.com/astral-sh/ruff)、[python/mypy](https://github.com/python/mypy)、[coveragepy/coveragepy](https://github.com/coveragepy/coveragepy)、[python-jsonschema/jsonschema](https://github.com/python-jsonschema/jsonschema)、[astral-sh/uv](https://github.com/astral-sh/uv) | 静态诊断、分组类型检查、分支覆盖率统计、Schema 契约测试与跨平台依赖锁定。 |
 
 独立 IDA-MCP 组件还使用 [FastMCP](https://github.com/PrefectHQ/fastmcp)、[MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)、[Starlette](https://github.com/Kludex/starlette)、[Uvicorn](https://github.com/Kludex/uvicorn)、[Pydantic](https://github.com/pydantic/pydantic)、[pytest](https://github.com/pytest-dev/pytest) 和 [Colorama](https://github.com/tartley/colorama)，感谢这些项目提供协议、服务、数据校验与测试支持。
@@ -166,5 +167,3 @@ python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.2.0.zi
 独立 IDA-MCP 组件及其本地修改：**GPL-3.0-only**，见组件的 [LICENSE](components/ida-mcp/LICENSE) 和 [来源记录](components/ida-mcp/UPSTREAM.json)。它通过单独进程和 MCP 与技能配合，根许可证不替换该组件许可证。
 
 WQY 字体：GPL-2.0-only WITH Font-exception-2.0。第二测试字体保留完整的上游复合声明，其中包含 OFL-1.1 来源。详见 [第三方声明](THIRD_PARTY_NOTICES.md) 与 [来源哈希](third_party.json)。根许可证不替换字体许可。
-
-本仓库不包含原游戏程序、脚本、盘镜像、驱动、游戏字库模板或个人运行报告。

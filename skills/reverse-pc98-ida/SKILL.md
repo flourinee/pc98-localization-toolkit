@@ -39,7 +39,7 @@ PC-98 Windows 3.x／Win16 的 NE 文件先用 [NE 工具链](../build-pc98-ne-to
 - Diagnose missing animation or duplicated lines by comparing control-record sequences and state effects, not only decoded text.
 - Keep rebuilt files within the applicable per-file, archive, and floppy-image limits.
 - A lossless parser/serializer proves preservation, not that its text/metadata classification or pointer semantics are correct. Cross-check actual consumers, including indexed paths outside the visible interpreter loop.
-- Bind source IDs to speaker/object selection, branch conditions, and dynamic substitutions. Stored or successfully decoded text does not establish a reachable display path.
+- Bind source IDs to speaker/object selection, branch conditions, and dynamic substitutions. Trace the display path from its branch conditions.
 - Reconcile old specifications with newer hash-bound counterexamples. Correct disproved assumptions explicitly; do not retain an obsolete pointer/constructor model merely because no-edit tests still pass.
 
 Read [references/pc98-engine-method.md](references/pc98-engine-method.md) before implementing an extractor or diagnosing a localized scene. Read [references/event-trace-schema.md](references/event-trace-schema.md) when validating runtime behavior. The comparison tools now belong to [PC-98 debugging](../debug-pc98-dosbox-x/SKILL.md); this module defines their event/state semantics.
@@ -50,6 +50,6 @@ For native component harnesses, text-consumer attribution, unused resource strin
 
 需要新二进制证据时使用 [通用 IDA 技能](../ida-mcp-reverse/SKILL.md) 的当前网关、显式实例端口、身份与地址规则。复用哈希匹配的既有分析；原版、IDB、解包层和地址证据须可追溯。文本实现交给 [文本工具链](../build-pc98-text-toolchain/SKILL.md)，运行比较交给调试模块。
 
-为游戏内置字库提供证据时，沿[取字接口契约](../build-pc98-fonts/references/embedded-fonts.md#取字接口与绘制缓冲)追踪“脚本码／转换→取字→字模缓冲→绘制”，逐调用者记录图形层／硬件文本层、码域／显示模式、字模布局、ABI 和缓冲是否被修改。核对加载时机、缓存生命周期、BSS／堆／栈与实际内存预留；追加到 EXE 文件不证明载荷运行时安全。将这些事实交给字体模块的部署规格，不把某个引擎的地址、段差或 16×16 布局推广为通用默认。
+为游戏内置字库提供证据时，沿[取字接口契约](../build-pc98-fonts/references/embedded-fonts.md#取字接口与绘制缓冲)追踪“脚本码／转换→取字→字模缓冲→绘制”，逐调用者记录图形层／硬件文本层、码域／显示模式、字模布局、ABI 和缓冲是否被修改。核对加载时机、缓存生命周期、BSS／堆／栈与实际内存预留，确认追加载荷驻留范围。将这些事实交给字体模块的部署规格，不把某个引擎的地址、段差或 16×16 布局推广为通用默认。
 
 `allow_runtime_checks=false` 时仅进行静态逆向、IDB 分析和既有证据核对；即使 native_probes=true 也不启动原生探针，实际动态验证记为未执行。

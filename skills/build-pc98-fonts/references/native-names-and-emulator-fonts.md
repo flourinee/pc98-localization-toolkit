@@ -20,7 +20,7 @@ CINEMA examples used WQY 15px for main text, and native Cubic-11/BoutiqueBitmap9
 
 ## Emulator-specific formats
 
-A general image library accepting a font file does not prove the emulator accepts it. Verify header fields, exact filename rules, dimensions, polarity, row order, reserved areas, and the emulator/version's actual loader.
+Verify header fields, exact filename rules, dimensions, polarity, row order, reserved areas, and the emulator/version's actual loader.
 
 The CINEMA NP2 adapter recovered these constraints from the tested NP2 C loader:
 
