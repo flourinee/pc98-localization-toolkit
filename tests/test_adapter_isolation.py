@@ -11,7 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'skills/build-pc98-release/scripts'))
-import test_pc98_suite as suite
+import helpers as suite
 
 
 class AdapterIsolationTests(unittest.TestCase):
@@ -37,7 +37,7 @@ class AdapterIsolationTests(unittest.TestCase):
         helper = root / 'project_helper.py'
         helper.write_text('MARKER = ' + repr(marker) + '\n', encoding='utf-8')
         adapter = root / 'adapter.py'
-        source = (ROOT / 'skills/build-pc98-release/scripts/op_test_fixture.py').read_text(encoding='utf-8')
+        source = (ROOT / 'tests/op_test_fixture.py').read_text(encoding='utf-8')
         source = ('from __future__ import annotations\nfrom dataclasses import dataclass\n'
                   'from project_helper import MARKER\n@dataclass\nclass Config:\n    marker: str\n' + source)
         source += ('\noriginal_factory = create_adapter\ndef create_adapter(profile, file_entry):\n'

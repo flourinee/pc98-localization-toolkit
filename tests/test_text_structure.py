@@ -8,7 +8,9 @@ import sys
 import tempfile
 import unittest
 
-import text_structure as tool
+from helpers import skill
+
+tool = skill("localize-game-text-two-pass", "text_structure")
 
 
 class TextStructureTests(unittest.TestCase):

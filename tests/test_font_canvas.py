@@ -1,6 +1,8 @@
 import unittest
 
-import font_canvas as tool
+from helpers import skill
+
+tool = skill("compose-native-font-canvas", "font_canvas")
 
 
 def glyph(rows=("010", "111", "101"), bearing=(0, 0), advance=4):

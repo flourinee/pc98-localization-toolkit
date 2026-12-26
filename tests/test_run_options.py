@@ -18,21 +18,7 @@ sys.path.insert(0, str(SKILLS / "pc98-runtime"))
 sys.path.insert(0, str(ROOT / "scripts"))
 import pc98_options as options
 import install
-from test_distribution import fixture as distribution_fixture
-
-
-def dump(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
-    return path
-
-
-def cli(script, *args, expected=0):
-    result = subprocess.run([sys.executable, "-X", "utf8", "-B", str(script), *map(str, args)],
-                            capture_output=True, encoding="utf-8", cwd=ROOT)
-    if result.returncode != expected:
-        raise AssertionError(f"exit {result.returncode}, expected {expected}\n{result.stdout}\n{result.stderr}")
-    return result
+from helpers import distribution_fixture, cli, dump
 
 
 class OptionTests(unittest.TestCase):
@@ -174,8 +160,8 @@ class OptionTests(unittest.TestCase):
     def test_all_declared_compressed_pcm_modes_decode_completely(self):
         import imageio_ffmpeg
         sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
-        import test_pc98_suite as suite
-        path, track = suite.AudioTests().make_audio(self.root, [1000, -1000] * 100)
+        import helpers as suite
+        path, track = suite.make_audio(self.root, [1000, -1000] * 100)
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
         flac = self.root / "audio.flac"
         subprocess.run([ffmpeg, "-v", "error", "-i", str(path), str(flac)], check=True)
@@ -226,8 +212,8 @@ class OptionTests(unittest.TestCase):
 
     def test_font_defaults_and_preview_columns_survive_source_packaging(self):
         sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
-        import test_pc98_suite as suite
-        profile, mapping, _ = suite.FontReleaseTests().fixture_font(self.root, multi=True)
+        import helpers as suite
+        profile, mapping, _ = suite.fixture_font(self.root, multi=True)
         data = options.read_json(profile); data["sources"][0]["x_offset"] = 0; dump(profile, data)
         path = self.config("build-pc98-fonts", {"columns": 1, "x_offset": 1}, {"font_profile": profile.name})
         glyphs = self.root / "glyphs"
@@ -248,7 +234,7 @@ class OptionTests(unittest.TestCase):
 
     def test_translation_encoding_budget_and_shared_inheritance(self):
         sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
-        import test_pc98_suite as suite
+        import helpers as suite
         manifest = suite.fixture(self.root)
         row = manifest["files"][0]["records"][1]
         row.update(translation_draft="Beta", translation_final="Beta")

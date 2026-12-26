@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import local_model
-import restore_text_structure
+from helpers import local_model, skill
+restore_text_structure = skill("translate-pc98-text", "restore_text_structure")
 import translation_gaps as gaps
 
 

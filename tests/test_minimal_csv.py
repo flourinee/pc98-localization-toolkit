@@ -4,10 +4,11 @@ import csv
 import json
 import unittest
 
-import test_translation_exchange as exchange
-from test_translation_exchange import ExchangeFixture, edit_csv, gaps, local_model, suite
-from test_run_options import SKILLS, cli, dump, options
-from restore_text_structure import restore_batch
+from helpers import ExchangeFixture, edit_csv, gaps, local_model
+import helpers as suite
+from helpers import SKILLS, cli, dump, options
+from helpers import skill
+restore_batch = skill("translate-pc98-text", "restore_text_structure").restore_batch
 
 
 def decide(path, index=0):
@@ -17,6 +18,16 @@ def decide(path, index=0):
 
 
 class MinimalCsvTests(ExchangeFixture):
+    def test_target_is_required_even_when_historical_draft_has_no_placeholder(self):
+        self.data["files"][0]["records"][1]["translation_draft"] = "old draft"
+        dump(self.master, self.data)
+        self.export(csv_layout="minimal")
+        csv_path = self.batch / "translations.csv"
+        decide(self.batch / "decisions.json")
+        self.assertFalse(gaps.import_batch(self.master, self.batch, csv_path, self.terms)["ok"])
+        edit_csv(csv_path, lambda rows: rows[0].update(translation_final="Beta {NAME}"))
+        self.assertTrue(gaps.import_batch(self.master, self.batch, csv_path, self.terms)["ok"])
+
     def test_minimal_view_has_exactly_five_fields_and_roundtrips_all_phases(self):
         path = self.root / "minimal.csv"
         suite.tm.export_views(self.data, path, self.root / "controls.json", "minimal")
@@ -125,7 +136,7 @@ class MinimalCsvTests(ExchangeFixture):
 
     def test_local_model_writes_minimal_candidates_without_accepting_any_phase(self):
         self.export(csv_layout="minimal", target_field="translation_draft")
-        base, received = exchange.LocalModelTests.server(self)
+        base, received = self.server()
         out = self.root / "model"
         local_model.generate(self.batch, self.batch / "translations.csv", out, base=base, model="fixture-model", allow_localized_adaptation=False)
         meta, _ = gaps.load_batch(self.batch)

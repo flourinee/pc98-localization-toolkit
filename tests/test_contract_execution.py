@@ -6,8 +6,8 @@ import tempfile
 from pathlib import Path
 import unittest
 
-from test_run_options import SKILLS, cli, dump, options
-from test_workflow_switches import suite
+from helpers import SKILLS, cli, dump, options
+import helpers as suite
 
 
 class ContractExecutionTests(unittest.TestCase):

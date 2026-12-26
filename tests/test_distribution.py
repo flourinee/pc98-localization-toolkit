@@ -17,22 +17,7 @@ import build_release
 import install
 import validate
 
-def dump(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-
-def fixture(root):
-    source = root / "source"
-    source.mkdir()
-    (source / "VERSION").write_text("0.1.0\n", encoding="ascii")
-    dump(source / "toolkit.json", {"format": "pc98-skill-bundle-v1", "version": "0.1.0", "skills": [
-        {"name": "alpha", "requires": ["beta"]}, {"name": "beta", "requires": []},
-    ]})
-    for name in ("alpha", "beta"):
-        folder = source / "skills" / name
-        folder.mkdir(parents=True)
-        (folder / "SKILL.md").write_text("---\nname: " + name + "\ndescription: Synthetic fixture.\n---\n", encoding="utf-8")
-    return source
+from helpers import distribution_fixture as fixture, dump
 
 class InstallerTests(unittest.TestCase):
     def test_dry_run_and_dependency_closure(self):

@@ -1,87 +1,19 @@
 """Cross-module behavioral regression tests with synthetic inputs and licensed font fixtures."""
 import copy
-import csv
-import importlib.util
 import json
-import os
 from pathlib import Path
-import struct
 import subprocess
-import sys
 import tempfile
 import unittest
-import wave
 import zipfile
 
-SKILLS=Path(__file__).resolve().parents[2]
-def module(name,skill,file):
-    path=SKILLS/skill/'scripts'/file
-    sys.path.insert(0,str(path.parent))
-    spec=importlib.util.spec_from_file_location(name,path)
-    result=importlib.util.module_from_spec(spec);sys.modules[name]=result;spec.loader.exec_module(result)
-    return result
-tm=module('text_manifest','build-pc98-text-toolchain','text_manifest.py')
-engine=module('engine_adapter','build-pc98-text-toolchain','engine_adapter.py')
-terms=module('terminology','translate-pc98-text','terminology.py')
-context=module('prepare_context','translate-pc98-text','prepare_context.py')
-unified=module('audit_translation','translate-pc98-text','audit_translation.py')
-op_audit=module('audit_ops','build-pc98-text-toolchain','audit_ops.py')
-images=module('indexed_compare','rebuild-pc98-images','indexed_compare.py')
-audio=module('audit_audio','rebuild-pc98-music','audit_audio.py')
-fonts=module('build_font_interchange','build-pc98-fonts','build_font_interchange.py')
-sources=module('font_sources','build-pc98-fonts','font_sources.py')
-collector=module('collect_effective_chars','build-pc98-fonts','collect_effective_chars.py')
-projects=module('project_manifest','build-pc98-release','project_manifest.py')
-import pc98_options as run_options
-from common.pc98_font import FontLayout,build_font_map,FontToolError
+from helpers import (
+    SKILLS, tm, engine, terms, context, unified, images, audio, fonts, collector,
+    projects, run_options, dump, fixture, run, set_csv, term_data, review, make_op_report,
+    PointerAdapter, make_audio, fixture_font,
+)
+from common.pc98_font import build_font_map, FontToolError
 
-def dump(path,data):
-    path.parent.mkdir(parents=True,exist_ok=True)
-    path.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8')
-    return path
-def fixture(root,texts=('Alpha',)):
-    files=[]
-    for index,text in enumerate(texts):
-        name=f'F{index}.BIN';raw=b'\x01'+text.encode('utf-8')+b'\x00'
-        (root/name).write_bytes(raw)
-        files.append({'file':name,'records':[
-            {'id':f'f{index}:start','kind':'control','offset':0,'length':1,'raw_hex':'01','name':'begin'},
-            {'id':f'f{index}:text','kind':'text','offset':1,'length':len(raw)-2,'raw_hex':raw[1:-1].hex(),'original_text':text,'codec':'utf-8','scene':'scene','speaker':'guard','byte_limit':200},
-            {'id':f'f{index}:end','kind':'control','offset':len(raw)-1,'length':1,'raw_hex':'00','name':'end'}]})
-    return tm.create({'adapter_id':'test-utf8-v1','files':files},root)
-def run(script,*args,ok=0):
-    result=subprocess.run([sys.executable,'-X','utf8','-B',str(script),*map(str,args)],capture_output=True,text=True,encoding='utf-8')
-    if result.returncode!=ok:raise AssertionError(result.stdout+'\n'+result.stderr)
-    return result
-def set_csv(path,edit):
-    with path.open(encoding='utf-8-sig',newline='') as handle:
-        reader=csv.DictReader(handle);fields=reader.fieldnames;rows=list(reader)
-    edit(rows)
-    with path.open('w',encoding='utf-8-sig',newline='') as handle:
-        writer=csv.DictWriter(handle,fieldnames=fields);writer.writeheader();writer.writerows(rows)
-def term_data():
-    return {'format':'pc98-terminology-v1','version':'1','terms':[{'id':'captain','source':'Alpha','approved_translation':'Beta','status':'approved'}]}
-def review(row):
-    return {'id':row['id'],'source_sha256':tm.digest(row['original_text'].encode()),'translation_sha256':tm.digest(row['translation_final'].encode()),'coverage':'full','first_pass_reviewed':True,'second_pass_reviewed':True,'accuracy':'pass','terminology':'pass','voice':'pass','context_refs':['scene'],'pending_actions':[],'translation_agent':'translator-1','review_agent':'reviewer-2'}
-
-def make_op_report(root,data,encoding='shift_jis',overrides=()):
-    """Build and replay real synthetic consumer bytes, rather than fabricating passing flags."""
-    adapter_path=Path(__file__).with_name('op_test_fixture.py')
-    profile=dump(root/'op-profile.json',{'format':op_audit.PROFILE_FORMAT,'adapter_id':data['adapter_id'],'encoding':encoding,
-        'adapter':{'path':str(adapter_path),'sha256':tm.digest(adapter_path.read_bytes())},
-        'op_spec':{'path':str(adapter_path),'sha256':tm.digest(adapter_path.read_bytes())}})
-    master=dump(root/'op-master.json',data)
-    rebuilt=root/'op-rebuilt';rebuilt.mkdir(exist_ok=True)
-    factory=op_audit.load_factory(adapter_path)
-    effective={row['id']:row for row in op_audit.effective_projection(data,overrides)}
-    for entry in data['files']:
-        adapter=factory({'encoding':encoding},entry)
-        output=rebuilt/entry['file'];output.parent.mkdir(parents=True,exist_ok=True)
-        original=(root/entry['file']).read_bytes()
-        output.write_bytes(adapter.rebuild(original,{row['offset']:effective[row['id']]['text'] for row in entry['records'] if row['kind']=='text'}))
-    result=op_audit.audit(master,root,rebuilt,profile,overrides)
-    if not result['ok']:raise AssertionError(result)
-    return dump(root/'op-audit.json',result)
 
 class TextTests(unittest.TestCase):
     def setUp(self):
@@ -152,19 +84,6 @@ class TextTests(unittest.TestCase):
         self.assertEqual(result['batches'][0]['branch_target_context'][0]['id'],'f2:text')
         data['context']['edges'][1]['confirmed']=True
         with self.assertRaises(ValueError):context.prepare(data)
-
-class PointerAdapter(engine.EngineAdapter):
-    def decode_next(self,data,offset,state):
-        if offset==0:return engine.Token('control',0,2,data[:2],name='jump',metadata={'id':'jump'})
-        if data[offset]==0:return engine.Token('control',offset,1,b'\0',name='end',metadata={'id':'end'})
-        end=data.index(0,offset)
-        return engine.Token('text',offset,end-offset,data[offset:end],text=data[offset:end].decode(),metadata={'id':'body'})
-    def encode_text(self,text,token):return text.encode()
-    def references(self,data):
-        target=next((t.metadata['id'] for t in self.parse(data) if t.offset==data[1]),'invalid')
-        return [engine.Reference('jump','target',target)]
-    def validate_fixup(self,original,rebuilt,before,after,fixup):
-        if before.raw[0]!=after.raw[0] or len(after.raw)!=2:raise engine.AdapterError('not an address-only change')
 
 class AdapterTests(unittest.TestCase):
     def test_valid_declared_relocation_and_wrong_target(self):
@@ -281,23 +200,17 @@ class ImageTests(unittest.TestCase):
             run(SKILLS/'debug-pc98-dosbox-x'/'scripts'/'self_test.py','--out-dir',Path(temp)/'checks')
 
 class AudioTests(unittest.TestCase):
-    def make_audio(self,root,samples):
-        path=root/'audio.wav'
-        with wave.open(str(path),'wb') as wav:wav.setnchannels(1);wav.setsampwidth(2);wav.setframerate(8000);wav.writeframes(struct.pack('<'+'h'*len(samples),*samples))
-        evidence=dump(root/'ending.json',{'ending':'natural','fixture':True})
-        track={'path':path.name,'sha256':audio.sha(path),'ending':'natural','expected_duration_seconds':len(samples)/8000,'ending_evidence':{'path':evidence.name,'sha256':audio.sha(evidence)}}
-        return path,track
     def test_full_read_silence_clip_and_truncation(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
-            path,track=self.make_audio(root,[100,-100]*100);self.assertEqual(audio.audit_track(track,root)['status'],'verified')
-            path,track=self.make_audio(root,[0]*100);self.assertIn('silent output',audio.audit_track(track,root)['problems'])
-            path,track=self.make_audio(root,[32767,-32768]*100);self.assertIn('full-scale samples require clipping review',audio.audit_track(track,root)['problems'])
+            path,track=make_audio(root,[100,-100]*100);self.assertEqual(audio.audit_track(track,root)['status'],'verified')
+            path,track=make_audio(root,[0]*100);self.assertIn('silent output',audio.audit_track(track,root)['problems'])
+            path,track=make_audio(root,[32767,-32768]*100);self.assertIn('full-scale samples require clipping review',audio.audit_track(track,root)['problems'])
             path.write_bytes(path.read_bytes()[:-3]);track['sha256']=audio.sha(path)
             self.assertEqual(audio.audit_track(track,root)['status'],'failed')
     def test_loop_channels_budget_and_duration(self):
         with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp);path,track=self.make_audio(root,[100]*100)
+            root=Path(temp);path,track=make_audio(root,[100]*100)
             track.update(ending='loop',active_channels=['a','b'],loops_per_channel={'a':2})
             self.assertEqual(audio.audit_track(track,root)['status'],'failed')
             track['loops_per_channel']['b']=2;self.assertEqual(audio.audit_track(track,root)['status'],'verified')
@@ -305,7 +218,7 @@ class AudioTests(unittest.TestCase):
     def test_real_compressed_decode(self):
         import imageio_ffmpeg
         with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp);path,track=self.make_audio(root,[100,-100]*400)
+            root=Path(temp);path,track=make_audio(root,[100,-100]*400)
             ffmpeg=imageio_ffmpeg.get_ffmpeg_exe();flac=root/'audio.flac'
             subprocess.run([ffmpeg,'-v','error','-i',str(path),str(flac)],check=True)
             track.update(path=flac.name,sha256=audio.sha(flac))
@@ -498,24 +411,9 @@ class FontDeploymentTests(unittest.TestCase):
 
 
 class FontReleaseTests(unittest.TestCase):
-    def fixture_font(self,root,multi=False):
-        font_root=SKILLS/'build-pc98-fonts'
-        profile=sources.wqy_profile(font_root)
-        if multi:
-            fixtures = Path(os.environ.get('PC98_TEST_FIXTURES', SKILLS.parent/'tests'/'fixtures'))
-            extra = fixtures/'fonts'/'boutique9'
-            font=extra/'BoutiqueBitmap9x9.ttf';license=extra/'OFL-BoutiqueBitmap9x9.txt'
-            self.assertTrue(font.is_file() and license.is_file(), 'bundled licensed font fixture is required')
-            profile['sources'].append({'id':'small','path':str(font),'sha256':sources.sha(font),'font_size':10,'license':'LicenseRef-BoutiqueBitmap9x9-Upstream','license_files':[{'path':str(license),'sha256':sources.sha(license)}],'notice':'Unmodified BoutiqueBitmap9x9 source used for an explicit test glyph.'})
-            profile['glyph_sources']={'日':'small'}
-        profile_path=dump(root/'sources.json',profile)
-        layout=FontLayout('test',16,64,16,16,16,16,0,0,0,0,0x30,0x30,0x21,0x24,'shift_jis')
-        mapping,_=build_font_map('中日',layout)
-        map_path=dump(root/'map.json',mapping.to_data())
-        return profile_path,map_path,mapping
     def test_stable_map_and_source_pixels(self):
         with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp);profile,map_path,mapping=self.fixture_font(root)
+            root=Path(temp);profile,map_path,mapping=fixture_font(root)
             extended,_=build_font_map('中文日',mapping.layout,existing=mapping)
             self.assertEqual(extended.char_to_bytes['中'],mapping.char_to_bytes['中'])
             report=fonts.build(profile,map_path,root/'first')
@@ -526,14 +424,14 @@ class FontReleaseTests(unittest.TestCase):
             self.assertEqual(report['entries'][0]['source_id'],'wqy')
     def test_multiple_sources_and_source_hash_rejection(self):
         with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp);profile,map_path,_=self.fixture_font(root,True)
+            root=Path(temp);profile,map_path,_=fixture_font(root,True)
             report=fonts.build(profile,map_path,root/'multi')
             self.assertEqual([e['source_id'] for e in report['entries']],['wqy','small'])
             data=tm.read_json(profile);data['sources'][1]['sha256']='0'*64;dump(profile,data)
             with self.assertRaises(ValueError):fonts.build(profile,map_path,root/'bad')
     def test_missing_glyph_and_overflow_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp);profile,map_path,mapping=self.fixture_font(root)
+            root=Path(temp);profile,map_path,mapping=fixture_font(root)
             changed,_=build_font_map(['\U0001F680'],mapping.layout)
             dump(map_path,changed.to_data())
             with self.assertRaises(ValueError):fonts.build(profile,map_path,root/'missing')
@@ -541,7 +439,7 @@ class FontReleaseTests(unittest.TestCase):
             with self.assertRaises((ValueError,FontToolError)):fonts.build(profile,map_path,root/'overflow')
     def test_multisource_archive_reproducible_and_extract_rebuild(self):
         with tempfile.TemporaryDirectory() as temp:
-            root=Path(temp);profile,map_path,_=self.fixture_font(root,True);fonts.build(profile,map_path,root/'glyphs')
+            root=Path(temp);profile,map_path,_=fixture_font(root,True);fonts.build(profile,map_path,root/'glyphs')
             script=SKILLS/'build-pc98-release'/'scripts'/'package_gpl_release.py'
             for name in ('a.zip','b.zip'):
                 run(script,'package','--profile',profile,'--map',map_path,'--interchange-dir',root/'glyphs','--out',root/name)

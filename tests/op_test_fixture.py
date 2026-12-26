@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Synthetic test-only byte grammar: 01 begin, Unicode text, 00 end; never a game decoder."""
 from pathlib import Path
-from engine_adapter import EngineAdapter, Token
+from pc98_toolkit.engine_adapter import EngineAdapter, Token
 
 
 class FixtureAdapter(EngineAdapter):

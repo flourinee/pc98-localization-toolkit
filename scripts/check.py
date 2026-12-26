@@ -23,6 +23,8 @@ def run_command(label, command, logs, *, unittest_report=None):
     if unittest_report is not None:
         try:
             stats = json.loads(unittest_report.read_text(encoding='utf-8'))
+            if not isinstance(stats, dict) or not isinstance(stats.get("counts"), dict):
+                raise ValueError("invalid unittest result")
             counts = stats['counts']
             keys = ('tests', 'failures', 'errors', 'skipped', 'expected_failures', 'unexpected_successes')
             valid = (stats.get('format') == 'pc98-unittest-result-v1' and
@@ -30,7 +32,7 @@ def run_command(label, command, logs, *, unittest_report=None):
             entry.update(counts=counts, skipped_tests=bool(counts.get('skipped')))
             entry['ok'] = (entry['ok'] and valid and stats.get('ok') is True and counts['tests'] > 0
                            and not any(counts[key] for key in ('failures', 'errors', 'skipped', 'unexpected_successes')))
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        except (OSError, ValueError, KeyError) as error:
             entry.update(ok=False, result_error=str(error))
     print(label + ": " + ("passed" if entry["ok"] else "FAILED"), flush=True)
     if not entry["ok"]:
@@ -55,19 +57,9 @@ def check(report, coverage=False):
                 previous.unlink()
         runner = python + ['-m', 'coverage', 'run', '--parallel-mode', '--data-file', str(coverage_file),
                            '--rcfile', str(ROOT / 'pyproject.toml')]
-    suites = [
-        ('pc98-integration', 'skills/build-pc98-release/scripts', 'test_pc98_suite.py'),
-        ('translation-structure', 'skills/translate-pc98-text/scripts', 'test_structure_workflow.py'),
-        ('ne-audits', 'skills/build-pc98-ne-toolchain/tests', 'test_ne_tools.py'),
-        ('review-ledger', 'skills/localize-game-text-two-pass/scripts', 'test_*.py'),
-        ('font-canvas', 'skills/compose-native-font-canvas/scripts', 'test_font_canvas.py'),
-        ('distribution', 'tests', 'test_*.py'),
-    ]
-    results = []
-    for name, start, pattern in suites:
-        stats = logs / (name + '.json')
-        command = runner + ['scripts/run_unittests.py', '--start', start, '--pattern', pattern, '--report', str(stats)]
-        results.append(run_command(name, command, logs, unittest_report=stats))
+    stats = logs / 'unittests.json'
+    command = runner + ['scripts/run_unittests.py', '--start', 'tests', '--pattern', 'test_*.py', '--report', str(stats)]
+    results = [run_command("unittests", command, logs, unittest_report=stats)]
     tests = [
         ("compression", ["skills/game-compression-codecs/scripts/lzss_toolkit.py", "selftest"]),
         ("font-adapter", ["skills/build-pc98-fonts/scripts/font_container_adapter.py", "self-test"]),

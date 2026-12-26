@@ -2,8 +2,9 @@
 """Project-specific gap handoffs must stay bound to their actual source and batch."""
 import copy
 
-from test_translation_exchange import ExchangeFixture, gaps, suite
-from test_run_options import SKILLS, cli, dump, options
+from helpers import ExchangeFixture, gaps
+import helpers as suite
+from helpers import SKILLS, cli, dump, options
 
 
 class HandoffTests(ExchangeFixture):

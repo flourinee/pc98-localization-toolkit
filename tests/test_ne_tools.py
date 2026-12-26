@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1] / "skills/build-pc98-ne-toolchain"
 sys.path.insert(0, str(ROOT / 'scripts'))
 from ne_format import NEError, NEImage, export_strings, rebuild_strings, sha
 from ne_audit import MANIFEST_FORMAT, audit_patch, audit_relocations, load_patch_manifest, relocation_semantic

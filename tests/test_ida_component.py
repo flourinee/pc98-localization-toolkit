@@ -9,7 +9,9 @@ import tempfile
 import unittest
 import zipfile
 
-from test_distribution import ROOT, bundle
+from helpers import ROOT, tool
+
+bundle = tool(ROOT / "scripts", "bundle")
 
 COMPONENT = ROOT / "components/ida-mcp"
 

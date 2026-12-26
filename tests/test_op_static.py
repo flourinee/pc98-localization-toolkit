@@ -8,10 +8,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from test_run_options import SKILLS, cli, dump, options
+from helpers import SKILLS, cli, dump, options
 sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
-import test_pc98_suite as suite
-from engine_adapter import AdapterError, EngineAdapter, Reference, Token, StructuralFixup
+import helpers as suite
+from pc98_toolkit.engine_adapter import AdapterError, EngineAdapter, Reference, Token, StructuralFixup
 from pc98_toolkit import audit_ops
 
 

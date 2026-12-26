@@ -24,6 +24,21 @@ class DiskTests(unittest.TestCase):
         image = parse_image(raw, facts["kind"])
         return image, disk.open_volume(image), facts
 
+    def test_zero_length_release_and_tail_zeroing(self):
+        _, fs, _ = self.open()
+        with self.assertRaisesRegex(DiskError, "resize-chain"):
+            fs.replace("HELLO.TXT", b"")
+        fs.replace("HELLO.TXT", b"a")
+        chain = fs.find("HELLO.TXT")["clusters"]
+        for i, cluster in enumerate(chain):
+            at = fs.cluster_offset(cluster)
+            self.assertEqual(fs.data[at + int(i == 0):at + fs.cluster_bytes], bytes(fs.cluster_bytes - int(i == 0)))
+        fs.replace("HELLO.TXT", b"", "resize-chain")
+        self.assertEqual(fs.find("HELLO.TXT")["start_cluster"], 0)
+        self.assertTrue(all(fs.get_fat(c) == 0 for c in chain))
+        fs.scan()
+        self.assertFalse(fs.find("HELLO.TXT")["clusters"])
+
     def changes(self, image, **values):
         path = self.root / "changes.json"
         disk.save_json(path, {"format": "pc98-fat-changes-v1", "source_sha256": sha(image.raw), **values})
@@ -238,7 +253,7 @@ class DiskTests(unittest.TestCase):
         self.assertFalse((output / 'rebuilt.fdi').exists())
 
     def test_disk_cli_configuration_and_installed_standalone_skill(self):
-        from test_run_options import cli, dump, options
+        from helpers import cli, dump, options
         import install
         image, fs, _ = self.open()
         image_path = self.root / "original.fdi"; image_path.write_bytes(image.raw)

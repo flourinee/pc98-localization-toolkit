@@ -8,7 +8,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import audit_review_ledger as tool
+from helpers import skill
+
+tool = skill("localize-game-text-two-pass", "audit_review_ledger")
 
 
 def row(row_id="dialogue:1", **updates):
