@@ -24,6 +24,9 @@ class Record(TypedDict):
     raw_hex: str
     name: NotRequired[str]
     metadata: NotRequired[dict[str, Any]]
+    parameters: NotRequired[dict[str, Any]]
+    visible_output: NotRequired[str]
+    rendered_text: NotRequired[str]
 
 
 class TextRecord(Record):

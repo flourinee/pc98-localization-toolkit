@@ -74,6 +74,11 @@ def validate(data: Any, source_root: str | Path | None = None) -> TextManifest:
         raise ToolkitError('a verified adapter_id is required')
     if not isinstance(data.get('files'), list) or not data['files']:
         raise ToolkitError('files must be a nonempty list')
+    if not isinstance(data.get("context", {}), dict):
+        raise ToolkitError("context must be an object")
+    history = data.get("translation_imports", [])
+    if not isinstance(history, list) or any(not isinstance(row, dict) for row in history):
+        raise ToolkitError("translation_imports must be an array of objects")
     files, ids = set(), set()
     for entry in data['files']:
         if not isinstance(entry, dict) or not {'file', 'size', 'sha256', 'records'} <= entry.keys():
@@ -98,7 +103,12 @@ def validate(data: Any, source_root: str | Path | None = None) -> TextManifest:
                 raw = bytes.fromhex(record['raw_hex'])
             except (ValueError, TypeError) as error:
                 raise ToolkitError(f'{identifier}: invalid raw_hex') from error
-            if type(record['offset']) is not int or type(record['length']) is not int or not isinstance(record['kind'], str) or not record['kind']:
+            if any(key in record and not isinstance(record[key], dict) for key in ("parameters", "metadata")):
+                raise ToolkitError(f"{identifier}: parameters and metadata must be objects")
+            if any(key in record and not isinstance(record[key], str)
+                   for key in ("name", "visible_output", "rendered_text", "codec", "speaker", "scene", "scope_reason")):
+                raise ToolkitError(f"{identifier}: invalid string field")
+            if type(record['offset']) is not int or not isinstance(record['kind'], str) or not record['kind']:
                 raise ToolkitError(f'{identifier}: invalid token kind or byte range')
             if record['offset'] != cursor or record['length'] <= 0 or len(raw) != record['length']:
                 raise ToolkitError(f'coverage gap/overlap or raw length mismatch: {identifier}')

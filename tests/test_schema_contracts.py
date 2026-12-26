@@ -47,6 +47,19 @@ class SchemaContractTests(unittest.TestCase):
                 self.assertEqual(schema.is_valid(data), accepted)
         self.assertTrue(schema.is_valid(valid))
 
+    def test_static_interpreter_records_are_valid_manifest_inputs(self):
+        from pc98_toolkit.static_adapter import SpecAdapter
+        from pc98_toolkit.static_interpreter import decode
+        from pc98_toolkit.static_op_spec import load_spec
+
+        root = ROOT / "examples/static-interpreter"
+        adapter = SpecAdapter(load_spec(root / "op-spec.json"), "SCENE.BIN")
+        decoded = decode(adapter, (root / "SCENE.BIN").read_bytes(), "SCENE.BIN")
+        master = text.create(decoded, root)
+        schema = self.schema("build-pc98-text-toolchain", "text-manifest.schema.json")
+        schema.validate(master)
+        self.assertTrue(any(row.get("parameters") for row in master["files"][0]["records"]))
+
     def test_text_shapes_match_and_second_pass_remains_optional(self):
         schema = self.schema('build-pc98-text-toolchain', 'text-manifest.schema.json')
         with tempfile.TemporaryDirectory() as temporary:

@@ -93,14 +93,18 @@ def call_local(
         endpoint = parse.urlsplit(url)
         if endpoint.scheme != "https" and not (endpoint.scheme == "http" and endpoint.hostname in {"127.0.0.1", "::1", "localhost"}):
             raise ValueError("Bearer credentials require HTTPS or a loopback endpoint")
+    request_bytes = json_bytes(payload)
     attempt = 0
     while True:
         try:
-            req = request.Request(url, data=json_bytes(payload), headers=headers, method="POST")
+            req = request.Request(url, data=request_bytes, headers=headers, method="POST")
             if api_key:
                 req.add_unredirected_header("Authorization", "Bearer " + api_key)
             with opener.open(req, timeout=timeout) as response:
                 body = response.read(max_response_bytes + 1)
+                # A bounded HTTPResponse.read() can return short without raising.
+                if len(body) <= max_response_bytes and response.length:
+                    raise IncompleteRead(body, response.length)
             if len(body) > max_response_bytes:
                 raise ValueError("local model response exceeds the configured byte limit")
             return json.loads(body.decode("utf-8"))

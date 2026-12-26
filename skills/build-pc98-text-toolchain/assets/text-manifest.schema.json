@@ -113,6 +113,15 @@
                 },
                 "locked": {
                   "type": "boolean"
+                },
+                "parameters": {
+                  "type": "object"
+                },
+                "visible_output": {
+                  "type": "string"
+                },
+                "rendered_text": {
+                  "type": "string"
                 }
               },
               "allOf": [

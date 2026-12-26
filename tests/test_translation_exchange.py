@@ -256,6 +256,16 @@ class LocalModelTests(ExchangeFixture):
             with self.assertRaisesRegex(ValueError, r"400: invalid model \[redacted\]"):
                 local_model.call_local("http://[::1]", {}, **args)
 
+    def test_short_http_body_retries_without_publishing_candidates(self):
+        self.export()
+        base, requests = self.server(declared_extra=10)
+        out = self.root / "short"
+        with patch("time.sleep"), self.assertRaisesRegex(ValueError, "2 attempt"):
+            local_model.generate(self.batch, self.batch / "translations.csv", out,
+                                 base=base, model="fixture-model", retries=1)
+        self.assertEqual(len(requests), 2)
+        self.assertFalse((out / "translations.csv").exists())
+
     def test_loopback_model_gets_full_text_each_time_and_never_approves_or_writes_mainline(self):
         self.export(); before = self.master.read_bytes()
         base, requests = self.server()

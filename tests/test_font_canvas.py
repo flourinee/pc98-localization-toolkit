@@ -1,4 +1,7 @@
 import unittest
+from pathlib import Path
+import tempfile
+from helpers import dump
 
 from helpers import skill
 
@@ -76,6 +79,18 @@ class FontCanvasTests(unittest.TestCase):
         with self.assertRaises(ValueError): tool.read_png(bytes(damaged), 5, 3)
         with self.assertRaises(ValueError): tool.read_png(encoded[:20], 5, 3)
         with self.assertRaises(ValueError): tool.read_png(encoded, 4, 3)
+
+    def test_verify_checks_even_unreferenced_source_masks(self):
+        source = glyph()
+        source["rows"][0] = "111"
+        with tempfile.TemporaryDirectory() as tmp:
+            component = dump(Path(tmp) / "component.json", {
+                "format": tool.COMPONENT,
+                "fonts": {"synthetic": {"size_px": 3, "glyphs": {"A": glyph(), "B": source}}},
+                "entries": [{"recipe": entry()}],
+            })
+            with self.assertRaisesRegex(ValueError, "hash"):
+                tool.verify(component)
 
     def test_mask_changes_cannot_reuse_source_hash(self):
         source = glyph(); source["rows"][0] = "111"
