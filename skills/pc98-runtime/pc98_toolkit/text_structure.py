@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 
 from .io import atomic_text as write_new, protect_inputs
-from .audit_localization import DEFAULT_PLACEHOLDERS
+from .audit_localization import DEFAULT_PLACEHOLDERS as DEFAULT_PLACEHOLDERS
 
 
 FORMAT = "localization-text-structure-v1"

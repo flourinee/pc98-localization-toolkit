@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from typing import Any
 import copy
 from pathlib import Path
 import sys
@@ -294,7 +295,7 @@ def build(recipe_path, output):
             fonts[name] = load_font(source, recipe_path.parent, characters)
             for glyph in fonts[name]["glyphs"].values():
                 validate_glyph(glyph)
-    component = {
+    component: dict[str, Any] = {
         "format": COMPONENT,
         "pixel_format": "1bpp-row-major-msb-ink1-tile-major",
         "pillow_version": pillow_version,

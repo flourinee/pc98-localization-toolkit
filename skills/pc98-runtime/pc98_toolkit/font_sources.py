@@ -3,7 +3,9 @@
 """Hash-bound source profiles shared by multi-font builds and source packaging."""
 from typing import Any
 from collections.abc import Iterator
-from .io import sha256_file as sha
+from .io import sha256_file
+
+sha = sha256_file
 import json
 from pathlib import Path
 

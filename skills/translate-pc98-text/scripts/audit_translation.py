@@ -2,6 +2,7 @@
 """Run terminology, mechanical and review-evidence checks without approving translations."""
 import argparse
 from typing import Any
+from collections.abc import Mapping
 import json
 from pathlib import Path
 import sys
@@ -23,7 +24,7 @@ from pc98_toolkit.audit_review_ledger import audit as audit_ledger, load_ledger
 PROJECTED_FIELDS = ('id', 'file', 'offset', 'length', 'original_text', 'translation_draft', 'translation_final', 'scope', 'scope_reason', 'byte_limit')
 
 
-def _project_row(row: dict[str, Any]) -> dict[str, str]:
+def _project_row(row: Mapping[str, Any]) -> dict[str, str]:
     projected = {key: '' if row.get(key) is None else str(row.get(key)) for key in PROJECTED_FIELDS}
     projected['translation_final'] = row['translation_final']
     return projected

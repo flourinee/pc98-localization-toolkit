@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
 from __future__ import annotations
 
-from pc98_toolkit.io import atomic_write as atomic_write
+from pc98_toolkit.io import atomic_write as atomic_write, atomic_json
+
+write_json = atomic_json
 from .bmp1 import Bmp1Image as Bmp1Image, verify_bmp as verify_bmp
 from .font_map import (
     MAP_FORMAT as MAP_FORMAT,

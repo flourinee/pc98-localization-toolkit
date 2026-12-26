@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Prepare complete scene batches with only confirmed branch and consumer context."""
 import argparse
-from typing import Any
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_toolkit.contracts import EffectiveRecord
 from pc98_toolkit.text_manifest import load, effective_records, digest, atomic_json
 
 from pc98_options import configured_args
@@ -15,7 +15,7 @@ from pc98_toolkit.io import CLI_ERRORS
 def prepare(data, overrides=()):
     rows = effective_records(data, overrides)
     by_id = {r['id']: r for r in rows}
-    groups: dict[str, list[dict[str, Any]]] = {}
+    groups: dict[str, list[EffectiveRecord]] = {}
     for row in rows:
         if row['scope'] == 'editable':
             group = row.get('scene') or 'file:' + row['file']
