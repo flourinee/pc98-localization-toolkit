@@ -22,6 +22,10 @@ int main() {
     auto bmp = verify_bitmap({pixels, 4, false, true}, Bitmap{clear, 4, false, true},
                              9, 1, 1, 1, std::array<Point, 2>{{{0, 0}, {1, 0}}});
     check(bmp.changed == 3 && bmp.outside == 2 && bmp.empty == std::vector<size_t>{1});
+    Bytes inverse{0x7e, 0x00, 0x00, 0x00};
+    bmp = verify_bitmap({pixels, 4, false, true}, Bitmap{inverse, 4, false, false},
+                        9, 1, 1, 1, {});
+    check(bmp.changed == 0 && bmp.outside == 0);
     auto stats = pcm_stats(Bytes{0,0,0,128, 0,0,0,128, 0,0,0,128, 0,0,0,128}, 4);
     check(stats.high == 1 && stats.low == 0 && stats.peak == 2147483648 && stats.full == 4);
     rejects([] { pcm_stats(Bytes{0}, 3); });
@@ -54,6 +58,11 @@ int main() {
             for (size_t i = 0; i < source.size(); ++i) source[i] = Byte((i / 37) % 5);
             check(decompress(compress(source, p), source.size(), p) == source);
         }
+    }
+    for (size_t length : {1, 2}) {
+        Lzss small{16, length, length, 0, 1, 2, 0, false, false};
+        Bytes source(17, 'x');
+        check(decompress(compress(source, small), source.size(), small) == source);
     }
     p.n = 0;
     rejects([&] { compress(Bytes{1}, p); });

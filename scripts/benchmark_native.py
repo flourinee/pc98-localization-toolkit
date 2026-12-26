@@ -97,7 +97,7 @@ def peak_bytes():
 def worker(args):
     run = workload(args.skills_dir.resolve(), args.worker, args.input, args.quick)
     if os.environ['PC98_BACKEND'] == 'native':
-        # Cold loading and hash validation count toward process time, not algorithm time.
+        # Cold loading and API validation count toward process time, not algorithm time.
         from pc98_toolkit.native import _extension
         _extension()
     start = time.perf_counter_ns()

@@ -834,7 +834,10 @@ def _bitmap_backend():
     if str(runtime) not in sys.path:
         sys.path.insert(0, str(runtime))
     from pc98_toolkit.native import resolve
-    return resolve("verify_bitmap", skills)
+    try:
+        return resolve("verify_bitmap", skills)
+    except ValueError as exc:
+        raise FontToolError(str(exc)) from exc
 
 
 def verify_bmp(
@@ -879,7 +882,7 @@ def verify_bmp(
     if template is not None:
         for y in range(rendered.abs_height):
             for x in range(rendered.abs_width):
-                if rendered.get_bit(x, y) != template.get_bit(x, y):
+                if (rendered.get_bit(x, y) == rendered.black_bit) != (template.get_bit(x, y) == template.black_bit):
                     changed_pixels += 1
                     if (x, y) not in allowed:
                         outside_changes += 1

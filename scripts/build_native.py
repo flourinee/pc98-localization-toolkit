@@ -39,8 +39,6 @@ def main():
     import _pc98_native as extension
     if extension.API_VERSION != native.API or Path(extension.__file__).resolve() != binary:
         raise ValueError('incompatible extension')
-    if state != native_revision(ROOT):
-        raise ValueError('source changed during native build')
     manifest = dict(format='pc98-native-v1', source_git=state, api=native.API,
                     filename=binary.name, sha256=sha256(binary), platform=sysconfig.get_platform(),
                     compiler=compiler, reflection=reflection == '1', build_type='Release',

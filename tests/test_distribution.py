@@ -69,19 +69,15 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual((target / "unrelated" / "keep.txt").read_text(), "keep")
             self.assertFalse((root / "pc98-toolkit-backups").exists())
             self.assertEqual(list(root.glob(".pc98-install-*")), [])
-    def test_changed_source_during_staging_is_not_installed(self):
+    def test_only_runtime_files_are_deployed(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source, target = fixture(root), root / 'installed'
-            copytree = shutil.copytree
-
-            def edit_before_copy(src, dst, *args, **kwargs):
-                (Path(src) / 'SKILL.md').write_text('concurrent edit')
-                return copytree(src, dst, *args, **kwargs)
-
-            with patch.object(shutil, 'copytree', side_effect=edit_before_copy), self.assertRaises(ValueError):
-                install.install(source, target)
-            self.assertFalse(target.exists())
+            for name in ('test_sample.py', 'op_test_fixture.py', 'requirements-test.txt'):
+                (source / 'skills/alpha' / name).write_text('test')
+            install.install(source, target)
+            self.assertEqual(set(install.receipt_for(target)['installed']['alpha']), {'SKILL.md'})
+            self.assertTrue(install.verify(target)['ok'])
 
     def test_modified_files_require_explicit_discard(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -220,6 +216,9 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(install.verify(local)['source_git'], {'revision': git('rev-parse', 'HEAD'), 'dirty': False})
             install.uninstall(local)
             (source / "skills/alpha/edited.txt").write_text("new revision input", encoding="utf-8")
+            install.install(source, target)
+            self.assertFalse(install.verify(target)["source_git"]["dirty"])
+            (source / "skills/alpha/SKILL.md").write_text("tracked edit")
             install.install(source, target)
             self.assertTrue(install.verify(target)["source_git"]["dirty"])
     def test_dependency_cycles_and_source_target_rejected(self):

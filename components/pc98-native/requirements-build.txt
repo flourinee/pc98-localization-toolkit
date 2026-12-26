@@ -1,1 +1,2 @@
-pybind11==3.0.1
+--require-hashes
+-r requirements-build.lock

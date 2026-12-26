@@ -35,10 +35,11 @@ BitmapDiff verify_bitmap(Bitmap image, const std::optional<Bitmap>& original,
         if (!found) diff.empty.push_back(i);
     }
     if (!original) return diff;
+    const Byte invert = image.black == original->black ? Byte{0} : Byte{0xff};
     for (size_t y = 0; y < height; ++y) {
         auto a = row(image, y), b = row(*original, y);
         for (size_t j = 0; j < used; ++j) {
-            Byte change = a[j] ^ b[j];
+            Byte change = Byte(a[j] ^ b[j] ^ invert);
             if (j + 1 == used && width % 8) change &= 0xffu << (8 - width % 8);
             diff.changed += std::popcount(change);
             diff.outside += std::popcount(Byte(change & ~mask[y * used + j]));

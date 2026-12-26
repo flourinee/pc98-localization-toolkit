@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 import os
+import fnmatch
 from pathlib import Path
 import re
 import subprocess
@@ -54,12 +55,18 @@ def component_source_files(directory: Path) -> Iterator[Path]:
                 yield path
 
 
-def inventory(folder: Path) -> dict[str, str]:
+DEPLOY_EXCLUDES = ("tests", "test_*.py", "op_test_fixture.py", "requirements-test.txt")
+
+
+def inventory(folder: Path, *, deployment_source: bool = False) -> dict[str, str]:
     result = {}
     for path in sorted(folder.rglob("*")):
         if path.is_symlink():
             raise ValueError(f"symbolic links are not source/installation files: {path}")
         if "__pycache__" in path.parts or path.suffix == ".pyc":
+            continue
+        if deployment_source and any(fnmatch.fnmatch(part, pattern)
+                                     for part in path.relative_to(folder).parts for pattern in DEPLOY_EXCLUDES):
             continue
         if path.is_file():
             result[path.relative_to(folder).as_posix()] = sha256(path)

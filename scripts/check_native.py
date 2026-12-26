@@ -76,10 +76,12 @@ def check(manifest, benchmark):
             stream.write(b'changed')
         require(not install.verify(target)['ok'], 'undetected binary drift')
         invoke('python')
-        damaged = subprocess.run([sys.executable, '-B', str(script), 'selftest'],
-                                 env=dict(os.environ, PC98_BACKEND='auto'), capture_output=True)
-        require(damaged.returncode and b'hash mismatch' in damaged.stdout + damaged.stderr,
-                'auto silently accepted a broken extension')
+        try:
+            install.probe_runtime(runtime)
+        except ValueError as exc:
+            require('hash mismatch' in str(exc), str(exc))
+        else:
+            raise RuntimeError('self-test accepted a modified binary')
         install.uninstall(target, force=True)
         require(not runtime.exists(), 'orphaned native runtime')
     print('Native deployment, differential tests, drift and rollback OK')

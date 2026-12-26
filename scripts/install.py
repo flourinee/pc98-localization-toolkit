@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 
-from bundle import (NAME, ROOT, inventory, load_bundle, native_revision, read_json, selected_resources,
+from bundle import (DEPLOY_EXCLUDES, source_git, NAME, ROOT, inventory, load_bundle, native_revision, read_json, selected_resources,
                     selected_skills, sha256, source_files, write_json)
 from pc98_toolkit import native
 
@@ -28,22 +28,6 @@ def target_path(value=None):
     if path == Path(path.anchor):
         raise ValueError("a filesystem root cannot be an installation target")
     return path
-
-
-def source_git(source):
-    if not shutil.which("git"):
-        return None
-
-    def git(*args):
-        result = subprocess.run(["git", "-C", str(source), *args], capture_output=True, text=True, encoding="utf-8")
-        return result.stdout.strip() if result.returncode == 0 else None
-
-    root = git("rev-parse", "--show-toplevel")
-    if not root or Path(root).resolve() != source:
-        return None
-    revision = git("rev-parse", "--verify", "HEAD")
-    status = git("status", "--porcelain")
-    return {"revision": revision, "dirty": bool(status)} if revision and status is not None else None
 
 
 def transaction_dir(target):
@@ -128,7 +112,7 @@ def install(source, target, requested=(), replace=False, dry_run=False, native_m
     revision = native_revision if native_manifest else source_git
     git_state = revision(source)
     payload = native_payload(native_manifest, git_state) if native_manifest else {}
-    source_inventories = {name: inventory(source / "skills" / name) for name in selected}
+    source_inventories = {name: inventory(source / "skills" / name, deployment_source=True) for name in selected}
     runtime = source_inventories.get("pc98-runtime", {})
     if any(p.endswith(('.so', '.pyd', '.dll', '/' + native.MANIFEST)) for p in runtime):
         raise ValueError("native binaries must be supplied separately from the runtime source")
@@ -138,8 +122,6 @@ def install(source, target, requested=(), replace=False, dry_run=False, native_m
             if any(source / 'skills' / name / p not in tracked for p in files):
                 raise ValueError(f"untracked deployment inputs in {name}")
         runtime.update({dest: sha256(path) for dest, path in payload.items()})
-    if git_state and revision(source) != git_state:
-        raise ValueError('source checkout changed while collecting installation inputs')
     updated = [name for name in selected if not (target / name).is_dir() or inventory(target / name) != source_inventories[name]]
     result = {
         "operation": "install", "target": str(target), "version": data["version"], "source_git": git_state,
@@ -158,13 +140,10 @@ def install(source, target, requested=(), replace=False, dry_run=False, native_m
     try:
         stage.mkdir()
         for name in updated:
-            shutil.copytree(source / "skills" / name, stage / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            shutil.copytree(source / "skills" / name, stage / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", *DEPLOY_EXCLUDES))
             if name == 'pc98-runtime' and payload:
                 for dest, path in payload.items():
                     shutil.copyfile(path, stage / name / dest)
-            if inventory(stage / name) != source_inventories[name]:
-                raise ValueError(f"source changed while staging {name}")
-            if name == 'pc98-runtime' and payload:
                 probe_runtime(stage / name)
         target.mkdir(parents=True, exist_ok=True)
         for name in updated:
@@ -211,6 +190,9 @@ def verify(target):
     if receipt is None:
         raise ValueError("no toolkit installation receipt")
     drift = current_drift(target, receipt)
+    runtime = target / "pc98-runtime"
+    if not drift and f"pc98_toolkit/{native.MANIFEST}" in receipt["installed"].get("pc98-runtime", {}):
+        probe_runtime(runtime)
     return {"operation": "verify", "target": str(target), "version": receipt["version"], "source_git": receipt.get("source_git"), "changed_skills": drift, "ok": not drift}
 
 

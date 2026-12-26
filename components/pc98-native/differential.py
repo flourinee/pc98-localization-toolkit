@@ -90,7 +90,7 @@ class Differential(unittest.TestCase):
                     original = Bmp1Image(buf, 62, width, height, stride, black)
                     rendered = Bmp1Image(bytearray(buf), 62, width, -height, stride, black)
                     rendered.clear(1, 1, 9, 9)
-                    for template in (None, original):
+                    for template in (None, original, Bmp1Image(buf, 62, width, height, stride, 1 - black)):
                         with patch.object(os, 'environ', dict(os.environ, PC98_BACKEND='python')):
                             expected = verify_bmp(mapping, rendered, template)
                         self.assertEqual(verify_bmp(mapping, rendered, template), expected)
@@ -98,6 +98,9 @@ class Differential(unittest.TestCase):
 
     def test_lzss(self):
         rng = random.Random(98)
+        for low in (1, 2):
+            for data in (b'A', b'ABAB', b'X' * 37):
+                self.cross(data, z.Params(len_add=low, f=low))
         for i in range(360):
             n = 1 << rng.randrange(13)
             low = rng.randrange(1, 7)
