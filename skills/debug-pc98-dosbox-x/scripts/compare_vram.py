@@ -10,7 +10,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
 from pc98_toolkit.io import CLI_ERRORS
-from pc98_toolkit.graphics import Frame, compare_frames, pixel_difference, prepare_output, decode_planar as decode
+from pc98_toolkit.graphics import Frame, compare_frames, pixel_difference, prepare_output, decode_planar
+
+decode = decode_planar
 
 WIDTH, HEIGHT, STRIDE, PLANE_BYTES = 640, 400, 80, 0x8000
 
@@ -77,13 +79,13 @@ def compare(before, after, palette_format, out_dir, vram_name='CGVRAM.BIN', pale
                 'palette_sha256': hashlib.sha256(f['palette']).hexdigest(),
                 'pixels_sha256': hashlib.sha256(f['pixels']).hexdigest(),
             }
-            for folder, f in zip([before, after], frames)
+            for folder, f in zip([before, after], frames, strict=True)
         ],
         'run_options': {'previews': previews, 'png_compress_level': png_compress_level},
     }
     prepare_output(out_dir, previews)
     if previews:
-        for label, frame in zip(['before', 'after'], frames):
+        for label, frame in zip(['before', 'after'], frames, strict=True):
             (out_dir / (label + '.png')).write_bytes(png(frame['pixels'], frame['rgb_palette'], png_compress_level))
     (out_dir / 'comparison.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     return report

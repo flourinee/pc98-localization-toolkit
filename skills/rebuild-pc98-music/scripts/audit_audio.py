@@ -20,15 +20,15 @@ from pc98_toolkit.native import resolve
 
 _SKILLS = Path(__file__).resolve().parents[2]
 
-def sha(path):
+def sha(path: Path) -> str:
     return sha256_file(path)
 
-def nonnegative(value,label):
+def nonnegative(value: float, label: str) -> float:
     if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) or value < 0:
         raise ValueError(f'{label} must be finite and nonnegative')
     return value
 
-def scan_wav(path, read_frames=65536):
+def scan_wav(path: Path, read_frames: int = 65536) -> dict[str, Any]:
     if not 1 <= read_frames <= 1048576:
         raise ValueError('read_frames must be in 1..1048576')
     try:
@@ -37,7 +37,7 @@ def scan_wav(path, read_frames=65536):
         raise ValueError(f"invalid WAV: {exc}") from exc
 
 
-def _scan_pcm(path, read_frames):
+def _scan_pcm(path: Path, read_frames: int) -> dict[str, Any]:
     with wave.open(str(path),'rb') as audio:
         channels, width, rate, frames = audio.getnchannels(),audio.getsampwidth(),audio.getframerate(),audio.getnframes()
         if channels < 1 or rate < 1 or width not in (1,2,3,4) or audio.getcomptype() != 'NONE':
@@ -70,7 +70,13 @@ def _scan_pcm(path, read_frames):
             raise ValueError('truncated or empty PCM data')
         return {'channels':channels,'sample_width':width,'sample_rate':rate,'frames':frames,'duration_seconds':frames/rate,'nonzero_samples':nonzero,'full_scale_samples':full_scale,'peak':peak,'rms':math.sqrt(square/count),'fully_read':True}
 
-def audit_track(track, root, ffmpeg=None, read_frames=65536, decode_codec="pcm_s16le"):
+def audit_track(
+    track: dict[str, Any],
+    root: Path,
+    ffmpeg: str | Path | None = None,
+    read_frames: int = 65536,
+    decode_codec: str = "pcm_s16le",
+) -> dict[str, Any]:
     report: dict[str, Any] = {'status':'failed','problems':[]}
     try:
         path = (root/track['path']).resolve()
@@ -141,7 +147,14 @@ def audit_track(track, root, ffmpeg=None, read_frames=65536, decode_codec="pcm_s
         report['problems'].append(f'{type(e).__name__}: {e}')
     return report
 
-def audit(plan_path,ffmpeg=None,defaults=None,read_frames=65536,decode_codec="pcm_s16le",report_path=None):
+def audit(
+    plan_path: Path,
+    ffmpeg: str | Path | None = None,
+    defaults: dict[str, Any] | None = None,
+    read_frames: int = 65536,
+    decode_codec: str = "pcm_s16le",
+    report_path: Path | None = None,
+) -> dict[str, Any]:
     plan_path = Path(plan_path)
     raw = plan_path.read_bytes()
     data = json.loads(raw.decode('utf-8-sig'))
@@ -165,7 +178,7 @@ def audit(plan_path,ffmpeg=None,defaults=None,read_frames=65536,decode_codec="pc
     reports = [audit_track({**(defaults or {}),**t},plan_path.parent,ffmpeg,read_frames,decode_codec) for t in data['tracks']]
     return {'format':'pc98-audio-report-v1','plan_sha256':digest(raw),'tracks':reports,'ok':all(r['status']=='verified' for r in reports)}
 
-def main():
+def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--plan',type=Path,required=True);p.add_argument('--report',type=Path,required=True);p.add_argument('--ffmpeg',type=Path)
     p.add_argument('--read-frames', type=int, default=65536)

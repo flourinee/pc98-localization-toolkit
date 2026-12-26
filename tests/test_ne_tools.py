@@ -235,14 +235,14 @@ class PatchAudit(unittest.TestCase):
         self.assertTrue(audit_patch(NEImage(a), NEImage(b), declaration(a, b, True))['ok'])
 
     def test_undeclared_code_bytes_are_rejected(self):
-        a = fixture(); b = bytearray(a); b[0x444] = 0xc3; b = bytes(b)
+        a = fixture(); modified = bytearray(a); modified[0x444] = 0xc3; b = bytes(modified)
         m = declaration(a, b); m['byte_changes'] = []
         report = audit_patch(NEImage(a), NEImage(b), m)
         self.assertFalse(report['ok']); self.assertIn('undeclared-byte-changes', report['errors'])
         self.assertEqual(report['undeclared_bytes']['ranges'], [{'offset': 0x444, 'bytes': 1}])
 
     def test_invalid_manifest_and_preimages(self):
-        a = fixture(); b = bytearray(a); b[0x444] = 0xc3; b = bytes(b)
+        a = fixture(); modified = bytearray(a); modified[0x444] = 0xc3; b = bytes(modified)
         good = declaration(a, b)
         mutations = []
         m = copy.deepcopy(good); m['source_sha256'] = '0' * 64; mutations.append(m)

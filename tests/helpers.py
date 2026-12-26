@@ -33,7 +33,8 @@ def skill(name, script):
 
 options = tool(SKILLS / "pc98-runtime", "pc98_options")
 run_options = options
-from pc98_toolkit import engine_adapter as engine, text_manifest as tm, audit_ops as op_audit
+from pc98_toolkit import engine_adapter, text_manifest, audit_ops
+engine, tm, op_audit = engine_adapter, text_manifest, audit_ops
 from pc98_toolkit import font_sources as sources, project_manifest
 projects = project_manifest
 
@@ -100,7 +101,7 @@ def edit_csv(path, edit):
         reader = csv.DictReader(handle); fields = reader.fieldnames; rows = list(reader)
     edit(rows)
     with path.open("w", encoding="utf-8-sig", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields); writer.writeheader(); writer.writerows(rows)
+        writer = csv.DictWriter(handle, fieldnames=fields or []); writer.writeheader(); writer.writerows(rows)
 
 
 set_csv = edit_csv
@@ -221,7 +222,7 @@ class ExchangeFixture(unittest.TestCase):
         self.data = fixture(self.root, ("Alpha {NAME}", "Second scene", "Already done"))
         records = [r for _, r in tm.text_records(self.data)]
         records[0]["scene"] = "first"; records[1]["scene"] = "second"; records[2]["scene"] = "third"
-        records[2].update(translation_draft="已完成", translation_final="已完成")
+        records[2].update({"translation_draft": "已完成", "translation_final": "已完成"})
         self.master = dump(self.root / "master.json", self.data)
         self.terms = dump(self.root / "terms.json", term_data())
         self.batch = self.root / "batch"

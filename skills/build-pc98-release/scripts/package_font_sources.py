@@ -31,7 +31,7 @@ def stage(profile_path, skill_root, root, map_path=None, interchange_dir=None, *
     copy_file(common / 'FONT_SOURCE_AND_LICENSES' / 'GPL-2.0.txt', root / 'LICENSES' / 'tools-GPL-2.0.txt')
     portable = copy.deepcopy(profile)
     allowed = {'.ttf', '.otf', '.ttc', '.pcf', '.bdf', '.sfd', '.txt', '.md', '.c', '.h', '.py', '.json', '.yaml', '.yml', '.license', ''}
-    for original, source in zip(profile['sources'], portable['sources']):
+    for original, source in zip(profile['sources'], portable['sources'], strict=True):
         path = file_item(profile_path.parent, original)
         if path.suffix.lower() not in ('.ttf', '.otf', '.ttc'):
             raise ValueError('renderable sources must be TTF/OTF/TTC')
@@ -39,7 +39,7 @@ def stage(profile_path, skill_root, root, map_path=None, interchange_dir=None, *
         copy_file(path, root / 'source' / target)
         source['path'] = target.as_posix()
         for field, directory in (('license_files', 'licenses'), ('source_files', 'provenance')):
-            for index, (item, out_item) in enumerate(zip(original.get(field, []), source.get(field, []))):
+            for index, (item, out_item) in enumerate(zip(original.get(field, []), source.get(field, []), strict=True)):
                 source_path = file_item(profile_path.parent, item)
                 if source_path.suffix.lower() not in allowed:
                     raise ValueError('unsupported source/provenance file; do not include game containers')

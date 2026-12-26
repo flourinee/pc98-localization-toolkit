@@ -39,6 +39,7 @@ class TranslationPolicyTests(exchange.ExchangeFixture):
                 self.assertIs(inherited['options']['allow_localized_adaptation'], choice)
                 data = exchange.projects.create('fixture', run_options=entries['build-pc98-release']['options'])
                 self.assertIs(data['project']['translation_options']['allow_localized_adaptation'], choice)
+        bad: object
         for bad in ('false', 0, [], {}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 options.resolve(self.config(bad))

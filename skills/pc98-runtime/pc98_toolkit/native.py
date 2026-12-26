@@ -9,7 +9,8 @@ import os
 from pathlib import Path
 import sysconfig
 from types import ModuleType
-from typing import Any, Callable, cast
+from typing import Any, cast
+from collections.abc import Callable
 
 from .errors import ToolkitError
 from .io import read_json, sha256_file
@@ -19,8 +20,8 @@ MANIFEST = 'native-manifest.json'
 MODULE = '_pc98_native'
 PACKAGE = Path(__file__).resolve().parent
 FILENAME = MODULE + importlib.machinery.EXTENSION_SUFFIXES[0]
-# LZSS decode remains opt-in. A single 128 KiB job missed the startup-inclusive gate.
-ENABLED = frozenset({'lzss_compress', 'decode_planar', 'compare_indexed', 'pcm_stats', 'verify_bitmap'})
+# LZSS decode and bitmap verification remain opt-in under the per-kernel performance gates.
+ENABLED = frozenset({'lzss_compress', 'decode_planar', 'compare_indexed', 'pcm_stats'})
 _used: set[str] = set()
 
 

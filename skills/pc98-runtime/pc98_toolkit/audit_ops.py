@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Audit final consumer bytes against an engine parser, text master and original OPs."""
 from __future__ import annotations
+from .contracts import GateResult, ReportInput, TextFile
+from collections.abc import Iterable
 
 import argparse
 from collections import Counter
@@ -38,12 +40,14 @@ def effective_projection(data: TextManifest, overrides: Sequence[str | Path] = (
     ]
 
 
-def input_record(path, role, expected=None, *, content=None, **extra):
+def input_record(
+    path: str | Path, role: str, expected: str | None = None, *, content: bytes | None = None, **extra: Any
+) -> ReportInput:
     path = Path(path).resolve()
     actual = tm.digest(path.read_bytes() if content is None else content)
     if expected is not None and actual != expected.lower():
         raise ToolkitError(f"{role}: input fingerprint differs")
-    return {"role": role, "path": str(path), "sha256": actual, **extra}
+    return cast(ReportInput, {"role": role, "path": str(path), "sha256": actual, **extra})
 
 
 def _file_binding(entry: Any, role: str) -> dict[str, Any]:
@@ -54,7 +58,7 @@ def _file_binding(entry: Any, role: str) -> dict[str, Any]:
     return entry
 
 
-def load_profile(path):
+def load_profile(path: str | Path) -> tuple[dict[str, Any], list[ReportInput]]:
     path = Path(path).resolve()
     content = path.read_bytes()
     data = json.loads(content.decode("utf-8-sig"))
@@ -142,13 +146,13 @@ def _load_factory(path: Path) -> AdapterFactory:
     return cast(AdapterFactory, factory)
 
 
-def source_matches(entry, tokens):
+def source_matches(entry: TextFile, tokens: Sequence[engine.Token]) -> None:
     if len(tokens) != len(entry["records"]):
         raise ToolkitError("original parser record count differs from master")
-    for record, token in zip(entry["records"], tokens):
+    for record, token in zip(entry["records"], tokens, strict=True):
         if (record["kind"], record["offset"], record["length"], bytes.fromhex(record["raw_hex"])) != (token.kind, token.offset, token.length, token.raw):
             raise ToolkitError("original parser identity/coverage differs: " + record["id"])
-        if record["kind"] == "text" and record["original_text"] != token.text:
+        if record["kind"] == "text" and record.get("original_text") != token.text:
             raise ToolkitError("original decoded text differs: " + record["id"])
         if record.get("name", token.name) != token.name:
             raise ToolkitError("original opcode identity differs: " + record["id"])
@@ -258,7 +262,7 @@ def _verify_profile(report: AuditReport) -> None:
         raise ToolkitError("OP report requires one profile and one manifest")
     profile, expected = load_profile(profiles[0]["path"])
 
-    def bindings(records):
+    def bindings(records: Iterable[ReportInput]) -> Counter[tuple[str, Path, str]]:
         return Counter((item["role"], Path(item["path"]).resolve(), item["sha256"].lower()) for item in records)
 
     if bindings(item for item in inputs if item["role"] in PROFILE_ROLES) != bindings(expected):
@@ -275,7 +279,7 @@ def _verify_streams(report: AuditReport, data: TextManifest) -> None:
     names = [entry["file"] for entry in data["files"]]
     if [item["file"] for item in files] != names:
         raise ToolkitError("OP report file coverage differs")
-    for result, entry in zip(files, data["files"]):
+    for result, entry in zip(files, data["files"], strict=True):
         if result.get("ok") is not True or any(result["checks"].get(key) is not True for key in CHECKS):
             raise ToolkitError("OP file checks are incomplete or failed")
         count = sum(record["kind"] != "text" for record in entry["records"])
@@ -286,13 +290,21 @@ def _verify_streams(report: AuditReport, data: TextManifest) -> None:
         relevant = [item for item in report["inputs"] if item["role"] == role]
         if [item["file"] for item in relevant] != names:
             raise ToolkitError("OP report stream input set differs")
-        for item, result in zip(relevant, files):
+        for item, result in zip(relevant, files, strict=True):
             stream_hash = result["original_sha256"] if role == "original" else result["rebuilt_sha256"]
             if item["sha256"].lower() != stream_hash.lower():
                 raise ToolkitError("OP file/input fingerprints differ")
 
 
-def _check_report(path, data, *, overrides=(), encoding=None, font_map=None, use_report_inputs=False):
+def _check_report(
+    path: str | Path,
+    data: TextManifest,
+    *,
+    overrides: Sequence[str | Path] = (),
+    encoding: str | None = None,
+    font_map: str | Path | None = None,
+    use_report_inputs: bool = False,
+) -> GateResult:
     report, checksum = _read_report(path)
     if not report["ok"]:
         return {
@@ -337,7 +349,14 @@ def _check_report(path, data, *, overrides=(), encoding=None, font_map=None, use
     }
 
 
-def validate_report(path, data, overrides=(), *, encoding=None, font_map=None):
+def validate_report(
+    path: str | Path | None,
+    data: TextManifest,
+    overrides: Sequence[str | Path] = (),
+    *,
+    encoding: str | None = None,
+    font_map: str | Path | None = None,
+) -> GateResult:
     if path is None:
         return {"ok": False, "status": "unverified", "problems": ["missing OP static audit; run audit_ops.py on final consumer streams"]}
     try:
@@ -346,12 +365,12 @@ def validate_report(path, data, overrides=(), *, encoding=None, font_map=None):
         return {"ok": False, "status": "unverified", "problems": [f"{error}. Rerun audit_ops.py."]}
 
 
-def validate_project_report(path, data):
+def validate_project_report(path: str | Path, data: TextManifest) -> GateResult:
     """Check the project's recorded layers and map against the current profile and files."""
     return _check_report(path, data, use_report_inputs=True)
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("manifest", "source-root", "rebuilt-root", "profile", "report"):
         parser.add_argument("--" + key, type=Path, required=True)

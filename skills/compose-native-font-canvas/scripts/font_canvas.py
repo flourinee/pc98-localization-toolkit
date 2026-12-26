@@ -169,7 +169,7 @@ def compose(entry, glyphs, font_size):
         top = y_origin + line_index * line_height
         line_layouts.append({"line": line_index, "x": x_origin, "y": top, "advance_width": used_width})
         cursor = x_origin
-        for ch, step in zip(line, advances):
+        for ch, step in zip(line, advances, strict=True):
             glyph = glyphs[ch]
             left = cursor + glyph["bearing"][0] + offsets["glyph_offset_x"]
             y_top = top + glyph["bearing"][1] + offsets["glyph_offset_y"]

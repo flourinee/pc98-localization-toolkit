@@ -79,7 +79,7 @@ def validate_context(snapshot, data=None, terminology=None):
     full = snapshot["full_text"]
     if len(full) != len(originals):
         raise ValueError("review context omits text rows")
-    for row, (file, original) in zip(full, originals):
+    for row, (file, original) in zip(full, originals, strict=True):
         if (row.get("id"), row.get("file"), row.get("original_text"), row.get("scope")) != (
             original["id"],
             file,

@@ -69,7 +69,7 @@ class OpAdapterTests(unittest.TestCase):
             def encode_text(self, text, token):
                 return text.encode('ascii')
 
-            def references(self, data):
+            def references(self, data, *, tokens=None):
                 return [Reference(str(i), 'target', 'missing' if self.broken else str(i)) for i in range(len(data))]
 
         adapter = CountingAdapter()

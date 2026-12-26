@@ -1,17 +1,27 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Plan FAT allocations and grow a terminal HDI volume without renumbering clusters."""
+from __future__ import annotations
+from typing import Any
+from disk_formats import Image
 from collections import Counter
 import struct
 
 from disk_formats import DiskError, parse_image, partitions, select_volume, sha
-from fat_volume import FatVolume, fat_word, components, encode_short_name, u16
+from fat_volume import FatVolume, fat_word, components, encode_short_name
+from pc98_toolkit.binary import u16le as u16
 
 
-def ceil_div(value, unit):
+def ceil_div(value: int, unit: int) -> int:
     return (value + unit - 1) // unit
 
 
-def allocation_requirements(fs, replacements, additions, mkdir, delete):
+def allocation_requirements(
+    fs: FatVolume,
+    replacements: list[tuple[str, bytes]],
+    additions: list[tuple[str, bytes]],
+    mkdir: list[str],
+    delete: list[str],
+) -> dict[str, Any]:
     """Account for released chains, LFN slots, new directories and directory growth."""
     delta = 0
     deleted_slots = set()
@@ -60,7 +70,7 @@ def allocation_requirements(fs, replacements, additions, mkdir, delete):
             "root_entries": root_count, "needs_growth": bool(extra_clusters or root_count != fs.root_count)}
 
 
-def terminal_mode(image, fs):
+def terminal_mode(image: Image, fs: FatVolume) -> str | None:
     if image.format != "hdi":
         raise DiskError("grow-hdi only supports HDI; FDI geometry stays fixed")
     if fs.offset + fs.limit != image.disk_size:
@@ -83,13 +93,15 @@ def terminal_mode(image, fs):
     return mode
 
 
-def write_fat_value(fat, bits, cluster, value):
+def write_fat_value(fat: bytearray, bits: int, cluster: int, value: int) -> None:
     pos = cluster * 3 // 2 if bits == 12 else cluster * 2
     old = u16(fat, pos)
     struct.pack_into("<H", fat, pos, fat_word(old, bits, cluster, value))
 
 
-def grow_to_fit(image, fs, requirements, max_image_bytes):
+def grow_to_fit(
+    image: Image, fs: FatVolume, requirements: dict[str, Any], max_image_bytes: int
+) -> tuple[Image, FatVolume, dict[str, Any]] | None:
     """Return a verified new container and an explicit layout-change report, or None."""
     if not requirements["needs_growth"]:
         return None
@@ -109,7 +121,7 @@ def grow_to_fit(image, fs, requirements, max_image_bytes):
         raise DiskError("existing data region extends into reserved cluster numbers")
     minimum_clusters = max(fs.cluster_count, required)
 
-    def layout(clusters):
+    def layout(clusters: int) -> tuple[int, int, int]:
         fat_bytes = max(fs.fat_bytes, ceil_div((clusters + 2) * fs.bits, fs.bps * 8) * fs.bps)
         data_start = fs.offset + reserved_bytes + fs.copies * fat_bytes + root_sectors * fs.bps
         return fat_bytes, data_start, data_start + clusters * fs.cluster_bytes + len(tail)
@@ -148,7 +160,7 @@ def grow_to_fit(image, fs, requirements, max_image_bytes):
     data[:fs.offset + reserved_bytes] = image.disk[:fs.offset + reserved_bytes]
     relocations = []
 
-    def preserve(label, source, target, length):
+    def preserve(label: str, source: int, target: int, length: int) -> None:
         content = image.disk[source:source + length]
         data[target:target + length] = content
         relocations.append({"region": label, "source_offset": source, "target_offset": target,

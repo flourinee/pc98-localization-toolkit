@@ -9,8 +9,11 @@ import json
 import re
 from collections import Counter
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any
+from collections.abc import Mapping, Sequence
 
+
+from .font_codec import LoadedFontMap, MappingError, load_map as load_map, encode_mapped_text
 
 DEFAULT_PLACEHOLDERS = r"\{[^{}]+\}|%[A-Za-z0-9_]+|\\[A-Za-z]+|<[^<>]+>"
 DUPLICATE_PUNCTUATION = ("。。", "！！", "？？", "……。", "？！。", "！？。")
@@ -26,7 +29,6 @@ def integer(value: Any) -> int:
     return int(str(value).strip(), 0)
 
 
-from .font_codec import LoadedFontMap, MappingError, load_map as load_map, encode_mapped_text
 
 
 def load_terms(path: Path | None) -> list[tuple[str, str]]:

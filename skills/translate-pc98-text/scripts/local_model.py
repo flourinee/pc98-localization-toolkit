@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Generate pending translation candidates through an OpenAI-compatible API."""
+from __future__ import annotations
+from collections.abc import Sequence
 import argparse
 from typing import Any
 import copy
@@ -30,14 +32,20 @@ SYSTEM_PROMPT = """完整阅读 full_text、场景上下文及 terminology，按
 仅返回 JSON 对象 {"translations":[{"id":"原 ID","translation":"非空译文","uncertainties":[]}]}，每个目标 ID 恰好一次。"""
 
 
-def endpoint_url(base):
+def endpoint_url(base: str) -> str:
     parsed = parse.urlsplit(base)
     if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username is not None or parsed.query or parsed.fragment:
         raise ValueError("local_api_base must be an HTTP(S) base URL without query/fragment")
     return base.rstrip("/") + "/chat/completions"
 
 
-def decode_reply(data, targets, model, placeholder_regex=None, structural_symbols=()):
+def decode_reply(
+    data: dict[str, Any],
+    targets: list[dict[str, Any]],
+    model: str | None,
+    placeholder_regex: str | None = None,
+    structural_symbols: Sequence[str] = (),
+) -> dict[str, Any]:
     if not isinstance(data, dict) or data.get("error"):
         raise ValueError("local model returned an error or non-object response")
     if data.get("model") and data["model"] != model:
@@ -70,14 +78,23 @@ def decode_reply(data, targets, model, placeholder_regex=None, structural_symbol
     return results
 
 
-def call_local(url, payload, *, timeout, retries, max_response_bytes, api_key=None):
+def call_local(
+    url: str,
+    payload: dict[str, Any],
+    *,
+    timeout: float,
+    retries: int,
+    max_response_bytes: int,
+    api_key: str | None = None,
+) -> dict[str, Any]:
     opener = request.build_opener(request.ProxyHandler({}))
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     if api_key:
         endpoint = parse.urlsplit(url)
         if endpoint.scheme != "https" and not (endpoint.scheme == "http" and endpoint.hostname in {"127.0.0.1", "::1", "localhost"}):
             raise ValueError("Bearer credentials require HTTPS or a loopback endpoint")
-    for attempt in range(retries + 1):
+    attempt = 0
+    while True:
         try:
             req = request.Request(url, data=json_bytes(payload), headers=headers, method="POST")
             if api_key:
@@ -95,18 +112,21 @@ def call_local(url, payload, *, timeout, retries, max_response_bytes, api_key=No
                     excerpt = partial.partial
                 except (OSError, HTTPException):
                     excerpt = b""
-            if attempt == retries or failure.code not in (429, 500, 502, 503, 504):
+            if attempt >= retries or failure.code not in (429, 500, 502, 503, 504):
                 detail = " ".join(excerpt.decode("utf-8", "replace").split())
                 if api_key:
                     detail = detail.replace(api_key, "[redacted]")
                 raise ValueError(f"local model HTTP {failure.code}: {detail}") from failure
         except (OSError, HTTPException) as failure:
-            if attempt == retries:
+            if attempt >= retries:
                 raise ValueError(f"local model connection failed after {attempt + 1} attempt(s)") from failure
         time.sleep(min(2 ** attempt, 4))
+        attempt += 1
 
 
-def plain_context(context, pattern, symbols):
+def plain_context(
+    context: dict[str, Any], pattern: str, symbols: Sequence[str]
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     projection, structures = [], {}
     fields = ("original_text", "translation_draft", "translation_second", "translation_final", "effective_text", "reviewed_text")
     for row in context["full_text"]:
@@ -118,11 +138,28 @@ def plain_context(context, pattern, symbols):
     return projection, structures
 
 
-def generate(folder, csv_path, out_dir, *, backend="local-openai", base="http://127.0.0.1:1234/v1", model=None,
-             api_key_env=None, target_language="简体中文", temperature=0.0, max_tokens=4096, timeout=120,
-             retries=1, batch_items=16, max_input_chars=120000, max_response_bytes=4194304,
-             json_mode=True, placeholder_regex=None, allow_localized_adaptation: bool | None = None,
-             structural_symbols=()):
+def generate(
+    folder: Path,
+    csv_path: Path,
+    out_dir: Path,
+    *,
+    backend: str = "local-openai",
+    base: str = "http://127.0.0.1:1234/v1",
+    model: str | None = None,
+    api_key_env: str | None = None,
+    target_language: str = "简体中文",
+    temperature: float = 0.0,
+    max_tokens: int = 4096,
+    timeout: float = 120,
+    retries: int = 1,
+    batch_items: int = 16,
+    max_input_chars: int = 120000,
+    max_response_bytes: int = 4194304,
+    json_mode: bool = True,
+    placeholder_regex: str | None = None,
+    allow_localized_adaptation: bool | None = None,
+    structural_symbols: Sequence[str] = (),
+) -> dict[str, Any]:
     if backend != "local-openai":
         raise ValueError("select translation_backend=local-openai before invoking this backend")
     meta, context = load_batch(folder)
@@ -178,7 +215,7 @@ def generate(folder, csv_path, out_dir, *, backend="local-openai", base="http://
         user_text = json.dumps(content, ensure_ascii=False)
         if len(SYSTEM_PROMPT) + len(user_text) > max_input_chars:
             raise ValueError("full text plus terminology exceeds local_max_input_chars; do not silently truncate or omit context")
-        payload = {
+        payload: dict[str, Any] = {
             "model": model,
             "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user_text}],
             "temperature": temperature,
@@ -216,7 +253,7 @@ def generate(folder, csv_path, out_dir, *, backend="local-openai", base="http://
         structure_bytes = json_bytes(structure_pack)
         translated = {identifier: {"translation": structures[identifier]["plain_text"], "uncertainties": []}
                       for identifier in structure_only}
-        for index, (targets, payload) in enumerate(zip(batches, payloads), 1):
+        for index, (targets, payload) in enumerate(zip(batches, payloads, strict=True), 1):
             print(f"local model batch {index}/{len(batches)}", file=sys.stderr, flush=True)
             request_path = out_dir / f"request-{index:04}.json"
             request_bytes = json_bytes(payload)
@@ -274,7 +311,7 @@ def generate(folder, csv_path, out_dir, *, backend="local-openai", base="http://
             "review_context": str(out_dir / "plain-review.json"), "structure_only": len(structure_only)}
 
 
-def main():
+def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--batch", type=Path, required=True)
     p.add_argument("--csv", type=Path, required=True)

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Find missing translations, export a bound CSV, and merge accepted rows into the master."""
+from __future__ import annotations
+from typing import Any, cast
+from collections.abc import Sequence
 import argparse
 from collections import Counter
 import copy
@@ -14,11 +17,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import re
 import tempfile
 
+from pc98_toolkit.contracts import TextManifest, TextRecord, TextFile
 from translation_context import tm as tm, source_projection, make_context, validate_context
 import gap_handoff
 from terminology import validate_terms
 from pc98_options import configured_args, read_json
-from pc98_toolkit.io import CLI_ERRORS, publish_directory, atomic_write
+from pc98_toolkit.io import CLI_ERRORS, publish_directory, atomic_write, json_bytes as json_bytes, sha256_file
 from pc98_toolkit.audit_localization import DEFAULT_PLACEHOLDERS
 
 FORMAT = "pc98-translation-gap-batch-v1"
@@ -28,15 +32,11 @@ FIELDS = (*FIXED, "translation", "decision", "comment")
 KANA = re.compile(r"[\u3041-\u3096\u30a1-\u30fa\uff66-\uff9d]")
 
 
-def json_bytes(value):
-    return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+def layers(overrides: Sequence[str | Path]) -> list[dict[str, str]]:
+    return [{"sha256": sha256_file(p)} for p in overrides]
 
 
-def layers(overrides):
-    return [{"sha256": tm.digest(Path(p).read_bytes())} for p in overrides]
-
-
-def scan(data, overrides=()):
+def scan(data: TextManifest, overrides: Sequence[str | Path] = ()) -> dict[str, Any]:
     effective = {r["id"]: r for r in tm.effective_records(data, overrides)}
     missing, suspects, excluded = [], [], []
     for file, record in tm.text_records(data):
@@ -62,7 +62,7 @@ def scan(data, overrides=()):
             "excluded": excluded, "ok": not missing}
 
 
-def write_csv(path, rows, meta=None):
+def write_csv(path: Path, rows: list[dict[str, Any]], meta: dict[str, Any] | None = None) -> None:
     minimal = meta is not None and meta.get("csv_layout", "full") == "minimal"
     with Path(path).open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=tm.MINIMAL_FIELDS if minimal else FIELDS)
@@ -71,14 +71,25 @@ def write_csv(path, rows, meta=None):
             writer.writerows({"id": row["id"], "offset": row["_offset"], **row["_phases"]} for row in rows)
         else:
             writer.writerows({key: row[key] for key in FIELDS} for row in rows)
-    if minimal:
+    if minimal and meta is not None:
         decisions = {"format": "pc98-gap-decisions-v1", "batch_id": meta["batch_id"],
                      "decisions": [{"id": row["id"], "decision": row["decision"], "comment": row["comment"]} for row in rows]}
         Path(path).with_name("decisions.json").write_bytes(json_bytes(decisions))
 
 
-def export_batch(manifest, terminology, out_dir, *, overrides=(), include_suspects=False, target_field="translation_final",
-                 project_name=None, handoff_notes=None, handoff_options=None, csv_layout="full"):
+def export_batch(
+    manifest: Path,
+    terminology: Path,
+    out_dir: Path,
+    *,
+    overrides: Sequence[str | Path] = (),
+    include_suspects: bool = False,
+    target_field: str = "translation_final",
+    project_name: str | None = None,
+    handoff_notes: Path | None = None,
+    handoff_options: dict[str, Any] | None = None,
+    csv_layout: str = "full",
+) -> dict[str, Any]:
     if target_field not in tm.TRANSLATION_FIELDS:
         raise ValueError("unsupported writeback field")
     if csv_layout not in ("full", "minimal"):
@@ -128,7 +139,7 @@ def export_batch(manifest, terminology, out_dir, *, overrides=(), include_suspec
             "handoff": str(out_dir / "HANDOFF.md"), "project_name": project_name}
 
 
-def load_batch(folder):
+def load_batch(folder: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     folder = Path(folder)
     meta = read_json(folder / "batch.json")
     if meta.get("format") != FORMAT or meta.get("batch_id") != tm.fingerprint({k: v for k, v in meta.items() if k != "batch_id"}):
@@ -147,7 +158,7 @@ def load_batch(folder):
     return meta, context
 
 
-def read_csv(path, meta):
+def read_csv(path: Path, meta: dict[str, Any]) -> list[dict[str, Any]]:
     minimal = meta.get("csv_layout", "full") == "minimal"
     with Path(path).open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
@@ -195,7 +206,7 @@ def read_csv(path, meta):
     return returned
 
 
-def guard_text(source, translation, placeholder_regex=None):
+def guard_text(source: str, translation: object, placeholder_regex: str | None = None) -> None:
     if not isinstance(translation, str) or not translation.strip():
         raise ValueError("accepted translation must be nonblank")
     translation.encode("utf-8")
@@ -208,7 +219,9 @@ def guard_text(source, translation, placeholder_regex=None):
         raise ValueError("literal control/newline sequence differs")
 
 
-def bind_current(data, meta, overrides, terminology):
+def bind_current(
+    data: TextManifest, meta: dict[str, Any], overrides: Sequence[str | Path], terminology: dict[str, Any]
+) -> dict[str, tuple[TextFile, TextRecord]]:
     if tm.fingerprint(source_projection(data)) != meta["source_fingerprint"]:
         raise ValueError("mainline source/adapter/context identity changed; export a new batch")
     if layers(overrides) != meta["override_layers"]:
@@ -218,7 +231,15 @@ def bind_current(data, meta, overrides, terminology):
     return {r["id"]: (f, r) for f, r in tm.text_records(data)}
 
 
-def merge(data, meta, rows, *, overrides=(), terminology, placeholder_regex=None):
+def merge(
+    data: TextManifest,
+    meta: dict[str, Any],
+    rows: list[dict[str, Any]],
+    *,
+    overrides: Sequence[str | Path] = (),
+    terminology: dict[str, Any],
+    placeholder_regex: str | None = None,
+) -> tuple[TextManifest | None, dict[str, Any]]:
     result = copy.deepcopy(data)
     current = bind_current(result, meta, overrides, terminology)
     effective = {r["id"]: r for r in tm.effective_records(result, overrides)}
@@ -259,7 +280,7 @@ def merge(data, meta, rows, *, overrides=(), terminology, placeholder_regex=None
                 already.append(identifier); continue
             for key, value in candidates.items():
                 if key != 'translation_second' or value or key in record:
-                    record[key] = value
+                    cast(dict[str, Any], record)[key] = value
             changed.append({"id": identifier, "before_fingerprint": snapshot["fixed"]["baseline_fingerprint"],
                             "after_fingerprint": after_fingerprint, "translation_sha256": tm.digest(row["translation"].encode("utf-8")),
                             "comment": row["comment"], "phase_sha256": {key: tm.digest(value.encode("utf-8")) for key, value in candidates.items()}})
@@ -274,7 +295,16 @@ def merge(data, meta, rows, *, overrides=(), terminology, placeholder_regex=None
                     "pending": [r["id"] for r in rows if r["decision"] == "pending"], "target_field": field}
 
 
-def import_batch(manifest, folder, csv_path, terminology, *, overrides=(), placeholder_regex=None, check=False):
+def import_batch(
+    manifest: Path,
+    folder: Path,
+    csv_path: Path,
+    terminology: Path,
+    *,
+    overrides: Sequence[str | Path] = (),
+    placeholder_regex: str | None = None,
+    check: bool = False,
+) -> dict[str, Any]:
     if (Path(csv_path).parent / "structures.json").exists():
         raise ValueError("plain-text candidate directory requires post-review structure restoration before import")
     manifest = Path(manifest)
@@ -291,7 +321,9 @@ def import_batch(manifest, folder, csv_path, terminology, *, overrides=(), place
     return report
 
 
-def review_context(manifest, folder, csv_path, terminology, out, overrides=()):
+def review_context(
+    manifest: Path, folder: Path, csv_path: Path, terminology: Path, out: Path, overrides: Sequence[str | Path] = ()
+) -> dict[str, Any]:
     if (Path(csv_path).parent / "structures.json").is_file():
         raise ValueError("restore plain candidates before recording a final review context")
     data = tm.load(manifest); terms = validate_terms(read_json(terminology))
@@ -327,7 +359,7 @@ def review_context(manifest, folder, csv_path, terminology, out, overrides=()):
             "sha256": tm.digest(payload)}
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("scan", "export", "import", "review-context"):

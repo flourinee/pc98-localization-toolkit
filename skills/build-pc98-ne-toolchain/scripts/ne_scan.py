@@ -97,7 +97,7 @@ def scan_native_strings(image, encoding, min_chars=2, max_candidates=100000):
         region['candidate_count'] = 0
         region['findings'] = {}
         region['finding_examples'] = []
-        def finding(reason, at, size):
+        def finding(reason, at, size, region=region):
             entry = region['findings'].setdefault(reason, {'count': 0, 'bytes': 0})
             entry['count'] += 1; entry['bytes'] += size
             if len(region['finding_examples']) < 20:

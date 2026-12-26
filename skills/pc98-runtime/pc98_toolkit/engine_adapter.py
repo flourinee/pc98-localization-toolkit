@@ -8,9 +8,10 @@ import inspect
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from collections.abc import Sequence
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 
-from .errors import AdapterError
+from .errors import AdapterError as AdapterError
 
 
 @dataclass(frozen=True)
@@ -134,7 +135,7 @@ class EngineAdapter(ABC):
         if len(declarations) != len(fixups) or any(not f.record_id or not f.reason for f in fixups):
             raise AdapterError("duplicate/incomplete fixup declaration")
         used = set()
-        for before, after in zip(left, right):
+        for before, after in zip(left, right, strict=True):
             if (before.kind, before.name) != (after.kind, after.name):
                 raise AdapterError("control token kind/order changed")
             identity = before.metadata.get("id")

@@ -117,6 +117,7 @@ class Stage(TypedDict):
     input_hashes: NotRequired[dict[str, str | None]]
     updated_utc: NotRequired[str | None]
     invalidated_reason: NotRequired[str]
+    legacy_status: NotRequired[StageStatus]
 
 
 class ArtifactHistory(TypedDict):

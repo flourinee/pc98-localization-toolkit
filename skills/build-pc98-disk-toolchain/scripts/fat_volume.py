@@ -4,17 +4,15 @@ from itertools import islice
 import codecs
 import math
 import struct
+from pathlib import Path
+import sys
 from typing import Any
 
 from disk_formats import DiskError, sha
 
 
-def u16(data, offset):
-    return struct.unpack_from("<H", data, offset)[0]
-
-
-def u32(data, offset):
-    return struct.unpack_from("<I", data, offset)[0]
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_toolkit.binary import u16le as u16, u32le as u32
 
 
 def fat_word(old: int, bits: int, cluster: int, value: int) -> int:
@@ -23,14 +21,14 @@ def fat_word(old: int, bits: int, cluster: int, value: int) -> int:
     return (old & 15) | (value << 4) if cluster & 1 else (old & 0xF000) | value
 
 
-def name_checksum(name):
+def name_checksum(name: bytes | bytearray) -> int:
     value = 0
     for byte in name:
         value = (((value & 1) << 7) + (value >> 1) + byte) & 255
     return value
 
 
-def components(path):
+def components(path: str) -> tuple[str, ...]:
     if not isinstance(path, str) or not path or path.startswith(("/", "\\")) or "\\" in path:
         raise DiskError("DOS path must be a slash-separated relative short-name path")
     parts = tuple(path.split("/"))
@@ -39,7 +37,7 @@ def components(path):
     return parts
 
 
-def short_name(raw, encoding):
+def short_name(raw: bytes | bytearray, encoding: str) -> str:
     name = bytearray(raw[:11])
     if name[0] == 5:
         name[0] = 0xE5
@@ -53,7 +51,7 @@ def short_name(raw, encoding):
     return stem + ("." + ext if ext else "")
 
 
-def encode_short_name(name, encoding):
+def encode_short_name(name: str, encoding: str) -> bytes:
     if len(components(name)) != 1 or name.count(".") > 1 or name != name.strip(" ."):
         raise DiskError("new entries require one strict 8.3 name")
     if any(c in ' +,;=[]' for c in name):
@@ -77,13 +75,13 @@ def encode_short_name(name, encoding):
 
 
 class FatVolume:
-    def __init__(self, disk, region, encoding="cp932"):
+    def __init__(self, disk: bytes, region: dict[str, Any], encoding: str = 'cp932') -> None:
         codecs.lookup(encoding)
         self.data = bytearray(disk)
         self.region = dict(region)
         self.offset, self.limit = region["offset"], region["bytes"]
         self.encoding = encoding
-        self.writes = []
+        self.writes: list[tuple[int, int]] = []
         off = self.offset
         if off < 0 or self.limit < 36 or off + self.limit > len(disk):
             raise DiskError("volume bounds outside disk")
@@ -130,19 +128,19 @@ class FatVolume:
         self._next_free: int = 2
         self.scan()
 
-    def get_fat(self, cluster):
+    def get_fat(self, cluster: int) -> int:
         pos = self.fat_start + (cluster * 3 // 2 if self.bits == 12 else cluster * 2)
         word = u16(self.data, pos)
         return ((word >> 4) if cluster & 1 else word & 0xFFF) if self.bits == 12 else word
 
-    def write(self, pos, content):
+    def write(self, pos: int, content: bytes | bytearray) -> None:
         if pos < self.offset or pos + len(content) > self.offset + self.total_bytes:
             raise DiskError("write leaves confirmed FAT volume")
         if self.data[pos:pos + len(content)] != content:
             self.data[pos:pos + len(content)] = content
             self.writes.append((pos, pos + len(content)))
 
-    def set_fat(self, cluster, value):
+    def set_fat(self, cluster: int, value: int) -> None:
         if not 2 <= cluster <= self.max_cluster:
             raise DiskError("attempt to allocate a reserved/out-of-range cluster")
         if value == 0:
@@ -154,12 +152,12 @@ class FatVolume:
             word = fat_word(u16(self.data, pos), self.bits, cluster, value)
             self.write(pos, struct.pack("<H", word))
 
-    def cluster_offset(self, cluster):
+    def cluster_offset(self, cluster: int) -> int:
         if not 2 <= cluster <= self.max_cluster:
             raise DiskError("cluster outside usable data range")
         return self.data_start + (cluster - 2) * self.cluster_bytes
 
-    def chain(self, start):
+    def chain(self, start: int) -> list[int]:
         result, seen = [], set()
         cluster = start
         while cluster:
@@ -175,12 +173,12 @@ class FatVolume:
             cluster = value
         return result
 
-    def slots(self, clusters):
+    def slots(self, clusters: list[int] | None) -> list[int]:
         if clusters is None:
             return [self.root_start + n * 32 for n in range(self.root_count)]
         return [self.cluster_offset(c) + n for c in clusters for n in range(0, self.cluster_bytes, 32)]
 
-    def check_lfn(self, pending, name):
+    def check_lfn(self, pending: list[int], name: bytes | bytearray) -> None:
         if not pending:
             return
         count = len(pending)
@@ -192,7 +190,7 @@ class FatVolume:
             if raw[0] != order or raw[12] != 0 or raw[13] != name_checksum(name) or raw[26:28] != b"\0\0":
                 raise DiskError("invalid/orphan LFN metadata; no automatic filesystem repair")
 
-    def scan(self):
+    def scan(self) -> None:
         self._next_free = 2
         self._slot_cache: dict[tuple[str, ...], list[int]] = {}
         self._slot_cursor: dict[tuple[str, ...], int] = {}
@@ -260,10 +258,10 @@ class FatVolume:
             if parent and dots != {".", ".."}:
                 raise DiskError("subdirectory lacks dot/parent records")
 
-    def contents(self, entry):
+    def contents(self, entry: dict[str, Any]) -> bytes:
         return b"".join(self.data[self.cluster_offset(c):self.cluster_offset(c) + self.cluster_bytes] for c in entry["clusters"])[:entry["size"]]
 
-    def records(self):
+    def records(self) -> list[dict[str, Any]]:
         result = []
         for entry in sorted(self.entries.values(), key=lambda e: e["offset"]):
             record = {k: v for k, v in entry.items() if k != "parts"}
@@ -272,7 +270,7 @@ class FatVolume:
             result.append(record)
         return result
 
-    def info(self):
+    def info(self) -> dict[str, Any]:
         free = sum(self.get_fat(c) == 0 for c in range(2, self.max_cluster + 1))
         orphan = [c for c in range(2, self.max_cluster + 1) if self.get_fat(c) and c not in self.owners]
         return {"fat_type": f"FAT{self.bits}", "volume_bytes": self.total_bytes, "logical_sector_bytes": self.bps,
@@ -281,13 +279,13 @@ class FatVolume:
                 "unreferenced_or_bad_allocations": len(orphan), "files": sum(not e["is_directory"] for e in self.entries.values()),
                 "directories": len(self.directories) - 1, "filename_encoding": self.encoding}
 
-    def find(self, path):
+    def find(self, path: str) -> dict[str, Any]:
         key = tuple(p.casefold() for p in components(path))
         if key not in self.entries:
             raise DiskError("path absent from FAT volume: " + path)
         return self.entries[key]
 
-    def allocate(self, count):
+    def allocate(self, count: int) -> list[int]:
         free = list(islice((c for c in range(self._next_free, self.max_cluster + 1)
                             if self.get_fat(c) == 0), count))
         if len(free) != count:
@@ -299,7 +297,7 @@ class FatVolume:
             self.write(self.cluster_offset(c), bytes(self.cluster_bytes))
         return free
 
-    def replace(self, path, content, allocation_policy="preserve-chain"):
+    def replace(self, path: str, content: bytes, allocation_policy: str = 'preserve-chain') -> None:
         entry = self.find(path)
         if entry["is_directory"]:
             raise DiskError("use file operations only for regular files")
@@ -337,7 +335,7 @@ class FatVolume:
                      raw_hex=self.data[entry["offset"]:entry["offset"] + 32].hex())
         self.owners.update(dict.fromkeys(chain, key))
 
-    def delete(self, path):
+    def delete(self, path: str) -> None:
         entry = self.find(path)
         if entry["is_directory"]:
             raise DiskError("directory deletion/rename needs an explicit project adapter")
@@ -349,7 +347,7 @@ class FatVolume:
         del self.entries[key]
         self._slot_cursor[key[:-1]] = 0
 
-    def free_slot(self, parent):
+    def free_slot(self, parent: tuple[str, ...]) -> int:
         if parent not in self.directories:
             raise DiskError("parent directory is absent; declare mkdir first")
         chain = self.directories[parent]
@@ -373,7 +371,7 @@ class FatVolume:
         slots.extend(self.slots([new]))
         return self.cluster_offset(new)
 
-    def add(self, path, content=None, directory=False):
+    def add(self, path: str, content: bytes | None = None, directory: bool = False) -> None:
         parts = components(path)
         parent = tuple(p.casefold() for p in parts[:-1])
         key = tuple(p.casefold() for p in parts)

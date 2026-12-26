@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check capture comparisons, preflight rejection, and optionally real DOS I/O."""
 import argparse
+from typing import Any
 import copy
 import json
 from pathlib import Path
@@ -85,7 +86,7 @@ def main():
     require_error(lambda: comparison.compare(a, b, 'brg4-planar', a), ValueError)
     checks.append('bad lengths, invalid 4-bit values, output overwrite and input protection')
     for path in ['../escape', '..\\escape', 'C:\\escape', '/escape', '\\\\host\\share\\file']:
-        require_error(lambda: runner.relative(path), ValueError)
+        require_error(lambda path=path: runner.relative(path), ValueError)
     checks.append('relative path containment')
 
     if bool(args.emulator) != bool(args.font):
@@ -94,7 +95,7 @@ def main():
         game = out / 'game'
         game.mkdir()
         (game / 'PROBE.COM').write_bytes(dos_writer())
-        plan = {'entry': 'PROBE.COM', 'inputs': [{'source': 'PROBE.COM', 'sha256': runner.digest(game / 'PROBE.COM')}],
+        plan: dict[str, Any] = {'entry': 'PROBE.COM', 'inputs': [{'source': 'PROBE.COM', 'sha256': runner.digest(game / 'PROBE.COM')}],
                 'font': {'mode': 'bmp', 'path': str(args.font.resolve()), 'sha256': runner.digest(args.font)},
                 'outputs': [{'path': 'DONE.BIN', 'bytes': 4}], 'timeout_seconds': 15}
         plan_path = out / 'probe-plan.json'

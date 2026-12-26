@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Windows NE RT_STRING source views and rebuilds."""
 from __future__ import annotations
+from typing import Any
+from ne_format import NEImage
 import codecs
 import json
 import struct
 from ne_format import NEError, span, sha
 
 
-def string_block(payload):
+def string_block(payload: bytes) -> tuple[list[bytes], int]:
     strings, pos = [], 0
     for _ in range(16):
         n = span(payload, pos, 1)[0]
@@ -17,7 +19,7 @@ def string_block(payload):
     return strings, pos
 
 
-def _source_rows(image, encoding):
+def _source_rows(image: NEImage, encoding: str) -> list[dict[str, Any]]:
     if not image.windows:
         raise NEError('Windows RT_STRING requires target OS 2 or 4')
     if not encoding:
@@ -38,7 +40,7 @@ def _source_rows(image, encoding):
     return rows
 
 
-def export_strings(image, encoding):
+def export_strings(image: NEImage, encoding: str) -> dict[str, Any]:
     rows = _source_rows(image, encoding)
     result = {'format': 'pc98-ne-strings-v1', 'source_sha256': image.identity['sha256'],
               'source_bytes': len(image.data), 'source_encoding': encoding, 'rows': rows}
@@ -47,12 +49,16 @@ def export_strings(image, encoding):
     return result
 
 
-def rebuild_strings(image, manifest, target_encoding=None, allocation='in-place'):
+def rebuild_strings(
+    image: NEImage, manifest: dict[str, Any], target_encoding: str | None = None, allocation: str = "in-place"
+) -> tuple[bytes, dict[str, Any]]:
     if not isinstance(manifest, dict) or manifest.get('format') != 'pc98-ne-strings-v1':
         raise NEError('unsupported string manifest')
     if manifest.get('source_sha256') != image.identity['sha256'] or manifest.get('source_bytes') != len(image.data):
         raise NEError('source file identity mismatch')
-    rows = _source_rows(image, manifest.get('source_encoding'))
+    if not isinstance(manifest.get("source_encoding"), str):
+        raise NEError("expected string source_encoding")
+    rows = _source_rows(image, manifest["source_encoding"])
     expected = {r['id']: r for r in rows}
     source = {key: manifest.get(key) for key in ('format', 'source_sha256', 'source_bytes', 'source_encoding')}
     source['rows'] = rows

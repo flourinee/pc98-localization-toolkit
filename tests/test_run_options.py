@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Behavior of configured runs, CLI overrides, shared inheritance and portable deployment."""
 import argparse
+from typing import Any
 import hashlib
 import json
 from pathlib import Path
@@ -52,7 +53,7 @@ class OptionTests(unittest.TestCase):
     def test_init_preserves_existing_project_and_options(self):
         directory = self.root / 'options'
         tool = SKILLS / 'pc98-runtime/pc98_options.py'
-        args = ('init', '--out-dir', directory, '--skill', 'translate-pc98-text')
+        args: tuple[str | Path, ...] = ('init', '--out-dir', directory, '--skill', 'translate-pc98-text')
         cli(tool, *args)
         path = directory / 'translate-pc98-text.json'
         data = options.read_json(path)
@@ -136,7 +137,7 @@ class OptionTests(unittest.TestCase):
             stream.writeframes(struct.pack("<80h", *([32767] * 80)))
         evidence = self.root / "ending.json"; evidence.write_text("{}", encoding="utf-8")
         sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
-        track = {"path": audio.name, "sha256": sha(audio), "ending": "natural", "expected_duration_seconds": .01,
+        track: dict[str, Any] = {"path": audio.name, "sha256": sha(audio), "ending": "natural", "expected_duration_seconds": .01,
                  "ending_evidence": {"path": evidence.name, "sha256": sha(evidence)}, "max_full_scale_samples": 80}
         plan = dump(self.root / "audio-plan.json", {"format": "pc98-audio-validation-v1", "tracks": [track]})
         path = self.config("rebuild-pc98-music", {"read_frames": 7, "max_full_scale_samples": 0}, {"audio_plan": plan.name})

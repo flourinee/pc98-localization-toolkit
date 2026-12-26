@@ -226,7 +226,7 @@ def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="pres
     if no_edit and (replacements or any(plan.values())):
         raise DiskError("no-edit operation has content or directory changes")
     container = image
-    growth = {"changed": False}
+    growth: dict[str, Any] = {"changed": False}
     if capacity_policy == "grow-hdi":
         requirements = allocation_requirements(fs, replacements, additions, plan["mkdir"], plan["delete"])
         growth["requirements"] = requirements

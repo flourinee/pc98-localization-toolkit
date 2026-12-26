@@ -60,7 +60,7 @@ class AdapterIsolationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             args = self.make_project(Path(temporary) / 'project', 'local')
             helper = ModuleType('project_helper')
-            helper.MARKER = 'host'
+            setattr(helper, 'MARKER', 'host')
             with patch.dict(sys.modules, {'project_helper': helper}):
                 self.assertTrue(suite.op_audit.audit(*args)['ok'])
                 self.assertIs(sys.modules['project_helper'], helper)
@@ -95,7 +95,7 @@ class AdapterIsolationTests(unittest.TestCase):
                                'def create_adapter(profile, file_entry):\n    return Config()\n', encoding='utf-8')
             before = sys.path[:]
             factory = suite.op_audit.load_factory(adapter)
-            self.assertEqual(factory({}, {}).width, 7)
+            self.assertEqual(getattr(factory({}, dict(file="test", size=0, sha256="0" * 64, records=[])), "width"), 7)
             name = factory.__module__
             previous = sys.modules[name]
             adapter.write_text('raise ValueError("import failed")\n', encoding='utf-8')

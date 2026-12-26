@@ -51,10 +51,10 @@ class ExchangeTests(ExchangeFixture):
         result = gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)
         self.assertTrue(result["applied"])
         data = suite.tm.load(self.master)
-        self.assertEqual(data["files"][0]["records"][1]["translation_final"], "Beta {NAME}")
-        self.assertEqual(data["files"][2]["records"][1]["translation_final"], "主线的新改动")
-        self.assertEqual(data["files"][1]["records"][1]["translation_final"], "")
-        for before_file, after_file in zip(current["files"], data["files"]):
+        self.assertEqual(data["files"][0]["records"][1].get("translation_final"), "Beta {NAME}")
+        self.assertEqual(data["files"][2]["records"][1].get("translation_final"), "主线的新改动")
+        self.assertEqual(data["files"][1]["records"][1].get("translation_final"), "")
+        for before_file, after_file in zip(current["files"], data["files"], strict=True):
             self.assertEqual([r for r in before_file["records"] if r["kind"] != "text"], [r for r in after_file["records"] if r["kind"] != "text"])
         saved = self.master.read_bytes()
         again = gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)
@@ -66,17 +66,17 @@ class ExchangeTests(ExchangeFixture):
     def test_one_conflict_rejects_the_entire_import(self):
         self.export(); self.accept(); self.accept("第二句", 1)
         current = suite.tm.load(self.master)
-        current["files"][1]["records"][1]["notes"] = "new mainline note"
+        list(suite.tm.text_records(current))[1][1]["notes"] = "new mainline note"
         dump(self.master, current); before = self.master.read_bytes()
         result = gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)
         self.assertFalse(result["ok"])
         self.assertEqual(self.master.read_bytes(), before)
-        self.assertEqual(suite.tm.load(self.master)["files"][0]["records"][1]["translation_final"], "")
+        self.assertEqual(suite.tm.load(self.master)["files"][0]["records"][1].get("translation_final"), "")
 
     def test_last_moment_mainline_edit_is_not_overwritten(self):
         self.export(); self.accept()
         concurrent = copy.deepcopy(self.data)
-        concurrent["files"][1]["records"][1]["notes"] = "Concurrent mainline edit"
+        list(suite.tm.text_records(concurrent))[1][1]["notes"] = "Concurrent mainline edit"
         expected = gaps.json_bytes(concurrent)
         atomic = gaps.tm.atomic_json
         def edit_before_write(path, value, **kwargs):
@@ -111,7 +111,7 @@ class ExchangeTests(ExchangeFixture):
         with self.assertRaisesRegex(ValueError, "terminology"):
             gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)
         dump(self.terms, suite.term_data())
-        current = suite.tm.load(self.master); current["files"][0]["records"][1]["speaker"] = "different"
+        current = suite.tm.load(self.master); next(suite.tm.text_records(current))[1]["speaker"] = "different"
         dump(self.master, current)
         with self.assertRaisesRegex(ValueError, "source"):
             gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)
@@ -180,7 +180,7 @@ class ExchangeTests(ExchangeFixture):
         config = dump(self.root / "config.json", {"format": options.CONFIG_FORMAT, "skill": "translate-pc98-text", "options": {}, "context": {}})
         script = SKILLS / "translate-pc98-text/scripts/translation_gaps.py"
         cli(script, "import", "--manifest", self.master, "--batch", self.batch, "--csv", self.batch / "translations.csv", "--terminology", self.terms, "--config", config)
-        self.assertEqual(suite.tm.load(self.master)["files"][0]["records"][1]["translation_final"], "Beta {NAME}")
+        self.assertEqual(suite.tm.load(self.master)["files"][0]["records"][1].get("translation_final"), "Beta {NAME}")
 
     def test_configured_full_review_requires_current_reading_evidence_and_protects_inputs(self):
         data = suite.fixture(self.root, ("Alpha",))
@@ -244,12 +244,15 @@ class LocalModelTests(ExchangeFixture):
     def test_key_requires_secure_transport_and_http_error_has_detail(self):
         from urllib.error import HTTPError
         from io import BytesIO
-        args = dict(timeout=1, retries=0, max_response_bytes=1024, api_key="example-key")
-        with patch.object(local_model.request, "build_opener") as opener:
+        from email.message import Message
+        from typing import Any
+        args: dict[str, Any] = dict(timeout=1, retries=0, max_response_bytes=1024, api_key="example-key")
+        from urllib import request
+        with patch.object(request, "build_opener") as opener:
             with self.assertRaisesRegex(ValueError, "HTTPS"):
                 local_model.call_local("http://example.invalid", {}, **args)
             opener.return_value.open.assert_not_called()
-            opener.return_value.open.side_effect = HTTPError("url", 400, "bad", {}, BytesIO(b"invalid model example-key"))
+            opener.return_value.open.side_effect = HTTPError("url", 400, "bad", Message(), BytesIO(b"invalid model example-key"))
             with self.assertRaisesRegex(ValueError, r"400: invalid model \[redacted\]"):
                 local_model.call_local("http://[::1]", {}, **args)
 

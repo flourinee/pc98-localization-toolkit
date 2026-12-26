@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Dependency-aware, hash-bound localization and asset project manifests (v2/v1 reader)."""
 from __future__ import annotations
+from typing import Any, cast
+from collections.abc import Mapping
+from .contracts import GateResult, RunOptions, ProjectInfo, StageStatus
 
 import argparse
 from collections.abc import Sequence
@@ -13,7 +16,7 @@ from pathlib import Path
 from . import audit_ops as op_static
 from . import text_manifest
 from .contracts import Artifact, ProjectManifest, ProjectReport
-from .errors import ManifestError, ToolkitError
+from .errors import ManifestError as ManifestError, ToolkitError
 from .io import CLI_ERRORS, atomic_json, digest, read_json, sha256_file
 from .options import RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS, configured_args, validate_review_options, validate_run_options
 from .project_vcs import ensure as ensure_project_vcs
@@ -35,11 +38,11 @@ WORKFLOWS = {
 STATUSES = {'pending', 'in_progress', 'complete', 'blocked', 'stale'}
 
 
-def now():
+def now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
-def sha256(path):
+def sha256(path: str | Path) -> str:
     return sha256_file(path).upper()
 
 
@@ -69,11 +72,11 @@ def _hash(value: object) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[0-9A-Fa-f]{64}", value) is not None
 
 
-def _valid_snapshot(value):
+def _valid_snapshot(value: object) -> bool:
     return isinstance(value, dict) and all(v is None or _hash(v) for v in value.values())
 
 
-def validate_shape(data):
+def validate_shape(data: object) -> None:
     """Establish format header and top-level container structure."""
     if not isinstance(data, dict) or data.get('format') not in (FORMAT, LEGACY):
         raise ManifestError('unsupported or incomplete project manifest')
@@ -101,7 +104,7 @@ def validate_shape(data):
         raise ManifestError('legacy stage set differs')
 
 
-def resolve_artifact(manifest, stored):
+def resolve_artifact(manifest: str | Path, stored: str) -> Path:
     return Path(stored) if Path(stored).is_absolute() else Path(manifest).parent / stored
 
 
@@ -109,10 +112,10 @@ def graph(data: ProjectManifest) -> dict[str, list[str]]:
     return DEPENDENCIES if data['format'] == LEGACY else {k: v['depends_on'] for k, v in data['stages'].items()}
 
 
-def validate_graph(nodes):
+def validate_graph(nodes: dict[str, list[str]]) -> None:
     visiting, done = set(), set()
 
-    def visit(key):
+    def visit(key: str) -> None:
         if key in visiting:
             raise ManifestError(f'dependency cycle at {key}')
         if key in done:
@@ -132,8 +135,10 @@ def validate_graph(nodes):
         visit(key)
 
 
-def selected_dependencies(dependencies, workflow, options, custom=False):
-    selected = {key: options[key] for key in RUN_OPTION_KEYS if key in options}
+def selected_dependencies(
+    dependencies: dict[str, list[str]], workflow: str, options: Mapping[str, Any], custom: bool = False
+) -> tuple[RunOptions, list[str]]:
+    selected = cast(RunOptions, {key: options[key] for key in RUN_OPTION_KEYS if key in options})
     try:
         validate_run_options(selected)
         validate_review_options(options)
@@ -141,7 +146,7 @@ def selected_dependencies(dependencies, workflow, options, custom=False):
         raise ManifestError(str(error)) from error
     omitted = []
 
-    def remove(name, record=True):
+    def remove(name: str, record: bool = True) -> None:
         if name not in dependencies:
             return
         upstream = dependencies.pop(name)
@@ -176,7 +181,7 @@ def selected_dependencies(dependencies, workflow, options, custom=False):
             dependencies.setdefault('font_embedded', ['font'])
             prerequisites = set()
 
-            def collect_prerequisites(stage):
+            def collect_prerequisites(stage: str) -> None:
                 for parent in dependencies[stage]:
                     if parent not in prerequisites:
                         prerequisites.add(parent)
@@ -237,7 +242,14 @@ def selected_dependencies(dependencies, workflow, options, custom=False):
     return selected, omitted
 
 
-def create(name, workflow='localization', dependencies=None, run_options=None, project_root=None, svn_repository=None):
+def create(
+    name: str,
+    workflow: str = "localization",
+    dependencies: dict[str, list[str]] | None = None,
+    run_options: Mapping[str, Any] | None = None,
+    project_root: str | Path | None = None,
+    svn_repository: str | Path | None = None,
+) -> ProjectManifest:
     if not name:
         raise ManifestError('project.name is required')
     if workflow not in WORKFLOWS:
@@ -253,9 +265,9 @@ def create(name, workflow='localization', dependencies=None, run_options=None, p
     if not dependencies:
         raise ManifestError('empty stage graph after applying options')
     validate_graph(dependencies)
-    project = {'name': name, 'created_utc': now(), 'workflow': workflow}
+    project: ProjectInfo = {'name': name, 'created_utc': now(), 'workflow': workflow}
     if run_options is not None:
-        project.update(run_options=selected, omitted_checks=omitted, completion_scope='selected-stages-only')
+        project.update({'run_options': selected, 'omitted_checks': omitted, 'completion_scope': 'selected-stages-only'})
         project['translation_options'] = {k: run_options[k] for k in TRANSLATION_OPTION_KEYS if k in run_options}
     if run_options is not None and 'enable_project_vcs' in run_options:
         if run_options['enable_project_vcs'] and project_root is None:
@@ -336,7 +348,7 @@ def _inspect_artifacts(data: ProjectManifest, manifest: str | Path,
     return actual, problems, invalid
 
 
-def op_gate(data, manifest):
+def op_gate(data: ProjectManifest, manifest: str | Path) -> GateResult:
     if data['project'].get('workflow', 'localization') != 'localization':
         return {'required': False, 'ok': True, 'status': 'not-a-text-localization-workflow'}
     roles = data['artifacts']
@@ -361,9 +373,11 @@ def verify(data: ProjectManifest, manifest: str | Path) -> ProjectReport:
     return _verify_current(data, manifest)
 
 
-def _project_evidence(data, manifest):
+def _project_evidence(
+    data: ProjectManifest, manifest: str | Path, *, registered: tuple[Path, str] | None = None
+) -> tuple[dict[str, str | None], list[str], set[str], GateResult]:
     ops = op_gate(data, manifest)
-    verified = {}
+    verified = dict([registered]) if registered else {}
     if ops['required'] and ops['ok']:
         # Only reuse bytes actually checked in this call. The master allows draft-only edits.
         verified[Path(ops['path'])] = ops['sha256'].upper()
@@ -373,7 +387,14 @@ def _project_evidence(data, manifest):
     return (*_inspect_artifacts(data, manifest, verified), ops)
 
 
-def _stale_stages(data, dependencies, actual, invalid, *, op_failed):
+def _stale_stages(
+    data: ProjectManifest,
+    dependencies: dict[str, list[str]],
+    actual: dict[str, str | None],
+    invalid: set[str],
+    *,
+    op_failed: bool,
+) -> dict[str, str]:
     stale = {}
     for name, parents in dependencies.items():
         stage = data['stages'][name]
@@ -427,17 +448,19 @@ def _verify_current(data: ProjectManifest, manifest: str | Path) -> ProjectRepor
     }
 
 
-def invalidate(data, manifest):
+def invalidate(data: ProjectManifest, manifest: str | Path) -> None:
     _mark_stale(data, _verify_current(data, manifest)['stale_stages'])
 
 
-def _mark_stale(data, stale):
+def _mark_stale(data: ProjectManifest, stale: dict[str, str]) -> None:
     for name, reason in stale.items():
         stage = data['stages'][name]
-        stage.update(status='stale', invalidated_reason=reason, updated_utc=now())
+        stage.update({'status': 'stale', 'invalidated_reason': reason, 'updated_utc': now()})
 
 
-def add_artifact(data, manifest, role, path, sources=()):
+def add_artifact(
+    data: ProjectManifest, manifest: str | Path, role: str, path: str | Path, sources: Sequence[str] = ()
+) -> None:
     path = Path(path).resolve()
     if not path.is_file():
         raise ManifestError('artifact does not exist')
@@ -456,7 +479,7 @@ def add_artifact(data, manifest, role, path, sources=()):
     }
     candidate: ProjectManifest = data.copy()
     candidate['artifacts'] = {**data['artifacts'], role: entry}
-    actual, _, invalid, ops = _project_evidence(candidate, manifest)
+    actual, _, invalid, ops = _project_evidence(candidate, manifest, registered=(path, entry["sha256"]))
     for source in sources:
         if source in invalid:
             raise ManifestError(f'source {source} is stale')
@@ -468,7 +491,9 @@ def add_artifact(data, manifest, role, path, sources=()):
     _mark_stale(data, stale)
 
 
-def set_stage(data, manifest, name, status, evidence):
+def set_stage(
+    data: ProjectManifest, manifest: str | Path, name: str, status: StageStatus, evidence: Sequence[str]
+) -> None:
     if name not in data['stages'] or status not in STATUSES:
         raise ManifestError('unknown stage/status')
     if len(evidence) != len(set(evidence)) or any(r not in data['artifacts'] for r in evidence):
@@ -479,9 +504,9 @@ def set_stage(data, manifest, name, status, evidence):
     roles = _evidence_roles(data, dependencies, name, evidence)
     actual, _, invalid, ops = _project_evidence(data, manifest)
     stage = data['stages'][name].copy()
-    stage.update(status=status, evidence=list(evidence), input_hashes={r: actual[r] for r in roles}, updated_utc=now())
+    stage.update({'status': status, 'evidence': list(evidence), 'input_hashes': {r: actual[r] for r in roles}, 'updated_utc': now()})
     stage.pop('invalidated_reason', None)
-    candidate = {**data, 'stages': {**data['stages'], name: stage}}
+    candidate: ProjectManifest = {**data, 'stages': {**data['stages'], name: stage}}
     stale = _stale_stages(candidate, dependencies, actual, invalid, op_failed=not ops['ok'])
     if status == 'complete' and name in stale:
         raise ManifestError(f'{name}: {stale[name]}')
@@ -489,7 +514,7 @@ def set_stage(data, manifest, name, status, evidence):
     _mark_stale(data, stale)
 
 
-def migrate(data, manifest):
+def migrate(data: ProjectManifest, manifest: str | Path) -> ProjectManifest:
     if data['format'] != LEGACY:
         raise ManifestError('migration requires v1')
     _validate(data)
@@ -508,11 +533,11 @@ def migrate(data, manifest):
         stage['depends_on'] = DEPENDENCIES[name]
         stage['input_hashes'] = {}
         if stage['status'] == 'complete':
-            stage.update(legacy_status='complete', status='stale', invalidated_reason='v1 has no historical input snapshots')
+            stage.update({'legacy_status': 'complete', 'status': 'stale', 'invalidated_reason': 'v1 has no historical input snapshots'})
     return result
 
 
-def main():
+def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest='command', required=True)
     q = sub.add_parser('init'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--name', required=True); q.add_argument('--workflow', choices=WORKFLOWS, default='localization'); q.add_argument('--stages-file', type=Path); q.add_argument('--force', action='store_true')

@@ -5,7 +5,8 @@ import argparse
 import csv
 import json
 from pathlib import Path
-from typing import Iterable, Mapping, Sequence, TypedDict
+from typing import TypedDict
+from collections.abc import Iterable, Mapping, Sequence
 
 
 from common.pc98_font import (  # noqa: E402

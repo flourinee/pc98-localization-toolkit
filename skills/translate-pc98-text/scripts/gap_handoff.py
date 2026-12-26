@@ -97,7 +97,7 @@ def render(info, meta, context, report):
         lines.append("- 本批没有可导出的待处理行；请核对 scan.json 中的阻塞或排除项。")
     if meta["override_layers"]:
         lines += ["", "覆盖层顺序：", ""]
-        lines += [f"{index}. {code(name)}：{code(layer['sha256'])}" for index, (name, layer) in enumerate(zip(info["override_names"], meta["override_layers"]), 1)]
+        lines += [f"{index}. {code(name)}：{code(layer['sha256'])}" for index, (name, layer) in enumerate(zip(info["override_names"], meta["override_layers"], strict=True), 1)]
     lines += [
         "",
         "## 正文、控制符与本地化策略",

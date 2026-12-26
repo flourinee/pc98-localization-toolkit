@@ -43,7 +43,9 @@ class ProjectShapeTests(unittest.TestCase):
         self.assertEqual(data, before)
 
     def test_malformed_top_level_shapes_are_rejected(self):
-        cases = [None, [], {}, {'format': projects.FORMAT}]
+        value: object
+        workflow: object
+        cases: list[object] = [None, [], {}, {'format': projects.FORMAT}]
         for field, value in [('project', None), ('artifacts', []), ('stages', {})]:
             data = projects.create('invalid', 'font'); data[field] = value; cases.append(data)
         for workflow in ('typo', None, [], 123):

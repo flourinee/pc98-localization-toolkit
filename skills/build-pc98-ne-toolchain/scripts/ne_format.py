@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Bounded Windows NE inspection and conservative RT_STRING reconstruction."""
 from __future__ import annotations
-import hashlib
+import sys
+from pathlib import Path
 import struct
 from typing import Any
 
@@ -10,26 +11,31 @@ class NEError(ValueError):
     pass
 
 
-def sha(data):
-    return hashlib.sha256(data).hexdigest()
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_toolkit.io import digest
 
 
-def span(data, offset, size, limit=None):
+def sha(data: bytes | bytearray) -> str:
+    return digest(data)
+
+
+def span(data: bytes, offset: int, size: int, limit: int | None = None) -> bytes:
     limit = len(data) if limit is None else min(limit, len(data))
     if offset < 0 or size < 0 or offset + size > limit:
         raise NEError(f"out-of-bounds span at 0x{offset:X}, size {size}")
     return data[offset:offset + size]
 
 
-def u16(data, offset):
+def u16(data: bytes, offset: int) -> int:
     return struct.unpack('<H', span(data, offset, 2))[0]
 
 
-def u32(data, offset):
+def u32(data: bytes, offset: int) -> int:
     return struct.unpack('<I', span(data, offset, 4))[0]
 
 
-def identify(data):
+def identify(data: bytes | bytearray) -> dict[str, Any]:
+    data = bytes(data)
     result = {'kind': 'unknown', 'bytes': len(data), 'sha256': sha(data)}
     if data[:2] != b'MZ':
         return result
@@ -58,7 +64,7 @@ def identify(data):
     return result
 
 
-def name_value(raw):
+def name_value(raw: bytes) -> dict[str, str]:
     result = {'raw_hex': raw.hex()}
     try:
         result['ascii'] = raw.decode('ascii')
@@ -68,8 +74,8 @@ def name_value(raw):
 
 
 class NEImage:
-    def __init__(self, data):
-        self.data = bytes(data)
+    def __init__(self, data: bytes | bytearray) -> None:
+        data = self.data = bytes(data)
         self.identity = identify(data)
         if self.identity['kind'] != 'ne':
             raise NEError('input is not an MZ/NE executable')
@@ -99,14 +105,14 @@ class NEImage:
         self.resident_names = self._names(self.header['resident_names_offset'], False)
         self.nonresident_names = self._names(self.header['nonresident_file_offset'], True)
 
-    def relative(self, offset, size=0):
+    def relative(self, offset: int, size: int = 0) -> int:
         if offset < 64:
             raise NEError('table overlaps NE header or has a missing offset')
         absolute = self.base + offset
         span(self.data, absolute, size)
         return absolute
 
-    def table_limit(self, start):
+    def table_limit(self, start: int) -> int:
         candidates = [len(self.data)]
         for key in ('entry_offset', 'segment_table_offset', 'resource_table_offset',
                     'resident_names_offset', 'module_table_offset', 'import_names_offset'):
@@ -121,7 +127,7 @@ class NEImage:
         candidates += [r['file_offset'] for r in self.resources]
         return min((x for x in candidates if x > start), default=start)
 
-    def pascal(self, at, limit):
+    def pascal(self, at: int, limit: int) -> tuple[bytes, int]:
         n = span(self.data, at, 1, limit)[0]
         return span(self.data, at + 1, n, limit), at + 1 + n
 
@@ -281,10 +287,10 @@ class NEImage:
             result.append({'ordinal': ordinal, **name_value(raw)})
         raise NEError('name table has no terminator')
 
-    def payload(self, resource):
+    def payload(self, resource: dict[str, Any]) -> bytes:
         return span(self.data, resource['file_offset'], resource['bytes'])
 
-    def info(self):
+    def info(self) -> dict[str, Any]:
         return {**self.identity, 'header': self.header, 'windows_resource_layout': self.windows,
             'resource_alignment_shift': getattr(self, 'resource_shift', None),
             'segments': self.segments, 'resources': self.resources, 'modules': self.modules,
@@ -293,11 +299,13 @@ class NEImage:
 
 
 # Keep historical Python imports available to project adapters.
-def export_strings(image, encoding):
+def export_strings(image: NEImage, encoding: str) -> dict[str, Any]:
     from ne_strings import export_strings as export
     return export(image, encoding)
 
 
-def rebuild_strings(image, manifest, target_encoding=None, allocation="in-place"):
+def rebuild_strings(
+    image: NEImage, manifest: dict[str, Any], target_encoding: str | None = None, allocation: str = "in-place"
+) -> tuple[bytes, dict[str, Any]]:
     from ne_strings import rebuild_strings as rebuild
     return rebuild(image, manifest, target_encoding, allocation)

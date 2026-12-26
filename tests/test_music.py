@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from typing import Any
 import wave
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
@@ -33,7 +34,7 @@ class MusicTests(unittest.TestCase):
         write_loop(self.original, self.path, self.loop)
         evidence = self.root / "events"
         evidence.write_bytes(b"test")
-        self.track = dict(path=self.path.name, sha256=audit_audio.sha(self.path), ending="loop",
+        self.track: dict[str, Any] = dict(path=self.path.name, sha256=audit_audio.sha(self.path), ending="loop",
                           expected_duration_seconds=12/8000, tail_seconds=2/8000,
                           ending_evidence=dict(path=evidence.name, sha256=audit_audio.sha(evidence)),
                           active_channels=["a", "b"], loops_per_channel={"a": 3, "b": 2},
@@ -122,6 +123,7 @@ class MusicTests(unittest.TestCase):
         self.assertNotIn("runtime_playback", report)
         self.assertEqual(report["loop"], dict(intro_frames=3, loop_frames=7, tail_frames=2,
                                              seam_delta=[-6], timing="periods_and_frames"))
+        changes: dict[str, Any]
         for changes in (dict(start=2), dict(end_exclusive=11), dict(loop_ticks=[1,8]),
                         dict(timers=[[0, 1/8000]]), dict(channel_intro_period_ticks={"a":[0,1]})):
             track = dict(self.track, loop={**self.track["loop"], **changes})

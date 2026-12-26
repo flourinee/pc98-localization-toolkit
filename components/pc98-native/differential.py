@@ -17,7 +17,7 @@ import lzss_toolkit as z
 
 class Differential(unittest.TestCase):
     def setUp(self):
-        usage = patch.object(native, '_used', set())
+        usage = patch.object(native, '_used', set[str]())
         usage.start()
         self.addCleanup(usage.stop)
 
@@ -26,6 +26,7 @@ class Differential(unittest.TestCase):
             for name in native.ENABLED:
                 self.assertIsNotNone(native.resolve(name, SKILLS))
             self.assertIsNone(native.resolve('lzss_decompress', SKILLS))
+            self.assertIsNone(native.resolve('verify_bitmap', SKILLS))
             self.assertEqual(z.decompress(z.compress(b'123' * 100, z.Params()), 300, z.Params()), b'123' * 100)
 
     def test_images(self):
@@ -77,12 +78,14 @@ class Differential(unittest.TestCase):
         self.assertIn('pcm_stats', native.used_capabilities())
 
     def test_bitmap(self):
-        from common.pc98_font import FontLayout, FontMap, Bmp1Image, verify_bmp
+        from common.pc98_font import FontLayout, FontMap, Bmp1Image, verify_bmp, slot_for_jis
         rng = random.Random(98)
         for width in (15, 16, 17, 33):
             stride = ((width + 31) // 32) * 4
             layout = FontLayout('test', width, 11, 9, 9, 9, 9, 0, 0, 0, 0, 33, 33, 33, 33, 'cp932')
-            entries = tuple(dict(char=str(i), glyph_x=x, glyph_y=1) for i, x in enumerate((1, 3, 1)))
+            entries = tuple(slot_for_jis(layout, 33, 33).to_entry(str(i), "fixture") for i in range(3))
+            for entry, x in zip(entries, (1, 3, 1), strict=True):
+                entry["glyph_x"], entry["glyph_y"] = x, 1
             mapping = FontMap(layout, entries, {}, {})
             for black in (0, 1):
                 for height in (-11, 11):

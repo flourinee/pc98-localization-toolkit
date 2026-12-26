@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 from pathlib import Path
 import sys
+import os
 import tempfile
 import threading
 import unittest
@@ -33,7 +34,7 @@ class RuntimeIoTests(unittest.TestCase):
             with self.assertRaisesRegex(ToolkitError, 'manifest changed'):
                 io.atomic_json(path, {'updated': True}, expected='0' * 64)
             self.assertEqual(path.read_bytes(), b'original')
-            with patch.object(io.os, 'replace', side_effect=OSError('locked destination')):
+            with patch.object(os, 'replace', side_effect=OSError('locked destination')):
                 with self.assertRaisesRegex(OSError, 'locked destination'):
                     io.atomic_json(path, {'updated': True})
             self.assertEqual(path.read_bytes(), b'original')
@@ -58,7 +59,7 @@ class RuntimeIoTests(unittest.TestCase):
                     return False
                 return True
 
-            with patch.object(io.tempfile, 'mkstemp', side_effect=stage), ThreadPoolExecutor(2) as pool:
+            with patch.object(tempfile, 'mkstemp', side_effect=stage), ThreadPoolExecutor(2) as pool:
                 results = list(pool.map(update, ['left', 'right']))
             self.assertEqual(results.count(True), 1)
             self.assertEqual(io.read_json(path), ['left', 'right'][results.index(True)])

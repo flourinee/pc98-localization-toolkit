@@ -68,7 +68,7 @@ class PC98StructureTests(unittest.TestCase):
                 self.assertTrue(gaps.import_batch(manifest,batch,restored/'translations.csv',terms,check=True)['ok'])
                 applied = gaps.import_batch(manifest,batch,restored/'translations.csv',terms)
                 self.assertEqual(applied['changed_ids'], ['line'])
-                self.assertEqual(gaps.tm.load(manifest)['files'][0]['records'][0]['translation_final'], '没来。{name}★\n')
+                self.assertEqual(gaps.tm.load(manifest)['files'][0]['records'][0].get('translation_final'), '没来。{name}★\n')
                 with self.assertRaises(ValueError):
                     restore_text_structure.restore_batch(batch,restored/'translations.csv',candidates/'structures.json',work/'twice')
 

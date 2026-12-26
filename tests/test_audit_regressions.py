@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import argparse
+import importlib
+import sysconfig
 from pathlib import Path
 import struct
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from helpers import skill, dump, fixture, tm, audio, make_audio, ne_fixture, options
+from helpers import skill, dump, fixture, audio, make_audio, ne_fixture, options
 from common.pc98_font import Bmp1Image, FontLayout, FontMap, FontToolError, verify_bmp, encode_text, decode_text
 from common.collector import CharacterCollector
 from pc98_toolkit import audit_localization, font_codec, native
@@ -105,12 +107,12 @@ class AuditRegression(unittest.TestCase):
 
     def test_cold_loading_checks_api_without_hashing_binary(self):
         info = dict(format="pc98-native-v1", api=native.API, filename=native.FILENAME,
-                    platform=native.sysconfig.get_platform())
+                    platform=sysconfig.get_platform())
         dump(self.root / native.MANIFEST, info)
         native._extension.cache_clear()
         self.addCleanup(native._extension.cache_clear)
         with patch.object(native, "PACKAGE", self.root), patch.object(native, "sha256_file") as hash_file, \
-                patch.object(native.importlib, "import_module") as load:
+                patch.object(importlib, "import_module") as load:
             load.return_value.__file__ = str(self.root / native.FILENAME)
             load.return_value.API_VERSION = native.API
             self.assertIs(native._extension(), load.return_value)

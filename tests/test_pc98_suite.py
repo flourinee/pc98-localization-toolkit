@@ -1,5 +1,6 @@
 """Cross-module behavioral regression tests with synthetic inputs and licensed font fixtures."""
 import copy
+from typing import Any
 import json
 from pathlib import Path
 import subprocess
@@ -27,7 +28,7 @@ class TextTests(unittest.TestCase):
     def test_csv_edit_and_stale_rejection(self):
         set_csv(self.csv,lambda rows:rows[0].update(translation_final='Beta'))
         revised=tm.import_view(self.data,self.csv)
-        self.assertEqual(revised['files'][0]['records'][1]['translation_final'],'Beta')
+        self.assertEqual(revised['files'][0]['records'][1].get('translation_final'),'Beta')
         with self.assertRaises(ValueError):tm.import_view(revised,self.csv)
     def test_duplicate_missing_and_identity_rejected(self):
         for edit in (lambda rows:rows.append(dict(rows[0])),lambda rows:rows.clear(),lambda rows:rows[0].update(raw_hex='00')):
@@ -56,7 +57,7 @@ class TextTests(unittest.TestCase):
         old['files'][0]['records'][1]={'id':'f0:text','kind':'text','offset':1,'length':5}
         ctl=tm.read_json(self.ctl)
         upgraded=tm.migrate(old,self.csv,ctl,self.root)
-        self.assertEqual(upgraded['files'][0]['records'][1]['translation_final'],'Beta')
+        self.assertEqual(upgraded['files'][0]['records'][1].get('translation_final'),'Beta')
         source = self.root / old['files'][0]['file']
         original = source.read_bytes()
         run(SKILLS/'build-pc98-text-toolchain/scripts/text_manifest.py', 'migrate', '--manifest', dump(self.root/'old.json', old),
@@ -96,7 +97,9 @@ class AdapterTests(unittest.TestCase):
         with self.assertRaises(engine.AdapterError):adapter.verify_rebuild(old,new)
         with self.assertRaises(engine.AdapterError):adapter.verify_rebuild(old,old,fixups=(engine.StructuralFixup('jump',old[:2],old[:2],'unused'),))
     def test_default_base_rejects_structural_allowance(self):
-        adapter=PointerAdapter();adapter.validate_fixup=engine.EngineAdapter.validate_fixup.__get__(adapter)
+        class NoFixup(PointerAdapter):
+            validate_fixup = engine.EngineAdapter.validate_fixup
+        adapter = NoFixup()
         with self.assertRaises(engine.AdapterError):adapter.verify_rebuild(b'\xf0\x04AB\0',b'\xf0\x05ABC\0',fixups=(engine.StructuralFixup('jump',b'\xf0\x04',b'\xf0\x05','moved'),))
     def test_unknown_bytes_stay_raw(self):
         class Unknown(PointerAdapter):
@@ -250,7 +253,7 @@ class ProjectTests(unittest.TestCase):
     def test_v1_migration_preserves_evidence_without_inventing_snapshots(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);source=root/'input';source.write_text('original')
-            data={'format':projects.LEGACY,'project':{'name':'old'},'artifacts':{'original':{'path':'input','bytes':8,'sha256':projects.sha256(source),'sources':[]}},'stages':{k:{'status':'pending','evidence':[]} for k in projects.DEPENDENCIES}}
+            data: Any = {'format':projects.LEGACY,'project':{'name':'old'},'artifacts':{'original':{'path':'input','bytes':8,'sha256':projects.sha256(source),'sources':[]}},'stages':{k:{'status':'pending','evidence':[]} for k in projects.DEPENDENCIES}}
             data['stages']['baseline']={'status':'complete','evidence':['original']}
             upgraded=projects.migrate(data,root/'old.json')
             self.assertEqual(upgraded['stages']['baseline']['legacy_status'],'complete')
@@ -262,7 +265,7 @@ class ProjectTests(unittest.TestCase):
     def test_completed_legacy_history_migrates_without_claiming_new_op_validation(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp);source=root/'input';source.write_text('original')
-            old={'format':projects.LEGACY,'project':{'name':'old'},'artifacts':{'original':{'path':'input','bytes':8,'sha256':projects.sha256(source),'sources':[]}},
+            old: Any = {'format':projects.LEGACY,'project':{'name':'old'},'artifacts':{'original':{'path':'input','bytes':8,'sha256':projects.sha256(source),'sources':[]}},
                  'stages':{name:{'status':'complete','evidence':['original']} for name in projects.DEPENDENCIES}}
             migrated=projects.migrate(old,root/'old.json')
             self.assertTrue(all(stage['status']=='stale' for stage in migrated['stages'].values()))
@@ -445,10 +448,15 @@ class FontReleaseTests(unittest.TestCase):
                 run(script,'package','--profile',profile,'--map',map_path,'--interchange-dir',root/'glyphs','--out',root/name)
             self.assertEqual((root/'a.zip').read_bytes(),(root/'b.zip').read_bytes())
             with zipfile.ZipFile(root/'a.zip') as archive:
-                names=archive.namelist();archive.extractall(root/'解压 空格')
+                self.assertTrue(all(item.create_system == 3 and item.compress_type == zipfile.ZIP_STORED
+                                    for item in archive.infolist()))
+                names=archive.namelist()
+                self.assertEqual(sum(name.endswith("/pc98_toolkit/options.py") for name in names), 1)
+                archive.extractall(root/'解压 空格')
             release=root/'解压 空格'/names[0].split('/')[0]
             self.assertIn('LicenseRef-BoutiqueBitmap9x9-Upstream',(release/'NOTICE.txt').read_text(encoding='utf-8'))
-            run(release/'source'/'scripts'/'build_font_interchange.py','build','--profile',release/'source'/'font-sources.json','--map',release/'source'/'font-map.json','--out-dir',root/'rebuilt')
+            run(release/'source'/'scripts'/'build_font_interchange.py','build',
+                '--config',release/'source/build-pc98-fonts/config/defaults.json','--profile',release/'source'/'font-sources.json','--map',release/'source'/'font-map.json','--out-dir',root/'rebuilt')
             self.assertEqual((root/'rebuilt'/'glyphs.bin').read_bytes(),(release/'dist'/'glyphs.bin').read_bytes())
             run(release/'source'/'package_gpl_release.py','package','--release-root',release,'--out',root/'repacked.zip')
             self.assertEqual((root/'a.zip').read_bytes(),(root/'repacked.zip').read_bytes())

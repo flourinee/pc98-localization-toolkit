@@ -8,17 +8,20 @@ import csv
 import json
 from collections import defaultdict
 from pathlib import Path
-from typing import Iterable, Mapping, TypedDict
+from typing import TypedDict
+from collections.abc import Iterable, Mapping
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
 
 
-REQUIRED_FIELDS = {"file", "offset", "length", "raw_hex", "original_text"}
 from pc98_toolkit.binary import check_int, safe_relative_posix
 from pc98_toolkit.font_codec import LoadedFontMap, MappingError, encode_mapped_text, load_map
 from pc98_toolkit import text_manifest as tm
+
+
+REQUIRED_FIELDS = {"file", "offset", "length", "raw_hex", "original_text"}
 
 
 class ParsedRow(TypedDict):

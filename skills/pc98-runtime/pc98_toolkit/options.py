@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Resolve skill/project configurations and bind CLI defaults."""
 from __future__ import annotations
+from collections.abc import Iterator
 
 import argparse
 from collections.abc import Mapping, Sequence
@@ -45,7 +46,7 @@ LOCALIZED_ADAPTATION_QUESTION = (
 )
 
 
-def project_vcs_enabled(path):
+def project_vcs_enabled(path: str | Path) -> bool:
     for parent in Path(path).resolve().parents:
         marker = parent / PROJECT_VCS_STATE
         if marker.is_file():
@@ -70,7 +71,7 @@ def translation_contract(values: Mapping[str, Any]) -> TranslationContract:
     }
 
 
-def validate_review_options(values):
+def validate_review_options(values: Mapping[str, Any]) -> None:
     for key in REVIEW_REQUIREMENTS:
         if key in values and not isinstance(values[key], bool):
             raise ToolkitError(f"{key}: expected boolean")
@@ -78,7 +79,7 @@ def validate_review_options(values):
         raise ToolkitError("skip_second_pass_and_review conflicts with required review methods")
 
 
-def validate_run_options(values):
+def validate_run_options(values: object) -> None:
     if not isinstance(values, dict) or set(values) - set(RUN_OPTION_KEYS):
         raise ToolkitError("run_options contains unknown settings")
     for key, value in values.items():
@@ -91,7 +92,7 @@ def validate_run_options(values):
         raise ToolkitError("font_deployment=embedded conflicts with build_both_emulator_fonts=true")
 
 
-def execution_plan(entry):
+def execution_plan(entry: Mapping[str, Any]) -> dict[str, Any]:
     values = entry["options"]
     plan: dict[str, Any] = {}
     if "allow_localized_adaptation" in values:
@@ -128,16 +129,16 @@ def execution_plan(entry):
     return plan
 
 
-def catalog(skill, skills_root=SKILLS):
+def catalog(skill: str, skills_root: Path = SKILLS) -> dict[str, Any]:
     if not isinstance(skill, str) or not skill or "/" in skill or "\\" in skill or ".." in skill:
         raise ToolkitError("invalid skill name")
     data = read_json(Path(skills_root) / skill / "config" / "options.json")
-    if data.get("format") != "pc98-option-catalog-v1" or data.get("skill") != skill:
+    if not isinstance(data, dict) or data.get("format") != "pc98-option-catalog-v1" or data.get("skill") != skill:
         raise ToolkitError("invalid option catalog")
     return data
 
 
-def validate_value(key, value, spec):
+def validate_value(key: str, value: Any, spec: Mapping[str, Any]) -> None:
     if value is None and spec.get("nullable"):
         return
     kind = spec["type"]
@@ -162,13 +163,19 @@ def project_catalog() -> dict[str, Any]:
     return dict(read_json(Path(__file__).with_name("project_options.json")))
 
 
-def resolve_one(path, skills_root=SKILLS, project_options=None, *, project_root=None):
+def resolve_one(
+    path: str | Path,
+    skills_root: Path = SKILLS,
+    project_options: Mapping[str, Any] | None = None,
+    *,
+    project_root: Path | None = None,
+) -> dict[str, Any]:
     """Parse one external configuration into its effective options."""
     path = Path(path).resolve()
     return _resolve_one(path, read_json(path), skills_root, project_options, project_root)
 
 
-def _context_file(path, spec, key):
+def _context_file(path: str | Path, spec: Mapping[str, Any], key: str) -> dict[str, Any]:
     source = Path(path).resolve()
     info: dict[str, Any] = {"path": str(source)}
     if source.is_file():
@@ -179,12 +186,20 @@ def _context_file(path, spec, key):
     return info
 
 
-def _resolve_one(path, raw, skills_root, project_options=None, project_root=None):
+def _resolve_one(
+    path: Path,
+    raw: Any,
+    skills_root: Path,
+    project_options: Mapping[str, Any] | None = None,
+    project_root: Path | None = None,
+) -> dict[str, Any]:
     if not isinstance(raw, dict) or raw.get("format") != CONFIG_FORMAT:
         raise ToolkitError(f"expected {CONFIG_FORMAT}")
     if not isinstance(raw.get("options", {}), dict) or not isinstance(raw.get("context", {}), dict):
         raise ToolkitError("options and context must be objects")
-    spec = catalog(raw.get("skill"), skills_root)
+    if not isinstance(raw.get("skill"), str):
+        raise ToolkitError("skill must be a name")
+    spec = catalog(raw["skill"], skills_root)
     for key, filename in raw.get("context", {}).items():
         if key not in spec.get("context", {}) or not isinstance(filename, str) or not filename:
             raise ToolkitError(f"unknown context key or invalid path: {key}")
@@ -214,7 +229,9 @@ def _resolve_one(path, raw, skills_root, project_options=None, project_root=None
     return {**result, "fingerprint": fingerprint(result)}
 
 
-def resolve(path, skills_root=SKILLS, selected=None):
+def resolve(
+    path: str | Path, skills_root: Path = SKILLS, selected: Sequence[str] | None = None
+) -> dict[str, dict[str, Any]]:
     path = Path(path).resolve()
     raw = read_json(path)
     if not isinstance(raw, dict):
@@ -251,7 +268,9 @@ def resolve(path, skills_root=SKILLS, selected=None):
     return entries
 
 
-def inherit(entries, skill, shared, skills_root=SKILLS):
+def inherit(
+    entries: Mapping[str, dict[str, Any]], skill: str, shared: str, skills_root: Path = SKILLS
+) -> dict[str, Any]:
     """Hand off resolved entries to a shared skill."""
     spec = catalog(skill, skills_root)
     if shared not in spec.get("shared", {}):
@@ -267,7 +286,7 @@ def inherit(entries, skill, shared, skills_root=SKILLS):
     }
 
 
-def _parsers(parser):
+def _parsers(parser: argparse.ArgumentParser) -> Iterator[argparse.ArgumentParser]:
     yield parser
     for action in parser._actions:
         if isinstance(action, argparse._SubParsersAction):
@@ -336,7 +355,7 @@ def configured_args(parser: argparse.ArgumentParser, skill: str, script: str,
                     value = entry["context"][context_bindings[action.dest]]["path"]
                 else:
                     continue
-                if value is not None and action.type and isinstance(value, (str, list)):
+                if value is not None and callable(action.type) and isinstance(value, (str, list)):
                     value = [action.type(v) for v in value] if isinstance(value, list) else action.type(value)
                 action.default = value
                 if value is not None:
@@ -374,7 +393,7 @@ def configured_args(parser: argparse.ArgumentParser, skill: str, script: str,
         parser.error(str(error))
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     init = sub.add_parser("init", help="write skill configs and project index into an options folder")

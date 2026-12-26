@@ -339,7 +339,7 @@ class StaticInterpreterTests(unittest.TestCase):
         (self.model / "SCENE.BIN").write_bytes(original)
         adapter = self.adapter()
         master = text_manifest.create(decode(adapter, original, "SCENE.BIN"), self.model)
-        row = master["files"][0]["records"][0]
+        _, row = next(text_manifest.text_records(master))
         structure = split_text(row["original_text"], record_id=row["id"])
         self.assertEqual(structure["plain_text"], "ABC")
         restored = restore_text(structure, "XY")["text"]

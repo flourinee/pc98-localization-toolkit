@@ -333,6 +333,15 @@
           },
           "invalidated_reason": {
             "type": "string"
+          },
+          "legacy_status": {
+            "enum": [
+              "pending",
+              "in_progress",
+              "complete",
+              "blocked",
+              "stale"
+            ]
           }
         },
         "additionalProperties": false

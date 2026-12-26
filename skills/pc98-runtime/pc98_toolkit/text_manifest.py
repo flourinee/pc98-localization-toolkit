@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Canonical PC-98 text manifest, validated CSV views, and explicit v1 migration."""
 from __future__ import annotations
+from collections.abc import Mapping
 
 import argparse
 from collections.abc import Iterator, Sequence
@@ -28,7 +29,7 @@ MINIMAL_FORMAT = 'pc98-minimal-text-view-v1'
 SCOPES = {'editable', 'structural', 'resource_key', 'empty', 'out_of_scope'}
 
 
-def source_file(root, name):
+def source_file(root: str | Path, name: str) -> Path:
     root = Path(root).resolve()
     path = (root / safe_relative(name)).resolve()
     if not path.is_relative_to(root):
@@ -36,7 +37,7 @@ def source_file(root, name):
     return path
 
 
-def atomic_json(path, data, *, expected=None, backup=False):
+def atomic_json(path: str | Path, data: object, *, expected: str | None = None, backup: bool = False) -> None:
     _atomic_json(path, data, expected=expected, backup=backup and not project_vcs_enabled(path))
 
 
@@ -132,7 +133,7 @@ def load(path: str | Path, source_root: str | Path | None = None) -> TextManifes
     return validate(read_json(path), source_root)
 
 
-def create(parser_data, source_root):
+def create(parser_data: Mapping[str, Any], source_root: str | Path) -> TextManifest:
     data = {k: copy.deepcopy(v) for k, v in parser_data.items()
             if k in ('adapter_id', 'files', 'context', 'translation_imports')}
     data['format'] = FORMAT
@@ -156,7 +157,7 @@ def create(parser_data, source_root):
     return validate(data)
 
 
-def row_for(entry, record):
+def row_for(entry: TextFile, record: TextRecord) -> dict[str, str]:
     row = {field: str(record.get(field, '')) if record.get(field) is not None else '' for field in FIXED + EDITABLE}
     row.update(file=entry['file'], offset=f"0x{record['offset']:X}", length=str(record['length']))
     row['source_fingerprint'] = fingerprint({'file_sha256': entry['sha256'], 'record': {k: v for k, v in record.items() if k not in EDITABLE}})
@@ -164,7 +165,7 @@ def row_for(entry, record):
     return row
 
 
-def minimal_identity_path(csv_path):
+def minimal_identity_path(csv_path: str | Path) -> Path:
     return Path(str(csv_path) + '.identity.json')
 
 
@@ -298,7 +299,14 @@ def effective_records(data: TextManifest, overrides: Sequence[str | Path] = ()) 
     return list(records.values())
 
 
-def migrate(old, csv_path, controls, source_root, first_field='translation_draft', final_field='translation_final'):
+def migrate(
+    old: dict[str, Any],
+    csv_path: str | Path,
+    controls: dict[str, Any],
+    source_root: str | Path,
+    first_field: str = "translation_draft",
+    final_field: str = "translation_final",
+) -> TextManifest:
     if old.get('format') != 'pc98-stream-manifest-v1' or controls.get('format') != 'pc98-controls-v1':
         raise ToolkitError('expected legacy stream manifest and controls v1')
     if old.get('adapter_id') != controls.get('adapter_id'):
@@ -338,7 +346,7 @@ def migrate(old, csv_path, controls, source_root, first_field='translation_draft
     return create(data, source_root)
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
     p = sub.add_parser('create'); p.add_argument('--input', type=Path, required=True); p.add_argument('--source-root', type=Path, required=True); p.add_argument('--out', type=Path, required=True)
