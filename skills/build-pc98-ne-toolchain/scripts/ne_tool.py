@@ -8,13 +8,14 @@ from pathlib import Path
 import sys
 import tempfile
 
-from ne_format import NEError, NEImage, export_strings, identify, rebuild_strings, sha
+from ne_format import NEError, NEImage, identify, sha
+from ne_strings import export_strings, rebuild_strings
 from ne_audit import audit_patch, audit_relocations, load_patch_manifest
 from ne_scan import scan_native_strings
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'pc98-runtime'))
 from pc98_options import configured_args
-from pc98_toolkit.io import CLI_ERRORS, publish_directory
+from pc98_toolkit.io import CLI_ERRORS, publish_directory, atomic_write
 
 
 def json_bytes(obj):
@@ -26,7 +27,7 @@ def write_output(path, data, protected=()):
     if path.resolve() in {Path(p).resolve() for p in protected}:
         raise NEError('output cannot overwrite an input file')
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
+    atomic_write(path, data)
 
 
 def bounded_read(path, maximum):

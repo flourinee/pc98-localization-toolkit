@@ -13,6 +13,7 @@ import wave
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
+from pc98_toolkit.binary import check_int
 from pc98_toolkit.io import CLI_ERRORS, atomic_write, digest, json_bytes, sha256_file
 from pc98_toolkit.music import audit_loop, check_volume
 from pc98_toolkit.native import resolve
@@ -30,6 +31,13 @@ def nonnegative(value,label):
 def scan_wav(path, read_frames=65536):
     if not 1 <= read_frames <= 1048576:
         raise ValueError('read_frames must be in 1..1048576')
+    try:
+        return _scan_pcm(path, read_frames)
+    except (wave.Error, EOFError) as exc:
+        raise ValueError(f"invalid WAV: {exc}") from exc
+
+
+def _scan_pcm(path, read_frames):
     with wave.open(str(path),'rb') as audio:
         channels, width, rate, frames = audio.getnchannels(),audio.getsampwidth(),audio.getframerate(),audio.getnframes()
         if channels < 1 or rate < 1 or width not in (1,2,3,4) or audio.getcomptype() != 'NONE':
@@ -63,7 +71,7 @@ def scan_wav(path, read_frames=65536):
         return {'channels':channels,'sample_width':width,'sample_rate':rate,'frames':frames,'duration_seconds':frames/rate,'nonzero_samples':nonzero,'full_scale_samples':full_scale,'peak':peak,'rms':math.sqrt(square/count),'fully_read':True}
 
 def audit_track(track, root, ffmpeg=None, read_frames=65536, decode_codec="pcm_s16le"):
-    report: dict[str, Any] = {'status':'failed','problems':[], 'runtime_playback':'unverified'}
+    report: dict[str, Any] = {'status':'failed','problems':[]}
     try:
         path = (root/track['path']).resolve()
         report['path'] = str(path)
@@ -91,10 +99,12 @@ def audit_track(track, root, ffmpeg=None, read_frames=65536, decode_codec="pcm_s
         if timeout <= 0:
             raise ValueError('decode timeout must be positive')
         decoder: str | Path | None
-        try:
+        with path.open('rb') as stream:
+            header = stream.read(12)
+        if header[:4] == b'RIFF' and header[8:12] == b'WAVE':
             stats = scan_wav(path, read_frames)
             decoder = 'stdlib PCM WAV'
-        except (wave.Error,EOFError):
+        else:
             decoder = ffmpeg or shutil.which('ffmpeg')
             if not decoder:
                 report.update(status='unverified',problems=['complete decoder unavailable'])
@@ -123,13 +133,11 @@ def audit_track(track, root, ffmpeg=None, read_frames=65536, decode_codec="pcm_s
             report['problems'].append('duration mismatch')
         if not stats['nonzero_samples']:
             report['problems'].append('silent output')
-        maximum = track.get('max_full_scale_samples',0)
-        if not isinstance(maximum, int) or maximum < 0:
-            raise ValueError('max_full_scale_samples must be a nonnegative integer')
+        maximum = check_int(track.get('max_full_scale_samples', 0), 'max_full_scale_samples', 0)
         if stats['full_scale_samples'] > maximum:
             report['problems'].append('full-scale samples require clipping review')
         report.update(statistics=stats,decoder=str(decoder),ending=ending,status='failed' if report['problems'] else 'verified',sha256=track['sha256'])
-    except (OSError,ValueError,TypeError,KeyError,OverflowError,AttributeError,subprocess.TimeoutExpired,wave.Error,EOFError) as e:
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         report['problems'].append(f'{type(e).__name__}: {e}')
     return report
 

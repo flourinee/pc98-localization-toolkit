@@ -5,8 +5,9 @@ import json
 from pathlib import Path
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "build-pc98-text-toolchain/scripts"))
-import text_manifest
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+
+from pc98_toolkit import text_manifest
 
 tm = text_manifest
 from terminology import validate_terms

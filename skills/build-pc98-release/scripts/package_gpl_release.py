@@ -96,12 +96,23 @@ def copy_file(source: Path, target: Path) -> None:
     shutil.copyfile(source, target)
 
 
-def copy_options_runtime(target: Path) -> None:
+def copy_options_runtime(target: Path, skill_root: Path) -> None:
     """Include the options facade and its complete namespace dependency closure."""
     package = Path(runtime_options.__file__).resolve().parent
     copy_file(package.parent / 'pc98_options.py', target / 'pc98_options.py')
-    for name in ('__init__.py', 'options.py', 'io.py', 'errors.py'):
+    for name in ('__init__.py', 'options.py', 'io.py', 'errors.py', 'project_options.json',
+                 'font_codec.py', 'font_sources.py', 'graphics.py', 'native.py'):
         copy_file(package / name, target / 'pc98_toolkit' / name)
+    for filename in ("options.json", "defaults.json"):
+        copy_file(skill_root / "config" / filename, target / "build-pc98-fonts/config" / filename)
+    dependencies = package.parents[2] / "requirements.in"
+    if not dependencies.is_file():
+        dependencies = package / "font-requirements.in"
+    pins = [line for line in dependencies.read_text("ascii").splitlines()
+            if line.lower().startswith(("pillow==", "fonttools=="))]
+    if len(pins) != 2:
+        raise ReleaseError("missing font dependency pins")
+    (target / "requirements.lock").write_text("\n".join(pins) + "\n", encoding="ascii", newline="\n")
 
 
 def stage_release(skill_root: Path, root: Path, interchange_dir: Path | None) -> None:
@@ -114,16 +125,14 @@ def stage_release(skill_root: Path, root: Path, interchange_dir: Path | None) ->
     copy_file(licenses / "AMUSEMENTCLUB_README.md", root / "UPSTREAM_CONVERSION.md")
     copy_file(licenses / "WenQuanYi Bitmap Song 15px.ttf", root / "source" / "fonts" / "WenQuanYi Bitmap Song 15px.ttf")
     copy_file(licenses / "wenquanyi_11pt.pcf", root / "source" / "fonts" / "wenquanyi_11pt.pcf")
-    for name in ("__init__.py", "pc98_font.py", "fontmap_tool.py"):
-        copy_file(common / name, root / "source" / "common" / name)
+    for module in common.glob("*.py"):
+        copy_file(module, root / "source" / "common" / module.name)
     copy_file(Path(__file__).resolve(), root / "source" / "package_gpl_release.py")
-    interchange_builder = skill_root / "scripts" / "build_wqy_interchange.py"
-    copy_file(interchange_builder, root / "source" / "build_wqy_interchange.py")
-    copy_options_runtime(root / 'source')
-    copy_options_runtime(root / 'source' / 'common')
+    for name in ("build_wqy_interchange.py", "build_font_interchange.py"):
+        copy_file(skill_root / "scripts" / name, root / "source" / name)
+    copy_options_runtime(root / 'source', skill_root)
     adapter_source = skill_root / "scripts" / "font_container_adapter.py"
     copy_file(adapter_source, root / "source" / "font_container_adapter.py")
-    (root / "source" / "requirements.lock").write_text("Pillow==12.2.0\n", encoding="ascii")
     if interchange_dir is not None:
         expected = {
             "pc98-wqy-glyph-interchange.bin",
@@ -142,10 +151,10 @@ def stage_release(skill_root: Path, root: Path, interchange_dir: Path | None) ->
         manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
         if manifest.get("format") != "pc98-wqy-glyph-interchange-v1":
             raise ReleaseError("unsupported glyph interchange manifest")
-        if manifest.get("source_font_sha256") != TTF_HASH:
+        if str(manifest.get("source_font_sha256")).upper() != TTF_HASH:
             raise ReleaseError("glyph component source font hash does not match bundled WQY TTF")
         binary = interchange_dir / "pc98-wqy-glyph-interchange.bin"
-        if manifest.get("interchange_sha256") != sha256(binary):
+        if str(manifest.get("interchange_sha256")).upper() != sha256(binary):
             raise ReleaseError("glyph interchange binary hash disagrees with its manifest")
         for name in sorted(expected):
             copy_file(interchange_dir / name, root / "dist" / name)
@@ -173,7 +182,7 @@ Build an optional neutral WQY interchange. This is not a game's native font cont
 python source/build_wqy_interchange.py --map <font_map.json> --font "source/fonts/WenQuanYi Bitmap Song 15px.ttf" --common-root source --out-dir interchange
 ```
 """
-    (root / "BUILDING.md").write_text(building, encoding="utf-8")
+    (root / "BUILDING.md").write_text(building, encoding="utf-8", newline="\n")
 
 
 def write_sums(root: Path) -> None:
@@ -182,7 +191,7 @@ def write_sums(root: Path) -> None:
         if path.is_file() and path.name != "SHA256SUMS":
             relative = path.relative_to(root).as_posix()
             entries.append(f"{sha256(path)}  {relative}")
-    (root / "SHA256SUMS").write_text("\n".join(entries) + "\n", encoding="utf-8")
+    (root / "SHA256SUMS").write_text("\n".join(entries) + "\n", encoding="utf-8", newline="\n")
 
 
 def deterministic_zip(root: Path, output: Path, *, force: bool = False) -> None:
@@ -194,15 +203,16 @@ def deterministic_zip(root: Path, output: Path, *, force: bool = False) -> None:
 
 
 def _write_zip(root: Path, output: Path) -> None:
-    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_STORED) as archive:
         for path in sorted(root.rglob("*"), key=lambda item: item.as_posix()):
             if not path.is_file():
                 continue
             relative = Path(root.name) / path.relative_to(root)
             info = zipfile.ZipInfo(relative.as_posix(), date_time=(1980, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3
+            info.compress_type = zipfile.ZIP_STORED
             info.external_attr = 0o100644 << 16
-            archive.writestr(info, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            archive.writestr(info, path.read_bytes(), compress_type=zipfile.ZIP_STORED)
 
 
 def main() -> int:
@@ -246,9 +256,7 @@ def main() -> int:
             print(json.dumps({'ok': True, 'output_sha256': sha256(args.out)}, indent=2))
             return 0
         if args.profile:
-            import sys
-            sys.path.insert(0, str(args.skill_root / 'scripts'))
-            from font_sources import load_profile, profile_inputs
+            from pc98_toolkit.font_sources import load_profile, profile_inputs
             profile = load_profile(args.profile, distribution=True)
             report: dict[str, object] = {'ok': True, 'sources': len(profile['sources'])}
         else:

@@ -23,6 +23,8 @@ class IdaComponentTests(unittest.TestCase):
         self.assertEqual(info["upstream"]["revision"], "51537db72f5f792c57983ff4badae58f63a8e06a")
         self.assertIn("ida_mcp/registry_routes.py", info["local_modified_files"])
         self.assertIn("test/test_multi_instance.py", info["local_added_files"])
+        for name in info["local_modified_files"] + info["local_added_files"]:
+            self.assertTrue((COMPONENT / name).is_file(), name)
         files = {path.relative_to(ROOT).as_posix() for path in bundle.source_files(ROOT)}
         for name in ("LICENSE", "UPSTREAM.json", "LOCAL_CHANGES.md", "ida_mcp.py", "ida_mcp/registry_routes.py",
                      "test/test_multi_instance.py", "test/samples/simple.c", "run_offline_tests.py"):

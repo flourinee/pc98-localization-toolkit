@@ -125,7 +125,7 @@ def scan_native_strings(image, encoding, min_chars=2, max_candidates=100000):
                     at = pos + suffix; source = image.data[at:nul]
                     if suffix:
                         finding('unclassified-prefix', pos, suffix)
-                    ambiguity = ['candidate-only-consumer-unverified', 'start-boundary-unverified']
+                    ambiguity = ['start-boundary-unverified']
                     if reason:
                         ambiguity.append(reason)
                     if aliases:
@@ -139,8 +139,7 @@ def scan_native_strings(image, encoding, min_chars=2, max_candidates=100000):
                                  'region_offset': at - start, 'bytes': len(source),
                                  'terminator_file_offset': nul, 'raw_hex': source.hex(),
                                  'source_sha256': sha(source), 'original_text': text,
-                                 'source_encoding': codec.name, 'ambiguities': ambiguity,
-                                 'consumer_status': 'unverified'})
+                                 'source_encoding': codec.name, 'ambiguities': ambiguity})
                     region['candidate_count'] += 1
             pos = nul + 1
         region['finding_examples_omitted'] = max(0, sum(x['count'] for x in region['findings'].values()) - len(region['finding_examples']))

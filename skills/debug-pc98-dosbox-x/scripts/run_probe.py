@@ -110,10 +110,13 @@ def preflight(args):
         output_names.add(key)
         outputs.append({'path': path, 'bytes': length})
     entrypoint = relative(plan['entry'])
+    if not all(re.fullmatch(r"[A-Za-z0-9_!#$'()@~{}-]{1,8}(?:\.[A-Za-z0-9_!#$'()@~{}-]{1,3})?", part)
+               for part in entrypoint.parts):
+        raise ValueError("entry must use DOS 8.3 path components")
     if entrypoint.as_posix().casefold() not in targets:
         raise ValueError('The DOS entrypoint must be one of the copied inputs')
     arguments = plan.get('args', [])
-    if not isinstance(arguments, list) or any(not isinstance(x, str) or any(c in x for c in '\r\n\0"<>|&') for x in arguments):
+    if not isinstance(arguments, list) or any(not isinstance(x, str) or any(ord(c) < 32 or ord(c) == 127 or c in '"<>|&%^^' for c in x) for x in arguments):
         raise ValueError('args must be a list of literal DOS arguments')
     timeout = plan.get('timeout_seconds', 40)
     cycles = plan.get('cycles', 12000)
@@ -134,9 +137,9 @@ def preflight(args):
 
 
 def config_text(job):
-    font = (job['out'] / job['font_target']).as_posix() if job['mode'] == 'bmp' else ''
+    font = job['font_target'] if job['mode'] == 'bmp' else ''
     entry = job['entry'].as_posix().replace('/', '\\')
-    command = ' '.join('"' + x + '"' for x in [entry] + job['args'])
+    command = ' '.join([entry, *(f'"{x}"' if not x or ' ' in x else x for x in job['args'])])
     settings = job.get('run_options', {})
     extra = '\npc-98 chargen vsync-limited access=false' if job['plan'].get('font_port_readback', False) else ''
     return f'''[sdl]

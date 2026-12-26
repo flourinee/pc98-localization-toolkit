@@ -1,5 +1,15 @@
 """Reusable PC-98 font and custom Shift-JIS mapping helpers."""
 
+from pathlib import Path
+import sys
+
+# A source distribution carries the same runtime beside common/ or assets/.
+_here = Path(__file__).resolve()
+for _runtime in (_here.parents[1], _here.parents[2], _here.parents[3] / "pc98-runtime"):
+    if (_runtime / "pc98_toolkit").is_dir():
+        sys.path.insert(0, str(_runtime))
+        break
+
 from .pc98_font import (
     FontLayout,
     FontMap,

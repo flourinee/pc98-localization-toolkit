@@ -98,7 +98,7 @@ class OptionTests(unittest.TestCase):
         out = self.root / "out"
         cli(script, a, b, "--out-dir", out, "--config", path, "--show-options")
         self.assertFalse(out.exists())
-        cli(script, a, b, "--out-dir", out, "--config", path, expected=2)
+        cli(script, a, b, "--out-dir", out, "--config", path, expected=1)
         report = options.read_json(out / "comparison.json")
         self.assertEqual(report["pixel_indices"]["count"], 0)
         self.assertEqual(report["visible_rgba"]["count"], 1)
@@ -106,8 +106,8 @@ class OptionTests(unittest.TestCase):
         self.assertFalse((out / "before.png").exists())
         note = out / "notes.txt"
         note.write_text("keep")
-        cli(script, a, b, "--out-dir", out, "--previews", expected=2)
-        cli(script, a, b, "--out-dir", out, "--no-previews", expected=2)
+        cli(script, a, b, "--out-dir", out, "--previews", expected=1)
+        cli(script, a, b, "--out-dir", out, "--no-previews", expected=1)
         self.assertFalse((out / "before.png").exists())
         self.assertEqual(note.read_text(), "keep")
 

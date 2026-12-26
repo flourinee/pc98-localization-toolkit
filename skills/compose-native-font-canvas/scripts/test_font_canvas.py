@@ -1,4 +1,3 @@
-import copy
 import unittest
 
 import font_canvas as tool

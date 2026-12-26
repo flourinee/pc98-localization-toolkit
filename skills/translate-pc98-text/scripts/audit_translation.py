@@ -6,20 +6,19 @@ import json
 from pathlib import Path
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+
 SIBLINGS = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(SIBLINGS / 'build-pc98-text-toolchain' / 'scripts'))
-from text_manifest import load, read_json, effective_records, atomic_json, digest, fingerprint
+from pc98_toolkit.text_manifest import load, read_json, effective_records, atomic_json, digest, fingerprint
 from terminology import audit_terms
 from translation_context import audit_full_read
-from audit_ops import validate_report as validate_op_report
+from pc98_toolkit.audit_ops import validate_report as validate_op_report
 
-sys.path.insert(0, str(SIBLINGS / "pc98-runtime"))
 from pc98_options import configured_args, validate_review_options
 from pc98_toolkit.io import CLI_ERRORS
 
-sys.path.insert(0, str(SIBLINGS / 'localize-game-text-two-pass' / 'scripts'))
-from audit_localization import AuditError, DEFAULT_PLACEHOLDERS, audit_rows, load_map, visible_controls_from_data
-from audit_review_ledger import audit as audit_ledger, load_ledger
+from pc98_toolkit.audit_localization import AuditError, DEFAULT_PLACEHOLDERS, audit_rows, load_map, visible_controls_from_data
+from pc98_toolkit.audit_review_ledger import audit as audit_ledger, load_ledger
 
 PROJECTED_FIELDS = ('id', 'file', 'offset', 'length', 'original_text', 'translation_draft', 'translation_final', 'scope', 'scope_reason', 'byte_limit')
 

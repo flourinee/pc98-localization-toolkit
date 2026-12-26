@@ -7,30 +7,12 @@ import io
 import json
 from pathlib import Path
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "rebuild-pc98-images" / "scripts"))
-from indexed_compare import Frame, compare_frames, pixel_difference, prepare_output
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
 from pc98_toolkit.io import CLI_ERRORS
-from pc98_toolkit.native import resolve
-
-_SKILLS = Path(__file__).resolve().parents[2]
+from pc98_toolkit.graphics import Frame, compare_frames, pixel_difference, prepare_output, decode_planar as decode
 
 WIDTH, HEIGHT, STRIDE, PLANE_BYTES = 640, 400, 80, 0x8000
-
-
-def decode(raw):
-    if len(raw) != 4 * PLANE_BYTES:
-        raise ValueError('Expected exactly four concatenated 0x8000-byte planes')
-    fn = resolve('decode_planar', _SKILLS)
-    if fn:
-        return fn(bytes(raw))
-    return bytes(
-        sum(((raw[p * PLANE_BYTES + y * STRIDE + x // 8] >> (7 - x % 8)) & 1) << p for p in range(4))
-        for y in range(HEIGHT)
-        for x in range(WIDTH)
-    )
 
 
 def palette_rgb(raw, fmt):
@@ -121,10 +103,9 @@ def main():
     try:
         report = compare(args.before, args.after, args.palette_format, args.out_dir, args.vram_name, args.palette_name, args.previews, args.png_compress_level)
     except CLI_ERRORS as error:
-        print(json.dumps({'ok': False, 'error': f'{type(error).__name__}: {error}'}, ensure_ascii=False))
-        return 1
+        parser.error(str(error))
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    return 0 if report['identical'] else 2
+    return 0 if report['identical'] else 1
 
 
 if __name__ == '__main__':

@@ -4,7 +4,7 @@ from collections import Counter
 import struct
 
 from disk_formats import DiskError, parse_image, partitions, select_volume, sha
-from fat_volume import FatVolume, components, encode_short_name, u16
+from fat_volume import FatVolume, fat_word, components, encode_short_name, u16
 
 
 def ceil_div(value, unit):
@@ -86,8 +86,7 @@ def terminal_mode(image, fs):
 def write_fat_value(fat, bits, cluster, value):
     pos = cluster * 3 // 2 if bits == 12 else cluster * 2
     old = u16(fat, pos)
-    word = ((old & 15) | value << 4) if cluster & 1 else ((old & 0xF000) | value)
-    struct.pack_into("<H", fat, pos, word if bits == 12 else value)
+    struct.pack_into("<H", fat, pos, fat_word(old, bits, cluster, value))
 
 
 def grow_to_fit(image, fs, requirements, max_image_bytes):
@@ -105,7 +104,9 @@ def grow_to_fit(image, fs, requirements, max_image_bytes):
     tail = image.disk[old_cluster_end:]
     remainder_sectors = (fs.offset + fs.total_bytes - old_cluster_end) // fs.bps
     cylinder_bytes = image.sector_size * image.sectors * image.heads
-    max_clusters = 4084 if fs.bits == 12 else 65524
+    max_clusters = fs.reserved_value - 2
+    if fs.cluster_count > max_clusters:
+        raise DiskError("existing data region extends into reserved cluster numbers")
     minimum_clusters = max(fs.cluster_count, required)
 
     def layout(clusters):

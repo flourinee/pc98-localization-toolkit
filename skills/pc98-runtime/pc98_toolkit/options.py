@@ -18,7 +18,8 @@ if TYPE_CHECKING:
 from .errors import ToolkitError
 from .io import CLI_ERRORS, atomic_json, digest as digest, fingerprint as fingerprint, read_json as read_json
 
-SKILLS = Path(__file__).resolve().parents[2]
+_PACKAGE = Path(__file__).resolve().parent
+SKILLS = _PACKAGE.parent if (_PACKAGE.parent / "build-pc98-fonts").is_dir() else _PACKAGE.parents[1]
 CONFIG_FORMAT = "pc98-skill-options-v1"
 PROJECT_FORMAT = "pc98-project-options-v1"
 PROJECT_VCS_STATE = ".pc98-vcs.json"

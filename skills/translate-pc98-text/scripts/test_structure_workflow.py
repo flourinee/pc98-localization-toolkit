@@ -48,7 +48,7 @@ class PC98StructureTests(unittest.TestCase):
                 with patch.object(local_model,'call_local',side_effect=endpoint):
                     generated = local_model.generate(batch,batch/'translations.csv',candidates,model='offline',structural_symbols=['★'])
                 self.assertEqual(generated['translation_stage'],'plain-unreviewed')
-                self.assertFalse(generated['reviewed'])
+                self.assertNotIn('reviewed', generated)
                 with self.assertRaises(ValueError):
                     gaps.import_batch(manifest,batch,candidates/'translations.csv',terms,check=True)
                 with self.assertRaisesRegex(ValueError, 'restore plain candidates'):

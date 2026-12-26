@@ -4,10 +4,10 @@ import argparse
 from typing import Any
 from pathlib import Path
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'build-pc98-text-toolchain' / 'scripts'))
-from text_manifest import load, effective_records, digest, atomic_json
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_toolkit.text_manifest import load, effective_records, digest, atomic_json
+
 from pc98_options import configured_args
 from pc98_toolkit.io import CLI_ERRORS
 

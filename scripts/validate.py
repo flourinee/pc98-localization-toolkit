@@ -39,6 +39,10 @@ def validate(root=ROOT, check_git=True, source_manifest=None):
     from pc98_options import resolve, resolve_one
     from pc98_toolkit.options import project_catalog
     project_defaults = project_catalog()
+    pins = [s for s in (root / "requirements.in").read_text("ascii").splitlines()
+            if s.lower().startswith(("pillow==", "fonttools=="))]
+    if pins != (root / "skills/pc98-runtime/pc98_toolkit/font-requirements.in").read_text("ascii").splitlines():
+        problems.append("font packaging pins disagree with requirements.in")
     try:
         resolve(root / "run-options.example.json", root / "skills")
     except (OSError, ValueError) as error:

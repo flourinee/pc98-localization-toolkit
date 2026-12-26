@@ -2,7 +2,6 @@
 """Synthetic loader-layout and preservation regressions, with no game assets."""
 from pathlib import Path
 import copy
-import importlib.util
 import json
 import struct
 import subprocess

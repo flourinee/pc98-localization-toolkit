@@ -174,7 +174,12 @@ def encode_mapped_text(
     mapping_policy: str = "cjk",
 ) -> bytes:
     """Encode text, giving mapped characters precedence over the native codec."""
-    encoding = fallback_encoding
+    try:
+        encoding = codecs.lookup(fallback_encoding).name
+    except LookupError as exc:
+        raise MappingError(f"unknown encoding: {fallback_encoding}") from exc
+    if not font_map.char_to_bytes and encoding == "utf-8" and mapping_policy == "cjk":
+        mapping_policy = "unencodable"
     output = bytearray()
     for ch in text:
         validate_scalar(ch, allowed_controls="\r\n\t")

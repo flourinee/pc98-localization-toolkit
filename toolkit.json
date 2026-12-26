@@ -115,7 +115,10 @@
         "debug-pc98-dosbox-x",
         "build-pc98-release",
         "build-pc98-disk-toolchain",
-        "build-pc98-ne-toolchain"
+        "build-pc98-ne-toolchain",
+        "compose-native-font-canvas",
+        "localize-game-text-two-pass",
+        "ida-mcp-reverse"
       ]
     }
   ],

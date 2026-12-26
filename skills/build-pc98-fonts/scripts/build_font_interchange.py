@@ -2,24 +2,22 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Build reproducible multi-source neutral glyphs with exact per-glyph provenance."""
 import argparse
-import hashlib
-import json
+import tempfile
 from pathlib import Path
 import sys
-from font_sources import load_profile, profile_inputs, sha, wqy_profile
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'assets'))
-from common.pc98_font import load_font_map, FontToolError
-from common.fontmap_tool import render_glyph_mask
-from build_wqy_interchange import pack_rows
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+_base = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(_base if (_base / "pc98_toolkit").is_dir() else _base.parent / "pc98-runtime"))
+from pc98_toolkit.font_sources import load_profile, profile_inputs, sha, wqy_profile
+from pc98_toolkit.io import CLI_ERRORS, digest, atomic_json, publish_directory
+from pc98_toolkit.graphics import pack_rows
 from pc98_options import configured_args
-from pc98_toolkit.io import CLI_ERRORS
+
+sys.path.insert(0, str(_base / 'assets'))
+from common.pc98_font import load_font_map, FontToolError
+from common.glyph_render import render_glyph_mask
 
 
 def build(profile_path, map_path, out_dir, defaults=None, columns=32):
-    from PIL import Image, ImageFont
-    from fontTools.ttLib import TTFont
     profile_path, map_path, out_dir = map(Path, (profile_path, map_path, out_dir))
     out_resolved = out_dir.resolve()
     protected = {profile_path.resolve(), map_path.resolve()}
@@ -33,6 +31,28 @@ def build(profile_path, map_path, out_dir, defaults=None, columns=32):
     allowed = {'font_index', 'threshold', 'render_mode', 'x_offset', 'y_offset'}
     fallback = {k: v for k, v in (defaults or {}).items() if k in allowed}
     profile['sources'] = [{**fallback, **source} for source in profile['sources']]
+    report, payload, atlas = render(profile, profile_path.parent, map_path, columns)
+    report.update(profile_sha256=sha(profile_path), build_options={'columns': min(columns, len(report["entries"])),
+                                                                 'source_defaults': fallback})
+    publish(out_dir, report, payload, atlas)
+    return report
+
+
+def publish(out_dir, report, payload, atlas, stem="glyphs", atlas_name="atlas.png"):
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out_dir.parent) as tmp:
+        stage = Path(tmp) / "output"
+        stage.mkdir()
+        (stage / (stem + ".bin")).write_bytes(payload)
+        (stage / atlas_name).write_bytes(atlas)
+        atomic_json(stage / (stem + ".json"), report)
+        publish_directory(stage, out_dir, replace=True)
+
+
+def render(profile, base, map_path, columns, *, fixed_columns=False):
+    import io
+    from PIL import Image, ImageFont
+    from fontTools.ttLib import TTFont, TTLibError
     mapping = load_font_map(map_path)
     layout = mapping.layout
     if not mapping.entries:
@@ -40,21 +60,24 @@ def build(profile_path, map_path, out_dir, defaults=None, columns=32):
     sources = {s['id']: s for s in profile['sources']}
     loaded = {}
     for identifier, source in sources.items():
-        path = profile_path.parent / source['path']
+        path = base / source['path']
         index = source.get('font_index', 0)
         if index < 0:
             raise ValueError('font_index must be nonnegative')
-        with TTFont(path, fontNumber=index, lazy=True) as font:
-            cmap = font.getBestCmap() or {}
+        try:
+            with TTFont(path, fontNumber=index, lazy=True) as font:
+                cmap = font.getBestCmap() or {}
+        except TTLibError as exc:
+            raise FontToolError(f"{path.name}: convert the bitmap strike to SFNT before building") from exc
         loaded[identifier] = (ImageFont.truetype(str(path), source['font_size'], index=index), cmap)
-    used_chars = {str(e['char']) for e in mapping.entries}
+    used_chars = {e['char'] for e in mapping.entries}
     if set(profile.get('glyph_sources', {})) - used_chars:
         raise ValueError('source overrides reference characters outside this map')
     payload = bytearray()
     entries = []
     masks = []
     for entry in mapping.entries:
-        char = str(entry['char'])
+        char = entry['char']
         identifier = profile.get('glyph_sources', {}).get(char, profile['default_source'])
         source = sources[identifier]
         font, cmap = loaded[identifier]
@@ -72,16 +95,16 @@ def build(profile_path, map_path, out_dir, defaults=None, columns=32):
             x_offset=source.get('x_offset', 0),
             y_offset=source.get('y_offset', 0),
         )
-        binary = pack_rows(rows)
+        binary = pack_rows(["".join("1" if bit else "0" for bit in row) for row in rows])
         mask, bearing = font.getmask2(char, mode='L', anchor='la')
         entries.append({
             'char': char,
-            'code': entry.get('code', entry.get('sjis_hex')),
+            'code': entry['code'],
             'offset': len(payload),
             'length': len(binary),
-            'sha256': hashlib.sha256(binary).hexdigest(),
+            'sha256': digest(binary),
             'source_id': identifier,
-            'source_sha256': source['sha256'],
+            'source_sha256': source['sha256'].lower(),
             'font_size': source['font_size'],
             'font_index': source.get('font_index', 0),
             'license': source['license'],
@@ -93,32 +116,27 @@ def build(profile_path, map_path, out_dir, defaults=None, columns=32):
             'y_offset': source.get('y_offset', 0),
         })
         payload.extend(binary)
-        masks.append(rows)
-    columns = min(columns, len(masks))
+        masks.append(binary)
+    if not fixed_columns:
+        columns = min(columns, len(masks))
     atlas = Image.new('1', (columns * layout.glyph_width, ((len(masks) + columns - 1) // columns) * layout.glyph_height), 1)
-    for i, rows in enumerate(masks):
-        for y, row in enumerate(rows):
-            for x, ink in enumerate(row):
-                if ink:
-                    atlas.putpixel(((i % columns) * layout.glyph_width + x, (i // columns) * layout.glyph_height + y), 0)
+    for i, bits in enumerate(masks):
+        cell = Image.frombytes('1', (layout.glyph_width, layout.glyph_height), bits, 'raw', '1;I')
+        atlas.paste(cell, ((i % columns) * layout.glyph_width, (i // columns) * layout.glyph_height))
+    png = io.BytesIO()
+    atlas.save(png, format="PNG")
     report = {
         'format': 'pc98-glyph-interchange-v2',
         'map_sha256': sha(map_path),
-        'profile_sha256': sha(profile_path),
         'width': layout.glyph_width,
         'height': layout.glyph_height,
         'stride': (layout.glyph_width + 7) // 8,
         'ordering': 'row-major-msb-first-1-is-ink',
-        'interchange_sha256': hashlib.sha256(payload).hexdigest(),
+        'interchange_sha256': digest(payload),
         'entries': entries,
         'sources': profile['sources'],
-        'build_options': {'columns': columns, 'source_defaults': fallback},
     }
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / 'glyphs.bin').write_bytes(payload)
-    atlas.save(out_dir / 'atlas.png')
-    (out_dir / 'glyphs.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    return report
+    return report, bytes(payload), png.getvalue()
 
 
 def main():
@@ -134,8 +152,7 @@ def main():
     a = configured_args(p, "build-pc98-fonts", "build_font_interchange.py")
     try:
         if a.command == 'wqy-profile':
-            a.out.parent.mkdir(parents=True, exist_ok=True)
-            a.out.write_text(json.dumps(wqy_profile(Path(__file__).resolve().parents[1]), ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+            atomic_json(a.out, wqy_profile(_base))
         else:
             report = build(a.profile, a.map, a.out_dir, a.pc98_options, a.columns)
             print(f"built {len(report['entries'])} source-attributed glyphs")

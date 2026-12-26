@@ -2,10 +2,11 @@
 """Export parser records through the canonical manifest; legacy flag names remain accepted."""
 import argparse
 from pathlib import Path
-from text_manifest import atomic_json, create, export_views, read_json, minimal_identity_path
-
 import sys
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_toolkit.text_manifest import atomic_json, create, export_views, read_json, minimal_identity_path
+
 from pc98_options import configured_args
 from pc98_toolkit.io import CLI_ERRORS
 

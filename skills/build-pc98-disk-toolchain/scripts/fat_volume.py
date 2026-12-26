@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Conservative FAT12/16 short-name editing inside an existing bounded volume."""
+from itertools import islice
 import codecs
 import math
 import struct
@@ -14,6 +15,12 @@ def u16(data, offset):
 
 def u32(data, offset):
     return struct.unpack_from("<I", data, offset)[0]
+
+
+def fat_word(old: int, bits: int, cluster: int, value: int) -> int:
+    if bits == 16:
+        return value
+    return (old & 15) | (value << 4) if cluster & 1 else (old & 0xF000) | value
 
 
 def name_checksum(name):
@@ -120,6 +127,7 @@ class FatVolume:
         first = self.get_fat(1) | (0xC000 if self.bits == 16 else 0)
         if first < self.eoc:
             raise DiskError("invalid FAT reserved entry")
+        self._next_free: int = 2
         self.scan()
 
     def get_fat(self, cluster):
@@ -137,14 +145,13 @@ class FatVolume:
     def set_fat(self, cluster, value):
         if not 2 <= cluster <= self.max_cluster:
             raise DiskError("attempt to allocate a reserved/out-of-range cluster")
+        if value == 0:
+            self._next_free = min(self._next_free, cluster)
+            self.owners.pop(cluster, None)
         relative = cluster * 3 // 2 if self.bits == 12 else cluster * 2
         for copy in range(self.copies):
             pos = self.fat_start + copy * self.fat_bytes + relative
-            word = u16(self.data, pos)
-            if self.bits == 12:
-                word = (word & 0x000F) | (value << 4) if cluster & 1 else (word & 0xF000) | value
-            else:
-                word = value
+            word = fat_word(u16(self.data, pos), self.bits, cluster, value)
             self.write(pos, struct.pack("<H", word))
 
     def cluster_offset(self, cluster):
@@ -186,6 +193,9 @@ class FatVolume:
                 raise DiskError("invalid/orphan LFN metadata; no automatic filesystem repair")
 
     def scan(self):
+        self._next_free = 2
+        self._slot_cache: dict[tuple[str, ...], list[int]] = {}
+        self._slot_cursor: dict[tuple[str, ...], int] = {}
         first = self.data[self.fat_start:self.fat_start + self.fat_bytes]
         for copy in range(1, self.copies):
             pos = self.fat_start + copy * self.fat_bytes
@@ -278,9 +288,12 @@ class FatVolume:
         return self.entries[key]
 
     def allocate(self, count):
-        free = [c for c in range(2, self.max_cluster + 1) if self.get_fat(c) == 0][:count]
+        free = list(islice((c for c in range(self._next_free, self.max_cluster + 1)
+                            if self.get_fat(c) == 0), count))
         if len(free) != count:
             raise DiskError("insufficient free FAT clusters")
+        if free:
+            self._next_free = free[-1] + 1
         for index, c in enumerate(free):
             self.set_fat(c, free[index + 1] if index + 1 < len(free) else self.eoc)
             self.write(self.cluster_offset(c), bytes(self.cluster_bytes))
@@ -292,11 +305,13 @@ class FatVolume:
             raise DiskError("use file operations only for regular files")
         if len(content) > 0xFFFFFFFF:
             raise DiskError("FAT file size exceeds its 32-bit field")
-        if content == self.contents(entry):
+        if content == self.contents(entry) and (content or not entry["clusters"]):
             return
         chain = list(entry["clusters"])
         needed = (len(content) + self.cluster_bytes - 1) // self.cluster_bytes
         if allocation_policy == "preserve-chain":
+            if not content and chain:
+                raise DiskError("empty replacement requires resize-chain to release allocated clusters")
             if needed > len(chain):
                 raise DiskError("growth needs extra clusters; confirm resize-chain after checking native sector dependencies")
         elif allocation_policy == "resize-chain":
@@ -315,10 +330,12 @@ class FatVolume:
             raise DiskError("unknown allocation policy")
         for index, cluster in enumerate(chain):
             chunk = content[index * self.cluster_bytes:(index + 1) * self.cluster_bytes]
-            if chunk:
-                self.write(self.cluster_offset(cluster), chunk)
+            self.write(self.cluster_offset(cluster), chunk.ljust(self.cluster_bytes, b"\0"))
         self.write(entry["offset"] + 26, struct.pack("<HI", chain[0] if chain else 0, len(content)))
-        self.scan()
+        key = tuple(p.casefold() for p in entry["parts"])
+        entry.update(clusters=chain, start_cluster=chain[0] if chain else 0, size=len(content),
+                     raw_hex=self.data[entry["offset"]:entry["offset"] + 32].hex())
+        self.owners.update(dict.fromkeys(chain, key))
 
     def delete(self, path):
         entry = self.find(path)
@@ -328,22 +345,32 @@ class FatVolume:
             self.set_fat(c, 0)
         for pos in [*entry["lfn_offsets"], entry["offset"]]:
             self.write(pos, b"\xe5")
-        self.scan()
+        key = tuple(p.casefold() for p in entry["parts"])
+        del self.entries[key]
+        self._slot_cursor[key[:-1]] = 0
 
     def free_slot(self, parent):
         if parent not in self.directories:
             raise DiskError("parent directory is absent; declare mkdir first")
         chain = self.directories[parent]
-        slots = self.slots(chain)
-        for index, pos in enumerate(slots):
+        if parent not in self._slot_cache:
+            self._slot_cache[parent] = self.slots(chain)
+        slots = self._slot_cache[parent]
+        for index in range(self._slot_cursor.get(parent, 0), len(slots)):
+            pos = slots[index]
             if self.data[pos] in (0, 0xE5):
                 if self.data[pos] == 0 and index + 1 < len(slots):
                     self.write(slots[index + 1], b"\0")
+                self._slot_cursor[parent] = index + 1
                 return pos
         if chain is None:
             raise DiskError("FAT12/16 fixed root directory is full")
         new = self.allocate(1)[0]
         self.set_fat(chain[-1], new)
+        chain.append(new)
+        self.owners[new] = parent
+        self._slot_cursor[parent] = len(slots) + 1
+        slots.extend(self.slots([new]))
         return self.cluster_offset(new)
 
     def add(self, path, content=None, directory=False):
@@ -372,4 +399,10 @@ class FatVolume:
         else:
             for index, cluster in enumerate(chain):
                 self.write(self.cluster_offset(cluster), payload[index * self.cluster_bytes:(index + 1) * self.cluster_bytes])
-        self.scan()
+        self.entries[key] = {"id": f"entry-{slot:08x}", "path": "/".join(parts), "parts": parts,
+                             "offset": slot, "raw_hex": raw.hex(), "attributes": raw[11], "size": len(payload),
+                             "start_cluster": chain[0] if chain else 0, "clusters": chain,
+                             "is_directory": directory, "lfn_offsets": []}
+        self.owners.update(dict.fromkeys(chain, key))
+        if directory:
+            self.directories[key] = chain

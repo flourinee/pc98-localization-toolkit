@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Run reviewed offline tests on a disposable copy, never against a live IDA."""
+"""Run selected offline tests with isolated temporary state."""
 import argparse
 from importlib.metadata import PackageNotFoundError, version
 import json
@@ -30,17 +30,14 @@ def run(report):
         except PackageNotFoundError:
             packages[package] = None
     with tempfile.TemporaryDirectory(prefix="ida-mcp-offline-") as temporary:
-        work = Path(temporary) / "source"
-        shutil.copytree(ROOT, work, ignore=shutil.ignore_patterns(
-            ".git", ".artifacts", "__pycache__", ".pytest_cache", ".venv*", "dist", "build", "*.pyc", "*.exe", "*.dll"))
         env = {key: value for key, value in os.environ.items() if not key.startswith("IDAMCP_")}
         env.update(PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1", PYTEST_DISABLE_PLUGIN_AUTOLOAD="1")
         env.pop("PYTHONPATH", None)
         env.pop("PYTEST_ADDOPTS", None)
         local_xml = Path(temporary) / "results.xml"
         process = subprocess.run([sys.executable, "-X", "utf8", "-B", "-m", "pytest", "-q", "-o", "addopts=",
-                                  "--basetemp", str(Path(temporary) / "pytest"), "--junitxml", str(local_xml),
-                                  *selections["nodes"]], cwd=work, env=env, capture_output=True, encoding="utf-8")
+                                  "-o", f"cache_dir={Path(temporary) / 'cache'}", "--basetemp", str(Path(temporary) / "pytest"), "--junitxml", str(local_xml),
+                                  *selections["nodes"]], cwd=ROOT, env=env, capture_output=True, encoding="utf-8")
         output = process.stdout + process.stderr
         log_path.write_text(output, encoding="utf-8", newline="\n")
         counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
@@ -51,8 +48,7 @@ def run(report):
                     counts[key] += int(suite.get(key, "0"))
         result = {"ok": process.returncode == 0 and counts["tests"] > 0 and not any(counts[key] for key in ("failures", "errors", "skipped")),
                   "exit_code": process.returncode, "counts": counts, "python": sys.version.split()[0], "platform": sys.platform,
-                  "packages": packages, "log": str(log_path),
-                  "scope": "Explicit offline tests with fake IDA/backends; no live database, plugin installation or native IDA validation."}
+                  "packages": packages, "log": str(log_path)}
         report.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
         print(output[-10000:] if not result["ok"] else output[-1500:])
         print(json.dumps(result, ensure_ascii=False, indent=2))

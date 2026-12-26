@@ -7,18 +7,19 @@ import copy
 import csv
 import json
 from pathlib import Path
-import re
 import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import re
 import tempfile
 
 from translation_context import tm as tm, source_projection, make_context, validate_context
 import gap_handoff
 from terminology import validate_terms
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args, read_json
-from pc98_toolkit.io import CLI_ERRORS, publish_directory
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "localize-game-text-two-pass/scripts"))
-from audit_localization import DEFAULT_PLACEHOLDERS
+from pc98_toolkit.io import CLI_ERRORS, publish_directory, atomic_write
+from pc98_toolkit.audit_localization import DEFAULT_PLACEHOLDERS
 
 FORMAT = "pc98-translation-gap-batch-v1"
 FIXED = ("id", "file", "scene", "speaker", "reason", "original_text", "current_draft", "current_final",
@@ -121,7 +122,7 @@ def export_batch(manifest, terminology, out_dir, *, overrides=(), include_suspec
         for name, content in documents.items():
             (staged / name).write_bytes(content)
         write_csv(staged / "translations.csv", rows, meta)
-        publish_directory(staged, out_dir)
+        publish_directory(staged, out_dir, replace=True)
     return {"ok": True, "batch_id": meta["batch_id"], "exported": len(rows), "missing": len(report["missing"]),
             "blocked": [r for r in report["missing"] + report["suspects"] if r["blocked"]], "out_dir": str(out_dir),
             "handoff": str(out_dir / "HANDOFF.md"), "project_name": project_name}
@@ -202,7 +203,7 @@ def guard_text(source, translation, placeholder_regex=None):
     tokens = lambda value: Counter(m.group(0) for m in pattern.finditer(value))
     if tokens(source) != tokens(translation):
         raise ValueError("placeholder multiset differs")
-    controls = lambda value: [c for c in value if ord(c) < 32]
+    controls = lambda value: [c for c in value if ord(c) < 32 or ord(c) == 127]
     if controls(source) != controls(translation):
         raise ValueError("literal control/newline sequence differs")
 
@@ -239,10 +240,11 @@ def merge(data, meta, rows, *, overrides=(), terminology, placeholder_regex=None
             candidates = row.get("_phases", {field: row["translation"]})
             if set(candidates) - set(tm.TRANSLATION_FIELDS) or any(not isinstance(value, str) for value in candidates.values()):
                 raise ValueError("invalid translation phase values")
-            for value in candidates.values():
-                if value or "_phases" not in row:
-                    guard_text(record["original_text"], value, placeholder_regex)
             baseline = {key: snapshot["baseline"].get(key, "") for key in tm.EDITABLE}
+            guard_text(record["original_text"], candidates.get(field), placeholder_regex)
+            for key, value in candidates.items():
+                if key != field and value != baseline[key]:
+                    guard_text(record["original_text"], value, placeholder_regex)
             after = {**baseline, **candidates}
             after_fingerprint = tm.fingerprint(after)
             if view["translation_fingerprint"] != tm.fingerprint(baseline):
@@ -267,10 +269,9 @@ def merge(data, meta, rows, *, overrides=(), terminology, placeholder_regex=None
         return None, {"ok": False, "conflicts": conflicts, "applied": False}
     if changed:
         result.setdefault("translation_imports", []).append({"batch_id": meta["batch_id"], "target_field": field,
-                         "rows": changed, "review_status": "not-asserted", "source_fingerprint": meta["source_fingerprint"]})
+                         "rows": changed, "source_fingerprint": meta["source_fingerprint"]})
     return result, {"ok": True, "changed_ids": [r["id"] for r in changed], "already_applied": already,
-                    "pending": [r["id"] for r in rows if r["decision"] == "pending"], "target_field": field,
-                    "review_status": "not-asserted"}
+                    "pending": [r["id"] for r in rows if r["decision"] == "pending"], "target_field": field}
 
 
 def import_batch(manifest, folder, csv_path, terminology, *, overrides=(), placeholder_regex=None, check=False):
@@ -321,7 +322,7 @@ def review_context(manifest, folder, csv_path, terminology, out, overrides=()):
         raise ValueError("review context path must be distinct from inputs")
     out.parent.mkdir(parents=True, exist_ok=True)
     payload = json_bytes(snapshot)
-    out.write_bytes(payload)
+    atomic_write(out, payload)
     return {"ok": True, "full_text_rows": len(snapshot["full_text"]), "candidate_rows": len(candidates),
             "sha256": tm.digest(payload)}
 

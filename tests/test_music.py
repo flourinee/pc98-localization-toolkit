@@ -119,7 +119,7 @@ class MusicTests(unittest.TestCase):
     def test_audit_evidence(self):
         report = audit_audio.audit_track(self.track, self.root)
         self.assertEqual(report["status"], "verified", report)
-        self.assertEqual(report["runtime_playback"], "unverified")
+        self.assertNotIn("runtime_playback", report)
         self.assertEqual(report["loop"], dict(intro_frames=3, loop_frames=7, tail_frames=2,
                                              seam_delta=[-6], timing="periods_and_frames"))
         for changes in (dict(start=2), dict(end_exclusive=11), dict(loop_ticks=[1,8]),

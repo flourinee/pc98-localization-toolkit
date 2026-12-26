@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Installer, release and portable-layout regression tests."""
-import copy
 import json
 from pathlib import Path
 import subprocess

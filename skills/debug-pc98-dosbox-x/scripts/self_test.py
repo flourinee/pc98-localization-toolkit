@@ -2,7 +2,6 @@
 """Check capture comparisons, preflight rejection, and optionally real DOS I/O."""
 import argparse
 import copy
-import hashlib
 import json
 from pathlib import Path
 import struct

@@ -1,7 +1,6 @@
 """Cross-module behavioral regression tests with synthetic inputs and licensed font fixtures."""
 import copy
 import csv
-import hashlib
 import importlib.util
 import json
 import os
@@ -34,7 +33,7 @@ sources=module('font_sources','build-pc98-fonts','font_sources.py')
 collector=module('collect_effective_chars','build-pc98-fonts','collect_effective_chars.py')
 projects=module('project_manifest','build-pc98-release','project_manifest.py')
 import pc98_options as run_options
-from common.pc98_font import FontLayout,build_font_map,load_font_map,FontToolError
+from common.pc98_font import FontLayout,build_font_map,FontToolError
 
 def dump(path,data):
     path.parent.mkdir(parents=True,exist_ok=True)

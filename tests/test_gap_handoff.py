@@ -7,14 +7,13 @@ from test_run_options import SKILLS, cli, dump, options
 
 
 class HandoffTests(ExchangeFixture):
-    def test_repeat_export_preserves_returned_translation(self):
+    def test_repeat_export_refreshes_derived_files(self):
         self.export()
         self.accept()
         path = self.batch / 'translations.csv'
         edited = path.read_bytes()
-        with self.assertRaises(FileExistsError):
-            self.export()
-        self.assertEqual(path.read_bytes(), edited)
+        self.export()
+        self.assertNotEqual(path.read_bytes(), edited)
 
     def test_export_writes_project_handoff_with_actual_scope_and_bound_notes(self):
         self.data["files"][1]["records"][1]["locked"] = True

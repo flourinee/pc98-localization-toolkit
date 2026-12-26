@@ -2,7 +2,6 @@
 import copy
 import csv
 import json
-from pathlib import Path
 import unittest
 
 import test_translation_exchange as exchange
