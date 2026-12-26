@@ -1,57 +1,110 @@
 # PC-98 Localization Toolkit
 
-Ten PC-98 workflow skills, four bundled shared skills, a shared Python runtime (`pc98-runtime` / `pc98_toolkit`), and runnable tools for lossless text handling, evidence-backed translation, asset validation, fonts, disk/NE toolchains, and source releases.
+Use ten PC-98 workflow skills and four shared skills to extract and translate text, build fonts, repack assets and verify releases. The tools run on Python with an optional C++26 extension.
 
-The [IDA-MCP component](components/ida-mcp/README.md) is a separately installed GPL-3.0-only program. Its [installation and offline checks](docs/ida-mcp.md) use an independent environment.
+[中文文档](README.md) · [Installation](docs/installation.md) · [Architecture](docs/architecture.md) · [Run options](docs/run-options.md) · [Development](docs/development.md) · [Migration](docs/migration.md) · [Releases](docs/releasing.md) · [Changelog](CHANGELOG.md)
 
-[中文文档](README.md) · [Installation](docs/installation.md) · [Architecture](docs/architecture.md) · [Run options](docs/run-options.md) · [Development](docs/development.md) · [Migration](docs/migration.md) · [Releases](docs/releasing.md)
+## Choose a branch
+
+| Branch | Version and purpose |
+|---|---|
+| [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | **0.3.0, default branch**. Use this for new projects and updates. The complete synthetic project runs with Python dependencies alone. |
+| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | The Python-only baseline before the C++26 code landed (0.2.0, [commit `5e5d2ec`](https://github.com/flourinee/pc98-localization-toolkit/commit/5e5d2ec5f27540c4460d7e7defbc2aeea27b2e5a)). Use it to reproduce older projects. |
+
+The commands below target `main`. Start with the [example](#quick-start) or go straight to [updating an installation](#install-or-update-skills). To disable acceleration temporarily, set `PC98_BACKEND=python` in a fresh process.
 
 ## Quick start
 
-Python 3.11+ is required. CI targets Windows/Linux and Python 3.11/3.13. Clone the repository or extract the source archive for a version from [GitHub Releases](https://github.com/flourinee/pc98-localization-toolkit/releases), then run the commands from the source root.
+Use Python 3.11 or later. CI covers Windows and Linux with Python 3.11 and 3.13. Clone the repository or extract a source archive from [GitHub Releases](https://github.com/flourinee/pc98-localization-toolkit/releases).
 
 ```sh
-python -m venv .venv
-# Activate the environment, or invoke its Python executable directly.
-python -m pip install -r requirements-dev.txt
+git clone https://github.com/flourinee/pc98-localization-toolkit.git
+cd pc98-localization-toolkit
+```
+
+From the source root, create and activate a virtual environment in your shell.
+
+**Windows PowerShell**
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+**Linux**
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+```
+
+Install the [runtime dependencies](requirements.txt), check your environment and run the [synthetic project](examples/minimal-project/README.md).
+
+```sh
+python -m pip install -r requirements.txt
 python scripts/doctor.py
-python scripts/check.py
 python scripts/run_example.py --out .artifacts/example
 ```
 
-For runtime tools use [requirements.txt](requirements.txt). For development use [requirements-dev.txt](requirements-dev.txt). The toolkit, development environment, native build and IDA-MCP have separate hash-checked locks.
+In `.artifacts/example/example-report.json`, check that `ok`, `no_edit_identity` and `semantic_reference_preserved` are all `true`. The same directory contains the text manifest, CSV, OP and translation audits, rebuilt binary and glyph assets. The example runs offline with bundled fixtures.
 
-`scripts/check.py` validates the bundle, discovers all tests under `tests/`, checks nonempty results with zero failures and skips, runs self-tests and exercises a flat installation. Add `--coverage` for branch coverage. Run `python scripts/check_quality.py` and `python -m pip check` for [development checks](docs/development.md).
+The [static interpreter example](examples/static-interpreter/README.md) shows how to generate a parser, control-flow graph and event traces from an [evidence-bound OP specification](skills/build-pc98-text-toolchain/references/static-interpreter.md), then use the generated adapter in an OP audit.
 
-Synthetic tests verify tool behavior. Each project supplies evidence for native decoding, timing, playthrough coverage and distribution rights.
+## Install or update skills
 
-Copy [config.example.json](config.example.json) to the Git-ignored `config.local.json` and run `python scripts/doctor.py --config config.local.json` to check the local tools and paths. Executable names such as `ffmpeg` can resolve through PATH.
+The installer deploys all fourteen skills and the shared `pc98-runtime` directory to `$CODEX_HOME/skills`, defaulting to `~/.codex/skills` when `CODEX_HOME` is unset. Each invocation targets one directory. If you also maintain `~/.agents/skills`, repeat the install and verify commands with `--target "$HOME/.agents/skills"` on each invocation.
 
-## Skill installation
+### Python-only installation
+
+Use these commands for a fresh Python installation or to remove the extension. **To keep C++26 acceleration, follow the [native update instructions](#install-or-update-the-c26-extension).** The preview field `remove_native` tells you whether the installer will remove an existing extension.
 
 ```sh
 python scripts/install.py install --dry-run
-python scripts/install.py install --target /path/to/skills
-python scripts/install.py verify --target /path/to/skills
-python scripts/run_example.py --skills-dir /path/to/skills --out .artifacts/installed-example
-python scripts/install.py uninstall --target /path/to/skills
+python scripts/install.py install
+python scripts/install.py verify
 ```
 
-The installer deploys fourteen skills and the shared runtime as sibling directories. The v2 receipt records the Git revision and file hashes. Updates use temporary staging for rollback and skip unchanged components. Keep source history in Git and project files outside the installation.
+### Install or update the C++26 extension
 
-## Optional C++26 core
-
-Use a clean checkout, CMake, Ninja, a C++26 compiler and matching CPython headers. See [build instructions and benchmarks](docs/cpp-migration.md).
+Start from a clean Git checkout with CMake 3.25+, Ninja, a C++26 compiler and matching CPython development headers. On Windows with MinGW-w64, put the selected compiler's `bin` directory first on the current shell's `PATH` so CTest loads the matching runtime libraries.
 
 ```sh
 python -m pip install -r components/pc98-native/requirements-build.txt
 python scripts/build_native.py
 python scripts/check_native.py
-python scripts/install.py install --target .artifacts/accelerated --native-manifest .artifacts/native/package/native-manifest.json
-python scripts/install.py verify --target .artifacts/accelerated
+python scripts/install.py install --native-manifest .artifacts/native/package/native-manifest.json --dry-run
+python scripts/install.py install --native-manifest .artifacts/native/package/native-manifest.json
+python scripts/install.py verify
 ```
 
-Run the deployed scripts in a fresh process. `PC98_BACKEND=auto` selects LZSS compression, planar decoding, indexed comparison and PCM statistics. `native` forces the extension, including LZSS decompression and bitmap checks. `python` uses the reference implementation. Installation and verification check binary hashes and capabilities. Startup checks platform, ABI and API compatibility.
+The native manifest binds the extension to a source commit, platform and Python ABI. After updating the checkout, rebuild and install with the regenerated manifest. See [build options and benchmarks](docs/cpp-migration.md) for using a separate build directory when changing compilers or interpreters.
+
+Run the deployed scripts in a fresh process. Set `PC98_BACKEND` to choose the implementation.
+
+| Value | Behavior |
+|---|---|
+| `auto` (default) | A compatible extension accelerates LZSS compression, planar VRAM decoding, indexed image comparison and PCM statistics. LZSS decompression and bitmap checks use Python. |
+| `python` | Use Python for all operations and skip extension loading. |
+| `native` | Require native implementations for all six supported operations. A missing capability raises an error. |
+
+### Verify an installation
+
+A successful `verify` returns `"ok": true` and `"changed_skills": []` when deployed files match their receipt. For a native installation it also checks the binary hash and capabilities and runs the extension self-test. Repeat the same install command with `--dry-run`. An empty `updated_components` list means the target matches the selected build.
+
+The installer stages changes in a temporary directory for rollback. Its receipt records the source commit and deployed file hashes. Keep source history in Git and commit any local changes you want to retain before using `--replace`. See [installation and removal](docs/installation.md) for custom targets, testing the installed copy and uninstalling.
+
+## Development and testing
+
+Tests and fixtures live in the repository under `tests/`. Install the [development dependencies](requirements-dev.txt) and run the checks.
+
+```sh
+python -m pip install -r requirements-dev.txt
+python -m pip check
+python scripts/check_quality.py
+python scripts/check.py --coverage --report .artifacts/checks/report.json
+```
+
+`check_quality.py` runs Ruff and mypy. `check.py` validates the bundle, runs tests and self-checks, then exercises installation, the example and removal in a temporary directory. The test suite must run at least one test with zero failures and skips. Coverage reports go to `.artifacts/checks/coverage/`.
 
 ## PC-98 skills
 
@@ -68,6 +121,8 @@ Run the deployed scripts in a fresh process. `PC98_BACKEND=auto` selects LZSS co
 | [debug-pc98-dosbox-x](skills/debug-pc98-dosbox-x/SKILL.md) | Collect isolated probe outputs and compare state, events and VRAM |
 | [build-pc98-release](skills/build-pc98-release/SKILL.md) | Track evidence, capacity, dependencies and release materials |
 
+The four shared skills are [`ida-mcp-reverse`](skills/ida-mcp-reverse/SKILL.md), [`localize-game-text-two-pass`](skills/localize-game-text-two-pass/SKILL.md), [`game-compression-codecs`](skills/game-compression-codecs/SKILL.md) and [`compose-native-font-canvas`](skills/compose-native-font-canvas/SKILL.md). The `pc98-runtime` directory supplies the `pc98_toolkit` package and preserves the existing script entry points.
+
 ## Contracts and workflow options
 
 - Translation starts from the text toolchain’s accepted [whole-game extraction handoff](skills/build-pc98-text-toolchain/references/full-extraction-gate.md).
@@ -77,13 +132,34 @@ Run the deployed scripts in a fresh process. `PC98_BACKEND=auto` selects LZSS co
   - PC-98 batches use `restore_text_structure.py` before import. See the [offset and restoration contract](skills/localize-game-text-two-pass/references/text-structure-roundtrip.md).
   - Record the author’s `allow_localized_adaptation` choice and any project-specific [mapping and control changes](skills/translate-pc98-text/references/translation-contract.md#localized-adaptation).
   - Faithful translation and later content editing remain separate assignments, with source-attributed notes and branch-level scope review; see [faithfulness and content notes](skills/localize-game-text-two-pass/references/faithfulness-and-content-notes.md) and [branch-level scope review](skills/localize-game-text-two-pass/references/restricted-content-scope-review.md).
-- **Local models, gap exchange, and project handoffs**: Translation and release coordination share typed `translation_options`, including an optional local OpenAI-compatible backend (`local-openai`). `local_model.py` produces plain-text candidates with `structures.json`, `plain-review.json`, and pending-only CSV rows. Gap tools scan missing translations, export a fingerprinted batch with a project-specific `HANDOFF.md` (and optional hash-bound project notes), and merge accepted rows with conflict checks after restoration. See [gap exchange and local models](skills/translate-pc98-text/references/gap-exchange-and-local-model.md) and [project handoff usage](skills/translate-pc98-text/references/project-gap-handoff.md).
-- Projects can exchange a [five-column CSV and its identity files](skills/build-pc98-text-toolchain/references/minimal-csv.md). Translation audit, packing and release consume a current [OP static audit](skills/build-pc98-text-toolchain/references/op-static-audit.md).
-- **Embedded vs. emulator fonts**: `run_options.font_deployment` selects `emulator` (default) or `embedded` game-owned glyph resources. Embedded mode requires project-specific resource/loading/provider integration and cannot enable dual external emulator fonts. See [embedded fonts](skills/build-pc98-fonts/references/embedded-fonts.md).
-- **Win16 NE branch**: PC-98 Windows 3.x / Win16 games use [build-pc98-ne-toolchain](skills/build-pc98-ne-toolchain/SKILL.md), preserving protected-mode selector/far-pointer and GDI font constraints (distinct from DOS MZ and PE), with offline `RT_STRING` rebuilding, native-string candidate scanning, relocation expansion, and code-patch auditing; see [code patch audit](skills/build-pc98-ne-toolchain/references/ne-code-patch-audit.md).
-- **HDI dynamic growth and opt-in project VCS**: HDI packing supports dynamic cluster allocation and optional growth of the terminal FAT12/16 volume and image, preserving cluster identities and verified with an independent FAT reader in tests; see [growth configuration and limits](skills/build-pc98-disk-toolchain/references/hdi-growth.md). The opt-in `enable_project_vcs` switch reuses or initializes Git or local SVN for each project so updates use explicit checkpoints instead of old-file backups; see [project version control](skills/build-pc98-release/references/project-version-control.md).
 
-Recovered, hash-bound OP specifications can now generate a parser and static interpreter, including conservative control-flow graphs, bounded state execution and semantic event traces. Generated adapters integrate with existing OP audits. See the [specification and CLI contract](skills/build-pc98-text-toolchain/references/static-interpreter.md) and [runnable synthetic example](examples/static-interpreter/README.md).
+### Local models and missing translations
+
+Translation and release tools share `translation_options`. Select `agent` or an OpenAI-compatible local service (`local-openai`).
+
+1. Scan for missing translations and export a batch bound to its sources. The [project handoff](skills/translate-pc98-text/references/project-gap-handoff.md) in `HANDOFF.md` records scope, review settings and import steps.
+2. With a [local model](skills/translate-pc98-text/references/gap-exchange-and-local-model.md), `local_model.py` writes a candidate CSV, `structures.json` and `plain-review.json`. New candidates stay `pending`. A repeat run can reuse completed batches with matching request and response fingerprints.
+3. After proofreading and restoring structure, check for conflicts and merge accepted rows. With `text_csv_layout=minimal`, keep the identity and decision files alongside the [five-column CSV](skills/build-pc98-text-toolchain/references/minimal-csv.md).
+4. Run the [static OP audit](skills/build-pc98-text-toolchain/references/op-static-audit.md) on the final encoded bytes. Use the same report for translation checks, packing and release.
+
+### Project-specific tools
+
+- [Font deployment](skills/build-pc98-fonts/references/embedded-fonts.md) uses `run_options.font_deployment` to select emulator fonts (`emulator`, the default) or game-owned glyphs (`embedded`). Embedded mode requires a project loader and glyph provider and excludes dual external emulator fonts.
+- The [Win16 NE toolchain](skills/build-pc98-ne-toolchain/SKILL.md) handles Windows 3.x segments, far pointers, GDI fonts and resources. Use `ne_tool.py` for string candidate scans, relocation checks and [code patch audits](skills/build-pc98-ne-toolchain/references/ne-code-patch-audit.md).
+- [HDI growth](skills/build-pc98-disk-toolchain/references/hdi-growth.md) allocates clusters from the change plan and can expand the last FAT12/16 volume and image while preserving existing cluster numbers.
+- [Project version control](skills/build-pc98-release/references/project-version-control.md) is opt-in. Set `enable_project_vcs=true` and select `auto`, `git` or `svn` through `project_vcs_backend` to record project changes in commits.
+
+## External tools
+
+Copy [config.example.json](config.example.json) to the Git-ignored `config.local.json`, enter local tool paths and run the following check. Executable names such as `ffmpeg` can resolve through `PATH`.
+
+```sh
+python scripts/doctor.py --config config.local.json
+```
+
+Supply IDA, DOSBox-X, game inputs and project adapters as needed for reverse engineering and native testing. The [locally modified IDA-MCP component](components/ida-mcp/README.md) is a separate GPL-3.0-only program with its own [installation and offline checks](docs/ida-mcp.md).
+
+Synthetic tests verify tool behavior. Each project supplies evidence for native decoding, timing, playthrough coverage and distribution rights.
 
 ## Versions and releases
 
