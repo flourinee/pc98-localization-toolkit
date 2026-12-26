@@ -56,8 +56,9 @@ class MusicTests(unittest.TestCase):
         self.assertEqual(struct.unpack_from("<II", self.path.read_bytes(), -16), (3, 9))
         with wave.open(str(self.path), "rb") as wav:
             self.assertEqual(wav.readframes(12), self.pcm)
-        with self.assertRaises(FileExistsError):
-            write_loop(self.path, self.original, None)
+        with self.assertRaises(ValueError):
+            write_loop(self.path, self.path, None)
+        write_loop(self.original, self.path, self.loop)
         for end in (13, 100):
             with self.assertRaises(ValueError):
                 write_loop(self.original, self.root / "bad.wav", Loop(0, end))

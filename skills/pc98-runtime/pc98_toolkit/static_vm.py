@@ -148,9 +148,7 @@ def control_flow(adapter: SpecAdapter, data: bytes, entry: int = 0) -> dict[str,
     return {"format": "pc98-static-cfg-v1", "ok": not problems, "complete": not problems,
             "entry": entry, "nodes": nodes, "edges": edges, "problems": problems,
             "reachable_offsets": sorted(reachable),
-            "unreached_offsets": sorted(set(t.offset for t in tokens) - reachable),
-            "reachability": "Conservative structural graph; both branches and all call continuations. "
-                            "Unreached nodes are not proven unreachable when targets are unresolved."}
+            "unreached_offsets": sorted(set(t.offset for t in tokens) - reachable)}
 
 
 def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state: dict[str, Any] | None = None,
@@ -270,5 +268,4 @@ def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state:
             "max_call_depth": max_call_depth, "initial_state": starting, "state": snapshot(state),
             "unknown_state": [name for name, value in state.items() if value is UNKNOWN],
             "call_stack": stack, "events": events, "problems": problems,
-            "model_complete": adapter.spec.semantics_complete and all(t.kind != "unknown" for t in tokens),
-            "scope": "One path under the supplied state and recovered semantics; no native game execution or all-path proof."}
+            "model_complete": adapter.spec.semantics_complete and all(t.kind != "unknown" for t in tokens)}

@@ -37,6 +37,8 @@ def validate(root=ROOT, check_git=True, source_manifest=None):
         problems.append("skills directory differs from bundle manifest")
     sys.path.insert(0, str(root / "skills" / "pc98-runtime"))
     from pc98_options import resolve, resolve_one
+    from pc98_toolkit.options import project_catalog
+    shared = project_catalog()
     try:
         resolve(root / "run-options.example.json", root / "skills")
     except (OSError, ValueError) as error:
@@ -48,6 +50,9 @@ def validate(root=ROOT, check_git=True, source_manifest=None):
                 resolve_one(folder / "config" / "defaults.json", root / "skills")
                 catalog = read_json(folder / "config" / "options.json")
                 defaults = read_json(folder / "config" / "defaults.json")
+                for key, option in catalog["options"].items():
+                    if key in shared and option["default"] != shared[key]["default"]:
+                        raise ValueError(f"{key}: default differs from project catalog")
                 if defaults.get("options") != {k: v["default"] for k, v in catalog["options"].items()} or defaults.get("context") != {}:
                     raise ValueError("shipped defaults disagree with catalog")
                 for name, tool in catalog["tools"].items():

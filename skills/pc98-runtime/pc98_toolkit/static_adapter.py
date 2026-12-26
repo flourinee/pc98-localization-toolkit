@@ -2,6 +2,7 @@
 """Generate an EngineAdapter from ordered, recovered opcode rules."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 from .contracts import TextFile
@@ -135,8 +136,8 @@ class SpecAdapter(EngineAdapter):
         destination: int = base + target.get("addend", 0) + token.metadata["parameters"][operand_name]
         return destination
 
-    def references(self, data: bytes) -> list[Reference]:
-        tokens = self.parse(data)
+    def references(self, data: bytes, *, tokens: Sequence[Token] | None = None) -> list[Reference]:
+        tokens = self.parse(data) if tokens is None else tokens
         by_offset = {token.offset: token for token in tokens if token.kind != "unknown"}
         result = []
         for token in tokens:
@@ -151,19 +152,19 @@ class SpecAdapter(EngineAdapter):
         return result
 
     def verify_rebuild(self, original: bytes, rebuilt: bytes, *, no_edit: bool = False,
-                       fixups: tuple[StructuralFixup, ...] = ()) -> None:
+                       fixups: tuple[StructuralFixup, ...] = (),
+                       source_tokens: Sequence[Token] | None = None,
+                       target_tokens: Sequence[Token] | None = None) -> None:
         require(self.spec.semantics_complete, "incomplete OP semantics cannot certify a generated adapter")
-        before, after = self.parse(original), self.parse(rebuilt)
+        before = self.parse(original) if source_tokens is None else source_tokens
+        after = self.parse(rebuilt) if target_tokens is None else target_tokens
         require(not any(t.kind == "unknown" for t in (*before, *after)), "unknown bytes prevent generated OP acceptance")
         if any(token.name in self.address_rules for token in (*before, *after)):
-            def layout(tokens: list[Token]) -> list[tuple[str, str, int, int]]:
+            def layout(tokens: Sequence[Token]) -> list[tuple[str, str, int, int]]:
                 return [(t.metadata["id"], t.kind, t.offset, t.length) for t in tokens]
             require(layout(before) == layout(after), "address-bearing stream layout changed; project relocation is required")
-        super().verify_rebuild(original, rebuilt, no_edit=no_edit, fixups=fixups)
-
-    def finalize(self, original: bytes, rebuilt_stream: bytes, tokens: list[Token]) -> bytes:
-        self.verify_rebuild(original, rebuilt_stream, no_edit=original == rebuilt_stream)
-        return rebuilt_stream
+        super().verify_rebuild(original, rebuilt, no_edit=no_edit, fixups=fixups,
+                               source_tokens=before, target_tokens=after)
 
 
 def create_adapter(profile: dict[str, Any], file_entry: TextFile) -> SpecAdapter:

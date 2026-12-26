@@ -270,6 +270,7 @@ def main():
         if command in ("join", "pack"):
             p.add_argument("--workspace", type=Path, required=True)
             p.add_argument("--no-edit", action="store_true")
+            p.add_argument("--edit", dest="no_edit", action="store_false")
         if command in ("list", "extract", "pack", "verify"):
             p.add_argument("--partition-index", type=int)
             p.add_argument("--partition-end-mode", choices=["auto", "chs-inclusive", "cylinder-inclusive", "cylinder-exclusive"], default="auto")

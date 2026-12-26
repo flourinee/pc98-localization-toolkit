@@ -50,7 +50,7 @@ def main() -> int:
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--start", type=integer, default=0)
     parser.add_argument("--length", type=integer)
-    parser.add_argument("--expect-identical", action="store_true")
+    parser.add_argument("--expect-identical", action=argparse.BooleanOptionalAction)
     parser.add_argument("--json", action="store_true")
     args = configured_args(parser, "debug-pc98-dosbox-x", "compare_binary_regions.py")
 

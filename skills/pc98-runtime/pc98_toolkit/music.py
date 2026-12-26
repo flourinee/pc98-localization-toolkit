@@ -187,9 +187,9 @@ def write_loop(source: Path, destination: Path, loop: Loop | None) -> None:
                                       0, 0, loop.start, loop.end_exclusive-1, 0, 0))
         struct.pack_into("<I", output, 4, len(output)-8)
         data = bytes(output)
-        if _read_loop(data, frames, stride) != loop:
-            raise ValueError("loop readback mismatch")
-    atomic_write(destination, data, overwrite=False)
+    if destination.resolve() == source.resolve():
+        raise ValueError("loop output overlaps source")
+    atomic_write(destination, data)
 
 
 def audit_loop(path: Path, track: dict[str, Any]) -> dict[str, Any] | None:

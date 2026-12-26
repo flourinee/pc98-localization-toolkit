@@ -7,28 +7,14 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import tempfile
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from typing import Any
 
-from .io import atomic_json, digest, json_bytes, read_json, sha256_file
+from .io import protect_inputs, publish_directory, atomic_json, digest, json_bytes, read_json, sha256_file
 from .options import configured_args
 from .static_adapter import SpecAdapter
-from .static_op_spec import load_spec, require
+from .static_op_spec import FORMAT, load_spec, require
 from .static_vm import control_flow, execute, token_record
-
-RUNTIME_FILES = ("__init__.py", "static_op_spec.py", "static_adapter.py", "static_vm.py", "static_interpreter.py",
-                 "engine_adapter.py", "contracts.py", "io.py", "errors.py", "options.py")
-
-
-def runtime_inputs() -> list[dict[str, str]]:
-    return [{"role": "interpreter_runtime", "path": str(Path(__file__).with_name(name).resolve()),
-             "sha256": sha256_file(Path(__file__).with_name(name))} for name in RUNTIME_FILES]
-
-
-def verify_inputs(inputs: Iterable[dict[str, str]]) -> None:
-    for item in inputs:
-        require(sha256_file(item["path"]) == item["sha256"], "input changed: " + item["path"])
-
 
 def relative(path: str | Path, directory: Path) -> str:
     try:
@@ -37,42 +23,32 @@ def relative(path: str | Path, directory: Path) -> str:
         return str(Path(path).resolve())
 
 
-def build(spec_path: str | Path, output: Path) -> dict[str, Any]:
+def build(spec_path: str | Path, output: Path, *, expected_sha256: str | None = None) -> dict[str, Any]:
     spec = load_spec(spec_path)
+    if expected_sha256 is not None:
+        require(spec.inputs[0]["sha256"] == expected_sha256, "generated interpreter spec changed")
     output = Path(output).resolve()
-    require(not output.exists(), "build output directory already exists; choose a new destination")
-    inputs = [*spec.inputs, *runtime_inputs()]
-    bindings = [(relative(item["path"], output), item["sha256"]) for item in inputs]
-    module_paths = {"pc98_toolkit" if name == "__init__.py" else "pc98_toolkit." + Path(name).stem:
-                    relative(Path(__file__).with_name(name).resolve(), output) for name in RUNTIME_FILES}
+    inputs = list(spec.inputs)
+    protect_inputs(output, (item["path"] for item in inputs))
     runtime = relative(Path(__file__).resolve().parents[1], output)
     source = relative(spec.path, output)
     # All paths are Python literals. OP data is read as JSON, never interpolated as code.
     generated = (
         '# SPDX-License-Identifier: GPL-2.0-only\n'
         '"""Generated static interpreter; regenerate after changing its bound inputs."""\n'
-        'import hashlib\nfrom pathlib import Path\nimport sys\n\n'
-        f'_INPUTS = {bindings!r}\n'
-        f'_MODULE_PATHS = {module_paths!r}\n\n'
-        'def _verify_inputs():\n'
-        '    for name, expected in _INPUTS:\n'
-        '        path = (Path(__file__).parent / name).resolve()\n'
-        '        if hashlib.sha256(path.read_bytes()).hexdigest() != expected:\n'
-        '            raise ValueError("generated interpreter input changed: " + str(path))\n\n'
-        '    for name, relative_path in _MODULE_PATHS.items():\n'
-        '        loaded = sys.modules.get(name)\n'
-        '        if loaded is not None and Path(loaded.__file__).resolve() != (Path(__file__).parent / relative_path).resolve():\n'
-        '            raise ValueError("a different interpreter runtime is already imported: " + name)\n\n'
-        '_verify_inputs()\n'
+        'from pathlib import Path\nimport sys\n\n'
         'if "pc98_toolkit" not in sys.modules:\n'
         f'    sys.path.insert(0, str((Path(__file__).parent / {runtime!r}).resolve()))\n'
         'from pc98_toolkit.static_adapter import create_adapter as _create_adapter\n'
         'from pc98_toolkit.static_interpreter import main\n\n'
+        'from pc98_toolkit.static_op_spec import FORMAT\n\n'
+        f'if FORMAT != {FORMAT!r}:\n'
+        '    raise ValueError("incompatible OP specification format")\n\n'
         'def create_adapter(profile, file_entry):\n'
-        '    _verify_inputs()\n'
-        f'    if hashlib.sha256(Path(profile["_paths"]["op_spec"]).read_bytes()).hexdigest() != {spec.inputs[0]["sha256"]!r}:\n'
+        '    adapter = _create_adapter(profile, file_entry)\n'
+        f'    if adapter.spec.inputs[0]["sha256"] != {spec.inputs[0]["sha256"]!r}:\n'
         '        raise ValueError("generated interpreter spec differs from profile")\n'
-        '    return _create_adapter(profile, file_entry)\n\n'
+        '    return adapter\n\n'
         'if __name__ == "__main__":\n'
         f'    raise SystemExit(main(default_spec=(Path(__file__).parent / {source!r}).resolve(),\n'
         f'                          expected_spec_sha256={spec.inputs[0]["sha256"]!r}))\n'
@@ -86,8 +62,7 @@ def build(spec_path: str | Path, output: Path) -> dict[str, Any]:
     receipt = {"format": "pc98-static-interpreter-build-v1", "ok": True,
                "adapter_id": spec.data["adapter_id"], "semantics_complete": spec.semantics_complete,
                "inputs": inputs, "outputs": [{"path": "adapter.py", "sha256": digest(generated)},
-                                               {"path": "op-profile.json", "sha256": digest(profile_bytes)}],
-               "scope": "Generated from declared recovered semantics; native behavior remains unverified."}
+                                               {"path": "op-profile.json", "sha256": digest(profile_bytes)}]}
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".pc98-interpreter-", dir=output.parent) as temporary:
         staging = Path(temporary) / "bundle"
@@ -95,9 +70,7 @@ def build(spec_path: str | Path, output: Path) -> dict[str, Any]:
         (staging / "adapter.py").write_bytes(generated)
         (staging / "op-profile.json").write_bytes(profile_bytes)
         (staging / "build.json").write_bytes(json_bytes(receipt))
-        verify_inputs(inputs)
-        require(not output.exists(), "build output appeared during generation")
-        staging.rename(output)
+        publish_directory(staging, output, replace=True)
     return receipt
 
 
@@ -109,8 +82,7 @@ def decode(adapter: SpecAdapter, data: bytes, file_name: str) -> dict[str, Any]:
             "semantics_complete": adapter.spec.semantics_complete,
             "lossless_decode": b"".join(t.raw for t in tokens) == data,
             "files": [{"file": file_name, "size": len(data), "sha256": digest(data),
-                       "records": [token_record(token) for token in tokens]}],
-            "scope": "Consumer stream decoding only; no all-game extraction or native behavior claim."}
+                       "records": [token_record(token) for token in tokens]}]}
 
 
 def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
@@ -134,18 +106,18 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
             child.add_argument("--max-call-depth", type=int, default=128)
     args = configured_args(parser, "build-pc98-text-toolchain", "static_interpreter.py", argv)
     try:
-        if expected_spec_sha256 is not None:
-            require(sha256_file(args.spec) == expected_spec_sha256, "generated interpreter spec changed")
         if args.command == "build":
-            result = build(args.spec, args.out_dir)
+            result = build(args.spec, args.out_dir, expected_sha256=expected_spec_sha256)
         else:
             spec = load_spec(args.spec)
+            if expected_spec_sha256 is not None:
+                require(spec.inputs[0]["sha256"] == expected_spec_sha256, "generated interpreter spec changed")
             data = args.input.read_bytes()
             file_name = args.file_name or args.input.name
             parts = PurePosixPath(file_name)
             require(file_name and not parts.is_absolute() and ".." not in parts.parts
                     and ":" not in file_name and "\\" not in file_name, "file-name must be source-relative")
-            inputs = [*spec.inputs, *runtime_inputs(),
+            inputs = [*spec.inputs,
                       {"role": "consumer_stream", "path": str(args.input.resolve()), "sha256": digest(data)}]
             adapter = SpecAdapter(spec, file_name)
             initial = None
@@ -162,7 +134,6 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
                 result = execute(adapter, data, entry=args.entry, initial_state=initial,
                                  max_steps=args.max_steps, max_call_depth=args.max_call_depth)
             result.update(adapter_id=adapter.adapter_id, inputs=inputs)
-            verify_inputs(inputs)
             atomic_json(args.output, result)
         print(json.dumps({"ok": result["ok"], "command": args.command,
                           "output": str(args.out_dir if args.command == "build" else args.output),

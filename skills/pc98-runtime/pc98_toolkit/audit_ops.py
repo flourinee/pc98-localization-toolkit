@@ -22,6 +22,7 @@ from .contracts import AdapterFactory, AuditReport, TextManifest
 from .errors import ToolkitError
 from .io import CLI_ERRORS, sha256_file
 from .options import configured_args
+from .static_interpreter import relative
 
 FORMAT = "pc98-op-audit-v1"
 PROFILE_FORMAT = "pc98-op-audit-profile-v1"
@@ -190,13 +191,14 @@ def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Pat
                 adapter = factory(profile, copy.deepcopy(entry))
                 if adapter.adapter_id != data["adapter_id"]:
                     raise ToolkitError("loaded adapter_id differs from the master")
-                source_matches(entry, adapter.parse(original))
+                tokens = adapter.parse(original)
+                source_matches(entry, tokens)
                 translations = {record["offset"]: by_id[record["id"]]["text"] for record in entry["records"] if record["kind"] == "text"}
                 fixups = tuple(
                     engine.StructuralFixup(item["record_id"], bytes.fromhex(item["before_hex"]), bytes.fromhex(item["after_hex"]), item["reason"])
                     for item in profile.get("fixups", {}).get(name, [])
                 )
-                result = engine.EngineAdapter.audit_rebuild(adapter, original, rebuilt, translations, fixups=fixups)
+                result = engine.EngineAdapter.audit_rebuild(adapter, original, rebuilt, translations, fixups=fixups, source_tokens=tokens)
             except ToolkitError as error:
                 result = {"ok": False, "checks": {key: False for key in CHECKS}, "problems": [{"check": "adapter", "error": str(error)}]}
             files.append({"file": name, "original_sha256": source_record["sha256"], "rebuilt_sha256": target_record["sha256"], **result})
@@ -229,6 +231,7 @@ def _read_report(path: str | Path) -> tuple[AuditReport, str]:
         raise ToolkitError("incomplete OP report identity")
     for item in report["inputs"]:
         _file_binding(item, "OP input")
+        item["path"] = str((Path(path).resolve().parent / item["path"]).resolve())
         if not isinstance(item.get("role"), str) or not item["role"]:
             raise ToolkitError("OP input requires a role")
         if item["role"] == "override" and type(item.get("order")) is not int:
@@ -359,6 +362,8 @@ def main():
             result = audit(args.manifest, args.source_root, args.rebuilt_root, args.profile, args.overrides)
         if args.report.resolve() in {Path(item["path"]).resolve() for item in result["inputs"]}:
             raise ToolkitError("OP report must differ from all inputs")
+        for item in result["inputs"]:
+            item["path"] = relative(item["path"], args.report.resolve().parent)
         tm.atomic_json(args.report, result, backup=False)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result["ok"] else 1

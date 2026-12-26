@@ -49,9 +49,9 @@ class SyntheticAdapter(EngineAdapter):
         struct.pack_into("<H", result, 4, len(result) - 1)
         return bytes(result)
 
-    def references(self, data):
+    def references(self, data, *, tokens=None):
         target = struct.unpack_from("<H", data, 4)[0]
-        target_id = next((token.metadata["id"] for token in self.parse(data) if token.offset == target), "invalid")
+        target_id = next((token.metadata["id"] for token in (self.parse(data) if tokens is None else tokens) if token.offset == target), "invalid")
         return [Reference("header", "end_offset", target_id)]
 
     def validate_fixup(self, original, rebuilt, before, after, fixup):

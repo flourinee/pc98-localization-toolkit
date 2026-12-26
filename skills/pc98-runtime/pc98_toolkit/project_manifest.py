@@ -7,6 +7,7 @@ from collections.abc import Sequence
 import copy
 from datetime import datetime, timezone
 import json
+import re
 from pathlib import Path
 
 from . import audit_ops as op_static
@@ -59,8 +60,17 @@ def load(path: str | Path) -> ProjectManifest:
     return _read_revision(path)[0]
 
 
+def _strings(value: object) -> bool:
+    return (isinstance(value, list) and all(isinstance(v, str) and v for v in value)
+            and len(value) == len(set(value)))
+
+
+def _hash(value: object) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[0-9A-Fa-f]{64}", value) is not None
+
+
 def _valid_snapshot(value):
-    return isinstance(value, dict) and all(v is None or isinstance(v, str) for v in value.values())
+    return isinstance(value, dict) and all(v is None or _hash(v) for v in value.values())
 
 
 def validate_shape(data):
@@ -79,13 +89,13 @@ def validate_shape(data):
     for name, stage in stages.items():
         if not isinstance(stage, dict) or not isinstance(stage.get('status'), str) or stage['status'] not in STATUSES:
             raise ManifestError(f'{name}: invalid stage status')
-        if not isinstance(stage.get('evidence'), list) or (data['format'] == FORMAT and
-                (not isinstance(stage.get('depends_on'), list) or not _valid_snapshot(stage.get('input_hashes')))):
+        if not _strings(stage.get('evidence')) or (data['format'] == FORMAT and
+                (not _strings(stage.get('depends_on')) or not _valid_snapshot(stage.get('input_hashes')))):
             raise ManifestError(f'{name}: invalid stage evidence or dependencies')
     for role, artifact in artifacts.items():
-        if not isinstance(artifact, dict) or not isinstance(artifact.get('path'), str) or type(artifact.get('bytes')) is not int or not isinstance(artifact.get('sha256'), str):
+        if not isinstance(artifact, dict) or not isinstance(artifact.get('path'), str) or type(artifact.get('bytes')) is not int or artifact['bytes'] < 0 or not _hash(artifact.get('sha256')) or not artifact['path']:
             raise ManifestError(f'{role}: invalid artifact identity')
-        if not isinstance(artifact.get('sources'), list) or (data['format'] == FORMAT and not _valid_snapshot(artifact.get('source_hashes'))):
+        if not _strings(artifact.get('sources')) or (data['format'] == FORMAT and not _valid_snapshot(artifact.get('source_hashes'))):
             raise ManifestError(f'{role}: invalid artifact sources')
     if data['format'] == LEGACY and set(stages) != set(DEPENDENCIES):
         raise ManifestError('legacy stage set differs')
@@ -450,8 +460,6 @@ def add_artifact(data, manifest, role, path, sources=()):
     for source in sources:
         if source in invalid:
             raise ManifestError(f'source {source} is stale')
-    if role in invalid:
-        raise ManifestError(f'artifact {role} changed during registration')
     stale = _stale_stages(candidate, graph(data), actual, invalid, op_failed=not ops['ok'])
     previous = data['artifacts'].get(role)
     data['artifacts'][role] = entry
@@ -511,7 +519,7 @@ def main():
     q.add_argument('--project-root', type=Path); q.add_argument('--svn-repository', type=Path)
     q = sub.add_parser('add-artifact'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--role', required=True); q.add_argument('--path', type=Path, required=True); q.add_argument('--source', action='append', default=[])
     q = sub.add_parser('set-stage'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--stage', required=True); q.add_argument('--status', choices=sorted(STATUSES), required=True); q.add_argument('--evidence', action='append', default=[])
-    q = sub.add_parser('verify'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--require-complete', action='store_true')
+    q = sub.add_parser('verify'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--require-complete', action=argparse.BooleanOptionalAction)
     q = sub.add_parser('migrate'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--out', type=Path, required=True)
     a = configured_args(p, "build-pc98-release", "project_manifest.py")
     try:

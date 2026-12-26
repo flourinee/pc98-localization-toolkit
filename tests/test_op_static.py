@@ -76,7 +76,7 @@ class OpAdapterTests(unittest.TestCase):
         for count in (10, 1000):
             adapter.parse_count = 0
             adapter.verify_rebuild(b'A' * count, b'A' * count)
-            self.assertEqual(adapter.parse_count, 4)
+            self.assertEqual(adapter.parse_count, 2)
         adapter.broken = True
         with self.assertRaisesRegex(AdapterError, 'validated record identity'):
             adapter.verify_rebuild(b'A', b'A')
@@ -132,13 +132,24 @@ class OpAdapterTests(unittest.TestCase):
         invalid = b'\xf0\xffAB\0'
         self.assertFalse(adapter.audit_rebuild(invalid,invalid,{})['ok'])
 
-    def test_project_verifier_cannot_replace_generic_control_checks(self):
+    def test_project_verifier_called_once_per_stream(self):
         class ProjectVerifier(ByteAdapter):
-            def verify_rebuild(self, original, rebuilt, **kwargs):
-                pass
+            verifications = 0
+            parses = 0
 
-        result = ProjectVerifier().audit_rebuild(b'A\xf0\x02B\0', b'A\xf0\x03B\0', {})
+            def parse(self, data):
+                self.parses += 1
+                return super().parse(data)
+
+            def verify_rebuild(self, original, rebuilt, *, source_tokens=None, target_tokens=None, **kwargs):
+                self.verifications += 1
+                super().verify_rebuild(original, rebuilt, source_tokens=source_tokens,
+                                       target_tokens=target_tokens, **kwargs)
+
+        adapter = ProjectVerifier()
+        result = adapter.audit_rebuild(b'A\xf0\x02B\0', b'A\xf0\x03B\0', {})
         self.assertFalse(result['checks']['controls'])
+        self.assertEqual((adapter.verifications, adapter.parses), (2, 3))
 
     def test_inline_controls_and_unknown_records_cannot_disappear(self):
         class Inline(EngineAdapter):

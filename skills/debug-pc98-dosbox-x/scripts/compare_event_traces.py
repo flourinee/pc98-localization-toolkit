@@ -62,8 +62,8 @@ def main() -> int:
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--ignore-field", action="append", default=[])
     parser.add_argument("--base-ignore-field", action="append", default=sorted(DEFAULT_IGNORED))
-    parser.add_argument("--compare-addresses", action="store_true")
-    parser.add_argument("--compare-text", action="store_true")
+    parser.add_argument("--compare-addresses", action=argparse.BooleanOptionalAction)
+    parser.add_argument("--compare-text", action=argparse.BooleanOptionalAction)
     parser.add_argument("--report", type=Path)
     args = configured_args(parser, "debug-pc98-dosbox-x", "compare_event_traces.py")
     try:

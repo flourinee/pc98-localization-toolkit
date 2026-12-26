@@ -627,7 +627,7 @@ def build_parser() -> argparse.ArgumentParser:
     collect.add_argument("--text", action="append", default=[], help="plain UTF-8 text; repeatable")
     collect.add_argument("--literal", action="append", default=[], help="literal final text")
     collect.add_argument("--field", action="append", default=[], help="target field; repeatable")
-    collect.add_argument("--all-json-strings", action="store_true", help="collect every JSON string except source fields")
+    collect.add_argument("--all-json-strings", action=argparse.BooleanOptionalAction, help="collect every JSON string except source fields")
     collect.add_argument("--encoding", default="shift_jis", help="native fallback codec")
     collect.add_argument(
         "--selection",
@@ -693,7 +693,7 @@ def build_parser() -> argparse.ArgumentParser:
     render.add_argument("--threshold", type=int, default=160)
     render.add_argument("--x-offset", type=int, default=0)
     render.add_argument("--y-offset", type=int, default=0)
-    render.add_argument("--clear-unused", action="store_true", help="blank all unused donor cells")
+    render.add_argument("--clear-unused", action=argparse.BooleanOptionalAction, help="blank all unused donor cells")
     render.add_argument("--out", required=True)
     render.set_defaults(func=command_render)
 
