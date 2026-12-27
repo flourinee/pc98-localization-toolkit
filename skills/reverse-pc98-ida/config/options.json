@@ -11,7 +11,7 @@
     "connection": {
       "type": "string",
       "default": "existing-evidence",
-      "description": "优先使用与源哈希匹配的既有分析；需要实时分析时选 mcp 或 cli。",
+      "description": "优先复用与源哈希匹配的分析。实时分析可选上游 IDA-MCP 的 stdio（mcp）或 idamcp-hub 命令行（cli）。",
       "used_by": "工作流 → ida-mcp-reverse",
       "choices": [
         "existing-evidence",

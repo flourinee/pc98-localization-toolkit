@@ -12,6 +12,24 @@ import bundle
 
 
 class SourceInventoryTests(unittest.TestCase):
+    def test_external_checkout_is_excluded_even_outside_git(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            plugin = root / 'components/ida-mcp/ida_mcp.py'
+            plugin.parent.mkdir(parents=True)
+            plugin.write_bytes(b'# external')
+            component = root / 'components/sample'
+            component.mkdir()
+            for name in ('main.py', 'LICENSE', '.artifacts/api_logs/private.json', 'test/sample.exe',
+                         'dist/plugin.zip', '__pycache__/main.pyc', '.git/config', '.venv-test/site.py', '.env'):
+                path = component / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b'fixture')
+            self.assertEqual(set(bundle.source_files(root)), {component / 'main.py', component / 'LICENSE'})
+            with self.assertRaisesRegex(ValueError, 'external submodule'):
+                bundle.listed_source_files(root, ['components/ida-mcp/ida_mcp.py'])
+            self.assertTrue(plugin.exists())
+
     def test_git_selects_tracked_paths_only(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary); scripts = root / 'scripts'; scripts.mkdir()

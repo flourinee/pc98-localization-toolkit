@@ -1,8 +1,10 @@
 # PC-98 Localization Toolkit
 
+This is the `python` branch for projects using the pre-native Python toolkit. See [main](https://github.com/flourinee/pc98-localization-toolkit/tree/main) for the current version.
+
 Ten PC-98 workflow skills, four bundled shared skills, a shared Python runtime (`pc98-runtime` / `pc98_toolkit`), and runnable tools for lossless text handling, evidence-backed translation, asset validation, fonts, disk/NE toolchains, and source releases.
 
-The locally modified IDA-MCP 0.8.1 source is included as a separate GPL-3.0-only program in [components/ida-mcp](components/ida-mcp/README.md), with upstream provenance, tests, and plugin packaging. See [installation and offline verification](docs/ida-mcp.md). The skill installer does not install or restart that plugin, and the toolkit's GPLv2 license does not relicense it.
+The optional [upstream IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) submodule pins [v5.2.0](https://github.com/Captain-AI-Hub/IDA-MCP/releases/tag/v5.2.0). Its stdio server routes database calls by `instance_id`. Toolkit builds and skill installation work without a submodule checkout. Source archives exclude the upstream code. See [setup and instance selection](docs/ida-mcp.md).
 
 [中文文档](README.md) · [Installation](docs/installation.md) · [Architecture](docs/architecture.md) · [Run options](docs/run-options.md) · [Development](docs/development.md) · [Migration](docs/migration.md) · [Releases](docs/releasing.md)
 
@@ -19,7 +21,7 @@ python scripts/check.py
 python scripts/run_example.py --out .artifacts/example
 ```
 
-Install [requirements.txt](requirements.txt) for runtime tools only, or [requirements-dev.txt](requirements-dev.txt) for full tests and static checks. Both entry points install hash-checked universal lockfiles (`requirements.lock`, `requirements-dev.lock`, and `components/ida-mcp/requirements.lock`), regenerated with `python scripts/lock_dependencies.py`.
+Install [requirements.txt](requirements.txt) for runtime tools only, or [requirements-dev.txt](requirements-dev.txt) for full tests and static checks. Both entry points install hash-checked universal lockfiles (`requirements.lock` and `requirements-dev.lock`), regenerated with `python scripts/lock_dependencies.py`.
 
 `scripts/check.py` runs bundle validation, six required `unittest` suites (requiring structured nonempty results with zero failures/skips), tool self-tests, and flat-install smoke tests; pass `--coverage` for shared-runtime branch coverage reports. For code maintenance, also run `python scripts/check_quality.py` (Ruff + grouped Mypy checks) and `python -m pip check`. See [development and verification](docs/development.md).
 
@@ -78,8 +80,7 @@ Thank you to the authors and maintainers of these projects for the code, fonts, 
 
 | Project | Use in this toolkit |
 |---|---|
-| [Captain-AI-Hub/IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) | Upstream of the separate IDA-MCP component. The repository preserves the 0.8.1 baseline, local modifications, and GPL-3.0-only terms; see [provenance](components/ida-mcp/UPSTREAM.json). |
-| [mahmoudimus/ida-sigmaker](https://github.com/mahmoudimus/ida-sigmaker) | Signature generation and scanning engine embedded in IDA-MCP. The original attribution and MIT notice remain in [_sigmaker.py](components/ida-mcp/ida_mcp/_sigmaker.py). |
+| [Captain-AI-Hub/IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) | Optional stdio server, CLI and multi-instance management for the IDA skill. |
 | [AmusementClub/Wenquanyi-Bitmap-Song-TTF](https://github.com/AmusementClub/Wenquanyi-Bitmap-Song-TTF) and the original WenQuanYi authors | Converted bitmap Song TTF, corresponding PCF, and conversion notes used for font construction and verification. See the original [authors list](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/WQY_AUTHORS.txt). |
 | [scott0107000/BoutiqueBitmap9x9](https://github.com/scott0107000/BoutiqueBitmap9x9) | Unmodified version 1.93 font used for multi-source font regression tests. Thanks also to its upstream M+, BestTen-DOT, and Fusion Pixel contributors; full attribution and terms are in the [upstream notice](tests/fixtures/fonts/boutique9/OFL-BoutiqueBitmap9x9.txt). |
 | [joncampbell123/dosbox-x](https://github.com/joncampbell123/dosbox-x) | Optional PC-98 runtime verification environment and source reference for HDI/FDI, IPL1, and FAT field semantics. The referenced revision is documented in the [format notes](skills/build-pc98-disk-toolchain/references/formats.md). |
@@ -89,11 +90,9 @@ Thank you to the authors and maintainers of these projects for the code, fonts, 
 | [nathanhi/pyfatfs](https://github.com/nathanhi/pyfatfs) | Independent FAT file readback in disk-growth regression tests. |
 | [astral-sh/ruff](https://github.com/astral-sh/ruff), [python/mypy](https://github.com/python/mypy), [coveragepy/coveragepy](https://github.com/coveragepy/coveragepy), [python-jsonschema/jsonschema](https://github.com/python-jsonschema/jsonschema), [astral-sh/uv](https://github.com/astral-sh/uv) | Static diagnostics, grouped type checking, branch coverage reporting, schema contract tests, and universal dependency locking. |
 
-The separate IDA-MCP component also uses [FastMCP](https://github.com/PrefectHQ/fastmcp), [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk), [Starlette](https://github.com/Kludex/starlette), [Uvicorn](https://github.com/Kludex/uvicorn), [Pydantic](https://github.com/pydantic/pydantic), [pytest](https://github.com/pytest-dev/pytest), and [Colorama](https://github.com/tartley/colorama). Thank you for the protocol, server, validation, and testing support.
-
 The WQY conversion project's [upstream notes](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/AMUSEMENTCLUB_README.md) also credit [pcf2bdf](https://github.com/ganaware/pcf2bdf) and [Bits’N’Picas](https://github.com/kreativekorp/bitsnpicas) in its conversion workflow.
 
-Each project retains its own attribution and license. See [third-party notices](THIRD_PARTY_NOTICES.md) and [third_party.json](third_party.json) for bundled files and provenance hashes, and the [runtime](requirements.txt), [test](requirements-dev.txt), and [IDA-MCP](components/ida-mcp/requirements.txt) dependency declarations for versions.
+Each project retains its own attribution and license. See [third-party notices](THIRD_PARTY_NOTICES.md) and [third_party.json](third_party.json) for bundled files and provenance hashes, and the [runtime](requirements.txt) and [test](requirements-dev.txt) dependency declarations for versions.
 
 ## License
 

@@ -7,7 +7,7 @@
 | 配置键 | 默认值 | 类型或范围 | 说明 | 消费位置 |
 |---|---|---|---|---|
 | `allow_runtime_checks` | `true` | boolean | 允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。 | 动态验证工作流 / run_probe.py 启动条件 / 项目阶段选择 |
-| `connection` | `"existing-evidence"` | existing-evidence / mcp / cli / local-static | 优先使用与源哈希匹配的既有分析；需要实时分析时选 mcp 或 cli。 | 工作流 → ida-mcp-reverse |
+| `connection` | `"existing-evidence"` | existing-evidence / mcp / cli / local-static | 优先复用与源哈希匹配的分析。实时分析可选上游 IDA-MCP 的 stdio（mcp）或 idamcp-hub 命令行（cli）。 | 工作流 → ida-mcp-reverse |
 | `evidence_reuse` | `true` | boolean | 复用哈希匹配的分析，输入变更时重新定位。 | 工作流 → ida-mcp-reverse |
 | `native_probes` | `false` | boolean | 是否安排原生组件取证；执行由调试技能与项目提供。 | 工作流 → debug-pc98-dosbox-x |
 | `address_view` | `"all"` | all / file / runtime | 报告使用文件偏移、运行地址或二者；证据始终保留各地址空间。 | 工作流 → ida-mcp-reverse |

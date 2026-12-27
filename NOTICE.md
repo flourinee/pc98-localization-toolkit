@@ -4,7 +4,7 @@ Copyright (C) 2026 PC-98 Localization Toolkit contributors.
 
 Original toolkit code, skill instructions, authored documentation and synthetic examples are distributed under **GPL-2.0-only**. The complete license is in [LICENSE](LICENSE). Existing copyright and SPDX notices remain in place.
 
-The separate IDA-MCP program in [components/ida-mcp](components/ida-mcp/README.md), including its local modifications, remains **GPL-3.0-only** under its own [LICENSE](components/ida-mcp/LICENSE). It is an independent process accessed through MCP, included in the source collection with its original attribution and modification notices; the root GPLv2 license does not apply to or relicense that component.
+The optional [IDA-MCP submodule](docs/ida-mcp.md) refers to an independently licensed upstream project. Its code and dependencies are distributed by the upstream project.
 
 Third-party fonts, corresponding sources, copyright notices and upstream documentation retain their own terms. The repository's GPL license does not replace the WQY font exception or any third-party font license.
 

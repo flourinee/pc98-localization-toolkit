@@ -6,7 +6,7 @@ Create an isolated Python 3.11+ environment. requirements.txt pins runtime/build
 
 The repository is the canonical source. Installing creates deployment copies rather than moving development files into a user profile.
 
-The independent IDA-MCP source component is included in components/ida-mcp and source releases. It is not a skill and is installed separately into the user's selected IDA; ordinary skill installation leaves existing IDA plugins and gateway processes alone. See [IDA-MCP setup](ida-mcp.md) for its license, local package and isolated offline tests.
+The [IDA-MCP integration](ida-mcp.md) uses an optional Git submodule. The default installation works with the submodule uninitialized. To check out its pinned source, run `git submodule update --init -- components/ida-mcp` from the repository root. The upstream server and optional IDA GUI bridge are installed separately.
 
 ## Targets and selection
 
@@ -49,7 +49,7 @@ python scripts/install.py verify
 
 ## Native tool configuration
 
-Copy [config.example.json](../config.example.json) to config.local.json and set your own IDA executable, its IDAPython, the IDA-MCP CLI, DOSBox-X executable/font, and optional FFmpeg. Relative paths resolve beside that config file. The example gateway URL is localhost; no credentials are included.
+Copy [config.example.json](../config.example.json) to `config.local.json`. Configure the IDA and Python executables, `ida.cli` for `idamcp-hub`, the DOSBox-X executable and font, and optional FFmpeg. Relative paths resolve beside the config file. Bare executable names also resolve through PATH. Configure the MCP client separately for stdio.
 
 doctor.py reports configured and missing paths without launching native applications. --require-native requests all IDA/DOSBox-X paths; ordinary offline tools and tests do not need them. A valid file path is not proof of the program version, live connection or correct font.
 

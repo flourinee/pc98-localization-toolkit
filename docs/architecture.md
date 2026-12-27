@@ -28,7 +28,7 @@ Multi-source fonts retain stable map assignments and per-glyph source parameters
 
 Project manifest v2 supports dependency graphs and marks affected results stale. Consistent pending work is distinct from a complete deliverable.
 
-The shared IDA skill provides connection/address methodology. The locally modified IDA-MCP program is included as an independent source component in components/ida-mcp, retaining its GPL-3.0-only license. It is installed separately into IDA and is not deployed or launched by the skill installer. The font canvas and translation/codec helpers remain general-purpose shared skills.
+The shared IDA skill handles database identity and address mapping. [IDA-MCP](ida-mcp.md) comes from an optional upstream Git submodule with its own environment. The skill installer deploys the instructions and local address helper. The font canvas, translation and codec helpers remain general-purpose shared skills.
 
 The test suite is self-contained: WQY sources are bundled with the font skill, and the second native bitmap font is a pinned repository fixture with its original notice. No external PC-88 skill installation is required.
 

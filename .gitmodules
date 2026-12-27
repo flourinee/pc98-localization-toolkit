@@ -1,0 +1,4 @@
+[submodule "ida-mcp"]
+	path = components/ida-mcp
+	url = https://github.com/Captain-AI-Hub/IDA-MCP.git
+	branch = main

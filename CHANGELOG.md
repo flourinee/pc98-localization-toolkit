@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Replace the bundled IDA-MCP variant with an optional upstream Git submodule pinned to v5.2.0. Retain the reverse-engineering skill, switch its guidance to stdio and explicit instance IDs, and exclude the plugin from toolkit builds, CI and releases.
+
 - Require prose/control separation before translation and structural merging at build time. Add a nullable developer choice for faithful localized adaptation, inherited by configurations and handoffs; structural remapping remains a project-adapter capability.
 
 - Adopt task contracts across all skills: ask about key contract items before work, preserve faithful translation, and require static validation before packaging. Reuse current whole-game extraction handoffs.
@@ -13,9 +15,8 @@
 - Isolate each OP adapter audit in a fresh interpreter, support dataclass annotations, and compute reference identities once per stream.
 - Require nonempty structured unittest results; bind custom source releases to committed Git inputs or an explicit hashed inventory.
 - Move shared text/project/adapter/configuration logic into `pc98_toolkit`, preserving script entry points and flat skill deployment; unify transactional JSON and hashing.
-- Add public interface types, schema contract tests, scoped static/type checks, optional branch coverage, and separate universal hash-checked dependency locks for the toolkit and IDA-MCP.
+- Add public interface types, schema contract tests, scoped static/type checks, optional branch coverage, and universal hash-checked dependency locks for toolkit environments.
 
-- Fix Windows IDA-MCP offline CI cleanup by isolating registry-test HTTP requests and health probes; fail on unmocked gateway networking or daemon launches.
 - Integrate emulator/embedded font deployment selection, keeping the emulator default and rejecting incompatible dual external-font outputs.
 - Document provider ABI/layout, mutable glyph buffers, complete code coverage, segmented memory, effective diagnostic-font comparisons and final-package acceptance for embedded fonts; preserve the installed WQY source-consistency guidance.
 - Preserve embedded deployment preparation dependencies in custom graphs and require an explicit deployment mode for new embedded stages; test downstream invalidation without disturbing unrelated evidence.
@@ -24,9 +25,6 @@
 - Require hash-bound final-byte OP acceptance: actual text consumption, source controls and semantic targets, with mandatory gates in translation and localization release verification.
 - Add opt-in project Git/local SVN initialization and explicit checkpoints; enabled project updates do not make old-file backups.
 - Add a legacy-compatible second translation phase and exact five-column CSV views/gap exchange with identity sidecars and separate accept/pending/skip decisions.
-
-- Include the locally modified IDA-MCP 0.8.1 source as an independent GPL-3.0-only component, preserving upstream provenance, local tests and plugin packaging.
-- Add isolated offline IDA-MCP verification and exclude runtime logs, caches, databases and generated native samples from component source packages.
 
 - Generate a project-specific HANDOFF.md for every gap export, with optional hash-bound notes, actual scope/settings and writeback instructions; retain legacy batch reading.
 - Merge current branch-level content-scope review guidance while keeping source classification separate from blocked translation and bilingual review.

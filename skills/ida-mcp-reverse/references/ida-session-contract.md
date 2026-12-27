@@ -3,8 +3,7 @@
 Record a session as structured JSON or a table with:
 
 - IDA-MCP server/tool identifiers and successful read-only probe;
-- gateway URL, direct instance URL/port, PID, plugin version, observed tool schemas, and unsafe-tool availability;
-- instance readiness and effective health state at the successful probe;
+- upstream version, MCP stdio or CLI, instance ID, GUI or headless worker, observed tool schemas and allowed operations;
 - IDB path, input path, input SHA-256, loader, processor, bitness, image base, and IDA version;
 - the convention used for every cited address: IDA linear, runtime `segment:offset`, physical linear, or file offset;
 - segment/file mappings and relocation assumptions;
@@ -15,7 +14,7 @@ Record a session as structured JSON or a table with:
 
 Before continuing a saved analysis, hash the input again and prove that the open IDB corresponds to that revision. Do not silently carry symbol names or addresses across a changed dump.
 
-Ports and the gateway-wide selection are not durable database identities. Re-list instances and verify the input/IDB paths before replaying saved calls. Record unavailable metadata as unknown, not as zero or an inferred value. The standalone `get_metadata` hash can be null for unavailable input files or files larger than 32 MiB; compute SHA-256 from the intended file separately when needed.
+Use the instance ID only for the current session. On resume, list databases again and verify the input and IDB paths. Compute SHA-256 from the selected input file when the service omits it.
 
 ## MCP capability inventory
 

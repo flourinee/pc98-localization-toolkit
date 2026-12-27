@@ -20,7 +20,7 @@ With `--coverage`, branch coverage JSON and XML are written under the report dir
 
 ## Dependency locks
 
-The root `requirements.in` and `requirements-dev.in` describe direct toolkit requirements. `components/ida-mcp/requirements.in` describes the independent gateway environment. Their `.lock` files include transitive dependencies, environment markers and distribution SHA-256 values; the existing `.txt` entry points install those locks. Keep the toolkit and gateway in separate environments.
+The root `requirements.in` and `requirements-dev.in` describe toolkit dependencies. The corresponding lock files include transitive dependencies, environment markers and distribution SHA-256 values. The [upstream IDA-MCP submodule](ida-mcp.md) manages its own dependencies and tests.
 
 Regenerate locks with the pinned uv version installed by the development lock:
 
@@ -28,15 +28,7 @@ Regenerate locks with the pinned uv version installed by the development lock:
 python scripts/lock_dependencies.py
 ```
 
-Existing versions are retained when constraints permit. To intentionally update within the input constraints, use `--upgrade`, or edit explicit pins in the `.in` files first. `--component toolkit` and `--component ida-mcp` limit regeneration. The universal resolver targets Python 3.11+ and retains platform-specific dependencies; the CI matrix verifies Windows/Linux and Python 3.11/3.13. Review and commit both input and lock changes after tests pass.
-
-Verify the independent component with:
-
-```sh
-python -m pip install --require-hashes -r components/ida-mcp/requirements.txt
-python components/ida-mcp/run_offline_tests.py --report .artifacts/ida-mcp-check/report.json
-python -m pip check
-```
+Existing versions are retained when constraints permit. To intentionally update within the input constraints, use `--upgrade`, or edit explicit pins in the `.in` files first. Use `--component toolkit` to update the runtime and development groups. The universal resolver targets Python 3.11+ and retains platform-specific dependencies; the CI matrix verifies Windows/Linux and Python 3.11/3.13. Review and commit both input and lock changes after tests pass.
 
 Source release construction requires committed tracked files, or an explicit hashed inventory for a tree without Git. See [release procedure](releasing.md). Release tests use disposable source snapshots; ordinary edits and deployments do not create persistent source archives.
 

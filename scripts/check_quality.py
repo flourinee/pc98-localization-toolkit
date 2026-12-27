@@ -18,7 +18,7 @@ def main():
         ['mypy'],
     ]
     # Separate invocations preserve the public flat layout: different skills have
-    # compatibility modules with identical names. Third-party IDA-MCP is separate.
+    # compatibility modules with identical names.
     groups = [ROOT / 'scripts', ROOT / 'skills/pc98-runtime', *(ROOT / 'skills').glob('*/scripts'),
               ROOT / 'skills/build-pc98-fonts/assets/common']
     for group in sorted(groups):

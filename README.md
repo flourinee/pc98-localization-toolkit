@@ -1,6 +1,8 @@
 # PC-98 Localization Toolkit
 
-面向 PC-98 汉化与资源重建的 **10 个专用技能、4 个共享技能和可直接运行的 Python 工具**，附共享运行库 `pc98-runtime`（`pc98_toolkit`）及本地修订的独立 IDA-MCP 完整源码组件。工具集原创代码与技能说明采用 GPL-2.0-only；独立 IDA-MCP 组件采用 GPL-3.0-only，字体及上游文档保留各自许可。
+本页对应 `python` 副分支，保留引入原生核心前的 Python 工具链。当前主线见 [main](https://github.com/flourinee/pc98-localization-toolkit/tree/main)。
+
+面向 PC-98 汉化与资源重建的 **10 个专用技能、4 个共享技能和可直接运行的 Python 工具**，附共享运行库 `pc98-runtime`（`pc98_toolkit`）。工具集原创代码与技能说明采用 GPL-2.0-only；字体及上游文档保留各自许可。
 
 [English overview](README.en.md) · [安装与卸载](docs/installation.md) · [模块与数据流](docs/architecture.md) · [运行选项](docs/run-options.md) · [开发与校验](docs/development.md) · [版本迁移](docs/migration.md) · [发行流程](docs/releasing.md)
 
@@ -10,7 +12,7 @@
 
 - Python 3.11 或更高；CI 配置覆盖 Windows/Linux 与 Python 3.11/3.13。
 - 普通解析、检查、字库和合成示例可独立运行。
-- 本地修订的 IDA-MCP 源码位于 [components/ida-mcp](components/ida-mcp/README.md)，保留上游来源、本地修订、测试和许可；安装与离线验证见 [使用说明](docs/ida-mcp.md)。
+- [上游 IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) 通过可选 Git 子模块固定到 [v5.2.0](https://github.com/Captain-AI-Hub/IDA-MCP/releases/tag/v5.2.0)，支持按 `instance_id` 区分多个数据库。普通安装无需拉取子模块。发行包保留逆向技能，排除上游源码。详见[子模块与多实例配置](docs/ida-mcp.md)。
 - 实际逆向／实机验证另需用户自己的 IDA、DOSBox-X、游戏输入及对应适配器；IDA 插件另行安装。
 - 仓库自带许可完整且哈希固定的 WQY 源字体和第二字体测试素材，不依赖个人技能目录。
 
@@ -39,7 +41,7 @@ python scripts/check.py
 python scripts/run_example.py --out .artifacts/example
 ```
 
-仅使用运行工具时安装 [requirements.txt](requirements.txt)；运行完整回归与静态校验安装 [requirements-dev.txt](requirements-dev.txt)。依赖入口使用包含版本、平台条件及发行文件 SHA-256 哈希的独立通用锁文件（`requirements.lock`、`requirements-dev.lock` 及 `components/ida-mcp/requirements.lock`），可用 `python scripts/lock_dependencies.py` 更新。
+仅使用运行工具时安装 [requirements.txt](requirements.txt)；运行完整回归与静态校验安装 [requirements-dev.txt](requirements-dev.txt)。依赖入口使用包含版本、平台条件及发行文件 SHA-256 哈希的独立通用锁文件（`requirements.lock` 和 `requirements-dev.lock`），可用 `python scripts/lock_dependencies.py` 更新。
 
 `scripts/check.py` 执行结构校验、全部 6 组必需的 `unittest` 套件（要求非空结构化结果且零失败／零跳过）、工具自检和平面部署冒烟测试；加 `--coverage` 生成共享运行库分支覆盖报告。维护代码时另运行 `python scripts/check_quality.py` 执行 Ruff 静态诊断与分组 Mypy 类型检查，并运行 `python -m pip check`。详见 [开发与校验](docs/development.md)。
 
@@ -142,8 +144,7 @@ python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.2.0.zi
 
 | 项目 | 在本工具集中的用途 |
 |---|---|
-| [Captain-AI-Hub/IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) | 独立 IDA-MCP 组件的上游；仓库保留 0.8.1 基线、本地修改和 GPL-3.0-only 许可，详见 [来源记录](components/ida-mcp/UPSTREAM.json)。 |
-| [mahmoudimus/ida-sigmaker](https://github.com/mahmoudimus/ida-sigmaker) | IDA-MCP 内嵌的签名生成与扫描引擎；原作者署名和 MIT 声明保留在 [_sigmaker.py](components/ida-mcp/ida_mcp/_sigmaker.py)。 |
+| [Captain-AI-Hub/IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) | 为逆向技能提供可选的 stdio 服务、命令行和多实例管理。 |
 | [AmusementClub/Wenquanyi-Bitmap-Song-TTF](https://github.com/AmusementClub/Wenquanyi-Bitmap-Song-TTF) 与文泉驿原作者 | 提供转换后的点阵宋体 TTF、对应 PCF 和转换说明，用于字库构建及验证；原作者名单见 [WQY_AUTHORS.txt](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/WQY_AUTHORS.txt)。 |
 | [scott0107000/BoutiqueBitmap9x9](https://github.com/scott0107000/BoutiqueBitmap9x9) | 提供未修改的 1.93 版字体，作为多来源字库回归测试素材；同时感谢其上游 M+、BestTen-DOT 和 Fusion Pixel 的贡献者，完整署名与许可见 [上游声明](tests/fixtures/fonts/boutique9/OFL-BoutiqueBitmap9x9.txt)。 |
 | [joncampbell123/dosbox-x](https://github.com/joncampbell123/dosbox-x) | 可选的 PC-98 运行验证环境，也是 HDI/FDI、IPL1 与 FAT 字段语义的源码参考；所依据的版本见 [格式说明](skills/build-pc98-disk-toolchain/references/formats.md)。 |
@@ -153,17 +154,15 @@ python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.2.0.zi
 | [nathanhi/pyfatfs](https://github.com/nathanhi/pyfatfs) | 在磁盘扩容回归测试中独立读回 FAT 文件，核验重建结果。 |
 | [astral-sh/ruff](https://github.com/astral-sh/ruff)、[python/mypy](https://github.com/python/mypy)、[coveragepy/coveragepy](https://github.com/coveragepy/coveragepy)、[python-jsonschema/jsonschema](https://github.com/python-jsonschema/jsonschema)、[astral-sh/uv](https://github.com/astral-sh/uv) | 静态诊断、分组类型检查、分支覆盖率统计、Schema 契约测试与跨平台依赖锁定。 |
 
-独立 IDA-MCP 组件还使用 [FastMCP](https://github.com/PrefectHQ/fastmcp)、[MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)、[Starlette](https://github.com/Kludex/starlette)、[Uvicorn](https://github.com/Kludex/uvicorn)、[Pydantic](https://github.com/pydantic/pydantic)、[pytest](https://github.com/pytest-dev/pytest) 和 [Colorama](https://github.com/tartley/colorama)，感谢这些项目提供协议、服务、数据校验与测试支持。
-
 字体转换链中的 [pcf2bdf](https://github.com/ganaware/pcf2bdf) 和 [Bits’N’Picas](https://github.com/kreativekorp/bitsnpicas) 亦由 WQY 转换项目在其 [上游说明](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/AMUSEMENTCLUB_README.md) 中记录。
 
-以上项目保留各自的署名与许可。随仓库分发的第三方文件及来源哈希见 [第三方声明](THIRD_PARTY_NOTICES.md) 与 [third_party.json](third_party.json)；Python 依赖版本见 [运行依赖](requirements.txt)、[测试依赖](requirements-dev.txt) 和 [IDA-MCP 依赖](components/ida-mcp/requirements.txt)。
+以上项目保留各自的署名与许可。随仓库分发的第三方文件及来源哈希见 [第三方声明](THIRD_PARTY_NOTICES.md) 与 [third_party.json](third_party.json)；Python 依赖版本见 [运行依赖](requirements.txt)和[测试依赖](requirements-dev.txt)。
 
 ## 许可
 
 项目代码、技能说明、原创文档与合成示例：**GPL-2.0-only**，见 [LICENSE](LICENSE) 和 [NOTICE.md](NOTICE.md)。
 
-独立 IDA-MCP 组件及其本地修改：**GPL-3.0-only**，见组件的 [LICENSE](components/ida-mcp/LICENSE) 和 [来源记录](components/ida-mcp/UPSTREAM.json)。它通过单独进程和 MCP 与技能配合，根许可证不替换该组件许可证。
+可选的 IDA-MCP 子模块沿用[上游许可](https://github.com/Captain-AI-Hub/IDA-MCP/blob/v5.2.0/LICENSE)。
 
 WQY 字体：GPL-2.0-only WITH Font-exception-2.0。第二测试字体保留完整的上游复合声明，其中包含 OFL-1.1 来源。详见 [第三方声明](THIRD_PARTY_NOTICES.md) 与 [来源哈希](third_party.json)。根许可证不替换字体许可。
 

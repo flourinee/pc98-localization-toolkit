@@ -25,19 +25,23 @@ class SourceGit(TypedDict):
 
 NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 ROOT_FILES = {
-    ".gitignore", ".gitattributes", "AGENTS.md", "VERSION", "LICENSE", "NOTICE.md",
+    ".gitignore", ".gitattributes", ".gitmodules", "AGENTS.md", "VERSION", "LICENSE", "NOTICE.md",
     "THIRD_PARTY_NOTICES.md", "README.md", "README.en.md", "CHANGELOG.md",
     "requirements.txt", "requirements-dev.txt", "config.example.json",
     "toolkit.json", "third_party.json", "run-options.example.json",
     "pyproject.toml", "requirements.in", "requirements-dev.in", "requirements.lock", "requirements-dev.lock",
 }
 SOURCE_DIRS = {".github", "skills", "scripts", "tests", "examples", "docs", "LICENSES", "components"}
+# A populated external checkout stays outside toolkit releases, including non-Git inventories.
+EXTERNAL_COMPONENTS = {"ida-mcp"}
 COMPONENT_TRANSIENT_DIRS = {".git", ".artifacts", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "dist", "build"}
 COMPONENT_ARTIFACT_SUFFIXES = {".exe", ".dll", ".idb", ".i64", ".id0", ".id1", ".id2", ".nam", ".til", ".zip", ".pyc", ".pyo"}
 
 
 def component_source_files(directory: Path) -> Iterator[Path]:
     for parent, directories, names in os.walk(directory):
+        if Path(parent) == directory:
+            directories[:] = [name for name in directories if name.casefold() not in EXTERNAL_COMPONENTS]
         for name in directories:
             if (Path(parent) / name).is_symlink():
                 raise ValueError("component source cannot follow directory links")
@@ -92,6 +96,8 @@ def listed_source_files(root: Path, names: Iterable[str]) -> list[Path]:
         parts = name.split('/')
         if any(part in ('', '.', '..') for part in parts) or name in seen:
             raise ValueError('unsafe/duplicate source inventory path: ' + name)
+        if len(parts) > 1 and parts[0] == "components" and parts[1].casefold() in EXTERNAL_COMPONENTS:
+            raise ValueError("external submodule cannot be bundled: " + name)
         seen.add(name)
         if parts[0] not in SOURCE_DIRS and name not in ROOT_FILES:
             raise ValueError('unexpected source inventory path: ' + name)
@@ -107,8 +113,11 @@ def listed_source_files(root: Path, names: Iterable[str]) -> list[Path]:
 def source_files(root: Path, *, source_manifest: str | Path | None = None, require_manifest: bool = False) -> list[Path]:
     root = Path(root)
     if (root / '.git').exists():
-        names = git_command(root, 'ls-files', '-z').stdout.decode('utf-8').split('\0')
-        return listed_source_files(root, (name for name in names if name))
+        # Gitlinks (160000) name commits, not files, even after submodule initialization.
+        records = git_command(root, 'ls-files', '--stage', '-z').stdout.split(b'\0')
+        names = (record.split(b'\t', 1)[1].decode('utf-8') for record in records
+                 if record and not record.startswith(b'160000 '))
+        return listed_source_files(root, names)
     manifest = Path(source_manifest) if source_manifest else root / 'SOURCE_MANIFEST.json'
     if manifest.is_file():
         data = read_json(manifest)
