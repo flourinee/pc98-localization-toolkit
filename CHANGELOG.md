@@ -1,15 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-28
 
+- Split the optional native extension baseline across branches: make `cpp20` the default branch with a C++20 compiler baseline, keep `main` as the experimental C++26 and `<meta>` reflection branch, and leave `python` as the Python-only maintenance branch.
 - Add opt-in IDA-MCP discovery to `doctor.py`. Check the upstream worker interpreter, pin database calls by instance ID and optionally verify the original input path and SHA-256.
-
 - Replace the bundled IDA-MCP variant with an optional upstream Git submodule pinned to v5.2.0. Retain the reverse-engineering skill, switch its guidance to stdio and explicit instance IDs, and exclude the plugin from toolkit builds, CI and releases.
-
-## 0.3.0
-
 - Generate a static OP interpreter, control-flow graph, bounded event traces and an audit adapter from a versioned specification and its evidence. Audit reports resolve portable input paths relative to the report.
-- Add an optional C++26 core and pybind11 extension with locked build dependencies, staged installation, rollback, forced differential tests and workload benchmarks. Automatic selection covers LZSS compression, planar decoding, indexed comparison and PCM statistics. LZSS decoding and bitmap checks remain available in native mode.
+- Add an optional native compute core and pybind11 extension with locked build dependencies, staged installation, rollback, forced differential tests and workload benchmarks. Automatic selection covers LZSS compression, planar decoding, indexed comparison and PCM statistics. LZSS decoding and bitmap checks remain available in native mode.
 - Align font encoding and audit rules, check donor collisions and glyph masks, compare logical ink across opposite palettes and publish reproducible source packages with one runtime.
 - Bound FAT allocation below reserved values, release zero-length chains, batch directory updates, tighten NE identification and separate RT_STRING handling.
 - Support safe replacement of derived outputs, resumable local translation, loopback-only plaintext credentials, protected text layers and validated five-column imports.

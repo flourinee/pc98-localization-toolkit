@@ -1,24 +1,37 @@
 # PC-98 Localization Toolkit
 
-Use ten PC-98 workflow skills and four shared skills to extract and translate text, build fonts, repack assets and verify releases. The tools run on Python with an optional C++26 extension.
+[![CI](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/flourinee/pc98-localization-toolkit)](https://github.com/flourinee/pc98-localization-toolkit/releases)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](requirements.txt)
+[![License: GPL-2.0-only](https://img.shields.io/badge/license-GPL--2.0--only-blue)](LICENSE)
+
+Agent skills and a Python runtime for PC-98 (DOS and Windows 3.x/Win16) game localization: ten PC-98 workflow skills and four shared skills cover reverse engineering, script extraction, two-pass translation and review, bitmap fonts, image/audio repacking and release verification. Prose is separated from inline control codes before translation, and rebuilt streams undergo pointer-relocation and static OP byte audits so variable-length text never corrupts control flow, glyph slots or FAT disk layouts. The offline [synthetic project](#quick-start) (`python scripts/run_example.py --out .artifacts/example`) runs on Python alone, with an optional local C++ extension for compute-heavy kernels.
 
 [中文文档](README.md) · [Installation](docs/installation.md) · [Architecture](docs/architecture.md) · [Run options](docs/run-options.md) · [Development](docs/development.md) · [Migration](docs/migration.md) · [Releases](docs/releasing.md) · [Changelog](CHANGELOG.md)
+
+```mermaid
+flowchart LR
+  A["1. Reverse & Extract (IDA / Disk / NE / Manifest)"] --> B["2. Separate & Translate (Prose Split / Glossary / Review)"]
+  B --> C["3. Fonts & Media (16x16 Glyphs / Indexed CG / Audio)"]
+  C --> D["4. Static Audit & Release (OP Audit / DOSBox-X / Pack)"]
+```
 
 ## Choose a branch
 
 | Branch | Version and purpose |
 |---|---|
-| [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | **0.3.0, default branch**. Use this for new projects and updates. The complete synthetic project runs with Python dependencies alone. |
-| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | Python-only branch based on the last pre-C++26 revision (0.2.0, [baseline `5e5d2ec`](https://github.com/flourinee/pc98-localization-toolkit/commit/5e5d2ec5f27540c4460d7e7defbc2aeea27b2e5a)). Use it to reproduce older projects. |
+| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | **0.3.0, default branch**. Use this for new projects and routine updates. The full workflow runs on Python alone, and the optional native extension requires only a C++20 compiler. |
+| [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | **C++26 experimental branch**. Tracks `0.3.0` while requiring C++26 mode and probing `<meta>` static reflection for compiler and future reflection experiments. |
+| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | **Python-only maintenance branch**. Branched from the last pre-native 0.2.0 revision ([baseline `5e5d2ec`](https://github.com/flourinee/pc98-localization-toolkit/commit/5e5d2ec5f27540c4460d7e7defbc2aeea27b2e5a)) with targeted non-C++ backports (such as the upstream IDA-MCP submodule switch), for reproducing older projects. |
 
-The commands below target `main`. Start with the [example](#quick-start) or go straight to [updating an installation](#install-or-update-skills). To disable acceleration temporarily, set `PC98_BACKEND=python` in a fresh process.
+The commands below target the experimental `main` branch (use the default [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) branch for routine projects and C++20 builds). Start with the [example](#quick-start) or go straight to [updating an installation](#install-or-update-skills). To disable acceleration temporarily, set `PC98_BACKEND=python` in a fresh process.
 
 ## Quick start
 
-Use Python 3.11 or later. CI covers Windows and Linux with Python 3.11 and 3.13. Clone the repository or extract a source archive from [GitHub Releases](https://github.com/flourinee/pc98-localization-toolkit/releases).
+Use Python 3.11 or later. CI covers Windows x64 and Linux x64 with CPython 3.11 and 3.13. Clone the repository or extract a source archive from [GitHub Releases](https://github.com/flourinee/pc98-localization-toolkit/releases).
 
 ```sh
-git clone https://github.com/flourinee/pc98-localization-toolkit.git
+git clone -b main https://github.com/flourinee/pc98-localization-toolkit.git
 cd pc98-localization-toolkit
 ```
 
@@ -66,7 +79,7 @@ python scripts/install.py verify
 
 ### Install or update the C++26 extension
 
-Start from a clean Git checkout with CMake 3.25+, Ninja, a C++26 compiler and matching CPython development headers. On Windows with MinGW-w64, put the selected compiler's `bin` directory first on the current shell's `PATH` so CTest loads the matching runtime libraries.
+Start from a clean Git checkout with CMake 3.25+, Ninja, a C++26 compiler and matching CPython development headers (CI verifies Linux x64 GCC 14 and Windows x64 MSYS2 UCRT64 GCC 14 on CPython 3.11 and 3.13; switch to the default `cpp20` branch for standard C++20 toolchains). On Windows with MinGW-w64, put the selected compiler's `bin` directory first on the current shell's `PATH` so CTest loads the matching runtime libraries.
 
 ```sh
 python -m pip install -r components/pc98-native/requirements-build.txt

@@ -1,24 +1,37 @@
 # PC-98 Localization Toolkit
 
-用 10 个 PC-98 专用技能和 4 个共享技能完成文本提取、翻译校对、字库构建、资源回插与发行验证。工具以 Python 运行，可按需安装 C++26 扩展。
+[![CI](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/flourinee/pc98-localization-toolkit)](https://github.com/flourinee/pc98-localization-toolkit/releases)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](requirements.txt)
+[![License: GPL-2.0-only](https://img.shields.io/badge/license-GPL--2.0--only-blue)](LICENSE)
+
+面向 PC-98（DOS 与 Windows 3.x／Win16）汉化工程的 Agent 技能与 Python 工具链，通过 10 个专用技能和 4 个共享技能覆盖逆向分析、脚本提取、双遍译校、点阵字库、图像／音频回插与发行验收。翻译阶段将纯文本与内联控制码分离，回导后对最终字节执行指针重定位与 OP 静态审计，避免变长译文破坏控制流、字槽边界或磁盘布局。仅需 Python 即可离线跑通自带的[合成项目](#快速开始)（`python scripts/run_example.py --out .artifacts/example`），热点计算可按需编译本地 C++ 扩展加速。
 
 [English overview](README.en.md) · [安装与卸载](docs/installation.md) · [模块与数据流](docs/architecture.md) · [运行选项](docs/run-options.md) · [开发与校验](docs/development.md) · [版本迁移](docs/migration.md) · [发行流程](docs/releasing.md) · [更新日志](CHANGELOG.md)
+
+```mermaid
+flowchart LR
+  A["1. 逆向与提取 (IDA / 磁盘 / NE / 主清单)"] --> B["2. 分离与双遍译校 (正文分离 / 术语 / 校对)"]
+  B --> C["3. 字库与媒体重建 (多源点阵 / 索引图 / 音频)"]
+  C --> D["4. 静态审计与验收 (OP 审计 / DOSBox-X / 发行)"]
+```
 
 ## 选择分支
 
 | 分支 | 版本与用途 |
 |---|---|
-| [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | **0.3.0，默认分支**。新项目和日常更新选用此分支。用 Python 即可跑通完整的合成项目。 |
-| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | 基于引入 C++26 代码前的纯 Python 版本（0.2.0，[基线提交 `5e5d2ec`](https://github.com/flourinee/pc98-localization-toolkit/commit/5e5d2ec5f27540c4460d7e7defbc2aeea27b2e5a)），供复现旧项目。 |
+| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | **0.3.0，默认分支**。新项目和日常更新选用此分支；纯 Python 即可跑通完整工作流，可选原生扩展仅需 C++20 编译器。 |
+| [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | **C++26 试验分支**。与 `0.3.0` 功能同步，原生扩展要求 C++26 模式并探测 `<meta>` 静态反射，供验证新编译器与后续反射实验。 |
+| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | **纯 Python 维护分支**。基于引入原生扩展前的 0.2.0（[基线提交 `5e5d2ec`](https://github.com/flourinee/pc98-localization-toolkit/commit/5e5d2ec5f27540c4460d7e7defbc2aeea27b2e5a)），后续仅同步非 C++ 的必要修复（如上游 IDA-MCP 子模块切换），供复现旧项目。 |
 
-以下命令适用于 `main`。首次使用可从[快速开始](#快速开始)运行示例。已有安装可直接查看[技能更新步骤](#安装与更新技能)。只想暂时关闭加速时，在新进程中设置 `PC98_BACKEND=python` 即可。
+当前文档对应试验分支 `main`（日常使用请选用默认分支 [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20)）。首次使用可从[快速开始](#快速开始)运行示例，已有安装可直接查看[技能更新步骤](#安装与更新技能)。只想暂时关闭加速时，在新进程中设置 `PC98_BACKEND=python` 即可。
 
 ## 快速开始
 
-准备 Python 3.11 或更高版本。CI 覆盖 Windows 和 Linux 上的 Python 3.11、3.13。首次使用可克隆仓库，也可从 [GitHub Releases](https://github.com/flourinee/pc98-localization-toolkit/releases) 获取对应版本的源码。
+准备 Python 3.11 或更高版本。CI 覆盖 Windows x64 和 Linux x64 上的 CPython 3.11、3.13。首次使用可克隆仓库，也可从 [GitHub Releases](https://github.com/flourinee/pc98-localization-toolkit/releases) 获取对应版本的源码。
 
 ```sh
-git clone https://github.com/flourinee/pc98-localization-toolkit.git
+git clone -b main https://github.com/flourinee/pc98-localization-toolkit.git
 cd pc98-localization-toolkit
 ```
 
@@ -66,7 +79,7 @@ python scripts/install.py verify
 
 ### 安装或更新 C++26 扩展
 
-使用已提交且工作区干净的 Git 检出，准备 CMake 3.25+、Ninja、支持 C++26 的编译器和匹配当前 CPython 的开发头文件。Windows 上使用 MinGW-w64 时，请把对应编译器的 `bin` 目录放在当前终端的 `PATH` 前端，让 CTest 加载同一套运行库。
+使用已提交且工作区干净的 Git 检出，准备 CMake 3.25+、Ninja、支持 C++26 的编译器和匹配当前 CPython 的开发头文件（CI 当前验证平台为 Linux x64 GCC 14 与 Windows x64 MSYS2 UCRT64 GCC 14，CPython 3.11／3.13；如需更低编译门槛可使用默认分支 `cpp20`）。Windows 上使用 MinGW-w64 时，请把对应编译器的 `bin` 目录放在当前终端的 `PATH` 前端，让 CTest 加载同一套运行库。
 
 ```sh
 python -m pip install -r components/pc98-native/requirements-build.txt
