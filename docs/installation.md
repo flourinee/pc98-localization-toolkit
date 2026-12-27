@@ -51,7 +51,7 @@ python scripts/install.py verify
 
 Copy [config.example.json](../config.example.json) to `config.local.json`. Configure the IDA and Python executables, `ida.cli` for `idamcp-hub`, the DOSBox-X executable and font, and optional FFmpeg. Relative paths resolve beside the config file. Bare executable names also resolve through PATH. Configure the MCP client separately for stdio.
 
-doctor.py reports configured and missing paths without launching native applications. --require-native requests all IDA/DOSBox-X paths; ordinary offline tools and tests do not need them. A valid file path is not proof of the program version, live connection or correct font.
+By default `doctor.py` checks paths offline. Use `--require-native` to require all IDA and DOSBox-X paths. Run `python scripts/doctor.py --check-ida` to query the upstream CLI. An idle server has no open databases. For a specific database, use `--instance-id ID` and optionally `--ida-input FILE` to compare the input path and SHA-256. See [IDA session checks](ida-mcp.md).
 
 Each project still supplies its hash-verified inputs, recovered layout and engine adapter.
 

@@ -4,7 +4,7 @@ This is the `python` branch for projects using the pre-native Python toolkit. Se
 
 Ten PC-98 workflow skills, four bundled shared skills, a shared Python runtime (`pc98-runtime` / `pc98_toolkit`), and runnable tools for lossless text handling, evidence-backed translation, asset validation, fonts, disk/NE toolchains, and source releases.
 
-The optional [upstream IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) submodule pins [v5.2.0](https://github.com/Captain-AI-Hub/IDA-MCP/releases/tag/v5.2.0). Its stdio server routes database calls by `instance_id`. Toolkit builds and skill installation work without a submodule checkout. Source archives exclude the upstream code. See [setup and instance selection](docs/ida-mcp.md).
+The optional [upstream IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) submodule pins [v5.2.0](https://github.com/Captain-AI-Hub/IDA-MCP/releases/tag/v5.2.0). Its stdio server routes database calls by `instance_id`. Toolkit builds and skill installation work without a submodule checkout. Source archives exclude the upstream code. Run `python scripts/doctor.py --check-ida` to inspect the CLI and live instances. See [setup and instance selection](docs/ida-mcp.md).
 
 [中文文档](README.md) · [Installation](docs/installation.md) · [Architecture](docs/architecture.md) · [Run options](docs/run-options.md) · [Development](docs/development.md) · [Migration](docs/migration.md) · [Releases](docs/releasing.md)
 

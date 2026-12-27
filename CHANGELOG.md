@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add opt-in IDA-MCP discovery to `doctor.py`. Check the upstream worker interpreter, pin database calls by instance ID and optionally verify the original input path and SHA-256.
+
 - Replace the bundled IDA-MCP variant with an optional upstream Git submodule pinned to v5.2.0. Retain the reverse-engineering skill, switch its guidance to stdio and explicit instance IDs, and exclude the plugin from toolkit builds, CI and releases.
 
 - Require prose/control separation before translation and structural merging at build time. Add a nullable developer choice for faithful localized adaptation, inherited by configurations and handoffs; structural remapping remains a project-adapter capability.

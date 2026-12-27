@@ -12,7 +12,7 @@
 
 - Python 3.11 或更高；CI 配置覆盖 Windows/Linux 与 Python 3.11/3.13。
 - 普通解析、检查、字库和合成示例可独立运行。
-- [上游 IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) 通过可选 Git 子模块固定到 [v5.2.0](https://github.com/Captain-AI-Hub/IDA-MCP/releases/tag/v5.2.0)，支持按 `instance_id` 区分多个数据库。普通安装无需拉取子模块。发行包保留逆向技能，排除上游源码。详见[子模块与多实例配置](docs/ida-mcp.md)。
+- [上游 IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) 通过可选 Git 子模块固定到 [v5.2.0](https://github.com/Captain-AI-Hub/IDA-MCP/releases/tag/v5.2.0)，支持按 `instance_id` 区分多个数据库。普通安装无需拉取子模块。发行包保留逆向技能，排除上游源码。使用 `python scripts/doctor.py --check-ida` 查看运行环境与实例，详见[子模块与多实例配置](docs/ida-mcp.md)。
 - 实际逆向／实机验证另需用户自己的 IDA、DOSBox-X、游戏输入及对应适配器；IDA 插件另行安装。
 - 仓库自带许可完整且哈希固定的 WQY 源字体和第二字体测试素材，不依赖个人技能目录。
 
