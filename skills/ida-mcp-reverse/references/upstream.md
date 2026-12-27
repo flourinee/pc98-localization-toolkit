@@ -10,4 +10,6 @@ The optional [Captain-AI-Hub/IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP)
 4. Use `instance_id` explicitly for every operation on a database. Multiple live instances require a target. For the CLI, supply `--id` to the database-specific commands that accept it. Inspect the installed command help for its arguments.
 5. Re-list and recheck after a disconnect or database change. Keep the initial query read-only. Record any authorized changes and preserve other users' sessions.
 
+The upstream CLI defaults to the most recently started instance when its ID is omitted. For a read-only metadata check, use `idamcp-hub tool call get_metadata --id INSTANCE_ID --params '{}'` with a freshly listed ID. In a toolkit checkout, `python scripts/doctor.py --check-ida` lists instances and requires an explicit choice when several are live. Add `--instance-id ID --ida-input FILE` to check the file path and SHA-256.
+
 See the [upstream API](https://github.com/Captain-AI-Hub/IDA-MCP/blob/v5.2.0/API.md) and [session record](ida-session-contract.md). For an offline task, use evidence already tied to the source hash and the local address helper.

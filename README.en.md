@@ -157,7 +157,7 @@ Copy [config.example.json](config.example.json) to the Git-ignored `config.local
 python scripts/doctor.py --config config.local.json
 ```
 
-Supply IDA, DOSBox-X, game inputs and project adapters as needed for native testing. The optional [upstream IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) submodule pins [v5.2.0](https://github.com/Captain-AI-Hub/IDA-MCP/releases/tag/v5.2.0). Its stdio server routes database calls by `instance_id`. Toolkit builds and skill installation work without a submodule checkout. Source archives exclude the upstream code. See [setup and instance selection](docs/ida-mcp.md).
+Supply IDA, DOSBox-X, game inputs and project adapters as needed for native testing. The optional [upstream IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) submodule pins [v5.2.0](https://github.com/Captain-AI-Hub/IDA-MCP/releases/tag/v5.2.0). Its stdio server routes database calls by `instance_id`. Toolkit builds and skill installation work without a submodule checkout. Source archives exclude the upstream code. Run `python scripts/doctor.py --check-ida` to inspect the CLI and live instances. See [setup and instance selection](docs/ida-mcp.md).
 
 Synthetic tests verify tool behavior. Each project supplies evidence for native decoding, timing, playthrough coverage and distribution rights.
 

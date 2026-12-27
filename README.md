@@ -162,7 +162,7 @@ python scripts/doctor.py --config config.local.json
 
 `doctor.py` 检查 Python 依赖、配置路径及 PATH 中的程序。CINEMA 案例中的地址和计数按记录的版本使用。
 
-逆向分析与实机验证按项目需要准备 IDA、DOSBox-X、游戏输入及适配器。[上游 IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) 通过可选 Git 子模块固定到 [v5.2.0](https://github.com/Captain-AI-Hub/IDA-MCP/releases/tag/v5.2.0)，支持按 `instance_id` 区分多个数据库。普通安装无需拉取子模块。发行包保留逆向技能，排除上游源码。详见[子模块与多实例配置](docs/ida-mcp.md)。
+逆向分析与实机验证按项目需要准备 IDA、DOSBox-X、游戏输入及适配器。[上游 IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) 通过可选 Git 子模块固定到 [v5.2.0](https://github.com/Captain-AI-Hub/IDA-MCP/releases/tag/v5.2.0)，支持按 `instance_id` 区分多个数据库。普通安装无需拉取子模块。发行包保留逆向技能，排除上游源码。使用 `python scripts/doctor.py --check-ida` 查看运行环境与实例，详见[子模块与多实例配置](docs/ida-mcp.md)。
 
 合成测试验证工具行为，实机解码、运行时序、自然路线通关和分发授权由具体项目证据确认。
 
