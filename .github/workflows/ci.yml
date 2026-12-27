@@ -107,35 +107,3 @@ jobs:
           cmake -S components/pc98-native -B .artifacts/san -G Ninja -DPC98_BINDINGS=OFF -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
           cmake --build .artifacts/san
           ctest --test-dir .artifacts/san --output-on-failure --no-tests=error
-
-  ida-mcp-offline:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        python: ['3.11', '3.13']
-    runs-on: ${{ matrix.os }}
-    env:
-      PYTHONUTF8: '1'
-      PYTHONDONTWRITEBYTECODE: '1'
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
-        with:
-          python-version: ${{ matrix.python }}
-          cache: pip
-          cache-dependency-path: |
-            components/ida-mcp/requirements.txt
-            components/ida-mcp/requirements.lock
-      - name: Install independent gateway test dependencies
-        run: python -m pip install -r components/ida-mcp/requirements.txt
-      - name: Run offline tests without a live IDA session
-        run: python components/ida-mcp/run_offline_tests.py --report .artifacts/ida-mcp-check/report.json
-      - name: Verify independent dependency consistency
-        run: python -m pip check
-      - name: Retain offline test results
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ida-mcp-${{ matrix.os }}-py${{ matrix.python }}
-          path: .artifacts/ida-mcp-check

@@ -4,7 +4,7 @@
 
 IDA-MCP implementations expose different tool names. Inspect the callable tools first and select operations by capability, not by a memorized name.
 
-For the standalone gateway profile, use [standalone-gateway.md](standalone-gateway.md). It distinguishes the new `11338` gateway from the older `13337` server and documents the CLI fallback when a chat still exposes old schemas.
+See [upstream setup and instance selection](upstream.md) for the stdio client and CLI.
 
 Use the smallest read-only probe available:
 
@@ -15,7 +15,7 @@ Use the smallest read-only probe available:
 
 A valid response must agree with the IDB visible in IDA. An empty result may mean a bad address rather than a broken connection, so retry once with a known entry point. Do not repeatedly reconnect or restart IDA unless the user requests it.
 
-For the standalone gateway, inspect `ready`, `lifecycle_state`, `effective_state`, `main_thread_stale`, and the instance's input/IDB paths. A healthy TCP connection does not prove the IDA main thread is ready. A backend tool error or invalid argument is not evidence that the server needs restarting. Pin `port` explicitly for multi-call investigations and recheck identity after an instance disappears or a port is reused.
+Record the current database identity and instance ID. If the selected instance disappears, refresh the database list and match the input path, database path and source hash before continuing.
 
 If no IDA-MCP capability is present, state that the server is not callable in the current tool context. If the server is present but a request fails, retain the error text and try a smaller query. Avoid requesting plugin installation unless the user explicitly asked for an unavailable plugin.
 

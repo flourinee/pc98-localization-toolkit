@@ -3,8 +3,7 @@
   "ida": {
     "executable": "",
     "python": "",
-    "cli": "",
-    "gateway_url": "http://127.0.0.1:11338/mcp"
+    "cli": "idamcp-hub"
   },
   "dosbox_x": {
     "executable": "",

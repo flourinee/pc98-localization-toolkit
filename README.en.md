@@ -9,7 +9,7 @@ Use ten PC-98 workflow skills and four shared skills to extract and translate te
 | Branch | Version and purpose |
 |---|---|
 | [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | **0.3.0, default branch**. Use this for new projects and updates. The complete synthetic project runs with Python dependencies alone. |
-| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | The Python-only baseline before the C++26 code landed (0.2.0, [commit `5e5d2ec`](https://github.com/flourinee/pc98-localization-toolkit/commit/5e5d2ec5f27540c4460d7e7defbc2aeea27b2e5a)). Use it to reproduce older projects. |
+| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | Python-only branch based on the last pre-C++26 revision (0.2.0, [baseline `5e5d2ec`](https://github.com/flourinee/pc98-localization-toolkit/commit/5e5d2ec5f27540c4460d7e7defbc2aeea27b2e5a)). Use it to reproduce older projects. |
 
 The commands below target `main`. Start with the [example](#quick-start) or go straight to [updating an installation](#install-or-update-skills). To disable acceleration temporarily, set `PC98_BACKEND=python` in a fresh process.
 
@@ -157,7 +157,7 @@ Copy [config.example.json](config.example.json) to the Git-ignored `config.local
 python scripts/doctor.py --config config.local.json
 ```
 
-Supply IDA, DOSBox-X, game inputs and project adapters as needed for reverse engineering and native testing. The [locally modified IDA-MCP component](components/ida-mcp/README.md) is a separate GPL-3.0-only program with its own [installation and offline checks](docs/ida-mcp.md).
+Supply IDA, DOSBox-X, game inputs and project adapters as needed for native testing. The optional [upstream IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) submodule pins [v5.2.0](https://github.com/Captain-AI-Hub/IDA-MCP/releases/tag/v5.2.0). Its stdio server routes database calls by `instance_id`. Toolkit builds and skill installation work without a submodule checkout. Source archives exclude the upstream code. See [setup and instance selection](docs/ida-mcp.md).
 
 Synthetic tests verify tool behavior. Each project supplies evidence for native decoding, timing, playthrough coverage and distribution rights.
 
@@ -183,8 +183,7 @@ Thank you to the authors and maintainers of these projects for the code, fonts, 
 
 | Project | Use in this toolkit |
 |---|---|
-| [Captain-AI-Hub/IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) | Upstream of the separate IDA-MCP component. The repository preserves the 0.8.1 baseline, local modifications, and GPL-3.0-only terms; see [provenance](components/ida-mcp/UPSTREAM.json). |
-| [mahmoudimus/ida-sigmaker](https://github.com/mahmoudimus/ida-sigmaker) | Signature generation and scanning engine embedded in IDA-MCP. The original attribution and MIT notice remain in [_sigmaker.py](components/ida-mcp/ida_mcp/_sigmaker.py). |
+| [Captain-AI-Hub/IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) | Optional stdio server, CLI and multi-instance management for the IDA skill. |
 | [AmusementClub/Wenquanyi-Bitmap-Song-TTF](https://github.com/AmusementClub/Wenquanyi-Bitmap-Song-TTF) and the original WenQuanYi authors | Converted bitmap Song TTF, corresponding PCF, and conversion notes used for font construction and verification. See the original [authors list](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/WQY_AUTHORS.txt). |
 | [scott0107000/BoutiqueBitmap9x9](https://github.com/scott0107000/BoutiqueBitmap9x9) | Unmodified version 1.93 font used for multi-source font regression tests. Thanks also to its upstream M+, BestTen-DOT, and Fusion Pixel contributors; full attribution and terms are in the [upstream notice](tests/fixtures/fonts/boutique9/OFL-BoutiqueBitmap9x9.txt). |
 | [joncampbell123/dosbox-x](https://github.com/joncampbell123/dosbox-x) | Optional PC-98 runtime verification environment and source reference for HDI/FDI, IPL1, and FAT field semantics. The referenced revision is documented in the [format notes](skills/build-pc98-disk-toolchain/references/formats.md). |
@@ -195,11 +194,9 @@ Thank you to the authors and maintainers of these projects for the code, fonts, 
 | [pybind11](https://github.com/pybind/pybind11) | Python bindings for the optional C++26 core. |
 | [astral-sh/ruff](https://github.com/astral-sh/ruff), [python/mypy](https://github.com/python/mypy), [coveragepy/coveragepy](https://github.com/coveragepy/coveragepy), [python-jsonschema/jsonschema](https://github.com/python-jsonschema/jsonschema), [astral-sh/uv](https://github.com/astral-sh/uv) | Static diagnostics, grouped type checking, branch coverage reporting, schema contract tests, and universal dependency locking. |
 
-The separate IDA-MCP component also uses [FastMCP](https://github.com/PrefectHQ/fastmcp), [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk), [Starlette](https://github.com/Kludex/starlette), [Uvicorn](https://github.com/Kludex/uvicorn), [Pydantic](https://github.com/pydantic/pydantic), [pytest](https://github.com/pytest-dev/pytest), and [Colorama](https://github.com/tartley/colorama). Thank you for the protocol, server, validation, and testing support.
-
 The WQY conversion project's [upstream notes](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/AMUSEMENTCLUB_README.md) also credit [pcf2bdf](https://github.com/ganaware/pcf2bdf) and [Bits’N’Picas](https://github.com/kreativekorp/bitsnpicas) in its conversion workflow.
 
-Each project retains its own attribution and license. See [third-party notices](THIRD_PARTY_NOTICES.md) and [third_party.json](third_party.json) for bundled files and provenance hashes, and the [runtime](requirements.txt), [test](requirements-dev.txt), and [IDA-MCP](components/ida-mcp/requirements.txt) dependency declarations for versions.
+Each project retains its own attribution and license. See [third-party notices](THIRD_PARTY_NOTICES.md) and [third_party.json](third_party.json) for bundled files and provenance hashes, and the [runtime](requirements.txt) and [test](requirements-dev.txt) dependency declarations for versions.
 
 ## License
 

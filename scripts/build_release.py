@@ -30,7 +30,9 @@ def build(root, output, force=False, *, source_manifest=None):
         expected = {}
         for record in tree.split(b'\0')[:-1]:
             header, path_bytes = record.split(b'\t', 1)
-            expected[path_bytes.decode('utf-8')] = header.split()[2].decode('ascii')
+            _, kind, oid = header.split()
+            if kind == b'blob':
+                expected[path_bytes.decode('utf-8')] = oid.decode('ascii')
         algorithm = 'sha1' if len(git_state['revision']) == 40 else 'sha256'
         actual = {name: hashlib.new(algorithm, f'blob {len(raw)}\0'.encode('ascii') + raw).hexdigest()
                   for name, raw in blobs.items()}

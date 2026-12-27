@@ -7,7 +7,6 @@ import json
 from pathlib import Path
 import sys
 import shutil
-from urllib.parse import urlparse
 
 from bundle import ROOT, read_json
 
@@ -34,9 +33,6 @@ def inspect(config=None, require_native=False):
             native[section + "." + field] = {"configured": bool(value), "exists": available(value)}
     value = data.get("ffmpeg", "")
     native["ffmpeg"] = {"configured": bool(value), "exists": available(value)}
-    endpoint = urlparse(data.get("ida", {}).get("gateway_url", ""))
-    if endpoint.scheme not in ("http", "https") or not endpoint.hostname or endpoint.username or endpoint.password:
-        raise ValueError("gateway_url must be an HTTP URL without embedded credentials")
     python_ok = sys.version_info >= (3, 11)
     return {
         "python": sys.version.split()[0],

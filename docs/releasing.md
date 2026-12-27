@@ -14,6 +14,8 @@ Git commits and version tags are the source-history record. Each GitHub Release 
 
 ## Optional reproducible source ZIP
 
+Source archives include `.gitmodules` for provenance and exclude the IDA-MCP checkout, even after initialization. The [submodule instructions](ida-mcp.md) explain how to obtain upstream separately.
+
 From a Git checkout, release collection uses only tracked files and requires all tracked changes to be committed. Untracked files are never release inputs. `SOURCE_MANIFEST.json` records the source commit as well as each member's size and SHA-256. Build output does not make a dirty checkout eligible for release.
 
 Without Git, rebuilding a custom source ZIP requires its existing `SOURCE_MANIFEST.json`, or an explicit `--source-manifest FILE` with the same `pc98-toolkit-source-v1` format and hashed `files` inventory. The builder verifies every listed input and rejects changed, missing, duplicate or unsafe paths. GitHub automatic archives remain usable by the validator, installer and examples; to create a custom ZIP from one, provide a reviewed inventory or use the corresponding Git checkout.

@@ -235,17 +235,26 @@ class PublicBundleTests(unittest.TestCase):
             bundle.git_command(checkout, 'add', '.')
             bundle.git_command(checkout, '-c', 'user.name=Toolkit Test', '-c', 'user.email=test@example.invalid',
                                '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Test source snapshot')
+            # Simulate a pinned submodule without network access or plugin dependencies.
+            commit = bundle.git_command(checkout, 'rev-parse', 'HEAD').stdout.decode().strip()
+            external = checkout / 'components/ida-mcp'
+            external.mkdir(parents=True)
+            bundle.git_command(checkout, 'update-index', '--add', '--cacheinfo', f'160000,{commit},components/ida-mcp')
+            bundle.git_command(checkout, '-c', 'user.name=Toolkit Test', '-c', 'user.email=test@example.invalid',
+                               '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Test optional submodule')
             (checkout / 'scripts/untracked-review.py').write_text('local output', encoding='utf-8')
             first = build_release.build(checkout, root / "one")
+            (external / 'ida_mcp.py').write_text('external checkout', encoding='utf-8')
             second = build_release.build(checkout, root / "two")
             self.assertEqual(first["sha256"], second["sha256"])
             self.assertTrue(build_release.verify(first["archive"])["ok"])
             with zipfile.ZipFile(first["archive"]) as archive:
                 prefix = bundle.load_bundle(ROOT)["name"] + "-" + bundle.load_bundle(ROOT)["version"] + "/"
-                self.assertEqual(archive.read(prefix + "components/ida-mcp/ida_mcp.py"), (ROOT / "components/ida-mcp/ida_mcp.py").read_bytes())
-                self.assertEqual(archive.read(prefix + "components/ida-mcp/LICENSE"), (ROOT / "components/ida-mcp/LICENSE").read_bytes())
+                self.assertFalse(any(n.startswith(prefix + "components/ida-mcp/") for n in archive.namelist()))
+                self.assertIn(prefix + "skills/ida-mcp-reverse/SKILL.md", archive.namelist())
+                self.assertIn(prefix + ".gitmodules", archive.namelist())
                 manifest = json.loads(archive.read(prefix + "SOURCE_MANIFEST.json"))
-                self.assertEqual(manifest["source_components"][0]["license"], "GPL-3.0-only")
+                self.assertNotIn("ida-mcp", {item["name"] for item in manifest["source_components"]})
                 self.assertEqual(manifest['source_git'], bundle.source_git(checkout))
                 self.assertNotIn(prefix + 'scripts/untracked-review.py', archive.namelist())
                 archive.extractall(root / 'extracted')

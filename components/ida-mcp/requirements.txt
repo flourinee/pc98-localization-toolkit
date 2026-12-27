@@ -1,2 +1,0 @@
-# Install the reviewed universal dependency lock.
--r requirements.lock

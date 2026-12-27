@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Regenerate separate universal, hash-checked toolkit, native and IDA dependency locks."""
+"""Regenerate separate universal, hash-checked toolkit and native build dependency locks."""
 import argparse
 import importlib.util
 import shutil
@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--component', choices=('all', 'toolkit', 'ida-mcp', 'native'), default='all')
+    parser.add_argument('--component', choices=('all', 'toolkit', 'native'), default='all')
     parser.add_argument('--upgrade', action='store_true', help='Explicitly allow updates within declared input constraints')
     parser.add_argument('--uv', type=Path, help='Optional uv executable for bootstrapping the development environment')
     args = parser.parse_args()
@@ -28,8 +28,6 @@ def main():
         inputs.append('components/pc98-native/requirements-build.in')
     if args.component in ('all', 'toolkit'):
         inputs += ['requirements.in', 'requirements-dev.in']
-    if args.component in ('all', 'ida-mcp'):
-        inputs += ['components/ida-mcp/requirements.in']
     for source in inputs:
         output = str(Path(source).with_suffix('.lock'))
         options = ['--universal', '--python-version', '3.11', '--no-python-downloads',
