@@ -5,32 +5,25 @@ include(CTest)
 include(CheckCXXSourceCompiles)
 option(PC98_BINDINGS "Build CPython extension" ON)
 if(MSVC)
-  set(dialect /std:c++latest)
+  set(dialect /std:c++20)
 else()
-  set(dialect -std=c++26)
+  set(dialect -std=c++20)
 endif()
 set(CMAKE_REQUIRED_FLAGS "${dialect}")
 check_cxx_source_compiles("
+  #include <bit>
   #include <span>
-  #if __cplusplus <= 202302L && (!defined(_MSVC_LANG) || _MSVC_LANG <= 202302L)
-  #error C++26 required
+  #if __cplusplus < 202002L && (!defined(_MSVC_LANG) || _MSVC_LANG < 202002L)
+  #error C++20 required
   #endif
-  int main() { return std::span<const int>{}.size(); }" PC98_HAS_CXX26)
-if(NOT PC98_HAS_CXX26)
-  message(FATAL_ERROR "${CMAKE_CXX_COMPILER} ${CMAKE_CXX_COMPILER_VERSION} needs C++26 mode and std::span")
-endif()
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-  string(APPEND CMAKE_REQUIRED_FLAGS " -freflection")
-endif()
-check_cxx_source_compiles("
-  #include <meta>
-  struct Op { int field; };
   int main() {
-    Op op{1};
-    template for (constexpr auto m : std::define_static_array(
-        std::meta::nonstatic_data_members_of(^^Op, std::meta::access_context::current())))
-      return op.[:m:] - 1;
-  }" PC98_REFLECTION)
+    constexpr auto v = std::bit_cast<unsigned>(1);
+    return std::span<const unsigned>{}.size() + std::popcount(v) - 1;
+  }" PC98_HAS_CXX20)
+if(NOT PC98_HAS_CXX20)
+  message(FATAL_ERROR "${CMAKE_CXX_COMPILER} ${CMAKE_CXX_COMPILER_VERSION} needs C++20 mode, <bit> and std::span")
+endif()
+set(PC98_REFLECTION OFF)
 add_library(pc98_core STATIC core.cpp lzss.cpp graphics.cpp pcm.cpp bitmap.cpp)
 set_target_properties(pc98_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_options(pc98_core PUBLIC "${dialect}")

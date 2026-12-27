@@ -1,6 +1,6 @@
 # PC-98 Localization Toolkit
 
-[![CI](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml)
+[![CI](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml/badge.svg?branch=cpp20)](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/flourinee/pc98-localization-toolkit)](https://github.com/flourinee/pc98-localization-toolkit/releases)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](requirements.txt)
 [![License: GPL-2.0-only](https://img.shields.io/badge/license-GPL--2.0--only-blue)](LICENSE)
@@ -24,14 +24,14 @@ flowchart LR
 | [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | **C++26 试验分支**。与 `0.3.0` 功能同步，原生扩展要求 C++26 模式并探测 `<meta>` 静态反射，供验证新编译器与后续反射实验。 |
 | [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | **纯 Python 维护分支**。基于引入原生扩展前的 0.2.0（[基线提交 `5e5d2ec`](https://github.com/flourinee/pc98-localization-toolkit/commit/5e5d2ec5f27540c4460d7e7defbc2aeea27b2e5a)），后续仅同步非 C++ 的必要修复（如上游 IDA-MCP 子模块切换），供复现旧项目。 |
 
-当前文档对应试验分支 `main`（日常使用请选用默认分支 [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20)）。首次使用可从[快速开始](#快速开始)运行示例，已有安装可直接查看[技能更新步骤](#安装与更新技能)。只想暂时关闭加速时，在新进程中设置 `PC98_BACKEND=python` 即可。
+以下命令适用于默认分支 `cpp20`。首次使用可从[快速开始](#快速开始)运行示例，已有安装可直接查看[技能更新步骤](#安装与更新技能)。只想暂时关闭加速时，在新进程中设置 `PC98_BACKEND=python` 即可。
 
 ## 快速开始
 
 准备 Python 3.11 或更高版本。CI 覆盖 Windows x64 和 Linux x64 上的 CPython 3.11、3.13。首次使用可克隆仓库，也可从 [GitHub Releases](https://github.com/flourinee/pc98-localization-toolkit/releases) 获取对应版本的源码。
 
 ```sh
-git clone -b main https://github.com/flourinee/pc98-localization-toolkit.git
+git clone https://github.com/flourinee/pc98-localization-toolkit.git
 cd pc98-localization-toolkit
 ```
 
@@ -69,7 +69,7 @@ python scripts/run_example.py --out .artifacts/example
 
 ### 纯 Python 安装
 
-以下命令适用于首次安装或移除原生扩展。**要保留加速，请按[原生扩展更新步骤](#安装或更新-c26-扩展)操作。** 预览中的 `remove_native` 表示本次安装是否会移除现有扩展。
+以下命令适用于首次安装或移除原生扩展。**要保留加速，请按[原生扩展更新步骤](#安装或更新-c20-扩展)操作。** 预览中的 `remove_native` 表示本次安装是否会移除现有扩展。
 
 ```sh
 python scripts/install.py install --dry-run
@@ -77,9 +77,9 @@ python scripts/install.py install
 python scripts/install.py verify
 ```
 
-### 安装或更新 C++26 扩展
+### 安装或更新 C++20 扩展
 
-使用已提交且工作区干净的 Git 检出，准备 CMake 3.25+、Ninja、支持 C++26 的编译器和匹配当前 CPython 的开发头文件（CI 当前验证平台为 Linux x64 GCC 14 与 Windows x64 MSYS2 UCRT64 GCC 14，CPython 3.11／3.13；如需更低编译门槛可使用默认分支 `cpp20`）。Windows 上使用 MinGW-w64 时，请把对应编译器的 `bin` 目录放在当前终端的 `PATH` 前端，让 CTest 加载同一套运行库。
+使用已提交且工作区干净的 Git 检出，准备 CMake 3.25+、Ninja、支持 C++20 的编译器和匹配当前 CPython 的开发头文件（CI 当前验证平台为 Linux x64 GCC 与 Windows x64 MSYS2 UCRT64 MinGW-w64，CPython 3.11／3.13）。Windows 上使用 MinGW-w64 时，请把对应编译器的 `bin` 目录放在当前终端的 `PATH` 前端，让 CTest 加载同一套运行库。
 
 ```sh
 python -m pip install -r components/pc98-native/requirements-build.txt
@@ -209,7 +209,7 @@ python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.3.0.zi
 | [yaml/pyyaml](https://github.com/yaml/pyyaml) | 技能元数据与 YAML 配置校验。 |
 | [imageio/imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg)、[FFmpeg/FFmpeg](https://github.com/FFmpeg/FFmpeg) | 音频解码与成品验证；测试通过 imageio-ffmpeg 提供独立安装的 FFmpeg。 |
 | [nathanhi/pyfatfs](https://github.com/nathanhi/pyfatfs) | 在磁盘扩容回归测试中独立读回 FAT 文件，核验重建结果。 |
-| [pybind11](https://github.com/pybind/pybind11) | 在 Python 和 C++26 计算核心之间传递缓冲区与计算结果。 |
+| [pybind11](https://github.com/pybind/pybind11) | 在 Python 和 C++20 计算核心之间传递缓冲区与计算结果。 |
 | [astral-sh/ruff](https://github.com/astral-sh/ruff)、[python/mypy](https://github.com/python/mypy)、[coveragepy/coveragepy](https://github.com/coveragepy/coveragepy)、[python-jsonschema/jsonschema](https://github.com/python-jsonschema/jsonschema)、[astral-sh/uv](https://github.com/astral-sh/uv) | 静态诊断、分组类型检查、分支覆盖率统计、Schema 契约测试与跨平台依赖锁定。 |
 
 字体转换链中的 [pcf2bdf](https://github.com/ganaware/pcf2bdf) 和 [Bits’N’Picas](https://github.com/kreativekorp/bitsnpicas) 亦由 WQY 转换项目在其 [上游说明](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/AMUSEMENTCLUB_README.md) 中记录。

@@ -10,7 +10,7 @@ The [IDA-MCP integration](ida-mcp.md) uses an optional Git submodule. The defaul
 
 ## Optional native kernels
 
-Use a clean checkout with CMake 3.25+, Ninja, a C++26 compiler and CPython development headers. The C++ compiler is needed only to build the extension. The [migration notes](cpp-migration.md) cover measured workloads and backend selection.
+Use a clean checkout with CMake 3.25+, Ninja, a C++20 compiler and CPython development headers. The C++ compiler is needed only to build the extension. The [migration notes](cpp-migration.md) cover measured workloads and backend selection.
 
 ```sh
 python -m pip install -r components/pc98-native/requirements-build.txt

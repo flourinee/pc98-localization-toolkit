@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""Build and test the optional C++26 extension outside the flat skills tree."""
+"""Build and test the optional C++20 extension outside the flat skills tree."""
 from __future__ import annotations
 
 import argparse

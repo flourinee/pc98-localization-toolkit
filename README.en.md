@@ -1,6 +1,6 @@
 # PC-98 Localization Toolkit
 
-[![CI](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml)
+[![CI](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml/badge.svg?branch=cpp20)](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/flourinee/pc98-localization-toolkit)](https://github.com/flourinee/pc98-localization-toolkit/releases)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](requirements.txt)
 [![License: GPL-2.0-only](https://img.shields.io/badge/license-GPL--2.0--only-blue)](LICENSE)
@@ -24,14 +24,14 @@ flowchart LR
 | [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | **C++26 experimental branch**. Tracks `0.3.0` while requiring C++26 mode and probing `<meta>` static reflection for compiler and future reflection experiments. |
 | [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | **Python-only maintenance branch**. Branched from the last pre-native 0.2.0 revision ([baseline `5e5d2ec`](https://github.com/flourinee/pc98-localization-toolkit/commit/5e5d2ec5f27540c4460d7e7defbc2aeea27b2e5a)) with targeted non-C++ backports (such as the upstream IDA-MCP submodule switch), for reproducing older projects. |
 
-The commands below target the experimental `main` branch (use the default [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) branch for routine projects and C++20 builds). Start with the [example](#quick-start) or go straight to [updating an installation](#install-or-update-skills). To disable acceleration temporarily, set `PC98_BACKEND=python` in a fresh process.
+The commands below target the default `cpp20` branch. Start with the [example](#quick-start) or go straight to [updating an installation](#install-or-update-skills). To disable acceleration temporarily, set `PC98_BACKEND=python` in a fresh process.
 
 ## Quick start
 
 Use Python 3.11 or later. CI covers Windows x64 and Linux x64 with CPython 3.11 and 3.13. Clone the repository or extract a source archive from [GitHub Releases](https://github.com/flourinee/pc98-localization-toolkit/releases).
 
 ```sh
-git clone -b main https://github.com/flourinee/pc98-localization-toolkit.git
+git clone https://github.com/flourinee/pc98-localization-toolkit.git
 cd pc98-localization-toolkit
 ```
 
@@ -69,7 +69,7 @@ The installer deploys all fourteen skills and the shared `pc98-runtime` director
 
 ### Python-only installation
 
-Use these commands for a fresh Python installation or to remove the extension. **To keep C++26 acceleration, follow the [native update instructions](#install-or-update-the-c26-extension).** The preview field `remove_native` tells you whether the installer will remove an existing extension.
+Use these commands for a fresh Python installation or to remove the extension. **To keep C++20 acceleration, follow the [native update instructions](#install-or-update-the-c20-extension).** The preview field `remove_native` tells you whether the installer will remove an existing extension.
 
 ```sh
 python scripts/install.py install --dry-run
@@ -77,9 +77,9 @@ python scripts/install.py install
 python scripts/install.py verify
 ```
 
-### Install or update the C++26 extension
+### Install or update the C++20 extension
 
-Start from a clean Git checkout with CMake 3.25+, Ninja, a C++26 compiler and matching CPython development headers (CI verifies Linux x64 GCC 14 and Windows x64 MSYS2 UCRT64 GCC 14 on CPython 3.11 and 3.13; switch to the default `cpp20` branch for standard C++20 toolchains). On Windows with MinGW-w64, put the selected compiler's `bin` directory first on the current shell's `PATH` so CTest loads the matching runtime libraries.
+Start from a clean Git checkout with CMake 3.25+, Ninja, a C++20 compiler and matching CPython development headers (CI verifies Linux x64 GCC and Windows x64 MSYS2 UCRT64 MinGW-w64 on CPython 3.11 and 3.13). On Windows with MinGW-w64, put the selected compiler's `bin` directory first on the current shell's `PATH` so CTest loads the matching runtime libraries.
 
 ```sh
 python -m pip install -r components/pc98-native/requirements-build.txt
@@ -204,7 +204,7 @@ Thank you to the authors and maintainers of these projects for the code, fonts, 
 | [yaml/pyyaml](https://github.com/yaml/pyyaml) | Skill metadata and YAML configuration validation. |
 | [imageio/imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg), [FFmpeg/FFmpeg](https://github.com/FFmpeg/FFmpeg) | Audio decoding and output verification; tests obtain an independently installed FFmpeg through imageio-ffmpeg. |
 | [nathanhi/pyfatfs](https://github.com/nathanhi/pyfatfs) | Independent FAT file readback in disk-growth regression tests. |
-| [pybind11](https://github.com/pybind/pybind11) | Python bindings for the optional C++26 core. |
+| [pybind11](https://github.com/pybind/pybind11) | Python bindings for the optional C++20 core. |
 | [astral-sh/ruff](https://github.com/astral-sh/ruff), [python/mypy](https://github.com/python/mypy), [coveragepy/coveragepy](https://github.com/coveragepy/coveragepy), [python-jsonschema/jsonschema](https://github.com/python-jsonschema/jsonschema), [astral-sh/uv](https://github.com/astral-sh/uv) | Static diagnostics, grouped type checking, branch coverage reporting, schema contract tests, and universal dependency locking. |
 
 The WQY conversion project's [upstream notes](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/AMUSEMENTCLUB_README.md) also credit [pcf2bdf](https://github.com/ganaware/pcf2bdf) and [Bits’N’Picas](https://github.com/kreativekorp/bitsnpicas) in its conversion workflow.

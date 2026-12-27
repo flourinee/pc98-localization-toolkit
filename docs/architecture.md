@@ -1,6 +1,6 @@
 # Repository layout and interfaces
 
-The [optional C++26 core](cpp-migration.md) provides six in-memory kernels through a private pybind11 extension. Python retains the CLI, project adapters, validation, file I/O and reference implementations. The runtime selects a backend per operation. Standard installation remains Python-only.
+The [optional C++20 core](cpp-migration.md) provides six in-memory kernels through a private pybind11 extension. Python retains the CLI, project adapters, validation, file I/O and reference implementations. The runtime selects a backend per operation. Standard installation remains Python-only.
 
 The shared runtime exposes `pc98_toolkit`. Its binary, graphics and font codec modules provide bounded integers, range differences, planar decoding, indexed comparisons, packed masks and stable encoding. Translation, font and release tools use the same contracts. Text manifests, project manifests, run options, project history and OP adapters use relative imports inside that namespace. Historical script paths remain CLI/import facades, and the installer still deploys the same flat skill layout. Use one deployment per interpreter; the standalone example selects its requested runtime before importing toolkit code.
 
