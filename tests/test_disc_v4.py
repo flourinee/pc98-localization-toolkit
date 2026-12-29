@@ -44,6 +44,18 @@ class Discs(unittest.TestCase):
             with self.assertRaises(ValueError):
                 build_iso({invalid: b""})
 
+    def test_directory_order(self):
+        files = {name: b"!" for name in ("VOICE.DAT", "VOICE/M.BIN", "VOICE.C", "VOICE0.A", "VOI.X")}
+        iso = build_iso(files)
+        root = iso[20 * 2048:21 * 2048]
+        pos = 68
+        names = []
+        while root[pos]:
+            names.append(root[pos + 33:pos + 33 + root[pos + 32]])
+            pos += root[pos]
+        self.assertEqual(names, [b"VOI.X;1", b"VOICE", b"VOICE.C;1", b"VOICE.DAT;1", b"VOICE0.A;1"])
+        self.assertEqual(extract_iso(iso), files)
+
     def test_mixed(self):
         sheet = 'FILE "A.BIN" BINARY\n TRACK 01 MODE1/2352\n INDEX 01 00:00:00\n TRACK 02 AUDIO\n INDEX 00 00:00:23\n INDEX 01 00:00:25'
         ccd = "[CloneCD]\nVersion=3\n[TRACK 1]\nMODE=1\nINDEX 1=0\n[TRACK 2]\nMODE=0\nINDEX 0=23\nINDEX 1=25"
