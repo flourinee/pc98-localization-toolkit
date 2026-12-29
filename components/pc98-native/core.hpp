@@ -28,6 +28,7 @@ struct Lzss {
 };
 Bytes decompress(View src, size_t size, const Lzss& p);
 Bytes compress(View data, const Lzss& p);
+Bytes mode1_payloads(View, size_t first);
 Bytes decode_planar(View raw);
 struct Diff {
     size_t count;
