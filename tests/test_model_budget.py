@@ -6,7 +6,7 @@ from typing import Any
 import json
 from unittest.mock import patch
 
-from helpers import ExchangeFixture, gaps, local_model as lm
+from helpers import ExchangeFixture, gaps, cli_run, local_model as lm
 from pc98_toolkit.text_structure import validate_structure, DEFAULT_PLACEHOLDERS
 
 
@@ -50,3 +50,34 @@ class ModelBudget(ExchangeFixture):
             self.assertEqual(validate_structure(by_id[key])["record_id"], key)
         self.assertIsNot(by_id["one"]["items"], by_id["two"]["items"])
         self.assertNotEqual(by_id["one"]["structure_sha256"], by_id["two"]["structure_sha256"])
+
+    def test_preview_checks_late_overflow_without_network_or_output(self):
+        report = self.generate(preflight_only=True, api_key_env='UNSET_MODEL_KEY')["preflight"]
+        self.assertEqual(report["batches"], 2)
+        self.assertGreater(report["total_input_chars"], report["peak_input_chars"])
+        self.assertEqual(report["minimum_remaining_chars"], report["limit"] - report["peak_input_chars"])
+        with self.assertRaisesRegex(ValueError, "f1:text"):
+            self.generate(max_input_chars=report["peak_input_chars"] - 1)
+        self.assertFalse(self.requests)
+        self.assertFalse(self.out.exists())
+        result = cli_run(lm.__file__, "--batch", self.batch, "--csv", self.csv, "--out-dir", self.out, "--preflight")
+        self.assertEqual(json.loads(result.stdout)["preflight"], report)
+        self.assertFalse(self.out.exists())
+        self.generate(max_input_chars=report["peak_input_chars"])
+        self.assertEqual(len(self.requests), 2)
+
+    def test_full_request_preserves_wire_format_and_shares_one_context(self):
+        _, context = gaps.load_batch(self.batch)
+        rows = gaps.read_csv(self.csv, gaps.load_batch(self.batch)[0])
+        projection, _ = lm.plain_context(context, DEFAULT_PLACEHOLDERS, ())
+        plans = list(lm.FullRequests(rows, context, projection, "s", {"a": 1}, 1))
+        self.assertIs(plans[0].prefix, plans[1].prefix)
+        self.assertIs(plans[0].suffix, plans[1].suffix)
+        for p in plans:
+            controls = [{key:r[key] for key in ("file","id","offset","name") if key in r} for r in context["controls"]]
+            targets = [{k:r[k] for k in ("id","original_text","current_draft")} for r in p.rows]
+            expected = {"a": 1, "full_text": projection, "terminology":context["terminology"],
+                        "context":context["context"], "targets":targets,"controls":controls}
+            actual = p.payload("fixture-model", 0, 42, True)["messages"][1]["content"]
+            self.assertEqual(actual, json.dumps(expected,ensure_ascii=False))
+            self.assertEqual(p.chars, len(actual)+1)

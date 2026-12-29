@@ -21,6 +21,7 @@ from urllib import error, parse, request
 
 from translation_gaps import load_batch, read_csv, write_csv, guard_text, json_bytes, tm
 from gap_handoff import QUALITY_CONTRACT
+from model_requests import FullRequests, preflight
 from pc98_options import configured_args, translation_contract, LOCALIZED_ADAPTATION_QUESTION
 from pc98_toolkit.io import CLI_ERRORS, atomic_write, atomic_json, publish_directory, read_json
 from pc98_toolkit.text_structure import DEFAULT_PLACEHOLDERS, split_text, ensure_plain, fingerprint
@@ -179,6 +180,7 @@ def generate(
     json_mode: bool = True,
     placeholder_regex: str | None = None,
     allow_localized_adaptation: bool | None = None,
+    preflight_only: bool = False,
     structural_symbols: Sequence[str] = (),
 ) -> dict[str, Any]:
     if backend != "local-openai":
@@ -201,51 +203,24 @@ def generate(
     if needs_translation and choice is None:
         raise ValueError("ask the developer before translation: " + LOCALIZED_ADAPTATION_QUESTION)
     contract = translation_contract({"allow_localized_adaptation": choice})
-    if needs_translation and (not isinstance(model, str) or not model.strip()):
+    if needs_translation and not preflight_only and (not isinstance(model, str) or not model.strip()):
         raise ValueError("local_model must be an explicitly selected model ID")
     if not math.isfinite(temperature) or not 0 <= temperature <= 2 or not 0 < timeout <= 600:
         raise ValueError("invalid model temperature/timeout")
     if min(max_tokens, batch_items, max_input_chars, max_response_bytes) < 1 or not 0 <= retries <= 3:
         raise ValueError("invalid model budget/retry settings")
     url = endpoint_url(base)
+    work = [row for row in plain_pending if row["id"] not in structure_only]
+    common = {"target_language": target_language, "translation_contract": contract}
+    batches = FullRequests(work, context, plain_full_text, SYSTEM_PROMPT, common, batch_items)
+    budget = preflight(batches, max_input_chars)
+    if preflight_only:
+        return {"ok": True, "preflight": budget, "pending": len(work), "structure_only": len(structure_only)}
     key = None
     if api_key_env:
         key = os.environ.get(api_key_env)
         if not key:
             raise ValueError("configured local API key environment variable is unset")
-    groups: dict[str, list[dict[str, Any]]] = {}
-    for row in plain_pending:
-        if row["id"] in structure_only:
-            continue
-        groups.setdefault(row["scene"] or "file:" + row["file"], []).append(row)
-    batches = [group[start:start + batch_items] for group in groups.values() for start in range(0, len(group), batch_items)]
-    payloads = []
-    control_context = [{key: row[key] for key in ("file", "id", "offset", "name", "visible_output", "rendered_text")
-                        if key in row} for row in context["controls"]]
-    for targets in batches:
-        content = {
-            "target_language": target_language,
-            "translation_contract": contract,
-            "full_text": plain_full_text,
-            "terminology": context["terminology"],
-            "context": context["context"],
-            "targets": [{"id": r["id"], "original_text": r["original_text"], "current_draft": r["current_draft"]} for r in targets],
-        }
-        if control_context:
-            content["controls"] = control_context
-        user_text = json.dumps(content, ensure_ascii=False)
-        if len(SYSTEM_PROMPT) + len(user_text) > max_input_chars:
-            raise ValueError("full text plus terminology exceeds local_max_input_chars; do not silently truncate or omit context")
-        payload: dict[str, Any] = {
-            "model": model,
-            "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user_text}],
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-            "stream": False,
-        }
-        if json_mode:
-            payload["response_format"] = {"type": "json_object"}
-        payloads.append(payload)
     out_dir = Path(out_dir).resolve()
     protected = {Path(folder).resolve(), Path(csv_path).resolve()}
     if out_dir in protected or any(p.is_relative_to(out_dir) for p in protected):
@@ -265,6 +240,7 @@ def generate(
         "full_text_projection": "structure-separated",
         "translation_stage": "plain-unreviewed",
         "structure_only": len(structure_only),
+        "preflight": budget,
     }
     try:
         structure_pack = {"format": "pc98-plain-translation-structure-v1", "batch_id": meta["batch_id"],
@@ -274,8 +250,10 @@ def generate(
         structure_bytes = json_bytes(structure_pack)
         translated = {identifier: {"translation": structures[identifier]["plain_text"], "uncertainties": []}
                       for identifier in structure_only}
-        for index, (targets, payload) in enumerate(zip(batches, payloads, strict=True), 1):
-            print(f"local model batch {index}/{len(batches)}", file=sys.stderr, flush=True)
+        for index, prompt in enumerate(batches, 1):
+            targets = prompt.rows
+            payload = prompt.payload(model, temperature, max_tokens, json_mode)
+            print(f"local model batch {index}/{budget['batches']}", file=sys.stderr, flush=True)
             request_path = out_dir / f"request-{index:04}.json"
             request_bytes = json_bytes(payload)
             request_hash = tm.digest(request_bytes)
@@ -353,6 +331,7 @@ def main() -> int:
     p.add_argument("--placeholder-regex")
     p.add_argument("--allow-localized-adaptation", action=argparse.BooleanOptionalAction, default=None)
     p.add_argument("--structural-symbol", action="append", default=[], help="Project-confirmed structural symbol to separate; repeat as needed")
+    p.add_argument("--preflight", action="store_true", help="Check every batch without contacting a model or writing files")
     a = configured_args(p, "translate-pc98-text", "local_model.py")
     try:
         result = generate(
@@ -374,6 +353,7 @@ def main() -> int:
             json_mode=a.json_mode,
             placeholder_regex=a.placeholder_regex,
             structural_symbols=a.structural_symbol,
+            preflight_only=a.preflight,
             allow_localized_adaptation=a.allow_localized_adaptation,
         )
         print(json.dumps(result, ensure_ascii=False, indent=2))
