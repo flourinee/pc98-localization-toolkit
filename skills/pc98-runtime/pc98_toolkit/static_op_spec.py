@@ -138,6 +138,7 @@ def validate_spec(source: Any) -> dict[str, Any]:
             state_value(declaration["initial"], declaration)
     require(isinstance(source["rules"], list) and bool(source["rules"]), "spec requires ordered rules")
     names, matches = set(), set()
+    runs: dict[str, str] = {}
     for rule in source["rules"]:
         fields(rule, {"name", "kind", "match", "operands", "semantics", "evidence"}, {"text"}, "rule")
         name(rule["name"], "rule")
@@ -200,12 +201,19 @@ def validate_spec(source: Any) -> dict[str, Any]:
                 require(any(p["name"] == text["operand"] and p["type"] in ("string", "cstring")
                             for p in rule["operands"]), "text must name a string operand")
             else:
-                fields(text, {"length"}, {"encoding", "trail_ranges"}, "text unit")
+                fields(text, {"length"}, {"encoding", "trail_ranges", "run"}, "text unit")
                 integer(text["length"], 1, 4, "text unit length")
                 require(not rule["operands"], "text units cannot also have operands")
                 require("hex" not in match or len(bytes.fromhex(match["hex"])) <= text["length"],
                         "text unit is shorter than its match")
                 encoding(text.get("encoding", source["encoding"]))
+                if "run" in text:
+                    group = text["run"]
+                    name(group, "text run")
+                    codec = codecs.lookup(text.get("encoding", source["encoding"])).name
+                    require(runs.setdefault(group, codec) == codec, "text run mixes encodings")
+                    require(rule["semantics"] == {"effects": [], "flow": {"type": "next"}},
+                            "text run requires next flow without per-unit effects")
                 if "trail_ranges" in text:
                     ranges(text["trail_ranges"], "text trail ranges")
         else:
@@ -251,6 +259,12 @@ def validate_spec(source: Any) -> dict[str, Any]:
         require(set(flow) == expected, "flow has missing or inapplicable fields")
         if rule["kind"] == "text":
             require(kind == "next", "text records require next flow; expose control flow as separate control records")
+    if runs:
+        require(not runs.keys() & (names | {"unknown"}), "text run collides with rule name")
+        for rule in source["rules"]:
+            flow = (rule["semantics"] or {}).get("flow", {})
+            require(type(flow.get("target", "")) in (int, str),
+                    "text runs cannot infer computed control-flow boundaries")
     return copy.deepcopy(cast(dict[str, Any], source))
 
 

@@ -10,6 +10,8 @@ from pc98_toolkit.errors import AdapterError
 from pc98_toolkit.static_op_spec import load_spec, validate_spec
 from pc98_toolkit.address_fields import PageBinding
 from pc98_toolkit.font_codec import LoadedFontMap
+from pc98_toolkit.relocation import relocate_by_id, relocate_pages
+from pc98_toolkit.static_vm import control_flow, execute
 from pc98_toolkit.static_adapter import SpecAdapter, create_adapter
 
 
@@ -166,3 +168,71 @@ class LocalizedReadback(unittest.TestCase):
             adapter.parse_output(b"0X\\")
         with self.assertRaisesRegex(AdapterError, "fallback codec"):
             adapter.rebuild(b"0X\\", {0: "简"})
+
+
+def glyphs():
+    sjis = rule("dbcs", "81", kind="text", text={"length": 2, "run": "line", "encoding": "ms932",
+                                                  "trail_ranges": [[64, 126], [128, 252]]})
+    sjis["match"] = {"ranges": [[129, 159], [224, 252]]}
+    ascii_unit = rule("latin", "41", kind="text", text={"length": 1, "run": "line"})
+    ascii_unit["match"] = {"ranges": [[65, 90]]}
+    return [sjis, ascii_unit]
+
+
+class TextRuns(unittest.TestCase):
+    def test_variable_length_runs_keep_opcode_precedence_and_local_entry_points(self):
+        end = rule("end", "00", flow={"type": "halt"})
+        adapter = SpecAdapter(make_spec(jump(), end, rule("pause", "50"), *glyphs()), "scene")
+        source = b"\x01\x06" + "日本語A".encode("cp932") + b"PB\0"
+        records = adapter.parse(source)
+        self.assertEqual([(t.name, t.text) for t in records],
+                         [("go", ""), ("line", "日本"), ("line", "語A"), ("pause", ""), ("line", "B"), ("end", "")])
+        self.assertTrue(control_flow(adapter, source)["complete"])
+        self.assertTrue(execute(adapter, source)["complete"])
+        result, report = relocate_by_id(adapter, source, {"scene:line:0": "ABC", "scene:line:1": "次"})
+        self.assertEqual(result, b"\x01\x05ABC" + "次".encode("cp932") + b"PB\0")
+        self.assertTrue(report["audit"]["ok"])
+        self.assertEqual(adapter.references(result), adapter.references(source))
+        self.assertEqual(adapter.references(source)[0].target_id, "scene:line:1")
+        with self.assertRaisesRegex(AdapterError, "ambiguous|unknown|boundary"):
+            relocate_by_id(adapter, source, {"scene:line:0": "APA"})
+
+    def test_backward_references_mixed_operands_and_manual_protection(self):
+        label = message()
+        label["operands"].insert(0, {"name": "dest", "type": "u8", "target": {"base": "file"}})
+        adapter = SpecAdapter(make_spec(label, jump(), *glyphs()), protected_offsets=[1])
+        source = b"ABCDE0\2Q\\\1\3"
+        self.assertEqual([t.text for t in adapter.parse(source)], ["A", "B", "C", "DE", "Q", ""])
+        self.assertEqual([t.text for t in adapter.parse_output(source, protected_offsets=[4])],
+                         ["ABCD", "E", "Q", ""])
+        with self.assertRaisesRegex(AdapterError, "not a record boundary"):
+            adapter.parse("日".encode("cp932"))
+        constant = rule("back", "02", flow={"type": "jump", "target": 1})
+        model = SpecAdapter(make_spec(constant, *glyphs()))
+        self.assertEqual([t.text for t in model.parse(b"ABC\2")], ["A", "BC", ""])
+
+    def test_cross_page_link_addresses_only_protect_destination(self):
+        adapter = SpecAdapter(make_spec(jump(), *glyphs()), font_map=LoadedFontMap.from_mapping({"简": b"\xf0\x40"}))
+        pages = {"caller": b"ABC\1\2", "sub": "日本".encode("cp932") + b"ABC"}
+        # Byte 2 lies in both pages. Only 'sub' has an incoming jump at this address.
+        outputs, reports = relocate_pages(adapter, pages, {"caller:line:0": "DD", "sub:line:0": "简A简"},
+                                           {"caller:go:0": "sub"})
+        self.assertEqual(outputs["caller"], b"DD\1\5")
+        self.assertEqual(outputs["sub"], b"\xf0\x40A\xf0\x40" + "本ABC".encode("cp932"))
+        self.assertEqual(reports["caller"]["links"][0]["target_id"], "sub:line:1")
+        self.assertTrue(all(page["audit"]["ok"] for page in reports.values()))
+
+    def test_opt_in_requires_one_pure_rule_family(self):
+        dbcs, latin = glyphs()
+        for group in ("unknown", "dbcs", "invalid run"):
+            with self.assertRaisesRegex(AdapterError, "text run"):
+                make_spec(dict(dbcs, text=dict(dbcs["text"], run=group)))
+        with self.assertRaisesRegex(AdapterError, "mixes encodings"):
+            make_spec(dbcs, dict(latin, text=dict(latin["text"], encoding="ascii")))
+        with self.assertRaisesRegex(AdapterError, "per-unit effects"):
+            make_spec(dict(dbcs, semantics=None))
+        with self.assertRaisesRegex(AdapterError, "computed control-flow"):
+            make_spec(dbcs, rule("go", "01", flow={"type": "jump", "target": {"op": "add", "args": [1, 2]}}))
+        alternate = dict(latin, text=dict(latin["text"], run="other"))
+        adapter = SpecAdapter(make_spec(dbcs, alternate))
+        self.assertEqual([t.name for t in adapter.parse("日AB".encode("cp932"))], ["line", "other"])

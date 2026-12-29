@@ -46,6 +46,7 @@ class SpecAdapter(EngineAdapter):
         self._read_map: LoadedFontMap | None = None
         self.protected_offsets: Sequence[int] = tuple(protected_offsets)
         self.output_offsets: Sequence[int] = ()
+        self._provisional = False
         self.external_links = dict(external_links or {})
         self.bindings: Mapping[tuple[str, str], PageBinding] = {}
         self.spec = spec
@@ -60,6 +61,14 @@ class SpecAdapter(EngineAdapter):
                               if any("target" in operand for operand in rule["operands"])
                               or (rule["semantics"] is not None and
                                   rule["semantics"]["flow"]["type"] in ("jump", "branch", "call"))}
+
+        self.text_runs: dict[str, str] = {}
+        for rule in spec.data["rules"]:
+            group = rule.get("text", {}).get("run")
+            if group is not None:
+                self.text_runs[rule["name"]] = group
+                virtual = self.rules.setdefault(group, {**rule, "name": group, "evidence": []})
+                virtual["evidence"] = list(dict.fromkeys([*virtual["evidence"], *rule["evidence"]]))
 
     def derive(self, *, stream_id: str | None = None, direct_relocation: bool | None = None,
                protected_offsets: Sequence[int] | None = None, external_links: Mapping[str, str] | None = None,
@@ -83,11 +92,58 @@ class SpecAdapter(EngineAdapter):
 
     def parse_output(self, data: bytes, *, protected_offsets: Sequence[int] | None = None) -> list[Token]:
         """Read the localized stream without changing how source and no-edit bytes are parsed."""
-        if self.font_map is None and not self.output_offsets and protected_offsets is None:
+        if self.font_map is None and not self.text_runs:
             return self.parse(data)
         decoder = self.derive(protected_offsets=self.output_offsets if protected_offsets is None else protected_offsets)
         decoder._read_map = self.font_map
+        decoder._provisional = protected_offsets is not None
         return decoder.parse(data)
+
+    def _run_boundaries(self, units: Sequence[Token]) -> set[int]:
+        # Branches late in the page can target earlier text. Inspect the entire
+        # decoded table before joining, never the stale operands of a candidate.
+        boundaries = set(self.protected_offsets)
+        require(boundaries.issubset(t.offset for t in units), "protected offset is not a record boundary")
+        if not self._provisional:
+            for token in units:
+                if token.name not in self.address_rules:
+                    continue
+                identity = token.metadata["id"]
+                semantics = self.rules[token.name]["semantics"] or {}
+                dest = semantics.get("flow", {}).get("target")
+                if type(dest) is int and identity not in self.external_links:
+                    boundaries.add(dest)
+                for field in token.metadata["address_offsets"]:
+                    if (identity, field) in self.bindings or (identity in self.external_links and field == dest):
+                        continue
+                    boundaries.add(self.target(token, field))
+        return boundaries
+
+    def parse(self, data: bytes) -> list[Token]:
+        units = super().parse(data)
+        if not self.text_runs:
+            return units
+        boundaries = self._run_boundaries(units)
+        records: list[Token] = []
+        counts: dict[str, Any] = {}
+        index = 0
+        while index < len(units):
+            first = units[index]
+            group = self.text_runs.get(first.name)
+            index += 1
+            if group is None:
+                records.append(first)
+                continue
+            text = [first.text]
+            while (index < len(units) and units[index].offset not in boundaries
+                   and self.text_runs.get(units[index].name) == group):
+                text.append(units[index].text)
+                index += 1
+            start, end = first.offset, units[index - 1].offset + units[index - 1].length
+            records.append(Token("text", start, end - start, data[start:end], name=group,
+                                 text="".join(text), codec=first.codec,
+                                 metadata={**first.metadata, "id": self._identity(group, counts), "opcode": ""}))
+        return records
 
     def _decode_text(self, value: bytes, codec: str) -> str:
         if self._read_map is None:
