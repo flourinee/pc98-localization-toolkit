@@ -222,16 +222,15 @@ python scripts/doctor.py --config config.local.json
 
 ## 开发与测试
 
-测试和夹具位于仓库的 `tests/`。安装[开发依赖](requirements-dev.txt)后运行以下检查。
+测试和夹具位于仓库的 `tests/`。先用 `python -m pip install -r requirements-dev.txt` 安装[开发依赖](requirements-dev.txt)，再按需要选择一层检查。
 
-```sh
-python -m pip install -r requirements-dev.txt
-python -m pip check
-python scripts/check_quality.py
-python scripts/check.py --coverage --report .artifacts/checks/report.json
-```
+| 检查 | 命令 | 范围 |
+|---|---|---|
+| 快速 | `python scripts/check.py --tier fast` | 进程内解析器、数据契约、编解码和小型夹具 |
+| 集成 | `python scripts/check.py --tier integration` | 全部测试、仓库结构、工具自检、临时安装与卸载、示例 |
+| 完整验收 | `python scripts/check.py --tier full` | 集成检查及覆盖率、Ruff、mypy、依赖、源码示例、原生构建与差分、临时发行包构建与校验 |
 
-`check_quality.py` 执行 Ruff 和 mypy。`check.py` 检查仓库结构、运行测试和工具自检，并在临时目录验证安装、示例和卸载。测试结果须非空、零失败、零跳过。覆盖率报告位于 `.artifacts/checks/coverage/`。
+集成与完整验收默认最多使用 4 个测试进程，可用 `--jobs 1` 串行复现。各层报告在 `.artifacts/checks/<层名>/report.json`，包含实际耗时。完整验收需要已提交的源码及 [C++20 构建环境](docs/cpp-migration.md)。临时扩展和 ZIP 验证后自动清理。原有 `python scripts/check.py` 与 `--coverage` 用法保留。
 
 [cpp20 持续集成工作流](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml?query=branch%3Acpp20) 包含 Windows 和 Linux 上的 Python 3.11、3.13 检查。复核发布版本时，可用 `--require-full` 检查 Python 可执行行和分支是否还有缺口。跨环境的 SVN 和原生差分数据通过 `--merge-coverage` 合并。详见[开发与覆盖率说明](docs/development.md)。
 

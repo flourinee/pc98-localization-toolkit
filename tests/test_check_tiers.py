@@ -132,3 +132,74 @@ class TierTests(unittest.TestCase):
         for tier, jobs in (("integration", 0), ("fast", 2)):
             with self.assertRaisesRegex(ValueError, "worker"):
                 check.check(self.report, tier=tier, jobs=jobs)
+
+    def test_full_reuses_coverage_native_and_release_checks_in_a_disposable_directory(self):
+        revision = {"revision": "abc", "dirty": False}
+        calls = {}
+
+        def capture(label, command, logs, **kwargs):
+            calls[label] = command
+            if label == "coverage-json":
+                atomic_json(Path(command[-1]), {"totals": {"num_statements": 5, "num_branches": 2}})
+            if label == "coverage-xml":
+                Path(command[-1]).write_text("<coverage/>", encoding="utf8")
+            return {"ok": True, "name": label}
+
+        with patch.object(check, "validate", return_value={"ok": True}), \
+                patch.object(check, "source_git", return_value=revision), \
+                patch.object(check, "run_command", side_effect=capture), \
+                patch.object(sys, "argv", ["check", "--tier", "full", "--jobs", "1", "--report", str(self.report)]):
+            self.assertEqual(check.main(), 0)
+        report = json.loads(self.report.read_text("utf8"))
+        self.assertEqual(report["tier"], "full")
+        self.assertEqual(report["source_git"], revision)
+        self.assertIn("coverage", calls["unittests"])
+        self.assertIn("test_*.py", calls["unittests"])
+        self.assertEqual(list(calls)[-7:], ["quality", "dependencies", "example", "build-native",
+                                          "check-native", "build-release", "verify-release"])
+        native = Path(calls["build-native"][-1])
+        release = Path(calls["build-release"][-1])
+        self.assertEqual(Path(calls["check-native"][-1]), native / "package/native-manifest.json")
+        self.assertEqual(Path(calls["verify-release"][-1]), release)
+        self.assertEqual(release.parent, native.parent)
+        self.assertFalse(release.parent.exists())
+
+    def test_acceptance_stops_after_failed_build_and_removes_staging(self):
+        def fail_native(label, command, logs):
+            if label == "build-native":
+                Path(command[-1]).mkdir()
+            return dict(name=label, ok=label != "build-native")
+
+        with patch.object(check, "run_command", side_effect=fail_native) as run:
+            entries = check.acceptance_checks(["python"], self.folder)
+        self.assertFalse(entries[-1]["ok"])
+        self.assertEqual(entries[-1]["name"], "build-native")
+        self.assertFalse(Path(run.call_args.args[1][-1]).parent.exists())
+
+    def test_full_rejects_dirty_checkout_stale_coverage_and_source_drift(self):
+        clean = {"revision": "abc", "dirty": False}
+        with patch.object(check, "validate", return_value={"ok": True}), \
+                patch.object(check, "integration_checks", return_value=[{"ok": True}]) as integration, \
+                patch.object(check, "acceptance_checks", return_value=[{"ok": True}]) as acceptance, \
+                patch.object(check, "source_git", return_value=dict(clean, dirty=True)) as git, \
+                redirect_stderr(StringIO()):
+            with self.assertRaisesRegex(ValueError, "unknown check tier"):
+                check.check(self.report, tier="invalid")
+            self.assertFalse(check.check(self.report, tier="full"))
+            integration.assert_not_called()
+            git.return_value = clean
+            folder = self.folder / "coverage"
+
+            def write_reports(*args):
+                atomic_json(folder / "coverage.json", {"totals": {"num_statements": 5, "num_branches": 2}})
+                (folder / "coverage.xml").touch()
+                return [{"ok": True}]
+
+            write_reports()
+            self.assertFalse(check.check(self.report, tier="full"))
+            acceptance.assert_not_called()
+            git.side_effect = [clean, dict(clean, revision="def")]
+            integration.side_effect = write_reports
+            self.assertFalse(check.check(self.report, tier="full"))
+            acceptance.assert_called_once()
+            self.assertIn("revision changed", json.loads(self.report.read_text("utf8"))["error"])

@@ -10,7 +10,9 @@ Use `python scripts/check.py --tier integration` for all discovered tests, bundl
 
 Each worker discovers the complete suite and runs its assigned modules in discovery order. Module and class fixtures stay in the same interpreter. The combined result checks for missing or repeated test IDs against every worker's discovery fingerprint. Worker logs and JSON results are under `logs/` beside the tier report. The combined `logs/unittests.json` records the executed IDs on success. Wall times in `elapsed_seconds` include process startup. Parallel workers overlap, so use the overall time for comparisons.
 
-Install `requirements-dev.txt` in an isolated Python 3.11+ environment, then run:
+For full local acceptance, install `requirements-dev.txt` and the [native build prerequisites](cpp-migration.md) in a Python 3.11+ development environment. Commit tracked changes first. Run `python scripts/check.py --tier full` to collect coverage during integration and then run static checks, dependency checks, the standalone example, native build, CTest, differential and rollback checks, and source ZIP construction and verification. The build, install and release outputs use disposable directories. A checkout revision change during acceptance fails the run.
+
+Use `.artifacts/checks/<tier>/report.json` or supply `--report` in a dedicated directory. Full acceptance produces Python coverage JSON and XML. The separate `--require-full` switch enforces exact coverage after any requested merges. For the Python checks without a native toolchain, the original commands remain available.
 
 ```sh
 python scripts/check_quality.py

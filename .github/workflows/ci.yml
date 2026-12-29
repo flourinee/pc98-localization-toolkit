@@ -36,7 +36,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends subversion
       - name: Validate and run required tests
-        run: python scripts/check.py --coverage --report .artifacts/checks/report.json
+        run: python scripts/check.py --tier integration --coverage --report .artifacts/checks/report.json
       - name: Check runtime interfaces and static diagnostics
         run: python scripts/check_quality.py
       - name: Verify installed dependency consistency

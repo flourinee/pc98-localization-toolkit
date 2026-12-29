@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Run public checks in subprocesses and require all declared tests to execute."""
+"""Run fast regression tests, integration checks or complete local release acceptance."""
 from __future__ import annotations
 
 import argparse
@@ -13,11 +13,12 @@ import sys
 import tempfile
 import time
 
-from bundle import ROOT, write_json
+from bundle import ROOT, source_git, write_json
 from pc98_toolkit.io import fingerprint
 from validate import validate
 
 COUNT_KEYS = ('tests', 'failures', 'errors', 'skipped', 'expected_failures', 'unexpected_successes')
+TIERS = ("fast", "integration", "full")
 
 
 def run_command(label, command, logs, *, unittest_report=None):
@@ -97,31 +98,37 @@ def run_tests(runner, logs, pattern, jobs=1, *, start="tests"):
     return combined
 
 
-def check(report, coverage=False, *, require_full=False, merge_coverage=(), tier=None, jobs=None):
-    started = time.perf_counter()
-    if jobs is None:
-        jobs = min(4, os.cpu_count() or 1) if tier == "integration" else 1
-    if not 1 <= jobs <= len(list((ROOT / "tests").glob("test_*.py"))) or (tier == "fast" and jobs != 1):
-        raise ValueError("choose 1 worker for fast checks or 1 to the number of test modules otherwise")
-    if tier == "fast" and (coverage or require_full or merge_coverage):
-        raise ValueError("fast tests cannot supply whole-repository coverage")
-    report = Path(report).resolve()
-    logs = report.parent / "logs"
-    logs.mkdir(parents=True, exist_ok=True)
-    python = [sys.executable, "-X", "utf8", "-B"]
-    if tier == "fast":
-        tests = run_tests(python, logs, "fast_suite.py")
-        write_json(report, {"tier": tier, "jobs": jobs, "ok": tests["ok"], "checks": [tests],
-                            "python": sys.version.split()[0], "platform": sys.platform,
-                            "elapsed_seconds": round(time.perf_counter() - started, 3)})
-        return tests["ok"]
-    structure = validate(ROOT)
-    if not structure["ok"]:
-        write_json(report, {"tier": "integration", "jobs": jobs, "ok": False, "structure": structure})
-        return False
+def run_sequence(python, logs, steps):
+    """Stop before consuming missing or partial outputs from an earlier command."""
+    results = []
+    for name, command in steps:
+        entry = run_command(name, python + command, logs)
+        results.append(entry)
+        if not entry["ok"]:
+            break
+    return results
+
+
+def acceptance_checks(python, logs):
+    with tempfile.TemporaryDirectory(prefix="pc98-full-") as folder:
+        root = Path(folder)
+        native = root / "native"
+        release = root / "release"
+        return run_sequence(python, logs, [
+            ("quality", ["scripts/check_quality.py"]),
+            ("dependencies", ["-m", "pip", "check"]),
+            ("example", ["scripts/run_example.py", "--out", str(root / "example")]),
+            ("build-native", ["scripts/build_native.py", "--out", str(native)]),
+            ("check-native", ["scripts/check_native.py", "--native-manifest",
+                              str(native / "package" / "native-manifest.json")]),
+            ("build-release", ["scripts/build_release.py", "--out", str(release)]),
+            ("verify-release", ["scripts/build_release.py", "--verify-dir", str(release)]),
+        ])
+
+
+def integration_checks(python, logs, jobs, coverage_file, merge_coverage):
     runner = python
-    coverage_file = report.parent / 'coverage' / '.coverage'
-    if coverage:
+    if coverage_file is not None:
         coverage_file.parent.mkdir(parents=True, exist_ok=True)
         for previous in coverage_file.parent.glob('.coverage*'):
             if previous.is_file():
@@ -144,30 +151,71 @@ def check(report, coverage=False, *, require_full=False, merge_coverage=(), tier
             ("installed-example", ["scripts/run_example.py", "--skills-dir", str(target), "--out", str(Path(temp) / "演示 output")]),
             ("uninstall-smoke", ["scripts/install.py", "uninstall", "--target", str(target)]),
         ]
-        for name, command in steps:
-            entry = run_command(name, python + command, logs)
-            results.append(entry)
-            if not entry["ok"]:
-                break
-    if coverage:
+        results.extend(run_sequence(python, logs, steps))
+    if coverage_file is not None:
         # Discovery imports tests. Also check the standalone help entry points.
-        for path in sorted((ROOT / 'tests').glob('test_*.py')):
-            if 'unittest.main(' in path.read_text(encoding='utf8'):
-                results.append(run_command(path.stem+'-help',runner+[str(path),'--help'],logs))
+        paths = [path for path in sorted((ROOT / 'tests').glob('test_*.py'))
+                 if 'unittest.main(' in path.read_text(encoding='utf8')]
+
+        def help_check(path):
+            return run_command(path.stem + '-help', runner + [str(path), '--help'], logs)
+
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            results.extend(pool.map(help_check, paths))
         commands = [
             ('coverage-combine', ['combine', '--data-file', str(coverage_file), '--keep', str(coverage_file.parent), *map(str,merge_coverage)]),
             ('coverage-json', ['json', '--data-file', str(coverage_file), '-o', str(coverage_file.parent / 'coverage.json')]),
             ('coverage-xml', ['xml', '--data-file', str(coverage_file), '-o', str(coverage_file.parent / 'coverage.xml')]),
         ]
-        for name, command in commands:
-            entry = run_command(name, python + ['-m', 'coverage', *command], logs)
-            results.append(entry)
-            if not entry['ok']:
-                break
-    result = {"tier": "integration", "jobs": jobs, "ok": all(r["ok"] for r in results),
-              "python": sys.version.split()[0], "platform": sys.platform, "structure": structure, "checks": results,
-              "elapsed_seconds": round(time.perf_counter() - started, 3)}
-    if coverage and (coverage_file.parent / 'coverage.json').is_file():
+        results.extend(run_sequence(python + ['-m', 'coverage'], logs, commands))
+    return results
+
+
+def check(report, coverage=False, *, require_full=False, merge_coverage=(), tier=None, jobs=None):
+    started = time.perf_counter()
+    if tier is not None and tier not in TIERS:
+        raise ValueError(f"unknown check tier: {tier}")
+    if jobs is None:
+        jobs = min(4, os.cpu_count() or 1) if tier in ("integration", "full") else 1
+    if not 1 <= jobs <= len(list((ROOT / "tests").glob("test_*.py"))) or (tier == "fast" and jobs != 1):
+        raise ValueError("choose 1 worker for fast checks or 1 to the number of test modules otherwise")
+    coverage = coverage or require_full or bool(merge_coverage) or tier == "full"
+    if tier == "fast" and coverage:
+        raise ValueError("fast tests cannot supply whole-repository coverage")
+
+    report = Path(report).resolve()
+    logs = report.parent / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    python = [sys.executable, "-X", "utf8", "-B"]
+    result = {"tier": tier or "integration", "jobs": jobs, "python": sys.version.split()[0], "platform": sys.platform}
+
+    def finish(ok):
+        result.update(ok=ok, elapsed_seconds=round(time.perf_counter() - started, 3))
+        write_json(report, result)
+        return ok
+
+    if tier == "fast":
+        tests = run_tests(python, logs, "fast_suite.py")
+        result["checks"] = [tests]
+        return finish(tests["ok"])
+    result["structure"] = validate(ROOT)
+    if not result["structure"]["ok"]:
+        return finish(False)
+    if tier == "full":
+        revision = source_git(ROOT)
+        result["source_git"] = revision
+        if revision and revision["dirty"]:
+            result["error"] = "Native and release checks require committed changes. Use --tier integration while editing."
+            print(result["error"], file=sys.stderr)
+            return finish(False)
+    coverage_file = report.parent / 'coverage' / '.coverage' if coverage else None
+    if tier == "full":
+        for output in ("coverage.json", "coverage.xml"):
+            (report.parent / "coverage" / output).unlink(missing_ok=True)
+    results = integration_checks(python, logs, jobs, coverage_file, merge_coverage)
+    result["checks"] = results
+    ok = all(r["ok"] for r in results)
+    if coverage_file is not None and (coverage_file.parent / 'coverage.json').is_file():
         result['coverage'] = {'totals': json.loads((coverage_file.parent / 'coverage.json').read_text(encoding='utf-8'))['totals']}
     if require_full:
         totals = result.get("coverage", {}).get("totals", {})
@@ -175,14 +223,28 @@ def check(report, coverage=False, *, require_full=False, merge_coverage=(), tier
                                            and totals.get("num_branches", 0) > 0
                                            and totals.get("missing_lines") == 0
                                            and totals.get("missing_branches") == 0)
-        result["ok"] = result["ok"] and result["full_python_coverage"]
-    write_json(report, result)
-    return result["ok"]
+        ok = ok and result["full_python_coverage"]
+    if tier == "full" and ok:
+        totals = result.get("coverage", {}).get("totals", {})
+        if (not totals.get("num_statements") or not totals.get("num_branches")
+                or not (report.parent / "coverage/coverage.xml").is_file()):
+            result["error"] = "Missing coverage measurements or XML report"
+            print(result["error"], file=sys.stderr)
+            return finish(False)
+        results.extend(acceptance_checks(python, logs))
+        ok = all(r["ok"] for r in results)
+        if source_git(ROOT) != revision:
+            result["error"] = "Source revision changed during acceptance"
+            print(result["error"], file=sys.stderr)
+            ok = False
+    return finish(ok)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tier", choices=["fast", "integration"], help="Select a local check tier")
-    parser.add_argument("--jobs", type=int, help="Test processes (integration uses up to 4, legacy and fast use 1)")
+    parser.add_argument("--tier", choices=TIERS,
+                        help="fast: in-process subset; integration: all tests and install; full: coverage, native and release")
+    parser.add_argument("--jobs", type=int, help="Test processes (integration and full use up to 4, legacy and fast use 1)")
     parser.add_argument("--report", type=Path, help="JSON report path (defaults to a separate directory per tier)")
     parser.add_argument('--coverage', action='store_true', help='Write repository Python line and branch coverage JSON/XML (development dependencies required)')
     parser.add_argument('--require-full', action='store_true', help='Fail for any uncovered Python line or branch')

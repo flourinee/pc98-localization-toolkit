@@ -217,16 +217,15 @@ Synthetic tests verify tool behavior. Each project supplies evidence for native 
 
 ## Development and testing
 
-Tests and fixtures live in the repository under `tests/`. Install the [development dependencies](requirements-dev.txt) and run the checks.
+Tests and fixtures live under `tests/`. Install the [development dependencies](requirements-dev.txt) with `python -m pip install -r requirements-dev.txt` and choose a tier.
 
-```sh
-python -m pip install -r requirements-dev.txt
-python -m pip check
-python scripts/check_quality.py
-python scripts/check.py --coverage --report .artifacts/checks/report.json
-```
+| Tier | Command | Scope |
+|---|---|---|
+| Fast | `python scripts/check.py --tier fast` | In-process parser, contract and codec tests with small fixtures |
+| Integration | `python scripts/check.py --tier integration` | All tests, bundle validation, tool self-tests, temporary installation, example and removal |
+| Full | `python scripts/check.py --tier full` | Integration with coverage, Ruff, mypy, dependency checks, standalone example, native build and differential tests, source release build and verification |
 
-`check_quality.py` runs Ruff and mypy. `check.py` validates the bundle, runs tests and self-checks, then exercises installation, the example and removal in a temporary directory. The test suite must run at least one test with zero failures and skips. Coverage reports go to `.artifacts/checks/coverage/`.
+Integration and full checks default to at most four test processes. Use `--jobs 1` for serial execution. Each tier records timings in `.artifacts/checks/<tier>/report.json`. Full acceptance requires committed sources and the [C++20 toolchain](docs/cpp-migration.md). Temporary extensions and ZIPs are removed after verification. The original `python scripts/check.py` and `--coverage` commands remain available.
 
 The [cpp20 CI workflow](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml?query=branch%3Acpp20) covers Windows and Linux with Python 3.11 and 3.13. For release checks, `--require-full` fails on any missed executable Python line or branch. Use `--merge-coverage` to combine SVN and native differential data from separate environments. See [development and coverage](docs/development.md).
 
