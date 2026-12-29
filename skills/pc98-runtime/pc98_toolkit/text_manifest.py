@@ -70,6 +70,9 @@ def validate(data: Any, source_root: str | Path | None = None) -> TextManifest:
     """Establish manifest format, contiguous byte coverage and source hash identity."""
     if not isinstance(data, dict) or data.get('format') != FORMAT:
         raise ToolkitError('expected pc98-text-manifest-v2; migrate legacy data explicitly')
+    check_fields(data, TextManifest, 'text manifest')
+    if not isinstance(data.get('adapter_version', ''), str):
+        raise ToolkitError('adapter_version must be a string')
     if not isinstance(data.get('adapter_id'), str) or not data['adapter_id'] or data['adapter_id'] == 'unknown':
         raise ToolkitError('a verified adapter_id is required')
     if not isinstance(data.get('files'), list) or not data['files']:
@@ -83,8 +86,12 @@ def validate(data: Any, source_root: str | Path | None = None) -> TextManifest:
     for entry in data['files']:
         if not isinstance(entry, dict) or not {'file', 'size', 'sha256', 'records'} <= entry.keys():
             raise ToolkitError('file entry is missing required fields')
-        if not isinstance(entry['file'], str) or type(entry['size']) is not int or not isinstance(entry['records'], list):
-            raise ToolkitError('invalid file name, size or record list')
+        check_fields(entry, TextFile, 'file entry')
+        if not isinstance(entry.get('consumer', {}), dict):
+            raise ToolkitError('consumer must be an object')
+        if (not isinstance(entry['file'], str) or type(entry['size']) is not int
+                or not isinstance(entry['sha256'], str) or not isinstance(entry['records'], list)):
+            raise ToolkitError('invalid file name, size, digest or record list')
         name = safe_relative(entry['file'])
         if name in files:
             raise ToolkitError(f'duplicate file: {name}')
@@ -115,16 +122,16 @@ def validate(data: Any, source_root: str | Path | None = None) -> TextManifest:
                 raise ToolkitError(f'coverage gap/overlap or raw length mismatch: {identifier}')
             cursor += len(raw)
             raw_file.extend(raw)
+            if record.get("byte_limit") is not None:
+                check_int(record["byte_limit"], "byte_limit", low=0)
+            if type(record.get("locked", False)) is not bool:
+                raise ToolkitError(f"{identifier}: locked must be boolean")
             if record['kind'] == 'text':
                 for field in ('original_text', *LEGACY_EDITABLE):
                     if not isinstance(record.get(field), str):
                         raise ToolkitError(f'{identifier}: {field} must be a string')
                 if not isinstance(record.get('translation_second', ''), str):
                     raise ToolkitError(f'{identifier}: translation_second must be a string')
-                if record.get("byte_limit") is not None:
-                    check_int(record["byte_limit"], "byte_limit", low=0)
-                if type(record.get("locked", False)) is not bool:
-                    raise ToolkitError(f"{identifier}: locked must be boolean")
                 scope = record.get('scope')
                 reason = record.get('scope_reason')
                 if not isinstance(scope, str) or scope not in SCOPES or (
@@ -133,7 +140,12 @@ def validate(data: Any, source_root: str | Path | None = None) -> TextManifest:
                     raise ToolkitError(f'{identifier}: invalid scope/reason')
                 if scope == 'empty' and record['original_text']:
                     raise ToolkitError(f'{identifier}: nonempty source has empty scope')
-        if cursor != entry['size'] or digest(raw_file) != str(entry['sha256']).lower():
+            else:
+                if any(not isinstance(record.get(key, ''), str) for key in ('original_text', *EDITABLE)):
+                    raise ToolkitError(f'{identifier}: invalid optional text field')
+                if 'scope' in record and (not isinstance(record['scope'], str) or record['scope'] not in SCOPES):
+                    raise ToolkitError(f'{identifier}: invalid scope')
+        if cursor != entry['size'] or digest(raw_file) != entry['sha256'].lower():
             raise ToolkitError(f'file coverage/hash mismatch: {name}')
         if source_root is not None and source_file(source_root, name).read_bytes() != raw_file:
             raise ToolkitError(f'original file differs: {name}')
@@ -146,7 +158,7 @@ def load(path: str | Path, source_root: str | Path | None = None) -> TextManifes
 
 def create(parser_data: Mapping[str, Any], source_root: str | Path) -> TextManifest:
     data = {k: copy.deepcopy(v) for k, v in parser_data.items()
-            if k in ('adapter_id', 'files', 'context', 'translation_imports')}
+            if k in TextManifest.__annotations__ and k != 'format'}
     data['format'] = FORMAT
     for entry in data['files']:
         entry['file'] = safe_relative(entry['file'])

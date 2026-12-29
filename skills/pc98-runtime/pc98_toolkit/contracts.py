@@ -60,6 +60,7 @@ class TextFile(TypedDict):
     size: int
     sha256: str
     records: list[Record | TextRecord]
+    consumer: NotRequired[dict[str, Any]]
 
 
 class EffectiveRecord(TextRecord):
@@ -71,6 +72,7 @@ class EffectiveRecord(TextRecord):
 class TextManifest(TypedDict):
     format: str
     adapter_id: str
+    adapter_version: NotRequired[str]
     files: list[TextFile]
     context: NotRequired[dict[str, Any]]
     translation_imports: NotRequired[list[dict[str, Any]]]

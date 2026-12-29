@@ -3,7 +3,6 @@
 from __future__ import annotations
 from typing import Any, cast
 from collections.abc import Mapping
-from .contracts import GateResult, RunOptions, ProjectInfo, StageStatus, check_fields
 
 import argparse
 from collections.abc import Sequence
@@ -16,13 +15,13 @@ from pathlib import Path
 from . import audit_ops as op_static
 from . import report_logs
 from . import text_manifest
-from .contracts import Artifact, ProjectManifest, ProjectReport
+from .contracts import (
+    Artifact, ArtifactHistory, GateResult, ProjectInfo, ProjectManifest, ProjectReport,
+    RunOptions, Stage, StageStatus, check_fields,
+)
 from .errors import ManifestError as ManifestError, ToolkitError
 from .io import CLI_ERRORS, atomic_json, digest, read_json, sha256_file
-from .options import (
-    RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS, configured_args, validate_project_options,
-    validate_review_options, validate_run_options,
-)
+from .options import RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS, configured_args, validate_project_options
 from .project_vcs import ensure as ensure_project_vcs
 
 FORMAT = 'pc98-localization-project-v2'
@@ -77,18 +76,68 @@ def _hash(value: object) -> bool:
 
 
 def _valid_snapshot(value: object) -> bool:
-    return isinstance(value, dict) and all(v is None or _hash(v) for v in value.values())
+    return isinstance(value, dict) and all(
+        isinstance(key, str) and key and (v is None or _hash(v)) for key, v in value.items()
+    )
+
+
+def _validate_artifact(role: str, artifact: object, *, legacy: bool = False) -> None:
+    if (not isinstance(artifact, dict) or not isinstance(artifact.get('path'), str) or not artifact['path']
+            or type(artifact.get('bytes')) is not int or artifact['bytes'] < 0 or not _hash(artifact.get('sha256'))):
+        raise ManifestError(f'{role}: invalid artifact identity')
+    if not _strings(artifact.get('sources')) or (not legacy and not _valid_snapshot(artifact.get('source_hashes'))):
+        raise ManifestError(f'{role}: invalid artifact sources')
+    if not legacy:
+        check_fields(artifact, Artifact, role)
+        if not isinstance(artifact.get('registered_utc', ''), str):
+            raise ManifestError(f'{role}: invalid registered_utc')
+
+
+def _validate_history(history: object) -> None:
+    if not isinstance(history, list):
+        raise ManifestError('artifact_history must be an array')
+    for index, row in enumerate(history):
+        label = f'artifact_history[{index}]'
+        if not isinstance(row, dict) or not isinstance(row.get('role'), str):
+            raise ManifestError(f'{label}: invalid artifact history role')
+        check_fields(row, ArtifactHistory, label)
+        _validate_artifact(label, row.get('entry'))
+
+
+def _validate_stage(name: str, stage: object, *, legacy: bool) -> None:
+    if not isinstance(stage, dict) or not isinstance(stage.get('status'), str) or stage['status'] not in STATUSES:
+        raise ManifestError(f'{name}: invalid stage status')
+    if not _strings(stage.get('evidence')) or (not legacy and
+            (not _strings(stage.get('depends_on')) or not _valid_snapshot(stage.get('input_hashes')))):
+        raise ManifestError(f'{name}: invalid stage evidence or dependencies')
+    if not legacy:
+        check_fields(stage, Stage, name)
+        if (not isinstance(stage.get('updated_utc'), (str, type(None)))
+                or not isinstance(stage.get('invalidated_reason', ''), str)):
+            raise ManifestError(f'{name}: invalid stage metadata')
+        if 'legacy_status' in stage and (
+                not isinstance(stage['legacy_status'], str) or stage['legacy_status'] not in STATUSES):
+            raise ManifestError(f'{name}: invalid legacy_status')
 
 
 def validate_shape(data: object) -> None:
-    """Establish format header and top-level container structure."""
+    """Validate the persisted shape before graph traversal or reading any artifacts."""
     if not isinstance(data, dict) or data.get('format') not in (FORMAT, LEGACY):
         raise ManifestError('unsupported or incomplete project manifest')
     project = data.get('project')
     if not isinstance(project, dict) or not isinstance(project.get('name'), str) or not project['name']:
         raise ManifestError('project.name is required')
-    if data['format'] == FORMAT:
+    legacy = data['format'] == LEGACY
+    if not legacy:
+        check_fields(data, ProjectManifest, 'project manifest')
         check_fields(project, ProjectInfo, 'project')
+        omitted = project.get('omitted_checks', [])
+        if (not isinstance(omitted, list) or not all(isinstance(item, str) for item in omitted)
+                or not isinstance(project.get('version_control', {}), dict)
+                or not isinstance(project.get('created_utc', ''), str)
+                or not isinstance(project.get('completion_scope', ''), str)):
+            raise ManifestError('invalid project metadata')
+        _validate_history(data.get('artifact_history', []))
         try:
             validate_project_options(project.get('run_options', {}), project.get('translation_options', {}))
         except ToolkitError as error:
@@ -100,17 +149,14 @@ def validate_shape(data: object) -> None:
     if not isinstance(artifacts, dict) or not isinstance(stages, dict) or not stages:
         raise ManifestError('empty or invalid stage graph')
     for name, stage in stages.items():
-        if not isinstance(stage, dict) or not isinstance(stage.get('status'), str) or stage['status'] not in STATUSES:
-            raise ManifestError(f'{name}: invalid stage status')
-        if not _strings(stage.get('evidence')) or (data['format'] == FORMAT and
-                (not _strings(stage.get('depends_on')) or not _valid_snapshot(stage.get('input_hashes')))):
-            raise ManifestError(f'{name}: invalid stage evidence or dependencies')
+        if not legacy and (not isinstance(name, str) or not name):
+            raise ManifestError('invalid stage name')
+        _validate_stage(name, stage, legacy=legacy)
     for role, artifact in artifacts.items():
-        if not isinstance(artifact, dict) or not isinstance(artifact.get('path'), str) or type(artifact.get('bytes')) is not int or artifact['bytes'] < 0 or not _hash(artifact.get('sha256')) or not artifact['path']:
-            raise ManifestError(f'{role}: invalid artifact identity')
-        if not _strings(artifact.get('sources')) or (data['format'] == FORMAT and not _valid_snapshot(artifact.get('source_hashes'))):
-            raise ManifestError(f'{role}: invalid artifact sources')
-    if data['format'] == LEGACY and set(stages) != set(DEPENDENCIES):
+        if not legacy and (not isinstance(role, str) or not role):
+            raise ManifestError('invalid artifact role')
+        _validate_artifact(role, artifact, legacy=legacy)
+    if legacy and set(stages) != set(DEPENDENCIES):
         raise ManifestError('legacy stage set differs')
 
 
@@ -157,8 +203,7 @@ def selected_dependencies(
 ) -> tuple[RunOptions, list[str]]:
     selected = cast(RunOptions, {key: options[key] for key in RUN_OPTION_KEYS if key in options})
     try:
-        validate_run_options(selected)
-        validate_review_options(options)
+        validate_project_options(selected, {k: options[k] for k in TRANSLATION_OPTION_KEYS if k in options})
     except ValueError as error:
         raise ManifestError(str(error)) from error
     omitted = []
@@ -275,6 +320,8 @@ def create(
     dependencies = copy.deepcopy(dependencies if dependencies is not None else WORKFLOWS[workflow])
     if not dependencies:
         raise ManifestError('empty stage graph')
+    if not all(isinstance(key, str) and key for key in dependencies):
+        raise ManifestError('invalid stage name')
     validate_graph(dependencies)
     if run_options is None and 'font_embedded' in dependencies:
         raise ManifestError('font_embedded requires explicit font_deployment=embedded in run_options')
@@ -624,6 +671,7 @@ def migrate(data: ProjectManifest, manifest: str | Path) -> ProjectManifest:
         stage['input_hashes'] = {}
         if stage['status'] == 'complete':
             stage.update({'legacy_status': 'complete', 'status': 'stale', 'invalidated_reason': 'v1 has no historical input snapshots'})
+    validate_shape(result)
     return result
 
 
