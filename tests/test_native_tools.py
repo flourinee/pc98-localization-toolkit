@@ -31,7 +31,7 @@ class NativeCommands(unittest.TestCase):
         self.tmp = Path(tmp).resolve()
         self.enterContext(patch.object(sys, "path", sys.path.copy()))
         self.enterContext(redirect_stdout(io.StringIO()))
-        self.enterContext(patch.dict(os.environ, PC98_BACKEND="python"))
+        self.enterContext(patch.object(os, "environ", dict(os.environ, PC98_BACKEND="python")))
         self.enterContext(patch("platform.processor", return_value="fixture"))
         self.enterContext(patch("platform.platform", return_value="fixture"))
 
@@ -116,7 +116,7 @@ class NativeCommands(unittest.TestCase):
         for case in bench.CASES:
             bench.prepare(fixture, case, True)
             self.assertIsNotNone(bench.workload(ROOT / "skills", case, fixture, True)())
-        with patch.object(native, "_extension"), patch.dict(os.environ, PC98_BACKEND="native"), \
+        with patch.object(native, "_extension"), patch.object(os, "environ", dict(os.environ, PC98_BACKEND="native")), \
                 patch.object(native, "used_capabilities", return_value=set()), \
                 patch.object(bench, "workload", return_value=lambda: b"bytes"), \
                 self.assertRaisesRegex(RuntimeError, "unexpected backend"):

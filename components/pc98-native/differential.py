@@ -30,7 +30,7 @@ class Differential(unittest.TestCase):
                      (b"x", b"yz"), (b"x" * 4400, b"y" * 4400), (b"x" * 4400, b"y" * 4096 + b"x" * 304),
                      (rng.randbytes(17000), rng.randbytes(18000))]:
             for left, right in ((a, b), (b, a)):
-                with patch.dict(os.environ, PC98_BACKEND="python"):
+                with patch.object(os, "environ", dict(os.environ, PC98_BACKEND="python")):
                     expected = difference_runs(left, right, 77)
                 self.assertEqual(difference_runs(left, right, 77), expected)
         self.assertIn("difference_runs", native.used_capabilities())
@@ -52,7 +52,7 @@ class Differential(unittest.TestCase):
                 limit = 1 << (width * 8 - signed)
                 value = rng.randrange(-limit if signed else 0, limit)
                 fields.append((i * 5, width, value, signed, bool(i % 3)))
-            with patch.dict(os.environ, PC98_BACKEND="python"):
+            with patch.object(os, "environ", dict(os.environ, PC98_BACKEND="python")):
                 expected = native.relocate_fields(data, fields)
             self.assertEqual(native.relocate_fields(data, fields), expected)
         self.assertIn("relocate_fields", native.used_capabilities())
