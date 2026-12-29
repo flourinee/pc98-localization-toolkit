@@ -3,17 +3,17 @@
 import copy
 import json
 import os
-from pathlib import Path
 import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / "skills/build-pc98-ne-toolchain"
 sys.path.insert(0, str(ROOT / 'scripts'))
-from ne_format import NEError, NEImage, export_strings, rebuild_strings, sha
 from ne_audit import MANIFEST_FORMAT, audit_patch, audit_relocations, load_patch_manifest, relocation_semantic
+from ne_format import NEError, NEImage, export_strings, rebuild_strings, sha
 from ne_scan import scan_native_strings
 
 
@@ -21,7 +21,8 @@ def fixture(records=(), links=None, data=b'\0', data_records=(), data_links=None
             resource=None, resource_type=6, iterated=False, entry=True):
     """Two initialized segments, one optional resource, USER ordinal/name imports."""
     out = bytearray(0x900)
-    out[:2] = b'MZ'; struct.pack_into('<I', out, 0x3c, 0x80)
+    out[:2] = b'MZ'
+    struct.pack_into('<I', out, 0x3c, 0x80)
     out[0x80:0x82] = b'NE'
     header = {4: 0x40, 6: 6 if entry else 1, 14: 2, 28: 2, 30: 1,
               34: 0x50, 36: 0x70, 38: 0xa0, 40: 0xb0, 42: 0xb8, 50: 4}
@@ -67,7 +68,8 @@ def declaration(before, after, relocations=False):
     edits, i = [], 0
     while i < min(len(before), len(after)):
         if before[i] == after[i]:
-            i += 1; continue
+            i += 1
+            continue
         start = i
         while i < min(len(before), len(after)) and before[i] != after[i]:
             i += 1
@@ -203,7 +205,8 @@ class Relocations(unittest.TestCase):
         for record in [(9, 1, 16, 1, 7), (3, 9, 16, 1, 7), (3, 3, 16, 1, 7)]:
             with self.subTest(record=record):
                 report = self.audit([record], {16: 0xffff})
-                self.assertFalse(report['ok']); self.assertTrue(report['unsupported'])
+                self.assertFalse(report['ok'])
+                self.assertTrue(report['unsupported'])
         self.assertFalse(self.audit([], iterated=True)['complete'])
 
     def test_physical_alias_is_explicitly_unsupported(self):
@@ -218,7 +221,8 @@ class PatchAudit(unittest.TestCase):
     def test_no_edit_identity_pass(self):
         data = fixture([(3, 1, 16, 1, 7)], {16: 0xffff})
         report = audit_patch(NEImage(data), NEImage(data), declaration(data, data))
-        self.assertTrue(report['ok']); self.assertTrue(report['no_edit_identity'])
+        self.assertTrue(report['ok'])
+        self.assertTrue(report['no_edit_identity'])
 
     def test_record_order_and_chain_order_are_semantically_equal(self):
         a = fixture([(3, 1, 16, 1, 7), (5, 1, 48, 1, 8)], {16: 32, 32: 0xffff, 48: 0xffff})
@@ -241,21 +245,39 @@ class PatchAudit(unittest.TestCase):
         self.assertTrue(audit_patch(NEImage(a), NEImage(b), declaration(a, b, True))['ok'])
 
     def test_undeclared_code_bytes_are_rejected(self):
-        a = fixture(); modified = bytearray(a); modified[0x444] = 0xc3; b = bytes(modified)
-        m = declaration(a, b); m['byte_changes'] = []
+        a = fixture()
+        modified = bytearray(a)
+        modified[0x444] = 0xc3
+        b = bytes(modified)
+        m = declaration(a, b)
+        m['byte_changes'] = []
         report = audit_patch(NEImage(a), NEImage(b), m)
-        self.assertFalse(report['ok']); self.assertIn('undeclared-byte-changes', report['errors'])
+        self.assertFalse(report['ok'])
+        self.assertIn('undeclared-byte-changes', report['errors'])
         self.assertEqual(report['undeclared_bytes']['ranges'], [{'offset': 0x444, 'bytes': 1}])
 
     def test_invalid_manifest_and_preimages(self):
-        a = fixture(); modified = bytearray(a); modified[0x444] = 0xc3; b = bytes(modified)
+        a = fixture()
+        modified = bytearray(a)
+        modified[0x444] = 0xc3
+        b = bytes(modified)
         good = declaration(a, b)
         mutations = []
-        m = copy.deepcopy(good); m['source_sha256'] = '0' * 64; mutations.append(m)
-        m = copy.deepcopy(good); m['byte_changes'][0]['before_hex'] = '00'; mutations.append(m)
-        m = copy.deepcopy(good); m['byte_changes'] *= 2; mutations.append(m)
-        m = copy.deepcopy(good); m['byte_changes'][0]['offset'] = True; mutations.append(m)
-        m = copy.deepcopy(good); m['byte_changes'][0]['reason'] = ''; mutations.append(m)
+        m = copy.deepcopy(good)
+        m['source_sha256'] = '0' * 64
+        mutations.append(m)
+        m = copy.deepcopy(good)
+        m['byte_changes'][0]['before_hex'] = '00'
+        mutations.append(m)
+        m = copy.deepcopy(good)
+        m['byte_changes'] *= 2
+        mutations.append(m)
+        m = copy.deepcopy(good)
+        m['byte_changes'][0]['offset'] = True
+        mutations.append(m)
+        m = copy.deepcopy(good)
+        m['byte_changes'][0]['reason'] = ''
+        mutations.append(m)
         for m in mutations:
             with self.subTest(manifest=m), self.assertRaises(NEError):
                 audit_patch(NEImage(a), NEImage(b), m)
@@ -263,9 +285,12 @@ class PatchAudit(unittest.TestCase):
             load_patch_manifest('{invalid')
 
     def test_eof_append_and_original_resource_rebuild(self):
-        a = fixture(); image = NEImage(a); strings = export_strings(image, 'cp932')
+        a = fixture()
+        image = NEImage(a)
+        strings = export_strings(image, 'cp932')
         no_edit, report = rebuild_strings(image, strings)
-        self.assertEqual(no_edit, a); self.assertTrue(report['no_edit_identity'])
+        self.assertEqual(no_edit, a)
+        self.assertTrue(report['no_edit_identity'])
         strings['rows'][0]['translation'] = 'A' * 200
         b, _ = rebuild_strings(image, strings, allocation='append')
         self.assertGreater(len(b), len(a))
@@ -282,7 +307,8 @@ class CommandLine(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix='ne tools ')
         self.addCleanup(self.temp.cleanup)
         self.work = Path(self.temp.name)
-        self.input = self.work / '原文.EXE'; self.input.write_bytes(fixture(data='起動　確認'.encode('cp932') + b'\0'))
+        self.input = self.work / '原文.EXE'
+        self.input.write_bytes(fixture(data='起動　確認'.encode('cp932') + b'\0'))
         self.baseline = self.input.read_bytes()
 
     def run_tool(self, *args, code=0):
@@ -303,7 +329,8 @@ class CommandLine(unittest.TestCase):
     def test_new_commands_and_input_protection(self):
         self.run_tool('scan-native-strings', '--input', self.input, '--encoding', 'cp932', '--output', self.work/'scan.json')
         self.run_tool('audit-relocations', '--input', self.input, '--output', self.work/'relocs.json')
-        manifest = self.work/'patch.json'; manifest.write_text(json.dumps(declaration(self.baseline, self.baseline)))
+        manifest = self.work/'patch.json'
+        manifest.write_text(json.dumps(declaration(self.baseline, self.baseline)))
         self.run_tool('audit-patch', '--input', self.input, '--patched', self.input, '--manifest', manifest, '--output', self.work/'audit.json')
         self.run_tool('audit-patch', '--input', self.input, '--patched', self.input, '--manifest', manifest, '--output', manifest, code=2)
         self.run_tool('audit-relocations', '--input', self.input, '--output', self.work/'relocs.json', code=0)
@@ -311,7 +338,8 @@ class CommandLine(unittest.TestCase):
         self.assertFalse((self.work/'no-encoding.json').exists())
 
     def test_failure_report_and_bound(self):
-        bad = self.work/'bad.exe'; bad.write_bytes(fixture([(3, 1, 16, 2, 7)], {16: 0xffff}))
+        bad = self.work/'bad.exe'
+        bad.write_bytes(fixture([(3, 1, 16, 2, 7)], {16: 0xffff}))
         self.run_tool('audit-relocations', '--input', bad, '--output', self.work/'invalid.json', code=1)
         self.assertFalse(json.loads((self.work/'invalid.json').read_text())['ok'])
         self.run_tool('inspect', '--input', self.input, '--output', self.work/'too-large.json', '--max-file-bytes', '64', code=2)
@@ -323,7 +351,8 @@ class CommandLine(unittest.TestCase):
         for command in ('scan-native-strings', 'audit-relocations'):
             self.run_tool(command, '--input', self.input, '--output', self.work/(command+'.json'),
                           '--config', config)
-        manifest = self.work/'patch.json'; manifest.write_text(json.dumps(declaration(self.baseline, self.baseline)))
+        manifest = self.work/'patch.json'
+        manifest.write_text(json.dumps(declaration(self.baseline, self.baseline)))
         self.run_tool('audit-patch', '--input', self.input, '--patched', self.input, '--manifest', manifest,
                       '--output', self.work/'audit.json', '--config', config)
         self.run_tool('scan-native-strings', '--input', self.input, '--output', self.work/'preview.json',

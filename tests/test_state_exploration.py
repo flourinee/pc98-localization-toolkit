@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Finite witnesses preserve real branch reads, unknowns and return contexts."""
+import unittest
 from dataclasses import replace
 from typing import Any
-import unittest
 
-from test_relocation import DATA, SPEC, SpecAdapter, load_spec, execute
+from test_relocation import DATA, SPEC, SpecAdapter, execute, load_spec
+
 from pc98_toolkit.routes import explore, rpn
 from pc98_toolkit.static_op_spec import expression, validate_spec
-from pc98_toolkit.static_vm import evaluate, UNKNOWN
+from pc98_toolkit.static_vm import UNKNOWN, evaluate
 
 
 class StateExploration(unittest.TestCase):

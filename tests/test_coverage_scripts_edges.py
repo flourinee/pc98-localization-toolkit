@@ -1,25 +1,25 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Additional CLI, fallback and handoff checks, including deployed flat entry points."""
 import csv
-from contextlib import redirect_stdout
 import io
 import json
-from pathlib import Path
 import runpy
 import sys
 import tempfile
-from typing import Any
-from types import SimpleNamespace
 import unittest
-from unittest.mock import patch, Mock
+from contextlib import redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import Mock, patch
 
-from helpers import ExchangeFixture, ROOT, SKILLS, cli, dump, gaps, local_model, terms, term_data, tm, unified, skill
+from helpers import ROOT, SKILLS, ExchangeFixture, cli, dump, gaps, local_model, skill, term_data, terms, tm, unified
 
 sys.path.insert(0,str(ROOT/'scripts'))
 import bundle
 import run_example
-import validate
 import run_unittests
+import validate
 
 probe=skill("debug-pc98-dosbox-x","run_probe")
 context=skill("translate-pc98-text","translation_context")

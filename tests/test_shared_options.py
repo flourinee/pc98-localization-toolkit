@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Project-wide shared options must preserve their meaning across skill deployments."""
 
-from copy import deepcopy
 import sys
 import unittest
+from copy import deepcopy
 from typing import Any
 from unittest.mock import patch
 
 from helpers import ROOT
-from pc98_toolkit.options import project_catalog
+
 from pc98_toolkit.io import read_json
+from pc98_toolkit.options import project_catalog
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import validate

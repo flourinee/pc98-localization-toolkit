@@ -1,23 +1,25 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Installer, release and portable-layout regression tests."""
 import json
-from pathlib import Path
-import subprocess
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 import zipfile
+from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import bundle
 import build_release
+import bundle
 import install
 import validate
 
-from helpers import distribution_fixture as fixture, dump
+from helpers import distribution_fixture as fixture
+from helpers import dump
+
 
 class InstallerTests(unittest.TestCase):
     def test_dry_run_and_dependency_closure(self):
@@ -92,7 +94,8 @@ class InstallerTests(unittest.TestCase):
     def test_additive_install_keeps_existing_selection(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            source = fixture(root); target = root / "skills"
+            source = fixture(root)
+            target = root / "skills"
             install.install(source, target)
             data = bundle.read_json(source / "toolkit.json")
             data["skills"].append({"name": "gamma", "requires": []})
@@ -107,7 +110,8 @@ class InstallerTests(unittest.TestCase):
     def test_update_skips_unchanged_locked_components_and_noop_replacement(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            source = fixture(root); target = root / "skills"
+            source = fixture(root)
+            target = root / "skills"
             install.install(source, target)
             (source / "skills/alpha/new.txt").write_text("new", encoding="utf-8")
             rename = Path.rename
@@ -133,7 +137,8 @@ class InstallerTests(unittest.TestCase):
     def test_failed_incremental_receipt_restores_changed_components_and_previous_receipt(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            source = fixture(root); target = root / "skills"
+            source = fixture(root)
+            target = root / "skills"
             install.install(source, target)
             previous = (target / install.RECEIPT).read_bytes()
             (source / "skills/alpha/new.txt").write_text("new", encoding="utf-8")

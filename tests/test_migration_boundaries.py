@@ -3,8 +3,9 @@
 import unittest
 
 from test_ne_tools import fixture
-from ne_audit import _difference_ranges
 from test_relocation import SPEC, SpecAdapter, load_spec
+
+from ne_audit import _difference_ranges
 from pc98_toolkit.address_fields import PageBinding
 from pc98_toolkit.engine_adapter import Token
 

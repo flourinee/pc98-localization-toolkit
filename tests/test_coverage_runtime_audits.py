@@ -1,20 +1,23 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Exercise public module entry points as well as their typed validation boundaries."""
 
-from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
 import json
-from pathlib import Path
-from typing import Any
 import runpy
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 import warnings
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+from pathlib import Path
+from typing import Any
+from unittest.mock import patch
 
 from helpers import dump, review
-from pc98_toolkit import audit_localization as audit, audit_review_ledger as ledger, text_structure as ts
+
+from pc98_toolkit import audit_localization as audit
+from pc98_toolkit import audit_review_ledger as ledger
+from pc98_toolkit import text_structure as ts
 
 
 class RuntimeCase(unittest.TestCase):

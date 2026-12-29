@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from pathlib import Path
 import sys
 import unittest
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/pc98-runtime"))
-from pc98_toolkit.layout import Window, reflow, audit_screen
+from pc98_toolkit.layout import Window, audit_screen, reflow
 
 
 def output(text):

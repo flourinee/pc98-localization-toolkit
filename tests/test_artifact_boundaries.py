@@ -1,24 +1,27 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Regression cases for publishing and validating toolkit artifacts."""
 import json
-from pathlib import Path
 import random
 import shutil
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 import zipfile
+from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image
-from helpers import SKILLS, cli, dump
-from helpers import ne_fixture, skill
+
+from helpers import SKILLS, cli, dump, ne_fixture, skill
+
 ne_format = skill("build-pc98-ne-toolchain", "ne_format")
 NEImage, export_strings = ne_format.NEImage, ne_format.export_strings
 
 sys.path.insert(0, str(SKILLS / 'build-pc98-release/scripts'))
 import helpers as suite
-from common.pc98_font import encode_text, decode_text, MappingError
+
+from common.pc98_font import MappingError, decode_text, encode_text
+
 sys.path.insert(0, str(SKILLS / 'game-compression-codecs/scripts'))
 import lzss_toolkit as lzss
 

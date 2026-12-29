@@ -2,9 +2,8 @@
 """Project-specific gap handoffs must stay bound to their actual source and batch."""
 import copy
 
-from helpers import ExchangeFixture, gaps
 import helpers as suite
-from helpers import SKILLS, cli, dump, options
+from helpers import SKILLS, ExchangeFixture, cli, dump, gaps, options
 
 
 class HandoffTests(ExchangeFixture):
@@ -43,16 +42,21 @@ class HandoffTests(ExchangeFixture):
         self.assertEqual(self.master.read_bytes(), before)
 
     def test_edited_handoff_documents_do_not_block_valid_import(self):
-        notes = self.root / "notes.md"; notes.write_text("Project context", encoding="utf-8")
-        self.export(handoff_notes=notes); self.accept()
+        notes = self.root / "notes.md"
+        notes.write_text("Project context", encoding="utf-8")
+        self.export(handoff_notes=notes)
+        self.accept()
         for name in ("HANDOFF.md", "project-notes.md"):
             (self.batch / name).write_text("Updated explanatory notes\n", encoding="utf-8")
         self.assertTrue(gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)["applied"])
 
     def test_notes_are_snapshots_and_project_labels_cannot_override_source_identity(self):
-        notes = self.root / "notes.md"; notes.write_text("Project A context", encoding="utf-8")
-        self.export(project_name="A", handoff_notes=notes); self.accept()
-        other_data = copy.deepcopy(self.data); other_data["adapter_id"] = "other-project-adapter-v2"
+        notes = self.root / "notes.md"
+        notes.write_text("Project A context", encoding="utf-8")
+        self.export(project_name="A", handoff_notes=notes)
+        self.accept()
+        other_data = copy.deepcopy(self.data)
+        other_data["adapter_id"] = "other-project-adapter-v2"
         other_master = dump(self.root / "other-master.json", other_data)
         notes.write_text("Project B context", encoding="utf-8")
         other_batch = self.root / "other-batch"
@@ -66,7 +70,8 @@ class HandoffTests(ExchangeFixture):
         self.assertEqual(other_master.read_bytes(), before)
 
     def test_configured_export_reuses_project_name_review_scope_and_notes_identity(self):
-        notes = self.root / "notes.md"; notes.write_text("使用已批准术语。", encoding="utf-8")
+        notes = self.root / "notes.md"
+        notes.write_text("使用已批准术语。", encoding="utf-8")
         configs = {}
         for name in ("translate-pc98-text", "build-pc98-release"):
             context = {"handoff_notes": notes.name} if name == "translate-pc98-text" else {}
@@ -103,7 +108,8 @@ class HandoffTests(ExchangeFixture):
         dump(self.batch / "batch.json", meta)
         (self.batch / "HANDOFF.md").unlink()
         self.assertEqual(gaps.load_batch(self.batch)[0], meta)
-        notes = self.root / "bad.md"; notes.write_bytes(b"binary\0notes")
+        notes = self.root / "bad.md"
+        notes.write_bytes(b"binary\0notes")
         for kwargs in ({"handoff_notes": notes}, {"project_name": "bad\nname"}, {"project_name": " "}):
             with self.assertRaises(ValueError):
                 gaps.export_batch(self.master, self.terms, self.root / "invalid", **kwargs)

@@ -4,10 +4,9 @@ import csv
 import json
 import unittest
 
-from helpers import ExchangeFixture, edit_csv, gaps, local_model
 import helpers as suite
-from helpers import SKILLS, cli, dump, options
-from helpers import skill
+from helpers import SKILLS, ExchangeFixture, cli, dump, edit_csv, gaps, local_model, options, skill
+
 restore_batch = skill("translate-pc98-text", "restore_text_structure").restore_batch
 
 
@@ -43,26 +42,33 @@ class MinimalCsvTests(ExchangeFixture):
             suite.tm.import_view(result, path, "minimal")
 
     def test_minimal_identity_sidecar_rejects_missing_ids_offsets_and_source_changes(self):
-        path = self.root / "minimal.csv"; suite.tm.export_views(self.data, path, self.root / "controls.json", "minimal")
+        path = self.root / "minimal.csv"
+        suite.tm.export_views(self.data, path, self.root / "controls.json", "minimal")
         original = path.read_bytes()
         for change in (lambda rows: rows.pop(), lambda rows: rows.append(dict(rows[0])), lambda rows: rows[0].update(offset="0xFFFF")):
-            path.write_bytes(original); edit_csv(path, change)
-            with self.assertRaises(ValueError):suite.tm.import_view(self.data, path, "minimal")
+            path.write_bytes(original)
+            edit_csv(path, change)
+            with self.assertRaises(ValueError):
+                suite.tm.import_view(self.data, path, "minimal")
         path.write_bytes(original)
-        changed = copy.deepcopy(self.data); changed["files"][0]["records"][1]["speaker"] = "another speaker"
+        changed = copy.deepcopy(self.data)
+        changed["files"][0]["records"][1]["speaker"] = "another speaker"
         with self.assertRaisesRegex(ValueError, "source/adapter/context"):
             suite.tm.import_view(changed, path, "minimal")
         suite.tm.minimal_identity_path(path).unlink()
-        with self.assertRaises(OSError):suite.tm.import_view(self.data, path, "minimal")
+        with self.assertRaises(OSError):
+            suite.tm.import_view(self.data, path, "minimal")
 
     def test_legacy_master_and_old_full_view_do_not_require_a_second_pass_field(self):
         data = copy.deepcopy(self.data)
-        for _, item in suite.tm.text_records(data):item.pop("translation_second", None)
+        for _, item in suite.tm.text_records(data):
+            item.pop("translation_second", None)
         suite.tm.validate(data)
         path = self.root / "old.csv"
         fields = [key for key in suite.tm.FIELDS if key != "translation_second"]
         with path.open("w", encoding="utf-8-sig", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=fields);writer.writeheader()
+            writer = csv.DictWriter(handle, fieldnames=fields)
+            writer.writeheader()
             for file, record in suite.tm.text_records(data):
                 row = suite.tm.row_for(file, record)
                 row["translation_fingerprint"] = suite.tm.fingerprint({key:record.get(key) for key in suite.tm.LEGACY_EDITABLE})
@@ -99,7 +105,9 @@ class MinimalCsvTests(ExchangeFixture):
         before = self.master.read_bytes()
         self.assertFalse(gaps.import_batch(self.master, self.batch, csv_path, self.terms)["ok"])
         self.assertEqual(self.master.read_bytes(), before)
-        decisions = options.read_json(self.batch / "decisions.json"); decisions["decisions"].pop();dump(self.batch / "decisions.json", decisions)
+        decisions = options.read_json(self.batch / "decisions.json")
+        decisions["decisions"].pop()
+        dump(self.batch / "decisions.json", decisions)
         with self.assertRaisesRegex(ValueError, "decision ID set"):
             gaps.import_batch(self.master, self.batch, csv_path, self.terms)
         self.assertEqual(self.master.read_bytes(), before)
@@ -170,4 +178,5 @@ class MinimalCsvTests(ExchangeFixture):
             self.assertEqual(csv.DictReader(handle).fieldnames,list(suite.tm.MINIMAL_FIELDS))
 
 
-if __name__ == "__main__":unittest.main()
+if __name__ == "__main__":
+    unittest.main()

@@ -1,18 +1,19 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Exercise HDI growth with synthetic disks and an independent read-only FAT parser."""
 import json
-from pathlib import Path
 import struct
 import tempfile
 import unittest
+from pathlib import Path
 
 from pyfatfs.PyFat import PyFat
 
-from helpers import skill
 from disk_fixtures import fat_image
+from helpers import skill
 
 disk = skill("build-pc98-disk-toolchain", "pc98_disk")
-from disk_formats import parse_image, DiskError, sha
+from disk_formats import DiskError, parse_image, sha
+
 from helpers import ROOT, cli, dump, options
 
 
@@ -66,7 +67,8 @@ class HdiGrowthTests(unittest.TestCase):
     def test_fat16_growth_relocates_tables_and_preserves_original_files_and_clusters(self):
         image, fs, facts = self.prepare(bits=16, declared_includes_header=True)
         before = bytes(fs.data)
-        work = self.root / "work"; disk.extract(image, fs, work)
+        work = self.root / "work"
+        disk.extract(image, fs, work)
         content = b"G" * ((fs.info()["free_clusters"] + 350) * fs.cluster_bytes + 17)
         (work / "files/HELLO.TXT").write_bytes(content)
         report, grown, final = self.pack(image, fs, work, self.root / "output")
@@ -94,7 +96,8 @@ class HdiGrowthTests(unittest.TestCase):
 
     def test_no_edit_and_changes_that_fit_do_not_expand_the_image(self):
         image, fs, facts = self.prepare(bits=16)
-        work = self.root / "work"; disk.extract(image, fs, work)
+        work = self.root / "work"
+        disk.extract(image, fs, work)
         report, grown, _ = self.pack(image, fs, work, self.root / "roundtrip", no_edit=True)
         self.assertFalse(report["growth"]["changed"])
         self.assertFalse(report["growth"]["physical_addresses_changed"])
@@ -147,7 +150,8 @@ class HdiGrowthTests(unittest.TestCase):
                 struct.pack_into("<BBH", raw, 4096 + 512 + 12, *end)
                 image = parse_image(raw, "hdi")
                 fs = disk.open_volume(image, partition_end_mode=mode)
-                work = self.root / (mode + "-work"); disk.extract(image, fs, work)
+                work = self.root / (mode + "-work")
+                disk.extract(image, fs, work)
                 content = b"S" * ((fs.info()["free_clusters"] + 80) * fs.cluster_bytes)
                 (work / "files/HELLO.TXT").write_bytes(content)
                 report, grown, final = self.pack(image, fs, work, self.root / mode)
@@ -160,7 +164,8 @@ class HdiGrowthTests(unittest.TestCase):
 
     def test_unpartitioned_hdi_grows_without_inventing_a_partition_table(self):
         image, fs, facts = self.prepare(bits=16, partitioned=False)
-        work = self.root / "work"; disk.extract(image, fs, work)
+        work = self.root / "work"
+        disk.extract(image, fs, work)
         content = b"U" * ((fs.info()["free_clusters"] + 30) * fs.cluster_bytes)
         (work / "files/HELLO.TXT").write_bytes(content)
         report, grown, final = self.pack(image, fs, work, self.root / "output")
@@ -171,7 +176,8 @@ class HdiGrowthTests(unittest.TestCase):
     def test_multisector_clusters_cross_16bit_sector_count_and_preserve_volume_tail(self):
         image, fs, facts = self.prepare(bits=16, cluster_sectors=4)
         self.assertNotEqual(struct.unpack_from("<H", image.disk, fs.offset + 19)[0], 0)
-        work = self.root / "work"; disk.extract(image, fs, work)
+        work = self.root / "work"
+        disk.extract(image, fs, work)
         content = b"B" * (16500 * fs.cluster_bytes)
         (work / "files/HELLO.TXT").write_bytes(content)
         report, grown, final = self.pack(image, fs, work, self.root / "output")
@@ -184,7 +190,8 @@ class HdiGrowthTests(unittest.TestCase):
                          image.disk[tail["source_offset"]:tail["source_offset"] + tail["bytes"]])
         self.independent_readback(grown, final, {**facts["files"], "HELLO.TXT": content})
         from hdi_growth import allocation_requirements, grow_to_fit
-        old_boot = bytearray(image.raw); old_boot[image.header_size + fs.offset + 1] = 28
+        old_boot = bytearray(image.raw)
+        old_boot[image.header_size + fs.offset + 1] = 28
         unsupported = parse_image(old_boot, "hdi")
         old_fs = disk.open_volume(unsupported, partition_end_mode="cylinder-exclusive")
         required = allocation_requirements(old_fs, [("HELLO.TXT", content)], [], [], [])
@@ -193,8 +200,10 @@ class HdiGrowthTests(unittest.TestCase):
 
     def test_root_and_subdirectory_capacity_is_included_in_the_growth_plan(self):
         image, fs, facts = self.prepare(bits=16)
-        work = self.root / "work"; disk.extract(image, fs, work)
-        source = self.root / "one.bin"; source.write_bytes(b"x")
+        work = self.root / "work"
+        disk.extract(image, fs, work)
+        source = self.root / "one.bin"
+        source.write_bytes(b"x")
         names = [f"F{i:03}.BIN" for i in range(75)] + [f"TREE/F{i:03}.BIN" for i in range(20)]
         changes = dump(self.root / "changes.json", {"format": "pc98-fat-changes-v1", "source_sha256": sha(image.raw),
             "mkdir": ["TREE"], "add": [{"path": name, "source": source.name} for name in names], "delete": []})
@@ -214,7 +223,8 @@ class HdiGrowthTests(unittest.TestCase):
         image = parse_image(raw, "hdi")
         fs = disk.open_volume(image, partition_end_mode="cylinder-exclusive")
         self.assertEqual(fs.info()["free_clusters"], 0)
-        work = self.root / "work"; disk.extract(image, fs, work)
+        work = self.root / "work"
+        disk.extract(image, fs, work)
         content = b"R" * (3 * fs.cluster_bytes)
         (work / "files/HELLO.TXT").write_bytes(content)
         (work / "files/SUB/日本.TXT").write_bytes(b"")
@@ -226,7 +236,8 @@ class HdiGrowthTests(unittest.TestCase):
     def test_budget_and_fat_type_limits_fail_without_changing_source_or_outputs(self):
         image, fs, _ = self.prepare(bits=12)
         before = bytes(fs.data)
-        work = self.root / "work"; disk.extract(image, fs, work)
+        work = self.root / "work"
+        disk.extract(image, fs, work)
         content = b"L" * ((fs.info()["free_clusters"] + 30) * fs.cluster_bytes)
         (work / "files/HELLO.TXT").write_bytes(content)
         with self.assertRaisesRegex(DiskError, "max_image_bytes"):
@@ -251,7 +262,8 @@ class HdiGrowthTests(unittest.TestCase):
         first = disk.open_volume(divided, partition_index=0, partition_end_mode="cylinder-exclusive")
         explicit = disk.open_volume(image, volume_offset=facts["start"], volume_size=image.disk_size - facts["start"])
         for label, base, fs in (("first", divided, first), ("explicit", image, explicit)):
-            work = self.root / label; disk.extract(base, fs, work)
+            work = self.root / label
+            disk.extract(base, fs, work)
             (work / "files/HELLO.TXT").write_bytes(b"N" * ((fs.info()["free_clusters"] + 10) * fs.cluster_bytes))
             with self.assertRaisesRegex(DiskError, "boundary|project growth adapter"):
                 self.pack(base, fs, work, self.root / (label + "-out"))
@@ -260,7 +272,8 @@ class HdiGrowthTests(unittest.TestCase):
 
     def test_configured_pack_uses_growth_policy_and_cli_override(self):
         image, fs, facts = self.prepare(bits=16)
-        path = self.root / "original.hdi"; path.write_bytes(image.raw)
+        path = self.root / "original.hdi"
+        path.write_bytes(image.raw)
         config = dump(self.root / "config.json", {"format": options.CONFIG_FORMAT, "skill": "build-pc98-disk-toolchain",
             "options": {"allocation_policy": "resize-chain", "capacity_policy": "grow-hdi", "partition_end_mode": "cylinder-exclusive"}, "context": {}})
         tool = ROOT / "skills/build-pc98-disk-toolchain/scripts/pc98_disk.py"

@@ -6,8 +6,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from typing import Any
 from pathlib import Path
+from typing import Any
 
 from helpers import skill
 
@@ -145,7 +145,9 @@ class ReviewLedgerTests(unittest.TestCase):
             csv_path, ledger_path = base / "current.csv", base / "ledger.json"
             current = row()
             with csv_path.open("w", encoding="utf-8", newline="") as handle:
-                writer = csv.DictWriter(handle, fieldnames=list(current)); writer.writeheader(); writer.writerow(current)
+                writer = csv.DictWriter(handle, fieldnames=list(current))
+                writer.writeheader()
+                writer.writerow(current)
             ledger_path.write_text("[]", encoding="utf-8")
             cmd = [sys.executable, "-X", "utf8", str(Path(tool.__file__)), "--csv", str(csv_path), "--ledger", str(ledger_path)]
             self.assertEqual(subprocess.run(cmd, capture_output=True).returncode, 0)

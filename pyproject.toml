@@ -5,7 +5,7 @@ include = ["**/*.py"]
 extend-exclude = ["components/ida-mcp", ".artifacts", ".venv-*"]
 
 [tool.ruff.lint]
-select = ["E9", "F", "B023", "B904", "B905", "UP006", "UP007", "UP035"]
+select = ["E9", "E701", "E702", "F", "I", "B023", "B904", "B905", "UP006", "UP007", "UP035"]
 
 [tool.mypy]
 python_version = "3.11"

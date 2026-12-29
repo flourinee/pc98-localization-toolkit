@@ -3,6 +3,7 @@ import random
 import unittest
 
 from helpers import skill
+
 from pc98_toolkit.guides import guide
 
 terms = skill("translate-pc98-text", "terminology")
@@ -33,8 +34,9 @@ class Indexes(unittest.TestCase):
     def test_long_prefix_falls_through_and_units_are_preserved(self):
         from test_spec_text import make_spec
         from test_static_interpreter import rule
-        from pc98_toolkit.static_adapter import SpecAdapter
+
         from pc98_toolkit.font_codec import LoadedFontMap, encode_mapped_text
+        from pc98_toolkit.static_adapter import SpecAdapter
         adapter = SpecAdapter(make_spec(rule("long", "4142"), rule("short", "41")))
         self.assertEqual([x.name for x in adapter.parse(b"ABA")], ["long", "short"])
         text = "aa" + "".join(chr(i) for i in range(0x4e00, 0x4f04)) + "汉汉"

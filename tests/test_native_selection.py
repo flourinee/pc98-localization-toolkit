@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import os
-from pathlib import Path
 import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"

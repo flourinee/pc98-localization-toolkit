@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import json
+import tempfile
 import unittest
 from pathlib import Path
-import tempfile
+
 from test_relocation import DATA, SPEC, SpecAdapter, load_spec, main
+
 from pc98_toolkit.routes import explore, rpn
 from pc98_toolkit.static_vm import evaluate
 

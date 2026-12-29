@@ -2,13 +2,13 @@
 """Deterministic, redistributable inputs. Never open a project or call the installed backend."""
 from __future__ import annotations
 
+import random
 from dataclasses import replace
 from pathlib import Path
-import random
 
 from pc98_toolkit.cd_image import build_iso
+from pc98_toolkit.formats import pms, qnt, vsp
 from pc98_toolkit.formats.raster import Raster
-from pc98_toolkit.formats import qnt, vsp, pms
 from pc98_toolkit.io import digest, json_bytes
 
 SEED = 98
@@ -70,9 +70,10 @@ def image_files(folder: Path, kind: str, width: int, pattern: str) -> tuple[str,
 
 def pages(folder: Path, concentrated: bool, edited: bool, count: int = 1024) -> None:
     from test_manifest_targets import ManifestBuild
+
+    from pc98_toolkit.page_graph import read_pages
     from pc98_toolkit.static_adapter import SpecAdapter
     from pc98_toolkit.static_op_spec import load_spec
-    from pc98_toolkit.page_graph import read_pages
     from pc98_toolkit.static_vm import token_record
 
     fixture = ManifestBuild()
@@ -127,7 +128,7 @@ def prepare(folder: Path, case: str) -> tuple[list[str], int]:
     elif task == "migrate":
         save(folder, int(parts[1]))
     elif task in ("diff", "ne"):
-        from test_ne_tools import fixture, declaration
+        from test_ne_tools import declaration, fixture
         left = (fixture() if task == "ne" else b"").ljust(8 << 20, b"\0")
         right = bytearray(left)
         for i in range(int(parts[1])):

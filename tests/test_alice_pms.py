@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from pathlib import Path
 import struct
 import sys
 import unittest
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/pc98-runtime"))
+from pc98_toolkit.errors import ToolkitError
 from pc98_toolkit.formats.pms import decode_pms, encode_pms
 from pc98_toolkit.formats.raster import Raster
-from pc98_toolkit.errors import ToolkitError
 
 
 def stream(blob, w, h, depth=16, flags=0, start=48, aux=0):

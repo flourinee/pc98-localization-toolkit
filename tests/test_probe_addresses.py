@@ -2,8 +2,8 @@
 import struct
 import unittest
 
-from test_ne_tools import fixture as ne
 from test_coverage_runtime_x86 import plan, x86
+from test_ne_tools import fixture as ne
 
 
 class ProbeAddresses(unittest.TestCase):

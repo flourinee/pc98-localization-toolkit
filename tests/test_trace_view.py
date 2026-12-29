@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from contextlib import redirect_stdout
-from dataclasses import replace
 import io
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from dataclasses import replace
+from pathlib import Path
 
 from test_relocation import DATA, SPEC, SpecAdapter, execute, load_spec, main
+
 from pc98_toolkit.routes import explore
 from pc98_toolkit.static_op_spec import validate_spec
 

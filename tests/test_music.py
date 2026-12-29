@@ -1,22 +1,22 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Synthetic PCM and driver events only."""
-from itertools import islice
 import json
-from pathlib import Path
 import struct
 import subprocess
 import sys
 import tempfile
 import unittest
-from typing import Any
 import wave
+from itertools import islice
+from pathlib import Path
+from typing import Any
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
 sys.path.insert(0, str(SKILLS / "pc98-runtime"))
 sys.path.insert(0, str(SKILLS / "rebuild-pc98-music/scripts"))
 import audit_audio
-from pc98_toolkit.music import (Loop, common_loop, frame_loop, read_loop, smooth_repeat,
-                                volume_update, write_loop)
+
+from pc98_toolkit.music import Loop, common_loop, frame_loop, read_loop, smooth_repeat, volume_update, write_loop
 
 
 class MusicTests(unittest.TestCase):

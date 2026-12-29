@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
+import sys
 import unittest
 from pathlib import Path
-import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/pc98-runtime"))
-from pc98_toolkit.disc import tracks, lba, edc, raw_payload, mode1_payloads, extract_iso, inspect_raw
 from pc98_toolkit.cd_image import build_iso, dual
+from pc98_toolkit.disc import edc, extract_iso, inspect_raw, lba, mode1_payloads, raw_payload, tracks
 from pc98_toolkit.io import digest
 
 

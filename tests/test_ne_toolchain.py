@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Synthetic loader-layout and preservation regressions, with no game assets."""
-from pathlib import Path
 import copy
 import json
 import struct
@@ -8,20 +7,21 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / 'skills/build-pc98-ne-toolchain/scripts'
 sys.path.insert(0, str(SCRIPTS))
-from ne_format import NEError, NEImage, export_strings, identify, rebuild_strings
-
-
 from helpers import ne_fixture as fixture
+
+from ne_format import NEError, NEImage, export_strings, identify, rebuild_strings
 
 
 class NETests(unittest.TestCase):
     def test_signature_not_extension_or_mz_alone(self):
         self.assertEqual(identify(b'MZ' + bytes(80))['kind'], 'dos-mz')
-        pe = bytearray(fixture()); pe[0x80:0x84] = b'PE\0\0'
+        pe = bytearray(fixture())
+        pe[0x80:0x84] = b'PE\0\0'
         self.assertEqual(identify(pe)['kind'], 'pe')
         for sig in (b'LE', b'LX'):
             pe[0x80:0x82] = sig
@@ -45,15 +45,20 @@ class NETests(unittest.TestCase):
             export_strings(image, 'cp932')
 
     def test_no_edit_is_exact_and_empty_slots_keep_ids(self):
-        raw = fixture(); image = NEImage(raw); doc = export_strings(image, 'cp932')
+        raw = fixture()
+        image = NEImage(raw)
+        doc = export_strings(image, 'cp932')
         self.assertEqual(len(doc['rows']), 16)
         self.assertEqual(doc['rows'][0]['string_id'], 16)
         self.assertEqual(doc['rows'][-1]['string_id'], 31)
         out, report = rebuild_strings(image, doc)
-        self.assertEqual(out, raw); self.assertTrue(report['no_edit_identity'])
+        self.assertEqual(out, raw)
+        self.assertTrue(report['no_edit_identity'])
 
     def test_dbcs_length_is_encoded_bytes(self):
-        raw = fixture(); image = NEImage(raw); doc = export_strings(image, 'cp932')
+        raw = fixture()
+        image = NEImage(raw)
+        doc = export_strings(image, 'cp932')
         doc['rows'][0]['translation'] = '欢迎'
         out, report = rebuild_strings(image, doc, 'cp936')
         self.assertEqual(out[0x200:0x205], b'\x04' + '欢迎'.encode('cp936'))
@@ -63,7 +68,9 @@ class NETests(unittest.TestCase):
         self.assertEqual(report['growth'], 0)
 
     def test_capacity_requires_explicit_append_and_preserves_overlay(self):
-        raw = fixture(); image = NEImage(raw); doc = export_strings(image, 'cp932')
+        raw = fixture()
+        image = NEImage(raw)
+        doc = export_strings(image, 'cp932')
         doc['rows'][0]['translation'] = '长' * 40
         with self.assertRaises(NEError):
             rebuild_strings(image, doc, 'cp936')
@@ -77,74 +84,93 @@ class NETests(unittest.TestCase):
         self.assertTrue(report['unrelated_bytes_preserved'])
 
     def test_byte_prefix_overflow_is_rejected(self):
-        image = NEImage(fixture()); doc = export_strings(image, 'cp932')
+        image = NEImage(fixture())
+        doc = export_strings(image, 'cp932')
         doc['rows'][0]['translation'] = '字' * 128
         with self.assertRaisesRegex(NEError, '255'):
             rebuild_strings(image, doc, 'cp936', 'append')
 
     def test_clear_is_explicit(self):
-        image = NEImage(fixture()); doc = export_strings(image, 'cp932')
+        image = NEImage(fixture())
+        doc = export_strings(image, 'cp932')
         doc['rows'][0]['translation'] = ''
         self.assertEqual(rebuild_strings(image, doc)[0], image.data)
         doc['rows'][0]['clear'] = True
         self.assertEqual(rebuild_strings(image, doc)[0][0x200:0x207], b'\0\x05World')
 
     def test_stale_and_tampered_exports_are_rejected(self):
-        image = NEImage(fixture()); original = export_strings(image, 'cp932')
+        image = NEImage(fixture())
+        original = export_strings(image, 'cp932')
         for field, value in [('slot', 8), ('original_text', 'wrong'), ('raw_hex', '00'), ('string_id', 0)]:
-            doc = copy.deepcopy(original); doc['rows'][0][field] = value
+            doc = copy.deepcopy(original)
+            doc['rows'][0][field] = value
             with self.assertRaises(NEError):
                 rebuild_strings(image, doc)
-        doc = copy.deepcopy(original); doc['source_sha256'] = '0' * 64
+        doc = copy.deepcopy(original)
+        doc['source_sha256'] = '0' * 64
         with self.assertRaises(NEError):
             rebuild_strings(image, doc)
-        doc = copy.deepcopy(original); doc['rows'][-1] = doc['rows'][0]
+        doc = copy.deepcopy(original)
+        doc['rows'][-1] = doc['rows'][0]
         with self.assertRaises(NEError):
             rebuild_strings(image, doc)
 
     def test_nonzero_opaque_resource_tail_is_preserved(self):
-        raw = bytearray(fixture()); raw[0x225:0x240] = b'X' * 27
-        image = NEImage(raw); doc = export_strings(image, 'cp932'); doc['rows'][0]['translation'] = 'Hi'
+        raw = bytearray(fixture())
+        raw[0x225:0x240] = b'X' * 27
+        image = NEImage(raw)
+        doc = export_strings(image, 'cp932')
+        doc['rows'][0]['translation'] = 'Hi'
         self.assertEqual(rebuild_strings(image, doc)[0][0x225:0x240], b'X' * 27)
         doc['rows'][0]['translation'] = 'A' * 60
         with self.assertRaisesRegex(NEError, 'trailing'):
             rebuild_strings(image, doc, allocation='append')
 
     def test_source_codec_is_bound_even_for_ascii_only_text(self):
-        image = NEImage(fixture()); doc = export_strings(image, 'cp932')
+        image = NEImage(fixture())
+        doc = export_strings(image, 'cp932')
         doc['source_encoding'] = 'cp1252'
         with self.assertRaisesRegex(NEError, 'view fingerprint'):
             rebuild_strings(image, doc)
 
     def test_alias_and_segment_overlap_fail_closed(self):
         for raw in [fixture(aliases=True), self._overlap()]:
-            image = NEImage(raw); doc = export_strings(image, 'cp932'); doc['rows'][0]['translation'] = 'Hi'
+            image = NEImage(raw)
+            doc = export_strings(image, 'cp932')
+            doc['rows'][0]['translation'] = 'Hi'
             with self.assertRaises(NEError):
                 rebuild_strings(image, doc)
 
     @staticmethod
     def _overlap():
-        raw = bytearray(fixture()); struct.pack_into('<H', raw, 0xC0, 1); struct.pack_into('<H', raw, 0xC4, 0)
+        raw = bytearray(fixture())
+        struct.pack_into('<H', raw, 0xC0, 1)
+        struct.pack_into('<H', raw, 0xC4, 0)
         return bytes(raw)
 
     def test_checksum_and_iterated_segment_need_adapters(self):
         for where, value in [(0x88, 1), (0xC4, 8)]:
-            raw = bytearray(fixture()); struct.pack_into('<H', raw, where, value)
-            image = NEImage(raw); doc = export_strings(image, 'cp932')
+            raw = bytearray(fixture())
+            struct.pack_into('<H', raw, where, value)
+            image = NEImage(raw)
+            doc = export_strings(image, 'cp932')
             self.assertEqual(rebuild_strings(image, doc)[0], raw)
             doc['rows'][0]['translation'] = 'Hi'
             with self.assertRaises(NEError):
                 rebuild_strings(image, doc)
 
     def test_named_resource_does_not_invent_string_id(self):
-        image = NEImage(fixture(named=True)); doc = export_strings(image, 'cp932')
+        image = NEImage(fixture(named=True))
+        doc = export_strings(image, 'cp932')
         self.assertEqual(image.resources[0]['id']['ascii'], '../BLOCK')
         self.assertIsNone(doc['rows'][0]['string_id'])
 
     def test_zero_segment_size_means_64k_and_zero_sector_is_bss(self):
-        raw = bytearray(fixture()); struct.pack_into('<4H', raw, 0xC0, 0, 0, 1, 0)
+        raw = bytearray(fixture())
+        struct.pack_into('<4H', raw, 0xC0, 0, 0, 1, 0)
         seg = NEImage(raw).segments[0]
-        self.assertIsNone(seg['file_offset']); self.assertEqual(seg['declared_bytes'], 65536)
+        self.assertIsNone(seg['file_offset'])
+        self.assertEqual(seg['declared_bytes'], 65536)
         self.assertEqual(seg['minimum_allocation'], 65536)
 
     def test_truncated_header_tables_and_payload_are_rejected(self):
@@ -155,14 +181,18 @@ class NETests(unittest.TestCase):
 
     def test_cli_uses_stable_export_names_and_refuses_source_overwrite(self):
         with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder); source = root / 'test.exe'; source.write_bytes(fixture(named=True))
+            root = Path(folder)
+            source = root / 'test.exe'
+            source.write_bytes(fixture(named=True))
             tool = SCRIPTS / 'ne_tool.py'
             subprocess.run([sys.executable, str(tool), 'extract-resources', '--input', str(source), '--out-dir', str(root / 'export')], check=True, capture_output=True)
             self.assertTrue((root / 'export/resource-00000.bin').exists())
             self.assertFalse((root / 'BLOCK').exists())
-            doc = root / 'strings.json'; doc.write_text(json.dumps(export_strings(NEImage(source.read_bytes()), 'cp932')), encoding='utf-8')
+            doc = root / 'strings.json'
+            doc.write_text(json.dumps(export_strings(NEImage(source.read_bytes()), 'cp932')), encoding='utf-8')
             proc = subprocess.run([sys.executable, str(tool), 'rebuild-strings', '--input', str(source), '--manifest', str(doc), '--output', str(source)], capture_output=True)
-            self.assertNotEqual(proc.returncode, 0); self.assertEqual(source.read_bytes(), fixture(named=True))
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertEqual(source.read_bytes(), fixture(named=True))
 
 
 if __name__ == '__main__':

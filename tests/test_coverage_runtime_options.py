@@ -2,16 +2,17 @@
 """Exercise command resolution with explicit CLI options and stored project defaults."""
 
 import argparse
-from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
 import json
 import runpy
 import sys
-from unittest.mock import patch
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
-from helpers import dump, cli_run, SKILLS
+from helpers import SKILLS, cli_run, dump
 from test_coverage_runtime_audits import RuntimeCase
+
 from pc98_toolkit import options as opts
 from pc98_toolkit.cli_options import parse_bound
 

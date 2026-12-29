@@ -2,12 +2,11 @@
 """Dependencies between the standalone readers, adapters and source packagers stay one-way."""
 
 import ast
-from pathlib import Path
-import unittest
-
 import subprocess
 import sys
 import tempfile
+import unittest
+from pathlib import Path
 
 from helpers import SKILLS, fixture_font, skill
 

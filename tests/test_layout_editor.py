@@ -1,19 +1,20 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from contextlib import redirect_stdout, redirect_stderr
 import csv
 import io
-import runpy
-from unittest.mock import MagicMock, patch
 import json
-from pathlib import Path
+import runpy
 import sys
-from tempfile import TemporaryDirectory
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/build-pc98-text-toolchain/scripts"))
-import layout_project
 import layout_editor
+import layout_project
+
 from pc98_toolkit import text_manifest as tm
 from pc98_toolkit.io import atomic_json, digest, read_json
 from pc98_toolkit.static_adapter import SpecAdapter

@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from zlib import crc32
 
-from test_relocation import DATA, SPEC, digest, relocate, SpecAdapter, load_spec
-from pc98_toolkit.saves import convert_save, migrate
+from test_relocation import DATA, SPEC, SpecAdapter, digest, load_spec, relocate
+
 from pc98_toolkit.io import atomic_json, sha256_file
+from pc98_toolkit.saves import convert_save, migrate
 
 
 class SaveTests(unittest.TestCase):

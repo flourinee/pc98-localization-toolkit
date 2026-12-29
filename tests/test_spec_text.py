@@ -1,18 +1,19 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Synthetic bytecode fixtures for source decoding and localized text readback."""
-from dataclasses import replace
-from pathlib import Path
 import tempfile
 import unittest
+from dataclasses import replace
+from pathlib import Path
 
 from test_static_interpreter import EXAMPLE, rule
-from pc98_toolkit.errors import AdapterError
-from pc98_toolkit.static_op_spec import load_spec, validate_spec
+
 from pc98_toolkit.address_fields import PageBinding
+from pc98_toolkit.errors import AdapterError
 from pc98_toolkit.font_codec import LoadedFontMap
 from pc98_toolkit.relocation import relocate_by_id, relocate_pages
-from pc98_toolkit.static_vm import control_flow, execute
 from pc98_toolkit.static_adapter import SpecAdapter, create_adapter
+from pc98_toolkit.static_op_spec import load_spec, validate_spec
+from pc98_toolkit.static_vm import control_flow, execute
 
 
 def make_spec(*rules, encoding="cp932"):

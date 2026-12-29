@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from pathlib import Path
 import random
 import struct
 import sys
 import unittest
 import zlib
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/pc98-runtime"))
-from pc98_toolkit.formats.qnt import decode_qnt, encode_qnt, inflate
-from pc98_toolkit.formats.zl import decode_zl, encode_zl
-from pc98_toolkit.formats.raster import Raster
 from pc98_toolkit.errors import ToolkitError
+from pc98_toolkit.formats.qnt import decode_qnt, encode_qnt, inflate
+from pc98_toolkit.formats.raster import Raster
+from pc98_toolkit.formats.zl import decode_zl, encode_zl
 
 
 def example(colors=bytes(range(12)), mask=bytes(range(4)), version=1, size=48, depth=24):

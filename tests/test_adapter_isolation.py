@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Project adapters execute with normal dataclass imports and isolated helpers."""
-from pathlib import Path
-import sys
-from types import ModuleType
-from unittest.mock import patch
-import subprocess
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
+from pathlib import Path
+from types import ModuleType
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'skills/build-pc98-release/scripts'))

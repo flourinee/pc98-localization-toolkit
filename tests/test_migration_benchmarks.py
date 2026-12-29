@@ -4,11 +4,11 @@ import contextlib
 import io
 import json
 import os
-from pathlib import Path
 import runpy
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from helpers import ROOT
@@ -17,8 +17,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import benchmark_entries as entries
 import benchmark_workflows as workflows
 import install
+
 import migration_cases
 from migration_fixtures import prepare
+
 from pc98_toolkit import disc, native
 
 

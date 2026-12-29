@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Check audio, portable glyph inputs, and failed component replay."""
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
-from PIL import Image
-from typing import Any
 from fontTools.ttLib import TTLibError
-from helpers import audio, cli, dump, fixture_font, fonts, make_audio, skill, SKILLS, tm
+from PIL import Image
+
+from helpers import SKILLS, audio, cli, dump, fixture_font, fonts, make_audio, skill, tm
 
 gpl=skill('build-pc98-release','package_gpl_release')
 stage=skill('build-pc98-release','package_font_sources').stage

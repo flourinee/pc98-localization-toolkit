@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """High-level run switches change project scope cleanly."""
 import copy
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 from helpers import SKILLS, cli, dump, options
 
@@ -63,10 +63,14 @@ class WorkflowSwitchTests(unittest.TestCase):
     def test_dynamic_launch_denied_when_runtime_checks_disabled_and_static_preflight_allowed(self):
         sys.path.insert(0, str(SKILLS / "debug-pc98-dosbox-x/scripts"))
         import run_probe
-        game = self.root / "game"; game.mkdir()
-        executable = game / "PROBE.COM"; executable.write_bytes(b"never executed")
-        font = self.root / "font.bmp"; font.write_bytes(b"preflight fixture")
-        emulator = self.root / "emulator"; emulator.write_bytes(b"never executed")
+        game = self.root / "game"
+        game.mkdir()
+        executable = game / "PROBE.COM"
+        executable.write_bytes(b"never executed")
+        font = self.root / "font.bmp"
+        font.write_bytes(b"preflight fixture")
+        emulator = self.root / "emulator"
+        emulator.write_bytes(b"never executed")
         plan = dump(self.root / "probe.json", {"entry": "PROBE.COM",
                     "inputs": [{"source": "PROBE.COM", "sha256": run_probe.digest(executable)}],
                     "font": {"mode": "bmp", "path": str(font), "sha256": run_probe.digest(font)},
@@ -104,7 +108,9 @@ class WorkflowSwitchTests(unittest.TestCase):
         self.assertFalse(result["independent_review_complete"])
         self.assertTrue(result["independent_review_missing"])
         self.assertFalse(suite.unified.audit(master, terms, ledger, translation_subagents=True)["ok"])
-        rows = options.read_json(ledger); rows[0]["translation_sha256"] = "0" * 64; dump(ledger, rows)
+        rows = options.read_json(ledger)
+        rows[0]["translation_sha256"] = "0" * 64
+        dump(ledger, rows)
         self.assertFalse(suite.unified.audit(master, terms, ledger, translation_subagents=False)["ok"])
 
     def test_actor_selection_matches_both_switches(self):
@@ -120,7 +126,8 @@ class WorkflowSwitchTests(unittest.TestCase):
     def test_dual_fonts_need_both_target_stages_and_asset_flags_add_branches(self):
         data = suite.projects.create("both fonts", "font", run_options={"build_both_emulator_fonts": True})
         manifest = self.root / "manifest.json"
-        proof = self.root / "fixture.txt"; proof.write_text("synthetic evidence", encoding="utf-8")
+        proof = self.root / "fixture.txt"
+        proof.write_text("synthetic evidence", encoding="utf-8")
         suite.projects.add_artifact(data, manifest, "proof", proof)
         for stage in ("baseline", "font", "font_np2"):
             suite.projects.set_stage(data, manifest, stage, "complete", ["proof"])

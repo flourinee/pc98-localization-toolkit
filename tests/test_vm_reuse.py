@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Lock the 0.4.0 synthetic report identities while checking exact per-stream decode counts."""
 
+import unittest
 from collections import Counter
 from unittest.mock import patch
-import unittest
 
 from test_relocation import DATA, SPEC, SpecAdapter, load_spec
+
 from pc98_toolkit.io import digest, json_bytes
 from pc98_toolkit.routes import explore
 from pc98_toolkit.static_vm import _prepare

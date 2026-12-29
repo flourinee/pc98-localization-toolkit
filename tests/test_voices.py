@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import unittest
+
 from test_relocation import digest
+
 from pc98_toolkit.voices import candidates, cosine, playback, review
 
 LINE = dict(id="r", speaker="A", scene="2", text="ﾀﾞ！", embedding=[1, 0])

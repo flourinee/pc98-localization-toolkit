@@ -1,11 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """No emulator is needed. Process mocks exercise the host-side probe lifecycle."""
-from typing import Any
 import argparse
 import io
 import json
 import os
-from pathlib import Path
 import random
 import runpy
 import subprocess
@@ -13,6 +11,8 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from pathlib import Path
+from typing import Any
 from unittest.mock import Mock, patch
 
 from helpers import ROOT, SKILLS, cli, dump, skill, tool

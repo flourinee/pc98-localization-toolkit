@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Native glyph canvas round trips and distributable font bundle boundary checks."""
-from copy import deepcopy
 import json
-from pathlib import Path
 import shutil
 import tempfile
 import unittest
-from unittest.mock import patch
 import zipfile
+from copy import deepcopy
+from pathlib import Path
+from unittest.mock import patch
 
 from helpers import SKILLS, cli, dump, fixture_font, skill
-from test_font_canvas import glyph, entry, tool as canvas
+from test_font_canvas import entry, glyph
+from test_font_canvas import tool as canvas
 
 FONT = SKILLS / 'build-pc98-fonts'
 FONT_FILE = next(FONT.rglob('WenQuanYi*.ttf'))

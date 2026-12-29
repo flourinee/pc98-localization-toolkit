@@ -2,16 +2,17 @@
 """Offline checks for the toolkit's integration with the external IDA-MCP CLI."""
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import doctor
+
 from pc98_toolkit import ida
 from pc98_toolkit.io import sha256_file
 

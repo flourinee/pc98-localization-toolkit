@@ -3,7 +3,8 @@
 import csv
 import json
 import unittest
-from helpers import ExchangeFixture, gaps, dump, tm, cli_run, skill, options, SKILLS
+
+from helpers import SKILLS, ExchangeFixture, cli_run, dump, gaps, options, skill, tm
 
 windows = skill("translate-pc98-text","csv_context")
 

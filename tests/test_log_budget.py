@@ -2,11 +2,13 @@
 """Compare all returned characters, including follow-up lookups, on fixed maintenance scenarios."""
 
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from typing import Any
+
 from helpers import ROOT
+
 from pc98_toolkit.report_logs import view, write_logs
 from pc98_toolkit.static_adapter import SpecAdapter
 from pc98_toolkit.static_op_spec import load_spec

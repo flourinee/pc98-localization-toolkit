@@ -2,17 +2,19 @@
 """Public schemas and runtime loaders agree on core manifest contracts."""
 import copy
 import json
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from typing import Any
 
 from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'skills/pc98-runtime'))
-from pc98_toolkit import contracts, options, project_manifest as project, text_manifest as text
+from pc98_toolkit import contracts, options
+from pc98_toolkit import project_manifest as project
+from pc98_toolkit import text_manifest as text
 
 
 class SchemaContractTests(unittest.TestCase):
@@ -181,13 +183,23 @@ class SchemaContractTests(unittest.TestCase):
         valid: Any = project.create('fixture', 'font')
         valid['artifacts']['input'] = dict(path='input.bin', bytes=1, sha256='a' * 64, sources=[], source_hashes={})
         cases = [valid]
-        legacy_default = copy.deepcopy(valid); del legacy_default['project']['workflow']; cases.append(legacy_default)
+        legacy_default = copy.deepcopy(valid)
+        del legacy_default['project']['workflow']
+        cases.append(legacy_default)
         value: object
         for field, value in [('stages', {}), ('project', None), ('artifacts', [])]:
-            data = copy.deepcopy(valid); data[field] = value; cases.append(data)
-        data = copy.deepcopy(valid); del data['project']['name']; cases.append(data)
-        data = copy.deepcopy(valid); data['project']['workflow'] = 'misspelled'; cases.append(data)
-        invalid = copy.deepcopy(valid); invalid['stages']['baseline']['status'] = 'typo'; cases.append(invalid)
+            data = copy.deepcopy(valid)
+            data[field] = value
+            cases.append(data)
+        data = copy.deepcopy(valid)
+        del data['project']['name']
+        cases.append(data)
+        data = copy.deepcopy(valid)
+        data['project']['workflow'] = 'misspelled'
+        cases.append(data)
+        invalid = copy.deepcopy(valid)
+        invalid['stages']['baseline']['status'] = 'typo'
+        cases.append(invalid)
         invalid_fields: dict[str, Any] = {"bytes": -1, "sources": [3], "sha256": "f"*63}
         for key, invalid_value in invalid_fields.items():
             invalid = copy.deepcopy(valid)
@@ -196,7 +208,8 @@ class SchemaContractTests(unittest.TestCase):
         for data in cases:
             with self.subTest(data=data):
                 try:
-                    project.validate_shape(data); accepted = True
+                    project.validate_shape(data)
+                    accepted = True
                 except ValueError:
                     accepted = False
                 self.assertEqual(schema.is_valid(data), accepted)
@@ -221,20 +234,32 @@ class SchemaContractTests(unittest.TestCase):
     def test_text_shapes_match_and_second_pass_remains_optional(self):
         schema = self.schema('build-pc98-text-toolchain', 'text-manifest.schema.json')
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary); (root / 'text.bin').write_bytes(b'A')
+            root = Path(temporary)
+            (root / 'text.bin').write_bytes(b'A')
             valid: Any = text.create({'adapter_id': 'fixture', 'files': [{'file': 'text.bin', 'records': [
                 {'id': 'line', 'kind': 'text', 'offset': 0, 'length': 1, 'raw_hex': '41', 'original_text': 'A'}]}]}, root)
             cases = [valid]
-            legacy = copy.deepcopy(valid); del legacy['files'][0]['records'][0]['translation_second']; cases.append(legacy)
+            legacy = copy.deepcopy(valid)
+            del legacy['files'][0]['records'][0]['translation_second']
+            cases.append(legacy)
             for key in ('original_text', 'translation_draft', 'translation_final', 'notes', 'scope', 'raw_hex'):
-                data = copy.deepcopy(valid); del data['files'][0]['records'][0][key]; cases.append(data)
-            data = copy.deepcopy(valid); data['files'][0]['records'][0]['scope'] = 'invalid'; cases.append(data)
-            data = copy.deepcopy(valid); data['adapter_id'] = 'unknown'; cases.append(data)
-            data = copy.deepcopy(valid); data['files'][0]['records'][0]['translation_final'] = 17; cases.append(data)
+                data = copy.deepcopy(valid)
+                del data['files'][0]['records'][0][key]
+                cases.append(data)
+            data = copy.deepcopy(valid)
+            data['files'][0]['records'][0]['scope'] = 'invalid'
+            cases.append(data)
+            data = copy.deepcopy(valid)
+            data['adapter_id'] = 'unknown'
+            cases.append(data)
+            data = copy.deepcopy(valid)
+            data['files'][0]['records'][0]['translation_final'] = 17
+            cases.append(data)
             for data in cases:
                 with self.subTest(data=data):
                     try:
-                        text.validate(data); accepted = True
+                        text.validate(data)
+                        accepted = True
                     except ValueError:
                         accepted = False
                     self.assertEqual(schema.is_valid(data), accepted)

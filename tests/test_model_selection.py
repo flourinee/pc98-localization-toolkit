@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Distinct CSV windows, scene preflight and local inference with synthetic responses."""
-from io import StringIO
-from contextlib import redirect_stderr
 import json
+from contextlib import redirect_stderr
+from io import StringIO
 from typing import Any
 from unittest.mock import patch
 
-from helpers import ExchangeFixture, dump, edit_csv, tm, gaps, term_data, local_model as lm
+from helpers import ExchangeFixture, dump, edit_csv, gaps, term_data, tm
+from helpers import local_model as lm
 
 
 class SelectedModel(ExchangeFixture):

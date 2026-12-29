@@ -1,9 +1,8 @@
+import tempfile
 import unittest
 from pathlib import Path
-import tempfile
-from helpers import dump
 
-from helpers import skill
+from helpers import dump, skill
 
 tool = skill("compose-native-font-canvas", "font_canvas")
 
@@ -75,10 +74,14 @@ class FontCanvasTests(unittest.TestCase):
         rows = ["10001", "00100", "11111"]
         encoded = tool.png_bytes(rows)
         self.assertEqual(tool.read_png(encoded, 5, 3), rows)
-        damaged = bytearray(encoded); damaged[45] ^= 1
-        with self.assertRaises(ValueError): tool.read_png(bytes(damaged), 5, 3)
-        with self.assertRaises(ValueError): tool.read_png(encoded[:20], 5, 3)
-        with self.assertRaises(ValueError): tool.read_png(encoded, 4, 3)
+        damaged = bytearray(encoded)
+        damaged[45] ^= 1
+        with self.assertRaises(ValueError):
+            tool.read_png(bytes(damaged), 5, 3)
+        with self.assertRaises(ValueError):
+            tool.read_png(encoded[:20], 5, 3)
+        with self.assertRaises(ValueError):
+            tool.read_png(encoded, 4, 3)
 
     def test_verify_checks_even_unreferenced_source_masks(self):
         source = glyph()
@@ -93,7 +96,8 @@ class FontCanvasTests(unittest.TestCase):
                 tool.verify(component)
 
     def test_mask_changes_cannot_reuse_source_hash(self):
-        source = glyph(); source["rows"][0] = "111"
+        source = glyph()
+        source["rows"][0] = "111"
         with self.assertRaisesRegex(ValueError, "hash"):
             tool.validate_glyph(source)
 

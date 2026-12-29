@@ -1,18 +1,18 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Checks for native manifests, benchmark protocol and coverage accounting."""
-from contextlib import redirect_stdout
 import ctypes
 import io
 import json
 import os
-from pathlib import Path
 import runpy
 import subprocess
 import sys
 import tempfile
-from types import SimpleNamespace
 import unittest
-from unittest.mock import patch, Mock
+from contextlib import redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from helpers import ROOT
 
@@ -21,6 +21,7 @@ import benchmark_native as bench
 import build_native
 import check_native
 import coverage_native as cov
+
 from pc98_toolkit import native
 from pc98_toolkit.io import sha256_file
 

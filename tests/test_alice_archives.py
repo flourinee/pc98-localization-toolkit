@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from pathlib import Path
 import struct
 import sys
 import unittest
+from pathlib import Path
 from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/pc98-runtime"))
-from pc98_toolkit.formats.archives import read_dri, read_ald
 from pc98_toolkit.errors import ToolkitError
+from pc98_toolkit.formats.archives import read_ald, read_dri
 from pc98_toolkit.formats.zl import decode_zl, encode_zl
 
 

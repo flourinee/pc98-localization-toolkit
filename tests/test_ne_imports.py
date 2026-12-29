@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Exercise both public NE import orders in clean interpreters."""
-from pathlib import Path
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 
 
 class NeImportOrder(unittest.TestCase):

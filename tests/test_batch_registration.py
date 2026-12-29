@@ -3,18 +3,20 @@
 
 from __future__ import annotations
 
+import sys
+import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 from io import StringIO
 from pathlib import Path
-import sys
 from tempfile import TemporaryDirectory
 from typing import Any
-import unittest
 from unittest.mock import patch
 
 from helpers import dump, fixture, make_op_report
-from pc98_toolkit import io, project_manifest as pm
+
+from pc98_toolkit import io
+from pc98_toolkit import project_manifest as pm
 
 
 class BatchRegistration(unittest.TestCase):

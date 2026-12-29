@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Negative tests for review provenance, offline replies and complete batch exchanges."""
-from copy import deepcopy
-from http.client import IncompleteRead
-from email.message import Message
 import json
+from copy import deepcopy
+from email.message import Message
+from http.client import IncompleteRead
 from typing import Any
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError
 
-from helpers import ExchangeFixture, cli, dump, edit_csv, fixture, gaps, local_model as model, skill, term_data, tm
-from pc98_toolkit.text_structure import split_text, DEFAULT_PLACEHOLDERS
+from helpers import ExchangeFixture, cli, dump, edit_csv, fixture, gaps, skill, term_data, tm
+from helpers import local_model as model
+
+from pc98_toolkit.text_structure import DEFAULT_PLACEHOLDERS, split_text
 
 ctx = skill('translate-pc98-text','translation_context')
 restore = skill('translate-pc98-text','restore_text_structure')

@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Execution trusts selected contracts without inventing approval or method work."""
-import json
 import csv
+import json
 import tempfile
-from pathlib import Path
 import unittest
+from pathlib import Path
 
-from helpers import SKILLS, cli, dump, options
 import helpers as suite
+from helpers import SKILLS, cli, dump, options
 
 
 class ContractExecutionTests(unittest.TestCase):

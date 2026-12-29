@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
-from helpers import ROOT, SKILLS, cli_run
+from helpers import ROOT, SKILLS, cli_run, tool
+
 from pc98_toolkit.io import atomic_json, read_json
 from pc98_toolkit.report_logs import view
-from plan_tools import process
+
+process = tool(SKILLS / "pc98-runtime", "plan_tools").process
 
 
 class Plans(unittest.TestCase):

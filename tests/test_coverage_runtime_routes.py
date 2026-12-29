@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Compare independently constructed VRAM and unscaled opaque client frames."""
-from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
 import json
 import runpy
 import sys
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from unittest.mock import patch
 
 from PIL import Image
-from helpers import dump, skill, SKILLS
+
+from helpers import SKILLS, dump, skill
 from test_coverage_runtime_audits import RuntimeCase
 
 routes = skill("debug-pc98-dosbox-x", "compare_routes")

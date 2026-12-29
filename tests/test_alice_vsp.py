@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from dataclasses import replace
-from pathlib import Path
 import random
 import struct
 import sys
 import unittest
+from dataclasses import replace
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/pc98-runtime"))
+from pc98_toolkit.errors import ToolkitError
 from pc98_toolkit.formats.raster import Raster
 from pc98_toolkit.formats.vsp import decode_vsp, encode_vsp
-from pc98_toolkit.errors import ToolkitError
 
 
 class VSP(unittest.TestCase):

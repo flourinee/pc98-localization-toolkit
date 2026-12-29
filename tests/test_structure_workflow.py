@@ -1,12 +1,13 @@
 """Synthetic plain-translation, proofreading, restoration and import boundaries."""
 
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from helpers import local_model, skill
+
 restore_text_structure = skill("translate-pc98-text", "restore_text_structure")
 import translation_gaps as gaps
 
@@ -56,7 +57,8 @@ class PC98StructureTests(unittest.TestCase):
                 meta,_ = gaps.load_batch(batch)
                 rows = gaps.read_csv(candidates/'translations.csv',meta)
                 self.assertEqual(rows[0]['translation'],'没来。')
-                reviewed = work/'reviewed';reviewed.mkdir()
+                reviewed = work/'reviewed'
+                reviewed.mkdir()
                 rows[0]['decision']='accept'
                 gaps.write_csv(reviewed/'translations.csv',rows,meta)
                 restored = work/'restored'
@@ -74,7 +76,8 @@ class PC98StructureTests(unittest.TestCase):
 
     def test_structure_only_target_is_preserved_without_a_model_call(self):
         with tempfile.TemporaryDirectory() as temp:
-            work=Path(temp);manifest,terms=self.fixture(work,'<wait> \n')
+            work=Path(temp)
+            manifest,terms=self.fixture(work,'<wait> \n')
             batch,candidates=work/'batch',work/'candidates'
             gaps.export_batch(manifest,terms,batch)
             with patch.object(local_model,'call_local') as call:
@@ -89,7 +92,8 @@ class PC98StructureTests(unittest.TestCase):
 
     def test_structure_map_corruption_stops_restoration(self):
         with tempfile.TemporaryDirectory() as temp:
-            work=Path(temp);manifest,terms=self.fixture(work,'<wait>\n')
+            work=Path(temp)
+            manifest,terms=self.fixture(work,'<wait>\n')
             batch,candidates=work/'batch',work/'candidates'
             gaps.export_batch(manifest,terms,batch)
             local_model.generate(batch,batch/'translations.csv',candidates)

@@ -3,7 +3,8 @@ import struct
 import unittest
 
 from test_coverage_runtime_ne import ext, plan
-from test_coverage_runtime_x86 import x86, plan as probe
+from test_coverage_runtime_x86 import plan as probe
+from test_coverage_runtime_x86 import x86
 from test_ne_tools import fixture
 
 

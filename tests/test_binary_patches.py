@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
+
 from test_relocation import digest
-from pc98_toolkit.patches import apply, difference, install, pack, source_path, BLOCK
+
+from pc98_toolkit.patches import BLOCK, apply, difference, install, pack, source_path
 
 
 class PatchTests(unittest.TestCase):

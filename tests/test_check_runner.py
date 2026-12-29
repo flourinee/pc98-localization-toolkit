@@ -2,10 +2,10 @@
 """An exit code alone is insufficient evidence that a test suite executed."""
 import contextlib
 import io
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -25,7 +25,8 @@ class CheckRunnerTests(unittest.TestCase):
             root = Path(temporary)
             for name, (body, count, wanted) in cases.items():
                 with self.subTest(name=name), contextlib.redirect_stdout(io.StringIO()):
-                    folder = root / name; folder.mkdir()
+                    folder = root / name
+                    folder.mkdir()
                     (folder / 'test_fixture.py').write_text('import unittest\nclass Example(unittest.TestCase):\n    ' + (body or 'pass') + '\n', encoding='utf-8')
                     stats = folder / 'result.json'
                     command = [sys.executable, '-X', 'utf8', '-B', str(ROOT / 'scripts/run_unittests.py'),
@@ -36,7 +37,8 @@ class CheckRunnerTests(unittest.TestCase):
 
     def test_missing_or_stale_result_fails_and_self_checks_need_no_test_count(self):
         with tempfile.TemporaryDirectory() as temporary, contextlib.redirect_stdout(io.StringIO()):
-            folder = Path(temporary); stats = folder / 'result.json'
+            folder = Path(temporary)
+            stats = folder / 'result.json'
             stats.write_text('{"ok": true}', encoding='utf-8')
             command = [sys.executable, '-c', 'print("selfcheck")']
             self.assertFalse(check.run_command('missing', command, folder, unittest_report=stats)['ok'])

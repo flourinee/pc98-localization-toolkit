@@ -1,21 +1,23 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Exercise shipped flat font commands against a four-cell synthetic atlas."""
-from typing import Any
 import io
 import json
 import struct
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout, redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import patch, Mock
+from typing import Any
+from unittest.mock import Mock, patch
 
 from PIL import Image, ImageFont
-from helpers import SKILLS, cli, dump, fixture, fixture_font, tm, collector
+
+from helpers import SKILLS, cli, collector, dump, fixture, fixture_font, tm
+
+from common import bmp1, fontmap_tool, glyph_render
 from common import font_map as fm
-from common import fontmap_tool, glyph_render, bmp1
 from common.collector import load_required_chars
 from common.sjis import FontToolError, sjis_to_jis
 

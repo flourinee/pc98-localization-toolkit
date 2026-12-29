@@ -1,10 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Behavior of configured runs, CLI overrides, shared inheritance and portable deployment."""
 import argparse
-from typing import Any
 import hashlib
 import json
-from pathlib import Path
 import struct
 import subprocess
 import sys
@@ -12,14 +10,17 @@ import tempfile
 import unittest
 import wave
 import zipfile
+from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS = ROOT / "skills"
 sys.path.insert(0, str(SKILLS / "pc98-runtime"))
 sys.path.insert(0, str(ROOT / "scripts"))
-import pc98_options as options
 import install
-from helpers import distribution_fixture, cli, dump
+import pc98_options as options
+
+from helpers import cli, distribution_fixture, dump
 
 
 class OptionTests(unittest.TestCase):
@@ -78,8 +79,12 @@ class OptionTests(unittest.TestCase):
     def test_configured_options_control_preview_outputs(self):
         from PIL import Image
         a, b = self.root / "a.png", self.root / "b.png"
-        image = Image.new("P", (2, 1)); image.putpalette([0, 0, 0, 255, 0, 0]); image.putdata([0, 1]); image.save(a)
-        image.putpalette([0, 0, 0, 0, 255, 0]); image.save(b)
+        image = Image.new("P", (2, 1))
+        image.putpalette([0, 0, 0, 255, 0, 0])
+        image.putdata([0, 1])
+        image.save(a)
+        image.putpalette([0, 0, 0, 0, 255, 0])
+        image.save(b)
         path = self.config("rebuild-pc98-images", {"previews": False})
         script = SKILLS / "rebuild-pc98-images/scripts/indexed_compare.py"
         out = self.root / "out"
@@ -100,7 +105,9 @@ class OptionTests(unittest.TestCase):
 
     def test_legacy_defaults_and_explicit_cli_override(self):
         from PIL import Image
-        image = Image.new("P", (1, 1)); image.putpalette([0, 0, 0]); image.save(self.root / "a.png")
+        image = Image.new("P", (1, 1))
+        image.putpalette([0, 0, 0])
+        image.save(self.root / "a.png")
         script = SKILLS / "rebuild-pc98-images/scripts/indexed_compare.py"
         cli(script, self.root / "a.png", self.root / "a.png", "--out-dir", self.root / "legacy")
         self.assertTrue((self.root / "legacy/before.png").exists())
@@ -133,9 +140,12 @@ class OptionTests(unittest.TestCase):
     def test_audio_plan_overrides_defaults_and_configured_context_supplies_plan(self):
         audio = self.root / "tone.wav"
         with wave.open(str(audio), "wb") as stream:
-            stream.setnchannels(1); stream.setsampwidth(2); stream.setframerate(8000)
+            stream.setnchannels(1)
+            stream.setsampwidth(2)
+            stream.setframerate(8000)
             stream.writeframes(struct.pack("<80h", *([32767] * 80)))
-        evidence = self.root / "ending.json"; evidence.write_text("{}", encoding="utf-8")
+        evidence = self.root / "ending.json"
+        evidence.write_text("{}", encoding="utf-8")
         sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
         track: dict[str, Any] = {"path": audio.name, "sha256": sha(audio), "ending": "natural", "expected_duration_seconds": .01,
                  "ending_evidence": {"path": evidence.name, "sha256": sha(evidence)}, "max_full_scale_samples": 80}
@@ -177,10 +187,14 @@ class OptionTests(unittest.TestCase):
     def test_probe_preflight_is_read_only_and_launch_honors_allow_runtime_checks(self):
         sys.path.insert(0, str(SKILLS / "debug-pc98-dosbox-x/scripts"))
         import run_probe
-        game = self.root / "game"; game.mkdir()
-        program = game / "PROBE.COM"; program.write_bytes(b"synthetic bytes, never executed")
-        font = self.root / "font.bmp"; font.write_bytes(b"synthetic font, preflight only")
-        emulator = self.root / "emulator"; emulator.write_text("never executed", encoding="utf-8")
+        game = self.root / "game"
+        game.mkdir()
+        program = game / "PROBE.COM"
+        program.write_bytes(b"synthetic bytes, never executed")
+        font = self.root / "font.bmp"
+        font.write_bytes(b"synthetic font, preflight only")
+        emulator = self.root / "emulator"
+        emulator.write_text("never executed", encoding="utf-8")
         plan = dump(self.root / "probe.json", {"entry": "PROBE.COM", "inputs": [{"source": "PROBE.COM", "sha256": run_probe.digest(program)}],
                     "font": {"path": str(font), "mode": "bmp", "sha256": run_probe.digest(font)},
                     "outputs": [{"path": "DONE.BIN", "bytes": 4}], "cycles": 9000})
@@ -205,8 +219,11 @@ class OptionTests(unittest.TestCase):
         stages = options.read_json(project)["stages"]
         self.assertIn("audio_verify", stages)
         self.assertNotIn("translate", stages)
-        original, rebuilt = self.root / "original", self.root / "rebuilt"; original.mkdir(); rebuilt.mkdir()
-        (original / "FILE").write_bytes(b"xx"); (rebuilt / "FILE").write_bytes(b"xy")
+        original, rebuilt = self.root / "original", self.root / "rebuilt"
+        original.mkdir()
+        rebuilt.mkdir()
+        (original / "FILE").write_bytes(b"xx")
+        (rebuilt / "FILE").write_bytes(b"xy")
         cli(SKILLS / "build-pc98-release/scripts/audit_capacity.py", "--original-root", original, "--rebuilt-root", rebuilt, "--config", path)
         path = self.config("debug-pc98-dosbox-x", {"binary_start": 1, "binary_length": 1, "expect_identical": True})
         cli(SKILLS / "debug-pc98-dosbox-x/scripts/compare_binary_regions.py", original / "FILE", rebuilt / "FILE", "--config", path, expected=1)
@@ -215,7 +232,9 @@ class OptionTests(unittest.TestCase):
         sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
         import helpers as suite
         profile, mapping, _ = suite.fixture_font(self.root, multi=True)
-        data = options.read_json(profile); data["sources"][0]["x_offset"] = 0; dump(profile, data)
+        data = options.read_json(profile)
+        data["sources"][0]["x_offset"] = 0
+        dump(profile, data)
         path = self.config("build-pc98-fonts", {"columns": 1, "x_offset": 1}, {"font_profile": profile.name})
         glyphs = self.root / "glyphs"
         cli(SKILLS / "build-pc98-fonts/scripts/build_font_interchange.py", "build", "--map", mapping, "--out-dir", glyphs, "--config", path)

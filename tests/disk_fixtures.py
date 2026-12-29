@@ -59,7 +59,9 @@ def fat_image(kind="fdi", bits=12, logical=512, physical=None, partitioned=None,
     disk[fat_start + len(fat):fat_start + 2 * len(fat)] = fat
     disk[root_start:root_start + root_sectors * logical] = bytes(root_sectors * logical)
     def entry(name, cluster, length, attr=0x20):
-        record = bytearray(32); record[:11] = name; record[11] = attr
+        record = bytearray(32)
+        record[:11] = name
+        record[11] = attr
         struct.pack_into("<HHHI", record, 22, 0x1234, 0x5678, cluster, length)
         return record
     cluster_bytes = logical * cluster_sectors
@@ -67,7 +69,9 @@ def fat_image(kind="fdi", bits=12, logical=512, physical=None, partitioned=None,
     japanese_name = "日本".encode("cp932").ljust(8, b" ") + b"TXT"
     alias = b"LONGNA~1TXT"
     lfn = bytearray([255]) * 32
-    lfn[0] = 0x41; lfn[11:14] = bytes([0x0F, 0, checksum(alias)]); lfn[26:28] = b"\0\0"
+    lfn[0] = 0x41
+    lfn[11:14] = bytes([0x0F, 0, checksum(alias)])
+    lfn[26:28] = b"\0\0"
     unicode_name = "LongName.txt\0".encode("utf-16le")
     for index, pos in enumerate([1,3,5,7,9,14,16,18,20,22,24,28,30]):
         lfn[pos:pos + 2] = unicode_name[index * 2:index * 2 + 2]
@@ -88,7 +92,8 @@ def fat_image(kind="fdi", bits=12, logical=512, physical=None, partitioned=None,
     if partitioned:
         disk[4:8] = b"IPL1"
         disk[physical:2 * physical] = bytes(physical)
-        part = bytearray(32); part[0:2] = b"\xa0\xa1"
+        part = bytearray(32)
+        part[0:2] = b"\xa0\xa1"
         struct.pack_into("<BBH", part, 4, 0, 0, 1)
         struct.pack_into("<BBH", part, 8, 0, 0, 1)
         struct.pack_into("<BBH", part, 12, 0, 0, cylinders)

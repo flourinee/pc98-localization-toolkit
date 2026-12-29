@@ -1,16 +1,18 @@
 # SPDX-License-Identifier: GPL-2.0-only
+import json
+import tempfile
+import unittest
 from argparse import Namespace
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
-import json
 from pathlib import Path
-import tempfile
-import unittest
 
-from helpers import ROOT, SKILLS, cli_run, skill
+from helpers import ROOT, SKILLS, cli_run, skill, tool
+
 from pc98_toolkit import report_logs as logs
 from pc98_toolkit.io import atomic_json, read_json
-import report_view
+
+report_view = tool(SKILLS / "pc98-runtime", "report_view")
 
 
 class ReportViews(unittest.TestCase):

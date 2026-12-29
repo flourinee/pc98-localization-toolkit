@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import unittest
 from typing import Any
+
 from test_relocation import DATA, SPEC, SpecAdapter, load_spec
-from pc98_toolkit.routes import explore
+
 from pc98_toolkit.guides import guide, speakers
+from pc98_toolkit.routes import explore
 
 
 class Guides(unittest.TestCase):

@@ -4,21 +4,21 @@ import contextlib
 import io
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import sysconfig
 import tempfile
-from typing import Any
 import unittest
-from unittest.mock import patch
 import zipfile
+from pathlib import Path
+from typing import Any
+from unittest.mock import patch
 
 from helpers import ROOT, cli, distribution_fixture, dump
 
 sys.path.insert(0, str(ROOT / 'scripts'))
-import bundle
 import build_release
+import bundle
 import install
 import validate
 

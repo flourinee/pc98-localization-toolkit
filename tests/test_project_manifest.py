@@ -1,20 +1,21 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Malformed projects cannot claim completion through either public entry point."""
 import copy
-from contextlib import redirect_stderr
-from io import StringIO
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
-from typing import Any
 import unittest
+from contextlib import redirect_stderr
+from io import StringIO
+from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'skills/build-pc98-release/scripts'))
 import project_manifest as projects
+
 from pc98_toolkit import project_manifest as runtime
 from pc98_toolkit.contracts import ProjectManifest
 from pc98_toolkit.io import atomic_json
@@ -52,9 +53,13 @@ class ProjectShapeTests(unittest.TestCase):
         data: Any
         cases: list[Any] = [None, [], {}, {'format': projects.FORMAT}]
         for field, value in [('project', None), ('artifacts', []), ('stages', {})]:
-            data = projects.create('invalid', 'font'); data[field] = value; cases.append(data)
+            data = projects.create('invalid', 'font')
+            data[field] = value
+            cases.append(data)
         for workflow in ('typo', None, [], 123):
-            data = projects.create('invalid', 'font'); data['project']['workflow'] = workflow; cases.append(data)
+            data = projects.create('invalid', 'font')
+            data['project']['workflow'] = workflow
+            cases.append(data)
         for data in cases:
             with self.subTest(data=data), self.assertRaises(ValueError):
                 projects.verify(data, Path('unused.json'))

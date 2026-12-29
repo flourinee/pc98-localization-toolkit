@@ -2,13 +2,16 @@
 """Byte-accurate font, graphics and sound edge cases."""
 
 import struct
-from typing import Any
-from unittest.mock import patch, Mock
 import wave
+from typing import Any
+from unittest.mock import Mock, patch
 
 from helpers import dump
 from test_coverage_runtime_audits import RuntimeCase
-from pc98_toolkit import font_codec as fc, font_sources, graphics as gfx, music
+
+from pc98_toolkit import font_codec as fc
+from pc98_toolkit import font_sources, music
+from pc98_toolkit import graphics as gfx
 
 
 class Fonts(RuntimeCase):

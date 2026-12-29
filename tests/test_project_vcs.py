@@ -1,23 +1,27 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import json
 import os
-from pathlib import Path
 import shutil
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from helpers import SKILLS, cli, dump, options
+
 sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
 import project_vcs as vcs
+
 import helpers as suite
 
 
 class ProjectVcsTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="pc98-project-vcs-");self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name).resolve();self.project = self.root / "game project"
+        self.temp = tempfile.TemporaryDirectory(prefix="pc98-project-vcs-")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+        self.project = self.root / "game project"
         git = shutil.which("git")
         if not git:
             raise RuntimeError("Git is required by the project VCS integration tests")
@@ -45,8 +49,10 @@ class ProjectVcsTests(unittest.TestCase):
         self.assertEqual(first["backend"], "git")
         self.assertTrue((self.project / ".git").is_dir())
         self.identity()
-        selected = self.project / "text.json";selected.write_text("old text", encoding="utf-8")
-        other = self.project / "unrelated.txt";other.write_text("user staged change", encoding="utf-8")
+        selected = self.project / "text.json"
+        selected.write_text("old text", encoding="utf-8")
+        other = self.project / "unrelated.txt"
+        other.write_text("user staged change", encoding="utf-8")
         self.git_command("add", "--", other.name)
         initial = vcs.checkpoint(self.project, [selected.name], "Synthetic baseline")
         self.assertEqual(self.git_command("show", initial["revision"] + ":text.json"), "old text")
@@ -113,7 +119,8 @@ class ProjectVcsTests(unittest.TestCase):
             vcs.checkpoint(self.project, ["../outside.txt"], "Invalid path")
 
     def test_git_environment_cannot_redirect_project_updates_to_another_repository(self):
-        other = self.root / "other";vcs.ensure(other, True)
+        other = self.root / "other"
+        vcs.ensure(other, True)
         env = dict(os.environ, GIT_DIR=str(other / ".git"), GIT_WORK_TREE=str(other))
         with patch.object(os, "environ", env):
             state = vcs.ensure(self.project, True, "git")
@@ -127,7 +134,9 @@ class ProjectVcsTests(unittest.TestCase):
             self.assertFalse(self.project.exists())
             return
         state=vcs.ensure(self.project,True,'svn')
-        target=self.project/'nested/text.txt';target.parent.mkdir();target.write_text('before',encoding='utf-8')
+        target=self.project/'nested/text.txt'
+        target.parent.mkdir()
+        target.write_text('before',encoding='utf-8')
         first=vcs.checkpoint(self.project,['nested/text.txt'],'Synthetic baseline','svn')
         target.write_text('after',encoding='utf-8')
         second=vcs.checkpoint(self.project,['nested/text.txt'],'Synthetic update','svn')
@@ -140,4 +149,5 @@ class ProjectVcsTests(unittest.TestCase):
         self.assertFalse(list(self.project.rglob('*.bak')))
 
 
-if __name__ == "__main__":unittest.main()
+if __name__ == "__main__":
+    unittest.main()

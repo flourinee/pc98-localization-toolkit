@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from test_relocation import DATA, SPEC, SpecAdapter, execute, load_spec
 import unittest
+
+from test_relocation import DATA, SPEC, SpecAdapter, execute, load_spec
 
 
 class PageLinks(unittest.TestCase):

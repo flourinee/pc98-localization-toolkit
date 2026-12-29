@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from typing import Any
 
-from helpers import fixture_font, skill, SKILLS, cli_run
 from fontTools.ttLib import TTFont
-from PIL import ImageFont, Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
+
+from helpers import SKILLS, cli_run, fixture_font, skill
 
 
 class Win16Font(unittest.TestCase):

@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Regression tests for CSV translation batching; no real model required."""
+import json
 from contextlib import redirect_stderr
 from io import StringIO
 from typing import Any
-import json
 from unittest.mock import patch
 
-from helpers import ExchangeFixture, gaps, cli_run, local_model as lm, edit_csv, dump
-from pc98_toolkit.text_structure import validate_structure, DEFAULT_PLACEHOLDERS
+from helpers import ExchangeFixture, cli_run, dump, edit_csv, gaps
+from helpers import local_model as lm
+
+from pc98_toolkit.text_structure import DEFAULT_PLACEHOLDERS, validate_structure
 
 
 class ModelBudget(ExchangeFixture):

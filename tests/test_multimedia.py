@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import unittest
-from tempfile import TemporaryDirectory
-from pathlib import Path
 import wave
-from test_relocation import digest, DATA, SPEC, SpecAdapter, load_spec, relocate
-from pc98_toolkit.multimedia import interval_score, cues, verify_clips, move_windows
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from test_relocation import DATA, SPEC, SpecAdapter, digest, load_spec, relocate
+
+from pc98_toolkit.multimedia import cues, interval_score, move_windows, verify_clips
 
 
 class Media(unittest.TestCase):

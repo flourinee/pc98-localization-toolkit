@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Offline code probes use generated, non-game routines only."""
-from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
 import json
 import runpy
 import struct
 import sys
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from typing import Any
 from unittest.mock import patch
 
-from helpers import dump, skill, audio, make_audio
-from test_ne_tools import fixture as ne
+from helpers import audio, dump, make_audio, skill
 from test_coverage_runtime_audits import RuntimeCase
+from test_ne_tools import fixture as ne
 
 x86 = skill("debug-pc98-dosbox-x", "x86_probe")
 

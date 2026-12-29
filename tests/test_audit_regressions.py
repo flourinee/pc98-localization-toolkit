@@ -1,20 +1,21 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import argparse
 import importlib
-import sysconfig
-from pathlib import Path
 import struct
+import sysconfig
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from helpers import skill, dump, fixture, audio, make_audio, ne_fixture, options
-from common.pc98_font import Bmp1Image, FontLayout, FontMap, FontToolError, verify_bmp, encode_text, decode_text
+from helpers import audio, dump, fixture, make_audio, ne_fixture, options, skill
+
 from common.collector import CharacterCollector
+from common.pc98_font import Bmp1Image, FontLayout, FontMap, FontToolError, decode_text, encode_text, verify_bmp
 from pc98_toolkit import audit_localization, font_codec, native
 from pc98_toolkit.binary import check_int, difference_runs
-from pc98_toolkit.text_structure import split_text
 from pc98_toolkit.errors import ToolkitError
+from pc98_toolkit.text_structure import split_text
 
 
 class AuditRegression(unittest.TestCase):

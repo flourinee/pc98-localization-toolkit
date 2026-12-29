@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import csv
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 from helpers import SKILLS, cli_run, write_fixture_json
 

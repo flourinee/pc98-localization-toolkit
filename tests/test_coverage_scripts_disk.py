@@ -1,21 +1,21 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Reject unsupported FAT, volume and workspace inputs without mutating the source."""
-from dataclasses import replace
-from pathlib import Path
 import struct
 import tempfile
-from typing import Any
 import unittest
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
-from helpers import cli, dump
-from disk_fixtures import fat_image, corrupt_link
-from helpers import skill
+from disk_fixtures import corrupt_link, fat_image
+from helpers import cli, dump, skill
+
 disk=skill('build-pc98-disk-toolchain','pc98_disk')
-from disk_formats import DiskError, parse_image, select_volume
+import disk_formats as formats
 import fat_volume as fat
 import hdi_growth as growth
-import disk_formats as formats
+from disk_formats import DiskError, parse_image, select_volume
 
 
 class DiskBoundaries(unittest.TestCase):

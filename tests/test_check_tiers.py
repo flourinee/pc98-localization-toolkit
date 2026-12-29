@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Check selection, result accounting and the public verification commands."""
-from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
 import json
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+from pathlib import Path
 from unittest.mock import patch
 
 import fast_suite
@@ -15,8 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import check
 import run_unittests
-from pc98_toolkit.io import atomic_json, fingerprint
 from run_unittests import case_ids
+
+from pc98_toolkit.io import atomic_json, fingerprint
 
 
 class TierTests(unittest.TestCase):

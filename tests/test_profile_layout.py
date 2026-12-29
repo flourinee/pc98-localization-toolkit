@@ -1,17 +1,19 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from contextlib import redirect_stdout
 import io
-from pathlib import Path
 import sys
+from contextlib import redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/build-pc98-text-toolchain/scripts"))
-from test_layout_editor import Fixture
 import layout_editor
 import layout_project
+
+from test_layout_editor import Fixture
+
 from pc98_toolkit import text_manifest as tm
 from pc98_toolkit.io import atomic_json
-from pc98_toolkit.layout import Window, advance, reflow, audit_screen
+from pc98_toolkit.layout import Window, advance, audit_screen, reflow
 
 
 class Profiles(Fixture):

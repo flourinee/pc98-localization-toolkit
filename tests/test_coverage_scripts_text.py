@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Keep text-tool CLI behavior and the original source bytes in sync."""
 import json
-from pathlib import Path
-from typing import Any
 import tempfile
 import unittest
+from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 from PIL import Image
+
 from helpers import ROOT, SKILLS, cli, context, dump, fixture, images, skill, term_data, terms, tm, tool
+
 from pc98_toolkit.errors import AdapterError
 
 TEXT = SKILLS/'build-pc98-text-toolchain/scripts'

@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Byte-level save compatibility for synthetic scripts with different layouts."""
-from pathlib import Path
 import tempfile
-from typing import Any
 import unittest
+from pathlib import Path
+from typing import Any
 
-from test_relocation import DATA, SPEC, SpecAdapter, digest, load_spec, relocate
-from helpers import skill
 from disk_fixtures import fat_image
+from helpers import skill
+from test_relocation import DATA, SPEC, SpecAdapter, digest, load_spec, relocate
+
 from pc98_toolkit.io import atomic_json, sha256_file
 from pc98_toolkit.relocation import relocate_pages
 from pc98_toolkit.saves import convert_save, load_save_maps, migrate

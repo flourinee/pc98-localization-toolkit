@@ -2,16 +2,19 @@
 """Evidence graph integrity, deterministic writes and local project history."""
 
 import json
-from typing import Any
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import Mock, patch
 
 from helpers import dump, fixture, make_op_report
 from test_coverage_runtime_audits import RuntimeCase
-from pc98_toolkit import io, ida, project_manifest as pm, project_vcs as vcs
+
+from pc98_toolkit import ida, io
+from pc98_toolkit import project_manifest as pm
+from pc98_toolkit import project_vcs as vcs
 
 
 class Publication(RuntimeCase):

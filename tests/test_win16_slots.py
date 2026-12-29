@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
+import unittest
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from fontTools.ttLib import TTFont
 

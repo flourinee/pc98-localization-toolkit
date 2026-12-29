@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Windows NE segment edits use only the hand-authored executable fixture."""
-from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
 import json
 import runpy
 import struct
 import sys
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from typing import Any
 from unittest.mock import patch
 

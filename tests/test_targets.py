@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from typing import Any
+
 from test_relocation import DATA, SPEC, digest
+
 from pc98_toolkit.io import atomic_json, read_json
 from pc98_toolkit.targets import build_targets
 

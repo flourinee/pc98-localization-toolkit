@@ -1,19 +1,20 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Exercise NE audit and string boundaries with redistributable synthetic programs."""
 import copy
-from pathlib import Path
 import struct
 import tempfile
-from typing import Any
 import unittest
+from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
-from helpers import SKILLS,cli,ne_fixture
-from test_ne_tools import fixture, declaration
-import ne_format as fmt
+from helpers import SKILLS, cli, ne_fixture
+from test_ne_tools import declaration, fixture
+
 import ne_audit as audit
-import ne_tool as command
+import ne_format as fmt
 import ne_scan as scan
+import ne_tool as command
 
 Image = fmt.NEImage
 Error = fmt.NEError

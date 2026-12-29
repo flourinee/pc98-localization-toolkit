@@ -2,14 +2,14 @@
 """Exercise fragmented FAT file extraction and in-image return point migrations."""
 
 import json
-from pathlib import Path
-from typing import Any
 import tempfile
 import unittest
+from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
-from helpers import ROOT, cli, dump, skill
 from disk_fixtures import fat_image
+from helpers import ROOT, cli, dump, skill
 
 disk = skill("build-pc98-disk-toolchain", "disk_saves")
 from pc98_toolkit.io import digest

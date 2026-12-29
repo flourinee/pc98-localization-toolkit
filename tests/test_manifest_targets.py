@@ -1,23 +1,27 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Exercise actual mapped consumer streams, including an entry inside a text run."""
 
-from pathlib import Path
 import json
 import struct
 import tempfile
 import unittest
-from unittest.mock import patch
-from jsonschema import Draft202012Validator
-from plan_tools import process
+from pathlib import Path
 from typing import Any
+from unittest.mock import patch
+
+from jsonschema import Draft202012Validator
+
+from test_relocation import SPEC, SpecAdapter, digest, load_spec, main
 from test_spec_text import glyphs, make_spec
 from test_static_interpreter import rule
+
+from pc98_toolkit import audit_ops, project_manifest, targets
+from pc98_toolkit import text_manifest as tm
 from pc98_toolkit.engine_adapter import DemoAdapter
-from test_relocation import SPEC, SpecAdapter, digest, load_spec, main
-from pc98_toolkit import audit_ops, project_manifest, targets, text_manifest as tm
 from pc98_toolkit.io import json_bytes, read_json, sha256_file
 from pc98_toolkit.page_graph import read_pages
 from pc98_toolkit.static_vm import token_record
+from plan_tools import process
 
 
 class ManifestBuild(unittest.TestCase):
@@ -237,15 +241,16 @@ class ManifestBuild(unittest.TestCase):
 
     def test_mapped_streams_and_dri_images_after_track_two_readback(self):
         from test_disc_v4 import mode_one
+
         from pc98_toolkit.cd_image import build_iso
-        from pc98_toolkit.disc import inspect_raw, extract_iso
+        from pc98_toolkit.disc import extract_iso, inspect_raw
         from pc98_toolkit.font_codec import load_map
-        from pc98_toolkit.static_vm import execute
         from pc98_toolkit.formats.archives import read_dri
-        from pc98_toolkit.formats.zl import encode_zl, decode_zl
+        from pc98_toolkit.formats.pms import decode_pms, encode_pms
         from pc98_toolkit.formats.raster import Raster
-        from pc98_toolkit.formats.vsp import encode_vsp, decode_vsp
-        from pc98_toolkit.formats.pms import encode_pms, decode_pms
+        from pc98_toolkit.formats.vsp import decode_vsp, encode_vsp
+        from pc98_toolkit.formats.zl import decode_zl, encode_zl
+        from pc98_toolkit.static_vm import execute
 
         targets.build_targets(self.plan, self.out)
         folder = self.out / "dos/streams"

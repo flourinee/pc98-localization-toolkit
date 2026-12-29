@@ -1,23 +1,24 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
-from pathlib import Path
 import runpy
 import struct
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
 
 from test_alice_archives import ald
 from test_alice_qnt import bmp
+
 from pc98_toolkit.formats.archives import read_ald, read_dri
-from pc98_toolkit.formats.zl import decode_zl, encode_zl
-from pc98_toolkit.formats.raster import Raster
-from pc98_toolkit.formats.vsp import encode_vsp, decode_vsp
 from pc98_toolkit.formats.pms import encode_pms
 from pc98_toolkit.formats.qnt import encode_qnt
+from pc98_toolkit.formats.raster import Raster
+from pc98_toolkit.formats.vsp import decode_vsp, encode_vsp
+from pc98_toolkit.formats.zl import decode_zl, encode_zl
 
 SKILL = Path(__file__).resolve().parents[1] / "skills/rebuild-pc98-images"
 SCRIPT = SKILL / "scripts/alicesoft_tool.py"

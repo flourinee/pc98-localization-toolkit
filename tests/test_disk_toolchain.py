@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import json
-from pathlib import Path
 import struct
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/build-pc98-disk-toolchain/scripts"))
 import pc98_disk as disk
 from disk_formats import DiskError, parse_image, select_volume, sha
-from disk_fixtures import fat_image, corrupt_link
+
+from disk_fixtures import corrupt_link, fat_image
 
 
 class DiskTests(unittest.TestCase):
@@ -182,11 +183,13 @@ class DiskTests(unittest.TestCase):
     def test_missing_extra_and_tampered_workspace_files_fail_before_output(self):
         image, fs, _ = self.open()
         disk.extract(image, fs, self.root / "work")
-        path = self.root / "work/files/EMPTY.DAT"; path.unlink()
+        path = self.root / "work/files/EMPTY.DAT"
+        path.unlink()
         with self.assertRaisesRegex(DiskError, "missing exported"):
             disk.pack(image, fs, self.root / "work", self.root / "bad")
         path.write_bytes(b"")
-        extra = self.root / "work/files/EXTRA.BIN"; extra.write_bytes(b"unlisted")
+        extra = self.root / "work/files/EXTRA.BIN"
+        extra.write_bytes(b"unlisted")
         with self.assertRaisesRegex(DiskError, "unlisted"):
             disk.pack(image, fs, self.root / "work", self.root / "bad")
         extra.unlink()
@@ -219,7 +222,8 @@ class DiskTests(unittest.TestCase):
         raw, facts = fat_image()
         changed = bytearray(raw)
         changed[4096 + facts["root_start"]:4096 + facts["root_start"] + 11] = b"CON     TXT"
-        image = parse_image(changed, "fdi"); fs = disk.open_volume(image)
+        image = parse_image(changed, "fdi")
+        fs = disk.open_volume(image)
         with self.assertRaisesRegex(DiskError, "export_layout=ids"):
             disk.extract(image, fs, self.root / "tree")
         disk.extract(image, fs, self.root / "ids", "ids")
@@ -232,7 +236,9 @@ class DiskTests(unittest.TestCase):
         plan = self.changes(image, add=[{"path": "NEW.TXT", "source": "../outside"}])
         with self.assertRaises(DiskError):
             disk.pack(image, fs, self.root / "work", self.root / "bad", changes=plan, allow_structure_changes=True)
-        data = json.loads(plan.read_text(encoding="utf-8")); data["source_sha256"] = "0" * 64; disk.save_json(plan, data)
+        data = json.loads(plan.read_text(encoding="utf-8"))
+        data["source_sha256"] = "0" * 64
+        disk.save_json(plan, data)
         with self.assertRaisesRegex(DiskError, "source hash"):
             disk.pack(image, fs, self.root / "work", self.root / "bad", changes=plan, allow_structure_changes=True)
 
@@ -267,10 +273,12 @@ class DiskTests(unittest.TestCase):
 
     def test_invalid_lfn_bpb_and_reused_outputs_rejected(self):
         raw, facts = fat_image()
-        corrupt = bytearray(raw); corrupt[4096 + facts["root_start"] + 3 * 32 + 13] ^= 1
+        corrupt = bytearray(raw)
+        corrupt[4096 + facts["root_start"] + 3 * 32 + 13] ^= 1
         with self.assertRaisesRegex(DiskError, "LFN"):
             disk.open_volume(parse_image(corrupt, "fdi"))
-        corrupt = bytearray(raw); struct.pack_into("<H", corrupt, 4096 + 17, 0)
+        corrupt = bytearray(raw)
+        struct.pack_into("<H", corrupt, 4096 + 17, 0)
         with self.assertRaisesRegex(DiskError, "FAT12/16"):
             disk.open_volume(parse_image(corrupt, "fdi"))
         image = parse_image(raw, "fdi")
@@ -292,10 +300,12 @@ class DiskTests(unittest.TestCase):
         self.assertFalse((output / 'rebuilt.fdi').exists())
 
     def test_disk_cli_configuration_and_installed_standalone_skill(self):
-        from helpers import cli, dump, options
         import install
+
+        from helpers import cli, dump, options
         image, fs, _ = self.open()
-        image_path = self.root / "original.fdi"; image_path.write_bytes(image.raw)
+        image_path = self.root / "original.fdi"
+        image_path.write_bytes(image.raw)
         target = self.root / "installed"
         result = install.install(ROOT, target, ["build-pc98-disk-toolchain"])
         self.assertEqual(result["skills"], ["build-pc98-disk-toolchain"])
@@ -316,7 +326,8 @@ class DiskTests(unittest.TestCase):
         label[11] = 8
         at = 4096 + facts["root_start"] + 5 * 32
         data[at:at + 32] = label
-        image = parse_image(data, "fdi"); fs = disk.open_volume(image)
+        image = parse_image(data, "fdi")
+        fs = disk.open_volume(image)
         self.assertEqual(fs.info()["files"], 4)
         disk.extract(image, fs, self.root / "work")
         report = disk.pack(image, fs, self.root / "work", self.root / "out", no_edit=True)

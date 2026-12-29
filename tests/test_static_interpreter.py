@@ -2,16 +2,17 @@
 """Exercise generated parsers and VM behavior against independent synthetic expectations."""
 import copy
 import json
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/localize-game-text-two-pass/scripts"))
-from text_structure import split_text, restore_text
+from text_structure import restore_text, split_text
+
 sys.path.insert(0, str(ROOT / "skills/pc98-runtime"))
 from pc98_toolkit import audit_ops, options, text_manifest
 from pc98_toolkit.engine_adapter import AdapterError

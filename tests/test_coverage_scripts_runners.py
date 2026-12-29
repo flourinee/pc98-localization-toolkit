@@ -4,13 +4,13 @@ import importlib.metadata
 import importlib.util
 import io
 import json
-from contextlib import redirect_stderr, redirect_stdout
-from pathlib import Path
 import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
 
 from helpers import ROOT, dump

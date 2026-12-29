@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import unittest
 
-from test_voices import LINE, CLIPS, PAIR
+from test_voices import CLIPS, LINE, PAIR
+
 from pc98_toolkit.voices import candidates, playback, review, similarity
 
 

@@ -2,9 +2,9 @@
 """Public entry points with synthetic inputs prepared before timing."""
 from __future__ import annotations
 
-from collections.abc import Callable
 import random
 import struct
+from collections.abc import Callable
 from dataclasses import replace
 
 from migration_fixtures import SEED, raster, track
@@ -24,7 +24,7 @@ def workload(case: str) -> tuple[object, Callable[[], object]]:
                             for i in range(0, len(data), size*2352))
         return raw, payloads
     if kind in ("qnt", "vsp", "pms8", "pms16"):
-        from pc98_toolkit.formats import qnt, vsp, pms
+        from pc98_toolkit.formats import pms, qnt, vsp
         decode, encode = {"qnt": (qnt.decode_qnt, qnt.encode_qnt), "vsp": (vsp.decode_vsp, vsp.encode_vsp),
                           "pms": (pms.decode_pms, pms.encode_pms)}[kind[:3]]
         image = raster(kind, n, parts[2])
@@ -57,9 +57,10 @@ def workload(case: str) -> tuple[object, Callable[[], object]]:
         goals = [dict(id=str(steps - 1 - i), title=str(i)) for i in range(total)]
         return (routes, goals), lambda: guide(routes, goals)
     if kind == "fat":
-        from disk_fixtures import fat_image
         from disk_formats import parse_image
         from pc98_disk import open_volume
+
+        from disk_fixtures import fat_image
         raw, facts = fat_image(kind="fdi" if n == 12 else "hdi", bits=n)
         image = parse_image(raw, facts["kind"])
         return raw, lambda: open_volume(image).info()
@@ -99,10 +100,11 @@ def workload(case: str) -> tuple[object, Callable[[], object]]:
         return lines, lambda: [encode_mapped_text(x, mapping, fallback_encoding="cp932", mapping_policy="unencodable")
                                for x in lines]
     if kind == "vm":
-        from pc98_toolkit.static_vm import execute
-        from pc98_toolkit.static_adapter import SpecAdapter
         from test_spec_text import make_spec
         from test_static_interpreter import rule
+
+        from pc98_toolkit.static_adapter import SpecAdapter
+        from pc98_toolkit.static_vm import execute
         adapter = SpecAdapter(make_spec(*(rule(f"op{i}", f"{i:02x}") for i in range(64)),
                                         rule("halt", "ff", flow={"type": "halt"})))
         scene = bytes([63]) * (n-1) + b"\xff"

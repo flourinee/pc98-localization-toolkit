@@ -2,7 +2,9 @@
 """Keep final and no-edit readback independent when reusing source tokens."""
 import unittest
 from unittest.mock import patch
+
 from test_relocation import DATA, SPEC, SpecAdapter, load_spec, relocate
+
 from pc98_toolkit.relocation import relocate_by_id
 
 

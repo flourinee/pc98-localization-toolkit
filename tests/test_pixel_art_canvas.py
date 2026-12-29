@@ -2,10 +2,10 @@
 """FontCanvas v2 source, compositing, tile and editor interchange checks."""
 import base64
 import json
-from pathlib import Path
 import tempfile
-from typing import Any
 import unittest
+from pathlib import Path
+from typing import Any
 
 from PIL import Image
 

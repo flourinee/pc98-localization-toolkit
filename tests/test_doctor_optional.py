@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
+import json
+import sys
+import unittest
 from contextlib import redirect_stdout
 from io import StringIO
-import json
 from pathlib import Path
-import sys
 from types import SimpleNamespace
-import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))

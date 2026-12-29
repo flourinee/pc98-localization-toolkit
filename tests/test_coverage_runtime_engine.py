@@ -1,16 +1,19 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Malformed backends, VM transitions and bounded CLI execution."""
 
+import json
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
 from io import StringIO
-import json
 from unittest.mock import patch
 
 from helpers import ROOT
 from test_coverage_runtime_audits import RuntimeCase
-from pc98_toolkit.engine_adapter import DemoAdapter, AdapterError, Reference, Token, self_test, StructuralFixup
-from pc98_toolkit import static_vm as vm, static_op_spec as op, static_interpreter as cli
+
+from pc98_toolkit import static_interpreter as cli
+from pc98_toolkit import static_op_spec as op
+from pc98_toolkit import static_vm as vm
+from pc98_toolkit.engine_adapter import AdapterError, DemoAdapter, Reference, StructuralFixup, Token, self_test
 from pc98_toolkit.static_adapter import SpecAdapter
 
 

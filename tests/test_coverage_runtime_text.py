@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Reject unstable source identities at all text and legacy exchange boundaries."""
-from copy import deepcopy
 import os
+from copy import deepcopy
 from typing import Any
 from unittest.mock import patch
 
@@ -175,6 +175,7 @@ class ConsumerEvidence(RuntimeCase):
 
     def test_parser_disagrees_with_master(self):
         from op_test_fixture import FixtureAdapter
+
         from pc98_toolkit import audit_ops as op
         entry = self.data["files"][0]
         tokens = FixtureAdapter("utf-8", "f0").parse((self.root / "F0.BIN").read_bytes())
