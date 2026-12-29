@@ -7,7 +7,7 @@ description: "为 PC-98 构建稳定码表、多来源点阵及模拟器字库�
 
 ## 执行契约
 
-依据[执行契约与配置](../pc98-runtime/USAGE.md)，复用用户任务、项目配置及有效上游交接。开工前集中询问主要关键契约项，当前会话已确认的项直接沿用；常规实现参数自主决定。参数说明见[本技能选项](references/options.md)，通过 `--config` 提供默认配置，命令行显式参数优先覆盖。
+按[首读范围](../pc98-runtime/USAGE.md#agent-首读范围)复用已确认项，按需查[选项](references/options.md)。先看当前码表、目标字库和缺字清单，只在字形或码位冲突时展开来源。
 
 使用 `assets/common` 和已验证的 WQY 预设或明确的多来源配置。以游戏加载器、取字接口及实际字形为布局依据。
 
@@ -63,6 +63,6 @@ python ../build-pc98-release/scripts/package_gpl_release.py package --out work/p
 
 逐项测试整名画布、自定义姓名渲染和回退路径。
 
-## 0.4.0
+## 相关工具
 
 Win16 可用 `scripts/build_win16_ttf.py --manifest glyphs.json --masks glyphs.bin --family MyFont --out font.ttf` 将 v2 点阵交换文件生成 Unicode 与 Microsoft Shift-JIS 双码表。发布时核对字体来源和运行时实际字形。

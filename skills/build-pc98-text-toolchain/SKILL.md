@@ -7,7 +7,7 @@ description: "构建 PC-98 文本主清单、CSV 视图、无损提取与游戏�
 
 ## 执行契约
 
-依据[执行契约与配置](../pc98-runtime/USAGE.md)，复用用户任务、项目配置及有效上游交接。开工前集中询问主要关键契约项，当前会话已确认的项直接沿用；常规实现参数自主决定。参数说明见[本技能选项](references/options.md)，通过 `--config` 提供默认配置，命令行显式参数优先覆盖。
+按[首读范围](../pc98-runtime/USAGE.md#agent-首读范围)复用已确认项，按需查[选项](references/options.md)。定位先用 `--text-mode address` 或 `placeholder`，校对或检查实际绘字时再取 `original`。
 
 以已恢复的引擎解析器为提取与回写依据，按实际优先级识别控制、表达式、字面量及正文。
 
@@ -55,6 +55,8 @@ EXE 定长槽、指针表、压缩包和多条姓名渲染路径参见[按消费
 
 输入为 HDI/FDI 时，先通过 [PC-98 磁盘工具链](../build-pc98-disk-toolchain/SKILL.md) 得到经过验证的盘内文件；文本工具不直接把磁盘扇区当脚本。写回后交回磁盘模块组装并复核实际文件系统容量。
 
-## 0.4.0
+## 相关工具
 
 用 [重定位与探索](references/static-interpreter.md) 校验变长脚本的地址及分支，使用[排版编辑器](references/layout-editor.md) 审定主清单派生的文稿。单段预览完成后，还要按实际清屏边界复核同屏输出。
+
+只需要 `screen` 或 `wrap` 时可直接调用共享运行库的 `plan_tools.py`。按原始指令轨迹审计整屏，地址或占位符视图不能用作绘字输入。短输出与完整报告的使用见[按需查看](../pc98-runtime/report-views.md)。

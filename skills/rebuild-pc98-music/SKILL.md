@@ -7,7 +7,7 @@ description: "恢复 PC-98 采样或驱动序列音乐，定义原驱动回放�
 
 ## 执行契约
 
-依据[执行契约与配置](../pc98-runtime/USAGE.md)，复用用户任务、项目配置及有效上游交接。开工前集中询问主要关键契约项，当前会话已确认的项直接沿用；常规实现参数自主决定。参数说明见[本技能选项](references/options.md)，通过 `--config` 提供默认配置，命令行显式参数优先覆盖。
+按[首读范围](../pc98-runtime/USAGE.md#agent-首读范围)复用已确认项，按需查[选项](references/options.md)。核听默认交给人。Agent 只整理片号、审核状态和证据，不能自行试听或代填结论。见[人工核听](references/human-listening.md)。
 
 先判断负载是采样音频还是驻留驱动解释的序列。使用项目已有、哈希匹配的分析；需要新分析时调用 [PC-98 IDA 逆向](../reverse-pc98-ida/SKILL.md)。
 
@@ -37,6 +37,6 @@ RIFF/WAVE 文件按 PCM 完整读取，结构损坏记为失败。其余格式�
 
 原件与驱动保持只读。保留输入哈希，更新派生文件时使用原子替换。压缩层参见[通用压缩技能](../game-compression-codecs/SKILL.md)。
 
-## 0.4.0
+## 相关工具
 
 跨版本配乐匹配使用 `pc98_toolkit.multimedia` 的场景核对，语音候选、角色与完整片号证据见 `pc98_toolkit.voices`。调用驱动可参考[端口实测](../debug-pc98-dosbox-x/references/x86-probe.md)。
