@@ -19,6 +19,7 @@
     "palette_name": "CGPAL.BIN",
     "previews": true,
     "png_compress_level": 9,
+    "rgb_tolerance": 0,
     "ignore_fields": [],
     "compare_addresses": false,
     "compare_text": false,

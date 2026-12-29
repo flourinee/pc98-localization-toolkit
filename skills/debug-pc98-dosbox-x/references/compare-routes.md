@@ -26,3 +26,9 @@ python scripts/compare_routes.py dx/capture.json np/capture.json --report work/p
 ```
 
 比较包括全部可见 RGB 像素以及按顺序执行的事件。默认沿用事件比较器的忽略字段，可用 `--compare-text` 与 `--compare-addresses` 进行严格复核。报告保留像素差异数、闭区间包围框、首个不同事件下标及输入身份。退出码 0 表示一致，1 表示差异，2 表示输入或配置错误。若还需索引色、不可见像素或原始调色板差异，请用两份原始显存调用 `compare_vram.py`。档案比较不启动模拟器。
+
+## 分层证据
+
+- 可在两端各加 `"text_vram":{"path":"TEXT.BIN","sha256":"替换为文件摘要","layout":"项目已验证的页、范围与排列标识"}`。两端均须提供、标识和非零字节数一致。单独精确比较这些文本显存字节，包含项目选择保留的属性和填充，不推断最终字形。
+- 两张 PNG 可显式设置 `--rgb-tolerance 2`，各通道最大差值为 2 时视为通过。`visible_rgb` 始终保留精确差异，`outside_tolerance` 报告超限像素。含图形显存的对照拒绝非零容差。事件和文本显存无颜色容差。
+- `--ignore-field` 可重复，按字段名递归忽略事件字段。`--config` 对应 `ignore_fields`、`base_ignored_fields`、`rgb_tolerance`。报告列出实际忽略项。
