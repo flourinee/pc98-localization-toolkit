@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 
 if __package__ in {None, ""}:
@@ -132,7 +132,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     from pc98_options import configured_args
     args = configured_args(build_parser(), "build-pc98-fonts", "fontmap_tool.py", argv)
     try:
-        return args.func(args)
+        handler: Callable[[argparse.Namespace], int] = args.func
+        return handler(args)
     except (FontToolError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

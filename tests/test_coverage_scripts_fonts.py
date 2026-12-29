@@ -17,7 +17,7 @@ from helpers import SKILLS, cli, dump, fixture, fixture_font, tm, collector
 from common import font_map as fm
 from common import fontmap_tool, glyph_render, bmp1
 from common.collector import load_required_chars
-from common.sjis import FontToolError
+from common.sjis import FontToolError, sjis_to_jis
 
 DIR = SKILLS / "build-pc98-fonts"
 WQY = next(DIR.rglob("WenQuanYi*.ttf"))
@@ -96,7 +96,7 @@ class FontCommands(unittest.TestCase):
         self.assertEqual(fm.load_layout({'layout': compact}), self.layout)
         self.assertIs(fm.load_layout(self.layout), self.layout)
         # In JIS X 0213 one cell can represent two Unicode scalar values.
-        row, col = fm.sjis_to_jis(0x82, 0xF5)
+        row, col = sjis_to_jis(0x82, 0xF5)
         combining = replace(self.layout, jis1_start=row, jis1_end=row, jis2_start=col, jis2_end=col,
                             fallback_encoding='shift_jis_2004')
         self.assertIsNone(fm.slot_for_jis(combining, row, col).original)
@@ -146,7 +146,9 @@ class FontCommands(unittest.TestCase):
                     dict(reserved_codes=[cells[1]]), dict(reserved_codes=[cells[2]], explicit_targets={'月': cells[2]})]:
             with self.subTest(bad=bad), self.assertRaises(FontToolError):
                 fm.build_font_map('月', **({'existing': self.mapping, 'layout': self.layout} | bad))
-        for targets in [{'xx': cells[3]}, {'月': 'xx'}, {'月': '8140'}, {'中': cells[3]}, {'月': cells[0]}]:
+        invalid_targets: list[dict[str, str | bytes]] = [
+            {'xx': cells[3]}, {'月': 'xx'}, {'月': '8140'}, {'中': cells[3]}, {'月': cells[0]}]
+        for targets in invalid_targets:
             with self.subTest(targets=targets), self.assertRaises(FontToolError):
                 fm.build_font_map('月', self.layout, existing=self.mapping, explicit_targets=targets)
         with self.assertRaisesRegex(FontToolError, 'exceeds'):
@@ -217,11 +219,12 @@ class FontCommands(unittest.TestCase):
         self.assertEqual(image.black_pixels(1, 0, 10, 4), 2)
         with self.assertRaises(ValueError):
             image.set_bit(0, 0, 2)
-        for fn, args in [(image.require_layout, [replace(self.layout, image_width=20)]),
-                         (image.get_bit, [16, 0]), (image.get_bit, [0, -1]), (image.set_bit, [-1,0,0]),
-                         (image.clear, [-1,0,3,4]), (image.blit_mask, [0, 0, [[True], []]])]:
+        for invalid in (lambda: image.require_layout(replace(self.layout, image_width=20)),
+                        lambda: image.get_bit(16, 0), lambda: image.get_bit(0, -1),
+                        lambda: image.set_bit(-1, 0, 0), lambda: image.clear(-1, 0, 3, 4),
+                        lambda: image.blit_mask(0, 0, [[True], []])):
             with self.assertRaises(FontToolError):
-                fn(*args)
+                invalid()
         top = bytearray(raw)
         struct.pack_into('<i', top, 22, -64)
         self.file.write_bytes(top)

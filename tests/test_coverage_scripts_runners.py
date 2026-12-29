@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Exercise public validation commands without invoking a nested build or writing locks."""
 import importlib.metadata
+import importlib.util
 import io
 import json
 from contextlib import redirect_stderr, redirect_stdout
@@ -44,19 +45,19 @@ class ScriptCommands(unittest.TestCase):
                 self.assertIn('--generate-hashes', cmd)
                 self.assertNotIn('--upgrade', cmd)
                 self.assertEqual(Path(cmd[cmd.index('-o') + 1]).as_posix(), cmd[-1].removesuffix('.in') + '.lock')
-        with patch.object(lock_dependencies.importlib.util, 'find_spec', return_value=None), \
+        with patch.object(importlib.util, 'find_spec', return_value=None), \
                 patch('shutil.which', return_value=None), patch.object(sys, 'argv', ['lock']), \
                 self.assertRaises(SystemExit) as missing:
             lock_dependencies.main()
         self.assertEqual(missing.exception.code, 2)
-        with patch('subprocess.run') as runner, patch.object(lock_dependencies.importlib.util, 'find_spec', return_value=None), \
+        with patch('subprocess.run') as runner, patch.object(importlib.util, 'find_spec', return_value=None), \
                 patch('shutil.which', return_value='uv-on-path'), \
                 patch.object(sys, 'argv', ['lock', '--component', 'toolkit', '--upgrade']):
             self.assertEqual(lock_dependencies.main(), 0)
             self.assertEqual(runner.call_count, 2)
             self.assertEqual(runner.call_args.args[0][0], 'uv-on-path')
             self.assertIn('--upgrade', runner.call_args.args[0])
-        with patch('subprocess.run') as runner, patch.object(lock_dependencies.importlib.util, 'find_spec'), \
+        with patch('subprocess.run') as runner, patch.object(importlib.util, 'find_spec'), \
                 patch.object(sys, 'argv', ['lock', '--component', 'native']):
             self.assertEqual(lock_dependencies.main(), 0)
             self.assertEqual(runner.call_count, 1)
@@ -90,16 +91,20 @@ class ScriptCommands(unittest.TestCase):
         self.assertEqual(self.invoke('doctor', '--config', self.tmp / 'bad.json'), 2)
         self.assertEqual(self.invoke('doctor', '--config', cfg), 0)
 
-    def test_quality_preserves_process_error_and_flat_tool_isolation(self):
+    def test_quality_preserves_process_error_and_checks_flat_callers_together(self):
         with patch('subprocess.run', return_value=subprocess.CompletedProcess([], 5)) as runner:
             self.assertEqual(self.invoke('check_quality'), 5)
             runner.assert_called_once()
         with patch('subprocess.run', return_value=subprocess.CompletedProcess([], 0)) as runner:
             self.assertEqual(check_quality.main(), 0)
-            groups = [args.args[0] for args in runner.call_args_list[2:]]
-            self.assertGreater(len(groups), 8)
-            for group in groups:
-                self.assertEqual(len({Path(p).parent for p in group if p.endswith('.py')}), 1)
+            self.assertEqual(runner.call_count, 3)
+            self.assertEqual(runner.call_args_list[1].args[0][2:], ["mypy"])
+            flat = runner.call_args_list[2].args[0]
+            self.assertFalse({"--allow-incomplete-defs", "--no-warn-return-any", "--ignore-missing-imports"} & set(flat))
+            files = {Path(name).as_posix() for name in flat if name.endswith(".py")}
+            self.assertTrue({"scripts/benchmark_native.py", "tests/test_project_manifest.py",
+                             "skills/build-pc98-fonts/assets/common/font_map.py",
+                             "skills/build-pc98-release/scripts/project_manifest.py"} <= files)
 
     def test_check_aborts_invalid_repository_and_incomplete_deployment(self):
         report = self.tmp / 'results.json'

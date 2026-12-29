@@ -2,6 +2,7 @@
 """Public entry points with synthetic inputs prepared before timing."""
 from __future__ import annotations
 
+from collections.abc import Callable
 import random
 import struct
 from dataclasses import replace
@@ -9,7 +10,7 @@ from dataclasses import replace
 from migration_fixtures import SEED, raster, track
 
 
-def workload(case: str):
+def workload(case: str) -> tuple[object, Callable[[], object]]:
     parts = case.split("-")
     kind, n = parts[0], int(parts[1])
     rng = random.Random(SEED)

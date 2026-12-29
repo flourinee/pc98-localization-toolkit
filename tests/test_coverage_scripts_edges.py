@@ -82,7 +82,7 @@ class EntryPoints(unittest.TestCase):
 
     def test_installer_probe_success_and_revision_without_git(self):
         import install
-        with patch.object(install.subprocess,'run',return_value=Mock(returncode=0)) as child:
+        with patch('subprocess.run',return_value=Mock(returncode=0)) as child:
             install.probe_runtime(self.tmp)
             self.assertIn('-I',child.call_args.args[0])
         self.assertIsNone(bundle.native_revision(self.tmp))

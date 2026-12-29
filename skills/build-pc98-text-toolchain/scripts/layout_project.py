@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 import re
 import sys
 from tempfile import TemporaryDirectory
@@ -58,7 +59,7 @@ class LayoutProject:
     def window(self, key: str) -> layout.Window:
         return self.windows[self.assigned.get(key, self.default)]
 
-    def preview(self, key: str, text: str):
+    def preview(self, key: str, text: str) -> dict[str, Any]:
         event = {"record_id": key, "name": "message", "kind": "text", "text": text}
         # The editor has no evidence of surrounding opcodes. Only project traces
         # can establish cross-record cursor state and clearing.

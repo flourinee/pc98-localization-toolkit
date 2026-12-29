@@ -109,7 +109,10 @@ def call_local(
                     raise IncompleteRead(body, response.length)
             if len(body) > max_response_bytes:
                 raise ValueError("local model response exceeds the configured byte limit")
-            return json.loads(body.decode("utf-8"))
+            decoded = json.loads(body.decode("utf-8"))
+            if not isinstance(decoded, dict):
+                raise ValueError("local model returned a non-object response")
+            return decoded
         except error.HTTPError as failure:
             with failure:
                 try:

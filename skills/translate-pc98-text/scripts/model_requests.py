@@ -174,7 +174,7 @@ class SelectedRequests:
         prefix = json.dumps(content,ensure_ascii=False)[:-1] + ', "targets": '
         return Prompt(self.system,prefix,encode_targets(targets),"}",targets,evidence)
 
-    def bounded(self, units) -> Iterator[Prompt]:
+    def bounded(self, units: list[list[dict[str, Any]]]) -> Iterator[Prompt]:
         before,after = self.before,self.after
         while True:
             candidate = self.prompt(units,before,after)

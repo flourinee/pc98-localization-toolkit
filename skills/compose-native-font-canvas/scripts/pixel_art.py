@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import base64
+from collections.abc import Iterable
+from typing import Any
 import io
 from pathlib import Path
 import re
@@ -50,7 +52,7 @@ def open_image(raw, *, png_only=False):
         return src.convert("RGBA")
 
 
-def pin_images(entries, directory: Path):
+def pin_images(entries: Iterable[dict[str, Any]], directory: Path) -> tuple[dict[str, str], set[Path]]:
     """Freeze paths and pin exact source bytes. Verification never follows embedded paths."""
     sources: dict[str, str] = {}
     paths = set()

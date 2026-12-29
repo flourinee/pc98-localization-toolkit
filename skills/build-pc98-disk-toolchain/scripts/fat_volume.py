@@ -75,14 +75,15 @@ def encode_short_name(name: str, encoding: str) -> bytes:
 
 
 class FatVolume:
-    def __init__(self, disk: bytes, region: dict[str, Any], encoding: str = 'cp932') -> None:
+    def __init__(self, disk: bytes | bytearray, region: dict[str, Any], encoding: str = 'cp932') -> None:
         codecs.lookup(encoding)
         self.data = bytearray(disk)
         self.region = dict(region)
-        self.offset, self.limit = region["offset"], region["bytes"]
+        self.offset: int = region["offset"]
+        self.limit: int = region["bytes"]
         self.encoding = encoding
         self.writes: list[tuple[int, int]] = []
-        off = self.offset
+        off: int = self.offset
         if off < 0 or self.limit < 36 or off + self.limit > len(disk):
             raise DiskError("volume bounds outside disk")
         if self.data[off] not in (0xEB, 0xE9):

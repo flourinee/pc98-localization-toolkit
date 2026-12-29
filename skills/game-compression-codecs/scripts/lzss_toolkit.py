@@ -48,7 +48,8 @@ from pathlib import Path
 import random
 import sys
 from dataclasses import dataclass
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
 
 
 @dataclass
@@ -90,7 +91,7 @@ def _has_runtime() -> bool:
     return (_RUNTIME / "pc98_toolkit/native.py").is_file()
 
 
-def _resolve(name: str):
+def _resolve(name: str) -> Callable[..., Any] | None:
     # This codec also ships on its own, without pc98-runtime.
     if not _has_runtime():
         if os.environ.get("PC98_BACKEND", "auto") not in ("python", "auto"):

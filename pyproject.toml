@@ -13,6 +13,24 @@ strict = true
 follow_imports = "silent"
 files = ["skills/pc98-runtime/pc98_toolkit"]
 
+# No bundled typing information. Internal flat imports must still resolve.
+[[tool.mypy.overrides]]
+module = ["_pc98_native", "fontTools.*", "imageio_ffmpeg", "jsonschema.*", "pyfatfs.*", "yaml.*"]
+ignore_missing_imports = true
+
+# Keep fully annotated tools strict within the combined flat script/test pass.
+[[tool.mypy.overrides]]
+module = [
+    "alicesoft_tool", "audit_audio", "audit_capacity", "audit_localization", "audit_ops",
+    "audit_review_ledger", "check_quality", "common.*", "compare_binary_regions", "compare_event_traces",
+    "engine_adapter", "fat_volume", "font_container_adapter", "font_sources", "layout_project",
+    "make_context_batches", "model_cache", "ne_format", "ne_strings", "pc98_address", "pc98_options",
+    "pc98_text_tool", "project_manifest", "project_vcs", "report_view", "static_interpreter",
+    "text_manifest", "text_structure",
+]
+disallow_untyped_defs = true
+disallow_untyped_calls = true
+
 [tool.coverage.run]
 branch = true
 source = ["skills", "scripts", "examples", "components/pc98-native", "tests"]

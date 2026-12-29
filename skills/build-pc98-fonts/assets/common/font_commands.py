@@ -106,7 +106,7 @@ def command_build_map(args: argparse.Namespace) -> int:
 
 def _read_text_argument(args: argparse.Namespace) -> str:
     if args.text_value is not None:
-        return args.text_value
+        return str(args.text_value)
     try:
         return Path(args.input).read_bytes().decode("utf-8-sig")
     except OSError as exc:

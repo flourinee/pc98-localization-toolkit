@@ -33,7 +33,7 @@ class BatchRegistration(unittest.TestCase):
         self.enterContext(redirect_stdout(StringIO()))
         self.enterContext(redirect_stderr(StringIO()))
 
-    def run_cli(self, command: str, *args: object):
+    def run_cli(self, command: str, *args: object) -> int:
         with patch.object(
             sys, "argv", ["project_manifest.py", command, "--manifest", str(self.manifest), *map(str, args)]
         ):

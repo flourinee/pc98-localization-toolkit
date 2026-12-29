@@ -173,7 +173,7 @@ def native_revision(root: Path) -> SourceGit | None:
 
 def load_bundle(root: Path) -> dict[str, Any]:
     data = read_json(root / "toolkit.json")
-    if data.get("format") != "pc98-skill-bundle-v1":
+    if not isinstance(data, dict) or data.get("format") != "pc98-skill-bundle-v1":
         raise ValueError("unsupported bundle manifest")
     entries = data.get("skills", [])
     names = [item["name"] for item in entries]

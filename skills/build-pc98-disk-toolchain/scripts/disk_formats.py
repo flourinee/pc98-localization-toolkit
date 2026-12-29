@@ -10,7 +10,7 @@ class DiskError(ValueError):
     pass
 
 
-def sha(data):
+def sha(data: bytes | bytearray) -> str:
     return hashlib.sha256(data).hexdigest()
 
 

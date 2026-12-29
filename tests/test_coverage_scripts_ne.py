@@ -62,7 +62,7 @@ class HeaderTables(unittest.TestCase):
         self.assertEqual(scan._suffix(b'\x00','utf-8')[-1],'no-decodable-printable-suffix')
         # Stateful and ambiguous decoder behavior is rejected rather than guessed.
         for piece,tail,reason in [('X','Y','stateful-decoder-tail'),('X','','ambiguous-decoder')]:
-            with patch.object(scan.codecs,'getincrementaldecoder') as decoder:
+            with patch('codecs.getincrementaldecoder') as decoder:
                 decoder.return_value.return_value.decode.side_effect=['',piece,tail]
                 self.assertIn(reason,scan._suffix(b'\x01a','ascii')[-1])
         image = Image(fixture(links={0:b'CODE\0'+b'a\0'*25}))

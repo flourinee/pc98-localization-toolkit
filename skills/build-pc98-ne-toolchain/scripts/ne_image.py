@@ -27,11 +27,11 @@ def span(data: bytes, offset: int, size: int, limit: int | None = None) -> bytes
 
 
 def u16(data: bytes, offset: int) -> int:
-    return struct.unpack('<H', span(data, offset, 2))[0]
+    return int.from_bytes(span(data, offset, 2), 'little')
 
 
 def u32(data: bytes, offset: int) -> int:
-    return struct.unpack('<I', span(data, offset, 4))[0]
+    return int.from_bytes(span(data, offset, 4), 'little')
 
 
 def identify(data: bytes | bytearray) -> dict[str, Any]:
@@ -79,7 +79,7 @@ class NEImage:
         self.identity = identify(data)
         if self.identity['kind'] != 'ne':
             raise NEError('input is not an MZ/NE executable')
-        self.base = self.identity['secondary_header_offset']
+        self.base: int = self.identity['secondary_header_offset']
         h = span(data, self.base, 64)
         self.header = {name: u16(h, offset) for name, offset in {
             'entry_offset': 4, 'entry_bytes': 6, 'flags': 12, 'auto_data_segment': 14,

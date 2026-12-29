@@ -77,7 +77,7 @@ class Benchmarks(unittest.TestCase):
             def child(args, check):
                 Path(args[-1]).write_text("{}")
 
-            with patch.object(entries.subprocess, "run", child), patch("bundle.source_git", return_value=None), \
+            with patch("subprocess.run", child), patch("bundle.source_git", return_value=None), \
                     patch.object(sys, "argv", [*cli, "--quick", "guide-1-2-1"]):
                 entries.main()
             self.assertEqual(json.loads(self.out.read_bytes())["extension"], {"api": 2})
@@ -95,7 +95,7 @@ class Benchmarks(unittest.TestCase):
             migration_cases.workload("missing-1")
         with patch.object(disc, "mode1_payloads", create=True) as unused:
             unused.return_value = bytes(2048)
-            self.assertEqual(len(migration_cases.workload("disc-22-32")[1]()), 2048)
+            self.assertEqual(migration_cases.workload("disc-22-32")[1](), bytes(2048))
         with patch("lzss_toolkit.compress", return_value=b"x"), patch("lzss_toolkit.decompress", return_value=b"y"):
             self.assertEqual(migration_cases.workload("lzss-4")[1](), [b"y"]*4)
 

@@ -83,7 +83,7 @@ def terminal_mode(image: Image, fs: FatVolume) -> str | None:
     entry = next(p for p in table if p["index"] == fs.region["index"])
     if any(p["offset"] > fs.offset for p in table):
         raise DiskError("only the last IPL1 partition can grow; other partitions are not moved")
-    mode = fs.region["partition_end_mode"]
+    mode: str = fs.region["partition_end_mode"]
     if mode == "auto":
         if len(entry["end_candidates"]) != 1:
             raise DiskError("confirm partition_end_mode before changing an ambiguous IPL1 end CHS")

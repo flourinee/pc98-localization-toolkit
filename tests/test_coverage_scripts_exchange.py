@@ -220,6 +220,9 @@ class ExchangeFailures(ExchangeFixture):
             connect.return_value.__enter__.return_value=response
             with self.assertRaisesRegex(ValueError,'byte limit'):
                 query(0)
-            response.read.return_value=b'{}'
-            response.length=0
+            response.length = 0
+            response.read.return_value = b'[]'
+            with self.assertRaisesRegex(ValueError, 'non-object'):
+                query(0)
+            response.read.return_value = b'{}'
             self.assertEqual(query(0),{})

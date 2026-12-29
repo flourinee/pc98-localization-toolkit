@@ -18,8 +18,10 @@ class ProjectVcsTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="pc98-project-vcs-");self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve();self.project = self.root / "game project"
-        self.git = shutil.which("git")
-        if not self.git:raise RuntimeError("Git is required by the project VCS integration tests")
+        git = shutil.which("git")
+        if not git:
+            raise RuntimeError("Git is required by the project VCS integration tests")
+        self.git = git
 
     def git_command(self, *args, project=None):
         return vcs.command([self.git, "-C", project or self.project, *args]).stdout.strip()
@@ -32,7 +34,7 @@ class ProjectVcsTests(unittest.TestCase):
     def test_disabled_and_missing_environment_do_not_create_repositories(self):
         self.assertEqual(vcs.ensure(self.project, False)["status"], "disabled")
         self.assertFalse(self.project.exists())
-        with patch.object(vcs.shutil, "which", return_value=None):
+        with patch.object(shutil, "which", return_value=None):
             result = vcs.ensure(self.project, True)
         self.assertEqual(result["status"], "unavailable")
         self.assertFalse(result["active"])
@@ -119,7 +121,8 @@ class ProjectVcsTests(unittest.TestCase):
         self.assertTrue((self.project / ".git").is_dir())
 
     def test_svn_initialization_and_history_when_the_backend_is_available(self):
-        if not (shutil.which('svn') and shutil.which('svnadmin')):
+        svn = shutil.which('svn')
+        if not (svn and shutil.which('svnadmin')):
             self.assertEqual(vcs.ensure(self.project,True,'svn')['status'],'unavailable')
             self.assertFalse(self.project.exists())
             return
@@ -128,7 +131,7 @@ class ProjectVcsTests(unittest.TestCase):
         first=vcs.checkpoint(self.project,['nested/text.txt'],'Synthetic baseline','svn')
         target.write_text('after',encoding='utf-8')
         second=vcs.checkpoint(self.project,['nested/text.txt'],'Synthetic update','svn')
-        content=vcs.command([shutil.which('svn'),'cat','-r',first['revision'],Path(state['repository_store']).as_uri()+'/nested/text.txt']).stdout
+        content=vcs.command([svn,'cat','-r',first['revision'],Path(state['repository_store']).as_uri()+'/nested/text.txt']).stdout
         self.assertEqual(content,'before')
         target.unlink()
         third=vcs.checkpoint(self.project,['nested/text.txt'],'Synthetic removal','svn')

@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from typing import Any
 import unittest
 from unittest.mock import patch
 
@@ -15,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'skills/build-pc98-release/scripts'))
 import project_manifest as projects
 from pc98_toolkit import project_manifest as runtime
+from pc98_toolkit.contracts import ProjectManifest
+from pc98_toolkit.io import atomic_json
 
 
 class ProjectShapeTests(unittest.TestCase):
@@ -45,7 +48,9 @@ class ProjectShapeTests(unittest.TestCase):
     def test_malformed_top_level_shapes_are_rejected(self):
         value: object
         workflow: object
-        cases: list[object] = [None, [], {}, {'format': projects.FORMAT}]
+        # Simulate untrusted JSON before any ProjectManifest contract has been established.
+        data: Any
+        cases: list[Any] = [None, [], {}, {'format': projects.FORMAT}]
         for field, value in [('project', None), ('artifacts', []), ('stages', {})]:
             data = projects.create('invalid', 'font'); data[field] = value; cases.append(data)
         for workflow in ('typo', None, [], 123):
@@ -55,7 +60,7 @@ class ProjectShapeTests(unittest.TestCase):
                 projects.verify(data, Path('unused.json'))
 
     def test_legacy_reader_keeps_default_workflow(self):
-        data = {'format': projects.LEGACY, 'project': {'name': 'old'}, 'artifacts': {},
+        data: ProjectManifest = {'format': projects.LEGACY, 'project': {'name': 'old'}, 'artifacts': {},
                 'stages': {name: {'status': 'pending', 'evidence': []} for name in projects.DEPENDENCIES}}
         self.assertTrue(projects.verify(data, Path('unused.json'))['ok'])
         del data['stages']['baseline']
@@ -78,7 +83,7 @@ class ProjectUpdateTests(unittest.TestCase):
             subprocess.run([sys.executable, '-B', projects.__file__, 'set-stage', '--manifest', str(self.path),
                             '--stage', 'right', '--status', 'complete', '--evidence', 'input'],
                            capture_output=True, check=True)
-            return projects.atomic_json(*args, **kwargs)
+            return atomic_json(*args, **kwargs)
 
         for args in (['set-stage', '--stage', 'left', '--status', 'complete', '--evidence', 'input'],
                      ['add-artifact', '--role', 'extra', '--path', str(self.proof)]):
@@ -119,9 +124,10 @@ class ProjectUpdateTests(unittest.TestCase):
         projects.add_artifact(self.data, self.path, 'derived', self.proof, ['input'])
         for name in self.data['stages']:
             projects.set_stage(self.data, self.path, name, 'complete', ['derived'])
-        for group, key in (('stages', 'input_hashes'), ('artifacts', 'source_hashes')):
-            for entry in self.data[group].values():
-                entry[key] = {k: v.lower() for k, v in entry[key].items()}
+        for stage in self.data["stages"].values():
+            stage["input_hashes"] = {k: v.lower() if v else v for k, v in stage["input_hashes"].items()}
+        for artifact in self.data["artifacts"].values():
+            artifact["source_hashes"] = {k: v.lower() if v else v for k, v in artifact["source_hashes"].items()}
         before = copy.deepcopy(self.data)
         self.assertTrue(projects.verify(self.data, self.path)['ready'])
         self.assertEqual(before, self.data)

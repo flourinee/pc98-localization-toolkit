@@ -67,9 +67,9 @@ def workload(skills, case, path, quick):
         fields = [(4 * i, 2, i, False, i % 2 == 0) for i in range(128 if quick else 32768)]
         return lambda: relocate_fields(data, fields)
     if case == 'bitmap':
-        from common.pc98_font import FontLayout, FontMap, Bmp1Image, verify_bmp
+        from common.pc98_font import FontLayout, FontMap, Bmp1Image, slot_for_jis, verify_bmp
         layout = FontLayout('bench', 1024, 1024, 16, 16, 16, 16, 0, 0, 0, 0, 33, 96, 33, 96, 'cp932')
-        entries = tuple(dict(char=chr(0x4e00+i), glyph_x=i % 64 * 16, glyph_y=i // 64 * 16)
+        entries = tuple(slot_for_jis(layout, 33 + i % 64, 33 + i // 64).to_entry(chr(0x4e00 + i), 'bench')
                         for i in range(64 if quick else 1024))
         mapping = FontMap(layout, entries, {}, {})
         before = Bmp1Image(bytearray(data), 0, 1024, -1024, 128, 1)
