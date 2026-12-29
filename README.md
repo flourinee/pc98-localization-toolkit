@@ -148,9 +148,11 @@ python scripts/install.py verify
 
 | 值 | 行为 |
 |---|---|
-| `auto`（默认） | 有兼容扩展时加速 LZSS 压缩、四平面显存解码、索引图比较和 PCM 统计。其余操作使用 Python。 |
+| `auto`（默认） | 有兼容扩展时加速 LZSS 压缩、四平面显存解码、索引图比较、PCM 统计、MODE1/2352 校验与提取、QNT、四平面 VSP 和 PMS16。PMS8 仍需手动选择原生模式。 |
 | `python` | 跳过扩展加载，使用 Python 实现。 |
 | `native` | 上述四项以及 LZSS 解压、位图校验、二进制差异区间比较、批量重定位均使用原生实现。缺少所需能力时报错。 |
+
+[七种 PC-98 引擎边界解析](docs/reflected-engines.md)提供只读的结构记录、证据版本和调用示例。
 
 验证静态反射时，在 CMake 配置中启用 `-DPC98_REQUIRE_REFLECTION=ON`。缺少反射支持时配置会失败。详见[反射构建与测试](docs/cpp-migration.md)。
 
