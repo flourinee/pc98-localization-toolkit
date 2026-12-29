@@ -271,12 +271,22 @@ class FatVolume:
         return result
 
     def info(self) -> dict[str, Any]:
-        free = sum(self.get_fat(c) == 0 for c in range(2, self.max_cluster + 1))
-        orphan = [c for c in range(2, self.max_cluster + 1) if self.get_fat(c) and c not in self.owners]
+        # Inspect the verified first FAT once, excluding reserved IDs and padding.
+        free = orphan = 0
+        if self.bits == 16:
+            table = memoryview(self.data)[self.fat_start + 4:self.fat_start + 2 * (self.max_cluster + 1)]
+            values = (value for value, in struct.iter_unpack("<H", table))
+        else:
+            values = (self.get_fat(c) for c in range(2, self.max_cluster + 1))
+        for cluster, value in enumerate(values, 2):
+            if not value:
+                free += 1
+            elif cluster not in self.owners:
+                orphan += 1
         return {"fat_type": f"FAT{self.bits}", "volume_bytes": self.total_bytes, "logical_sector_bytes": self.bps,
                 "cluster_bytes": self.cluster_bytes, "data_clusters": self.cluster_count, "fat_copies": self.copies,
                 "free_clusters": free, "free_bytes": free * self.cluster_bytes,
-                "unreferenced_or_bad_allocations": len(orphan), "files": sum(not e["is_directory"] for e in self.entries.values()),
+                "unreferenced_or_bad_allocations": orphan, "files": sum(not e["is_directory"] for e in self.entries.values()),
                 "directories": len(self.directories) - 1, "filename_encoding": self.encoding}
 
     def find(self, path: str) -> dict[str, Any]:
