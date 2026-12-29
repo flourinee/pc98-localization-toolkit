@@ -5,7 +5,7 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](requirements.txt)
 [![License: GPL-2.0-only](https://img.shields.io/badge/license-GPL--2.0--only-blue)](LICENSE)
 
-[中文](README.md) · [Quick start](#quick-start) · [Install or update skills](#install-or-update-skills) · [Skill index](#pc-98-skills) · [Changelog](CHANGELOG.md)
+[中文](README.md) · [Quick start](#quick-start) · [Choose skills and trim the download](docs/skill-selection.md#english-quick-guide) · [Install or update skills](#install-or-update-skills) · [Skill index](#pc-98-skills) · [Changelog](CHANGELOG.md)
 
 Localize **PC-98 DOS and Windows 3.x (Win16) games** with 14 agent skills and a Python CLI. Extract scripts, review translations, preview text layout and build separate DOS and Win16 resources from one reviewed translation table. The toolkit parses the output again to check commands, jump targets and size limits.
 
@@ -104,6 +104,8 @@ The editor uses Tk. Press `Ctrl+Enter` to confirm a row and `Ctrl+S` to export t
 | [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | C++26 experiments. Compilers with `<meta>` use static reflection for field names and tuple conversion. |
 
 ## Install or update skills
+
+For scripts and layout, select `--skill build-pc98-text-toolchain`. For translation and review, select `--skill translate-pc98-text`. The installer resolves dependencies. See [task presets, smaller installs and sparse checkouts](docs/skill-selection.md#english-quick-guide).
 
 The examples work without installing the skills. The installer deploys all fourteen skills and the shared `pc98-runtime` directory to `$CODEX_HOME/skills`, defaulting to `~/.codex/skills` when `CODEX_HOME` is unset. Each invocation targets one directory. If you also maintain `~/.agents/skills`, repeat the install and verify commands with `--target "$HOME/.agents/skills"` on each invocation.
 
