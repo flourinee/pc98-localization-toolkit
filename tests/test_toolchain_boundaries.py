@@ -5,7 +5,11 @@ import ast
 from pathlib import Path
 import unittest
 
-from helpers import SKILLS
+import subprocess
+import sys
+import tempfile
+
+from helpers import SKILLS, fixture_font, skill
 
 
 def internal_edges(directory: Path) -> dict[str, set[str]]:
@@ -48,3 +52,22 @@ class DependencyBoundaries(unittest.TestCase):
             self.assertIn(source, graph)
             self.assertIn(target, graph)
             self.assertFalse(reaches(graph, source, target), f"{source} reaches {target}")
+
+    def test_manifest_only_font_package_contains_shared_copy_helper(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            profile, _, _ = fixture_font(root, multi=True)
+            output = root / "release"
+            packager = skill("build-pc98-release", "package_font_sources")
+            result = packager.stage(profile, SKILLS / "build-pc98-fonts", output)
+            self.assertTrue(result["ok"])
+            source = output / "source"
+            self.assertTrue((source / "pc98_toolkit/font_package.py").is_file())
+            code = """
+import sys
+sys.path.insert(0, sys.argv[1])
+import package_gpl_release
+from pc98_toolkit import font_package
+assert package_gpl_release.ReleaseError is font_package.ReleaseError
+"""
+            subprocess.run([sys.executable, "-I", "-B", "-c", code, str(source)], check=True)
