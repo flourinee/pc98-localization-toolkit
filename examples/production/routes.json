@@ -1,0 +1,23 @@
+{
+  "domains": {
+    "choice": [
+      true,
+      false
+    ]
+  },
+  "layout": {
+    "initial": "body",
+    "windows": {
+      "body": {
+        "width": 48,
+        "height": 32
+      }
+    },
+    "controls": {
+      "set_counter": "noop",
+      "add_counter": "noop",
+      "halt": "noop",
+      "wait": "wait"
+    }
+  }
+}

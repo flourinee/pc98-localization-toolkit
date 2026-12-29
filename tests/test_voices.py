@@ -14,6 +14,8 @@ class VoiceTests(unittest.TestCase):
     def test_evidence(self):
         others = [dict(CLIPS[-1],speaker="B"),dict(CLIPS[1],scene="3")]
         record,other = candidates([LINE,dict(LINE,scene="9",text="other")],others+[CLIPS[0]])
+        simple = {k:v for k,v in CLIPS[0].items() if k not in ("asr","embedding")}
+        self.assertEqual(candidates([LINE],[simple])[0]["candidates"][0]["evidence"],{"text":1.0})
         self.assertEqual(record["candidates"][0]["clip"],"a")
         self.assertEqual(other["status"],"unmatched")
         self.assertEqual(record["candidates"][0]["evidence"]["asr"],1)
