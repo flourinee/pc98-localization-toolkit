@@ -14,7 +14,7 @@ import sys
 import tempfile
 
 from bundle import (DEPLOY_EXCLUDES, source_git, NAME, ROOT, inventory, load_bundle, native_revision, read_json, selected_resources,
-                    selected_skills, sha256, source_files, write_json)
+                    selected_skills, selection_reasons, sha256, source_files, write_json)
 from pc98_toolkit import native
 
 RECEIPT = ".pc98-toolkit-install.json"
@@ -89,9 +89,30 @@ def probe_runtime(runtime):
         raise ValueError(f"staged native self-test failed ({result.returncode}): {result.stderr}")
 
 
+def preview_selection(source, data, requested, result, inventories, payload):
+    components = selection_reasons(data, requested, result["skills"], result["resources"])
+    for name, info in components.items():
+        files = inventories[name]
+        total = 0
+        for relative in files:
+            path = payload[relative] if name == "pc98-runtime" and relative in payload else source / "skills" / name / relative
+            total += path.stat().st_size
+        info.update(files=len(files), bytes=total, updated=name in result["updated_components"])
+    warnings = []
+    if result["remove_native"]:
+        warnings.append("This installation removes the native extension. To retain acceleration supply --native-manifest.")
+    return {
+        "components": components,
+        "installed_bytes": sum(item["bytes"] for item in components.values()),
+        "staged_bytes": sum(item["bytes"] for item in components.values() if item["updated"]),
+        "warnings": warnings,
+    }
+
+
 def install(source, target, requested=(), replace=False, dry_run=False, native_manifest=None):
     source = Path(source).resolve()
     data = load_bundle(source)
+    requested = tuple(requested or ())
     skills = selected_skills(data, requested)
     resources = selected_resources(data, skills)
     if target == source / "skills" or target.is_relative_to(source / "skills"):
@@ -133,9 +154,11 @@ def install(source, target, requested=(), replace=False, dry_run=False, native_m
         "operation": "install", "target": str(target), "version": data["version"], "source_git": git_state,
         "skills": skills, "resources": resources, "updated_components": updated, "dry_run": dry_run,
         "native": bool(payload),
-        "remove_native": bool(not payload and (target / "pc98-runtime/pc98_toolkit" / native.MANIFEST).is_file()),
+        "remove_native": bool("pc98-runtime" in updated and not payload and
+                              (target / "pc98-runtime/pc98_toolkit" / native.MANIFEST).is_file()),
     }
     if dry_run:
+        result["selection"] = preview_selection(source, data, requested, result, source_inventories, payload)
         return result
     transaction = transaction_dir(target)
     stage = transaction / "incoming"

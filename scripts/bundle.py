@@ -238,3 +238,25 @@ def selected_skills(data, requested):
 
 def selected_resources(data, selected):
     return sorted(item["name"] for item in data.get("resources", []) if set(item["required_by"]) & set(selected))
+
+
+def selection_reasons(data, requested, skills, resources):
+    """Explain the already resolved selection without introducing new dependency rules."""
+    parents: dict[str, set[str]] = {name: set() for name in [*skills, *resources]}
+    for entry in data["skills"]:
+        if entry["name"] in skills:
+            for dependency in entry["requires"]:
+                parents[dependency].add(entry["name"])
+    for resource in data.get("resources", []):
+        if resource["name"] in resources:
+            parents[resource["name"]].update(set(resource["required_by"]).intersection(skills))
+    reasons = {}
+    for name in sorted(parents):
+        if name in resources:
+            kind = "shared-runtime" if parents[name] else "native-runtime"
+        elif not requested:
+            kind = "default"
+        else:
+            kind = "requested" if name in requested else "dependency"
+        reasons[name] = {"kind": kind, "required_by": sorted(parents[name])}
+    return reasons
