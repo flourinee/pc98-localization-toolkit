@@ -43,3 +43,14 @@ class Targets(unittest.TestCase):
             atomic_json(plan, config)
             with self.assertRaisesRegex(ValueError, "mapping"):
                 build_targets(plan, out)
+
+            atomic_json(root / "map.json", {"汉": "f040"})
+            config["targets"]["WIN"].update(omit={"script:message:0": "DOS exclusive"}, font_map="map.json")
+            atomic_json(plan, config)
+            report = build_targets(plan, root / "scoped")
+            self.assertIn("font_map", report["targets"]["WIN"]["dependencies"])
+            self.assertEqual((root / "scoped/WIN/stream.bin").read_bytes(), DATA)
+            config["targets"]["WIN"]["omit"]["script:message:0"] = ""
+            atomic_json(plan, config)
+            with self.assertRaisesRegex(ValueError, "reason"):
+                build_targets(plan, root / "invalid")
