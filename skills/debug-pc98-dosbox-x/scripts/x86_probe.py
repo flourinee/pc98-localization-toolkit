@@ -19,6 +19,7 @@ from ne_audit import audit_relocations
 from pc98_toolkit.io import atomic_json, digest, protect_inputs
 from pc98_toolkit.binary import check_int
 from pc98_toolkit.options import configured_args
+from pc98_toolkit.music import check_volume, volume_update
 
 FORMAT = "pc98-x86-probe-v1"
 GENERAL = ("ax", "bx", "cx", "dx", "si", "di", "bp", "sp")
@@ -117,9 +118,88 @@ def ne_load(data, entry, imports):
     return regs, [(GDT, bytes(table)), *regions, (stubs*BLOCK, bytes(body))], calls
 
 
+
+class PortTrace:
+    """A deterministic test bus. No access to the host machine or external devices."""
+
+    def __init__(self, plan, watch):
+        clock = plan.get("clock", {})
+        require(isinstance(clock, dict) and set(clock) <= {"start", "step", "hz"}, "invalid clock")
+        self.clock = {k: check_int(clock.get(k, default), k, lower, 0xffffffff)
+                      for k, default, lower in (("start", 0, 0), ("step", 1, 1), ("hz", 1000, 1))}
+        ports = plan.get("ports", {})
+        require(isinstance(ports, dict), "invalid port table")
+        self.ports: dict[int, tuple[int, Any, int | None]] = {}
+        self.last = {}
+        for name, p in ports.items():
+            address = word(int(name, 0))
+            require(address not in self.ports and isinstance(p, dict) and set(p) <= {"bits", "reads", "selector"},
+                    "duplicate or invalid port")
+            bits = p.get("bits")
+            require(type(bits) is int and bits in (8, 16), "port width must be 8 or 16")
+            sequence = p.get("reads", [])
+            require(sequence == "clock" or isinstance(sequence, list), "invalid input sequence")
+            values = None if sequence == "clock" else iter([check_int(v, "port input", 0, (1 << bits) - 1)
+                                                           for v in sequence])
+            self.ports[address] = (bits, values, word(p["selector"]) if "selector" in p else None)
+        for port, (_, _, selector) in self.ports.items():
+            require(selector is None or selector in self.ports and port != selector, "unknown register selector")
+        self.windows = plan.get("volume_windows", [])
+        require(isinstance(self.windows, list) and len(self.windows) <= 256, "expected at most 256 volume windows")
+        for window in self.windows:
+            require(isinstance(window, dict) and set(window) ==
+                    {"start", "end", "channel", "kind", "software_envelope", "level", "port", "register"},
+                    "invalid volume command window")
+            require(window["start"] in watch.values() and window["end"] in watch.values()
+                    and window["start"] != window["end"], "unknown or identical watch markers")
+            port = word(window["port"])
+            require(port in self.ports and self.ports[port][0] == 8 and self.ports[port][2] is not None,
+                    "volume command requires an indexed 8-bit data port")
+            word(window["register"])
+            require(isinstance(window["channel"], str) and window["channel"], "invalid volume channel")
+            volume_update(window["level"], window["kind"], window["software_envelope"])
+
+    def tick(self, instruction):
+        return self.clock["start"] + (instruction - 1) * self.clock["step"]
+
+    def access(self, port, size, tick, value=None):
+        require(port in self.ports and size * 8 == self.ports[port][0], f"undeclared I/O or width at {port:#x}")
+        bits, queue, selector = self.ports[port]
+        if value is None:
+            value = tick % (1 << bits) if queue is None else next(queue, None)
+            require(value is not None, f"input sequence exhausted at {port:#x}")
+        else:
+            self.last[port] = value
+        require(selector is None or selector in self.last, f"missing register selection for {port:#x}")
+        return dict(port=port, bits=bits, value=value, register=self.last.get(selector))
+
+    def summarize(self, events):
+        commands: list[dict[str, Any]] = []
+        for window in self.windows:
+            open_command = None
+            before = len(commands)
+            for event in events:
+                if event["kind"] == "state" and event["name"] == window["start"]:
+                    require(open_command is None, "overlapping volume windows")
+                    open_command = dict(tick=event["tick"], writes=[], **{key: window[key] for key in
+                                        ("channel", "kind", "level", "software_envelope")})
+                elif event["kind"] == "state" and event["name"] == window["end"]:
+                    if open_command is None:
+                        raise ValueError("volume window ends without start")
+                    commands.append(open_command)
+                    open_command = None
+                elif open_command is not None and event["kind"] == "port" and event["name"] == "out":
+                    io = event["parameters"]
+                    if io["port"] == window["port"] and io["register"] == window["register"]:
+                        open_command["writes"].append(io["value"])
+            require(open_command is None and len(commands) > before, "missing or incomplete volume window")
+        commands.sort(key=lambda row: row["tick"])
+        return commands, check_volume(commands) if commands else []
+
+
 def load(data, plan):
     keys = {"format", "kind", "source_sha256", "entry", "registers", "imports", "interrupts",
-            "max_steps", "timeout_ms", "watch", "expect", "memory"}
+            "max_steps", "timeout_ms", "watch", "expect", "memory", "ports", "clock", "volume_windows"}
     require(isinstance(plan, dict) and set(plan) <= keys and plan.get("format") == FORMAT, "invalid probe plan")
     require(plan.get("source_sha256") == digest(data), "probe input hash mismatch")
     kind = plan.get("kind")
@@ -168,11 +248,11 @@ def load(data, plan):
             address + len(buf) <= start or address >= start + len(other) for start, other in regions),
             "initial memory overlaps a loader region or exceeds memory")
         regions.append((address, buf))
-    return regs, regions, calls, limit, watch, steps, timeout
+    return regs, regions, calls, limit, watch, steps, timeout, PortTrace(plan, watch)
 
 
 def execute(data, plan):
-    regs, regions, calls, limit, watch, steps, timeout = load(data, plan)
+    regs, regions, calls, limit, watch, steps, timeout, bus = load(data, plan)
     try:
         uc = import_module("unicorn")
         x86 = import_module("unicorn.x86_const")
@@ -192,14 +272,15 @@ def execute(data, plan):
     for key, value in regs.items():
         cpu.reg_write(ids[key], value)
     events: list[dict[str, Any]] = []
-    count = 0
+    count = current = 0
     status = "instruction_limit"
 
     def registers():
         return {name: cpu.reg_read(getattr(x86, "UC_X86_REG_" + name.upper())) for name in GENERAL}
 
-    def event(kind, name, address):
-        events.append(dict(index=len(events), kind=kind, name=name, runtime_address=address, parameters=registers()))
+    def event(kind, name, address, parameters=None):
+        events.append(dict(index=len(events), kind=kind, name=name, runtime_address=address,
+                           parameters=parameters or registers(), tick=bus.tick(count)))
         if len(events) >= 4096:
             stop("event_limit")
 
@@ -209,7 +290,8 @@ def execute(data, plan):
         cpu.emu_stop()
 
     def instruction(machine, address, size, opaque):
-        nonlocal count
+        nonlocal count, current
+        current = address
         count += 1
         if address in watch:
             event("state", watch[address], address)
@@ -227,6 +309,16 @@ def execute(data, plan):
         else:
             stop("unhandled_interrupt")
 
+    def read_port(machine, port, size, opaque):
+        sample = bus.access(port, size, bus.tick(count))
+        event("port", "in", current, sample)
+        return sample["value"]
+
+    def write_port(machine, port, size, value, opaque):
+        event("port", "out", current, bus.access(port, size, bus.tick(count), value))
+
+    cpu.hook_add(uc.UC_HOOK_INSN, read_port, None, 1, 0, x86.UC_X86_INS_IN)
+    cpu.hook_add(uc.UC_HOOK_INSN, write_port, None, 1, 0, x86.UC_X86_INS_OUT)
     cpu.hook_add(uc.UC_HOOK_CODE, instruction)
     cpu.hook_add(uc.UC_HOOK_INTR, interrupt)
     start = regs["ip"] if protected else regs["cs"] * 16 + regs["ip"]
@@ -236,11 +328,14 @@ def execute(data, plan):
         raise ValueError(f"Unicorn execution failed: {exc}") from exc
     if cpu.query(uc.UC_QUERY_TIMEOUT):
         status = "timeout"
+    commands, issues = bus.summarize(events)
     final = registers()
     differences = {k: {"expected": v, "actual": final[k]} for k, v in plan.get("expect", {}).items() if final[k] != v}
     return dict(format="pc98-engine-event-trace-v1", execution="unicorn-x86", status=status, events=events,
                 initial=regs, registers=final, mismatches=differences, steps=count, source_sha256=digest(data),
-                ok=status in ("halted", "dos_exit") and not differences)
+                clock=bus.clock, volume_events=commands, volume_issues=issues,
+                budget_exhausted=status in ("instruction_limit", "event_limit", "timeout"),
+                ok=status in ("halted", "dos_exit") and not differences and not issues)
 
 
 def main():

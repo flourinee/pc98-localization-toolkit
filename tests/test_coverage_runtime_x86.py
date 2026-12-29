@@ -9,7 +9,7 @@ import sys
 from typing import Any
 from unittest.mock import patch
 
-from helpers import dump, skill
+from helpers import dump, skill, audio, make_audio
 from test_ne_tools import fixture as ne
 from test_coverage_runtime_audits import RuntimeCase
 
@@ -47,6 +47,56 @@ class ProbeTests(RuntimeCase):
         bad = b"\x0f\x0b"
         with self.assertRaisesRegex(ValueError, "execution failed"):
             x86.execute(bad, plan(bad))
+
+    def test_register_and_timer_capture_feeds_audio_verifier(self):
+        # Select SSG register 8, send an immediate write, read a simulated clock.
+        data = bytes.fromhex("b008 e688 b012 e68a e480 e582 e784 f4")
+        ports = {"0x88": {"bits": 8}, "0x8a": {"bits": 8, "selector": 136},
+                 "128": {"bits": 8, "reads": [0x13]}, "130": {"bits": 16, "reads": "clock"},
+                 "132": {"bits": 16}}
+        command = dict(start="volume", end="after", channel="four", kind="ssg", software_envelope=False,
+                       level=11, port=138, register=8)
+        options = plan(data, ports=ports, clock={"start": 100, "step": 5, "hz": 1000},
+                       watch={"0x10100": "volume", "0x10108": "after"}, volume_windows=[command])
+        report = x86.execute(data, options)
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["volume_events"][0]["writes"], [18])
+        operations = [e["parameters"] for e in report["events"] if e["kind"] == "port"]
+        self.assertEqual([op["value"] for op in operations], [8, 18, 19, 125, 125])
+        self.assertEqual(operations[1]["register"], 8)
+        _, track = make_audio(self.root, [1, 2, 3])
+        evidence = dump(self.root / "driver.json", report)
+        track.update(ending_evidence={"path": evidence.name, "sha256": audio.sha(evidence)},
+                     volume_events=report["volume_events"])
+        self.assertEqual(audio.audit_track(track, self.root)["status"], "verified")
+        command["software_envelope"] = True
+        self.assertFalse(x86.execute(data, options)["ok"])
+        command["register"] = 9
+        silent = x86.execute(data, options)
+        self.assertTrue(silent["ok"])
+        self.assertEqual(silent["volume_events"][0]["writes"], [])
+
+    def test_invalid_windows_and_unbound_io(self):
+        data = bytes.fromhex("b008 e688 b012 e68a f4")
+        command = dict(start="a", end="b", channel="one", kind="fm", software_envelope=False,
+                       level=0, port=138, register=8)
+        ports = {"136": {"bits": 8}, "138": {"bits": 8, "selector": 136}}
+        for labels in ({"0x10100": "b", "0x10104": "a"},
+                       {"0x10100": "a", "0x10104": "a", "0x10108": "b"},
+                       {"0x10100": "a", "0x10200": "b"}):
+            with self.assertRaisesRegex(ValueError, "window"):
+                x86.execute(data, plan(data, watch=labels, ports=ports, volume_windows=[command]))
+        with self.assertRaisesRegex(ValueError, "undeclared"):
+            x86.execute(data, plan(data))
+        for spec in ({"12": {"bits": 32}}, {"12": {"bits": 8, "selector": 5}},
+                     {"12": {"bits": 8, "reads": [258]}}):
+            with self.assertRaises(ValueError):
+                x86.load(data, plan(data, ports=spec))
+        bus = x86.PortTrace({"ports": ports}, {})
+        with self.assertRaisesRegex(ValueError, "exhausted"):
+            bus.access(136, 1, 0)
+        with self.assertRaisesRegex(ValueError, "selection"):
+            bus.access(138, 1, 0, 3)
 
     def test_mz_relocates_the_load_module_only(self):
         # MOV AX,1 plus load segment. Header and relocation table are not copied.
