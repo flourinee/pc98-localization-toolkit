@@ -293,7 +293,6 @@ def main() -> int:
         return 0
     except (ReleaseError, *CLI_ERRORS) as exc:
         parser.error(str(exc))
-    return 2
 
 
 if __name__ == "__main__":
