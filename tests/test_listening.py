@@ -133,3 +133,39 @@ class Listening(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exceeds one batch"):
             queue.claim(self.file, "session")
         self.assertFalse(read_json(self.file)["usage"])
+
+    def test_synthetic_competing_windows_and_handoff(self):
+        # Match the project's queue sizes without copying any of its records.
+        cfg = dict(self.config, limits={"clips": 322, "bytes": 50000, "session_bytes": 60000})
+        atomic_json(self.plan, cfg)
+        items = [dict(self.jobs[0], id=str(i), start=i % 288 * 8, stop=i % 288 * 8 + 8) for i in range(299)]
+        self.assertEqual(len({r["start"] for r in items}), 288)
+        atomic_json(self.p / "proposals", items[:161])
+        original = HumanReview(self.plan)
+        original.start(self.file)
+
+        def decide(queue, path, session):
+            order = queue.claim(path, session)
+            answers = dict(
+                batch=order["batch"],
+                reviewer="fixture",
+                reviewer_type="human",
+                decisions=[
+                    dict(
+                        id=r["id"],
+                        listened=int(r["id"]) < 174,
+                        note="synthetic",
+                        decision="approve" if int(r["id"]) < 174 else "uncertain",
+                    )
+                    for r in order["jobs"]
+                ],
+            )
+            return queue.record(path, answers)
+
+        self.assertEqual(decide(original, self.file, "s1")["counts"], {"approve": 161})
+        atomic_json(self.p / "proposals", items)
+        current = HumanReview(self.plan)
+        resumed = self.p / "resumed"
+        self.assertEqual(current.start(resumed, self.file)["pending"], 138)
+        self.assertEqual(decide(current, resumed, "s2")["counts"], {"approve": 174, "uncertain": 125})
+        self.assertEqual(len(current.approved(resumed)), 174)

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from typing import Any
 from helpers import ROOT
 from pc98_toolkit.report_logs import view, write_logs
 from pc98_toolkit.static_adapter import SpecAdapter
@@ -37,7 +38,7 @@ def sample(root, expected_events=1):
         }
         summary = write_logs(data, folder)
         total = display_size(summary)
-        found = []
+        found: list[dict[str, Any]] = []
         cursor = None
         for _ in range((errors + 9) // 10):
             page = view(folder, "issues", limit=10, cursor=cursor)
