@@ -4,6 +4,7 @@ project(pc98_native LANGUAGES CXX)
 include(CTest)
 include(CheckCXXSourceCompiles)
 option(PC98_BINDINGS "Build CPython extension" ON)
+option(PC98_REQUIRE_REFLECTION "Reject any fallback when validating annotated tuple bindings" OFF)
 if(MSVC)
   set(dialect /std:c++latest)
 else()
@@ -31,6 +32,9 @@ check_cxx_source_compiles("
         std::meta::nonstatic_data_members_of(^^Op, std::meta::access_context::current())))
       return op.[:m:] - 1;
   }" PC98_REFLECTION)
+if(PC98_REQUIRE_REFLECTION AND (NOT PC98_REFLECTION OR NOT PC98_BINDINGS))
+  message(FATAL_ERROR "Reflection validation requires <meta>, template for and CPython bindings")
+endif()
 add_library(pc98_core STATIC core.cpp binary.cpp lzss.cpp graphics.cpp pcm.cpp bitmap.cpp)
 set_target_properties(pc98_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_options(pc98_core PUBLIC "${dialect}")
@@ -48,6 +52,26 @@ if(PC98_BINDINGS)
     target_compile_definitions(_pc98_native PRIVATE PC98_REFLECTION=1)
     if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
       target_compile_options(_pc98_native PRIVATE -freflection)
+    endif()
+    if(BUILD_TESTING)
+      add_test(NAME reflected_parameters COMMAND Python::Interpreter -I -B -c [=[
+import sys
+import unittest
+sys.path.insert(0, sys.argv[1])
+import _pc98_native as module
+assert module.LZSS_FIELDS == ("n", "max", "min", "r0", "bias", "mode", "fill", "msb", "high")
+assert module.RELOCATION_FIELDS == ("offset", "width", "value", "is_signed", "big_endian")
+# This target can be run independently of a full flat skill deployment.
+case = unittest.TestCase()
+for invoke, row in (
+    (lambda r: module.lzss_compress(b"A", r), (4096, 18, 3, 4078, 1, 2, 0, False, False)),
+    (lambda r: module.relocate_fields(b"A", (r,)), (0, 1, -1, True, False))):
+    case.assertTrue(invoke(row))
+    case.assertRaises(ValueError, invoke, row[:-1])
+    case.assertRaises(ValueError, invoke, (*row, 1))
+    for slot in range(len(row)):
+        case.assertRaises((TypeError, RuntimeError, ValueError), invoke, (*row[:slot], object(), *row[slot + 1:]))
+]=] "$<TARGET_FILE_DIR:_pc98_native>")
     endif()
   endif()
   if(MINGW)

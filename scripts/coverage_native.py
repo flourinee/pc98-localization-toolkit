@@ -44,7 +44,10 @@ def collect(work, suffix):
         "-DPython_EXECUTABLE=" + sys.executable, "-Dpybind11_DIR=" + pybind11.get_cmake_dir())
     run("cmake", "--build", build, "--parallel", "4")
     run("ctest", "--test-dir", build, "--output-on-failure", "--no-tests=error")
-    binary = Path((build / "extension.txt").read_text("utf-8").splitlines()[0])
+    extension, compiler, probe = (build / "extension.txt").read_text("utf-8").splitlines()
+    binary = Path(extension)
+    if probe not in ("0", "1"):
+        raise ValueError("missing reflection probe outcome")
     # The coverage build is isolated, never an installable release.
     skills = work / "skills"
     shutil.copytree(ROOT / "skills", skills, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.so", "*.pyd"))
@@ -59,7 +62,15 @@ def collect(work, suffix):
     args = ["-instr-profile=" + str(profile), build / "core_test", "-object", binary,
             *sources, *sorted(COMPONENT.glob("*.hpp"))]
     run(f"llvm-cov{suffix}", "report", *args)
-    return json.loads(subprocess.check_output([f"llvm-cov{suffix}", "export", *args], env=env, cwd=ROOT)), sources
+    report = json.loads(subprocess.check_output([f"llvm-cov{suffix}", "export", *args], env=env, cwd=ROOT))
+    # Headers remain in the LLVM input even when inactive. Only a reflection
+    # build can exercise the template instantiations in reflected.hpp.
+    if probe == "1":
+        sources.append(COMPONENT / "reflected.hpp")
+    report["pc98_build"] = {"compiler": compiler, "reflection": probe == "1",
+                            "required_sources": [p.name for p in sources]}
+    print("native build:", report["pc98_build"])
+    return report, sources
 
 
 def main():

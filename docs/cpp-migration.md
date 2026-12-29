@@ -30,6 +30,44 @@ python scripts/benchmark_native.py --skills-dir .artifacts/accelerated --compare
 核查反射路径时应确认 `reflection=true` 后再运行差分测试，Clang 覆盖报告
 只能证明实际编译的路径。已用 GCC 16.2 和 CPython 3.13 验证静态反射构建。
 
+### 独立核验反射与条件覆盖
+
+反射验收使用全新构建目录，避免编译器探针和上次运行的计数器混用。需要与 GCC
+同一版本的 gcov，以及 Ninja、CMake、CPython 开发头文件和本组件锁定的 pybind11。
+以下命令在源码根目录、Linux x64、GCC 16.2、CPython 3.13 上验证。
+
+~~~sh
+mkdir -p .artifacts
+build=$(mktemp -d "$PWD/.artifacts/reflection.XXXXXXXX")
+CXX=g++-16 cmake -S components/pc98-native -B "$build" -G Ninja \
+    -DPC98_REQUIRE_REFLECTION=ON -DCMAKE_BUILD_TYPE=Debug \
+    -DPython_EXECUTABLE="$(command -v python3)" \
+    -Dpybind11_DIR="$(python3 -m pybind11 --cmakedir)" \
+    -DCMAKE_CXX_FLAGS="--coverage -fcondition-coverage"
+cmake --build "$build" --parallel 4
+ctest --test-dir "$build" --no-tests=error --output-on-failure
+(cd "$build" && gcov-16 -b -c --conditions CMakeFiles/_pc98_native.dir/bindings.cpp.gcno)
+grep -E 'condition outcomes|branch.*taken 0' "$build/reflected.hpp.gcov"
+~~~
+
+启用 PC98_REQUIRE_REFLECTION 后，缺少反射或禁用 Python 扩展会导致配置失败。
+CTest 必须列出 core 和 reflected_parameters 两项。后者加载刚编译的扩展，
+对照两个结构体的字段名和顺序，分别调用正常、缺一项、多一项的参数元组，
+再逐个替换 9 个 LZSS 和 5 个重定位字段的类型，检查错误传播。
+
+在上述环境中，反射头的行计数包括两次模板实例化，18/18 行执行，两个参数长度判断
+各覆盖真、假两种结果（gcov 条件 4/4）。gcov 的控制流图另报告 64 条边，其中
+48 条实际走到，16 条未走到的边在报告中标记为 (throw)。复核时保留全部边，
+条件覆盖与异常边覆盖分开记录。该头的条件覆盖不能代表整个扩展达到所有异常边覆盖。
+
+另用 Debian Clang 23.1.8、libstdc++ 16 分别检查默认、-freflection 和
+-Xclang -freflection 的 C++26 探针，均不能编译所需的反射表达式。运行
+python3 scripts/coverage_native.py --suffix=-23 时，JSON 的 pc98_build 记录
+实际编译器、是否走反射路径和必测单元。所有头文件均传入 LLVM。启用反射时还强制
+核对 reflected.hpp 存在覆盖记录。回退模式验证八个 .cpp，Clang 实测 545/545 行、
+256/256 源码分支。该结果仅适用于显式元组解析路径。七组差分测试另按上面的发布
+构建步骤检查。
+
 ## 0.4.0 批量写入与差异审计
 
 扩展 API 升为 2。使用旧二进制时请重新构建、安装并校验。Python 调用者通过

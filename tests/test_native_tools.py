@@ -92,12 +92,18 @@ class NativeCommands(unittest.TestCase):
         binary = self.tmp / native.FILENAME
         binary.write_bytes(b"test")
         (self.tmp / "build").mkdir()
-        (self.tmp / "build/extension.txt").write_text(str(binary), encoding="utf8")
+        meta = self.tmp / "build/extension.txt"
+        meta.write_text(f"{binary}\nClang\n?\n", encoding="utf8")
         pybind = SimpleNamespace(get_cmake_dir=lambda: str(self.tmp))
         with patch.dict(sys.modules, {"pybind11": pybind}), patch.object(subprocess, "run") as run, \
                 patch.object(subprocess, "check_output", return_value=json.dumps(report)):
+            with self.assertRaisesRegex(ValueError, "probe"):
+                cov.collect(self.tmp, "-19")
+            meta.write_text(f"{binary}\nClang\n1\n", encoding="utf8")
             actual, files = cov.collect(self.tmp, "-19")
-            self.assertEqual(actual, report)
+            self.assertTrue(actual["pc98_build"]["reflection"])
+            self.assertIn(cov.COMPONENT / "reflected.hpp", files)
+            self.assertEqual(actual["data"], report["data"])
             self.assertIn(cov.COMPONENT / "bindings.cpp", files)
             self.assertEqual(run.call_args.args[0][0], "llvm-cov-19")
         dest = self.tmp / "coverage.json"
@@ -107,7 +113,7 @@ class NativeCommands(unittest.TestCase):
         self.assertEqual(json.loads(dest.read_text("utf8")), report)
         with patch.dict(sys.modules, {"pybind11": pybind}), patch.object(subprocess, "run"), \
                 patch.object(subprocess, "check_output", return_value=json.dumps(report)), \
-                patch.object(Path, "read_text", return_value=str(binary)), \
+                patch.object(Path, "read_text", return_value=f"{binary}\nClang\n0\n"), \
                 patch.object(Path, "glob", return_value=[source]):
             self.run_command("coverage_native", "--suffix=-19", "--report", dest)
 
