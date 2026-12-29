@@ -29,6 +29,8 @@
       "file_offset",
       "index",
       "runtime_address",
+      "runtime_cs",
+      "runtime_ip",
       "timestamp",
       "timestamp_ms"
     ],
