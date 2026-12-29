@@ -106,6 +106,16 @@ class Loader(unittest.TestCase):
         self.enterContext(patch.object(native, 'read_json', return_value=self.info))
         self.enterContext(patch.object(native, 'sha256_file', return_value='ok'))
 
+    def test_optional_kernels_and_missing_capabilities(self):
+        with patch.dict(os.environ, PC98_BACKEND="auto"):
+            self.assertIsNone(native.resolve("qnt_decode", self.root.parents[1]))
+            self.assertIsNone(native.resolve("pms_decode", self.root.parents[1], automatic=False))
+        for name in ("qnt_decode", "mode1_payloads"):
+            with patch.object(self.lib, name, create=True, return_value=b"wrong"):
+                self.info["capabilities"] = native.capabilities(self.lib)
+                with self.assertRaisesRegex(ToolkitError, "self-test"):
+                    native.selftest()
+
     def test_select_and_test(self):
         native.selftest()
         with patch.object(os, "environ", dict(os.environ, PC98_BACKEND="native")):
