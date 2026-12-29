@@ -24,9 +24,30 @@ static py::bytes as_bytes(const Bytes& b) {
     return py::bytes(reinterpret_cast<const char*>(b.data()), b.size());
 }
 
+static int64_t field_integer(py::handle value) {
+    if (!PyLong_CheckExact(value.ptr())) throw py::value_error("invalid relocation field types");
+    int overflow = 0;
+    const auto n = PyLong_AsLongLongAndOverflow(value.ptr(), &overflow);
+    if (overflow) throw py::value_error("relocation integer overflow");
+    return n;
+}
+
+static bool field_flag(py::handle value) {
+    if (!PyBool_Check(value.ptr())) throw py::value_error("invalid relocation field types");
+    return value.ptr() == Py_True;
+}
+
 #ifdef PC98_REFLECTION
 static Lzss params(const py::tuple& p) { return from_tuple<Lzss>(p); }
-static Field field(const py::tuple& row) { return from_tuple<Field>(row); }
+static Field field(const py::tuple& row) {
+    return from_tuple<Field>(row, []<class Member>(py::handle value) {
+        if constexpr (std::is_same_v<Member, bool>) return field_flag(value);
+        else {
+            static_assert(std::is_same_v<Member, int64_t>);
+            return field_integer(value);
+        }
+    });
+}
 #else
 static Lzss params(const py::tuple& p) {
     if (p.size() != 9) throw py::value_error("invalid parameter count");
@@ -37,8 +58,8 @@ static Lzss params(const py::tuple& p) {
 
 static Field field(const py::tuple& row) {
     if (row.size() != 5) throw py::value_error("invalid field count");
-    return {row[0].cast<int64_t>(), row[1].cast<int64_t>(), row[2].cast<int64_t>(),
-            row[3].cast<bool>(), row[4].cast<bool>()};
+    return {field_integer(row[0]), field_integer(row[1]), field_integer(row[2]),
+            field_flag(row[3]), field_flag(row[4])};
 }
 
 #endif
@@ -48,6 +69,7 @@ PYBIND11_MODULE(_pc98_native, m) {
     m.attr("LZSS_FIELDS") = py::tuple(py::cast(field_names<Lzss>()));
     m.attr("RELOCATION_FIELDS") = py::tuple(py::cast(field_names<Field>()));
 #endif
+    m.attr("STRICT_FIELDS") = true;
     m.def("difference_runs", [](py::bytes left, py::bytes right) {
         auto a = view(left), b = view(right);
         return compute([&] { return difference_runs(a, b); });

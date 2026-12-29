@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "core.hpp"
 #include <algorithm>
+#include <cstring>
 #include <stdexcept>
 
 namespace pc98 {
@@ -29,7 +30,12 @@ std::vector<Point> difference_runs(View left, View right) {
     const auto common = std::min(left.size(), right.size());
     std::vector<Point> result;
     size_t i = 0;
+    constexpr size_t page = 4096;
     while (i < common) {
+        if (i % page == 0 && common - i >= page && std::memcmp(left.data() + i, right.data() + i, page) == 0) {
+            i += page;
+            continue;
+        }
         if (left[i] == right[i]) {
             ++i;
             continue;

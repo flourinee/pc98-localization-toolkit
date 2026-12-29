@@ -234,6 +234,39 @@
       "default": false,
       "description": "为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。",
       "used_by": "project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py"
+    },
+    "win16_family": {
+      "type": "string",
+      "nullable": true,
+      "default": null,
+      "description": "Win16 字体族名称。",
+      "used_by": "build_win16_ttf.py → --family"
+    },
+    "win16_advance_mode": {
+      "type": "string",
+      "default": "slot",
+      "choices": [
+        "slot",
+        "cell"
+      ],
+      "description": "slot 根据单字节和双字节槽设置字宽，cell 使用完整字格。",
+      "used_by": "build_win16_ttf.py → --advance-mode"
+    },
+    "win16_code_format": {
+      "type": "string",
+      "default": "sjis",
+      "choices": [
+        "sjis",
+        "jis"
+      ],
+      "description": "双字节源槽编码。JIS 需显式声明，输出使用 Shift-JIS。",
+      "used_by": "build_win16_ttf.py → --code-format"
+    },
+    "win16_monochrome": {
+      "type": "boolean",
+      "default": false,
+      "description": "添加单色栅格偏好的 gasp 表。",
+      "used_by": "build_win16_ttf.py → --monochrome"
     }
   },
   "tools": {
@@ -326,6 +359,15 @@
     },
     "fontmap_tool.py:inspect": {
       "arguments": {},
+      "context": {}
+    },
+    "build_win16_ttf.py": {
+      "arguments": {
+        "family": "win16_family",
+        "advance_mode": "win16_advance_mode",
+        "code_format": "win16_code_format",
+        "monochrome": "win16_monochrome"
+      },
       "context": {}
     }
   },

@@ -87,6 +87,13 @@ class EngineAdapter(ABC):
             raise AdapterError(f"parser ended at 0x{cursor:X}, file size is 0x{len(data):X}")
         return tokens
 
+    def parse_output(self, data: bytes) -> list[Token]:
+        """Source and target codecs coincide unless an adapter explicitly separates them."""
+        return self.parse(data)
+
+    def audited_text_bytes(self, token: Token, raw: bytes, current: Token | None) -> bytes:
+        return raw
+
     def rebuild(self, original: bytes, translations: Mapping[int, str], *, tokens: list[Token] | None = None) -> bytes:
         tokens = self.parse(original) if tokens is None else tokens
         output = bytearray()
@@ -161,7 +168,10 @@ class EngineAdapter(ABC):
             return {"tokens": tokens} if "tokens" in inspect.signature(method).parameters else {}
 
         old_refs = self.references(original, **kwargs(self.references, source_tokens))
-        new_refs = self.references(rebuilt, **kwargs(self.references, target_tokens))
+        output_args = kwargs(self.references, target_tokens)
+        if "rebuilt" in inspect.signature(self.references).parameters:
+            output_args["rebuilt"] = not no_edit
+        new_refs = self.references(rebuilt, **output_args)
         for stream, refs, tokens in ((original, old_refs, source_tokens), (rebuilt, new_refs, target_tokens)):
             if len({(r.record_id, r.field) for r in refs}) != len(refs):
                 raise AdapterError("duplicate semantic reference identity")
@@ -184,7 +194,7 @@ class EngineAdapter(ABC):
         checks = {"encoded_text": False, "controls": False, "no_edit_roundtrip": False}
         try:
             source_tokens = self.parse(original) if source_tokens is None else source_tokens
-            target_tokens = self.parse(rebuilt)
+            target_tokens = self.parse_output(rebuilt)
         except (AdapterError, UnicodeError) as error:
             return {"ok": False, "checks": checks, "problems": [{"check": "parse", "error": str(error)}]}
         def verify(stream: bytes, tokens: Sequence[Token], *, no_edit: bool = False,
@@ -211,6 +221,7 @@ class EngineAdapter(ABC):
             errors.append({"check": "encoded_text", "error": "translation keys must identify original text tokens"})
             return {"ok": False, "checks": checks, "problems": errors}
         declarations = {item.record_id: item for item in fixups}
+        by_offset = {t.offset: t for t in target_tokens}
         runs: list[dict[str, Any]] = []
         cursor = 0
         for token in source_tokens:
@@ -220,6 +231,7 @@ class EngineAdapter(ABC):
                     if self.protected_text_controls(token.text, token) != self.protected_text_controls(text, token):
                         raise AdapterError("inline control sequence differs from source")
                     raw = self.encode_text(text, token) if translations.get(token.offset) else token.raw
+                    raw = self.audited_text_bytes(token, raw, by_offset.get(cursor))
                     if not raw:
                         raise AdapterError("text encoder must return nonempty bytes")
                 else:

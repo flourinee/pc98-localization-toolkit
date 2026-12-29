@@ -32,7 +32,9 @@ def record(lbn: int, amount: int, is_dir: bool, name: bytes) -> bytes:
     )
 
 
-def build_iso(files: Mapping[str, bytes], volume: str = "PC98") -> bytes:
+def build_iso(files: Mapping[str, bytes], volume: str = "PC98", *, lbn_base: int = 0) -> bytes:
+    """Return the data track alone. Sector zero of the track is numbered lbn_base."""
+    require(type(lbn_base) is int and 0 <= lbn_base < 2**32, "invalid ISO LBN base")
     require(bool(files) and re.fullmatch("[A-Z0-9_]{1,32}", volume) is not None, "empty or invalid volume")
     children: dict[str, set[str]] = {"": set()}
     for path in files:
@@ -62,7 +64,7 @@ def build_iso(files: Mapping[str, bytes], volume: str = "PC98") -> bytes:
             key = directory.rstrip("/").split("/")[-1].encode() or b"\0"
             raw.extend(
                 bytes([len(key), 0])
-                + offsets[directory].to_bytes(4, order)
+                + (lbn_base + offsets[directory]).to_bytes(4, order)
                 + indices[parents[directory]].to_bytes(2, order)
                 + key
                 + bytes(len(key) % 2)
@@ -71,12 +73,13 @@ def build_iso(files: Mapping[str, bytes], volume: str = "PC98") -> bytes:
 
     def listing(directory: str) -> bytes:
         entries = [(directory, b"\0"), (parents[directory], b"\1")]
-        for path in sorted(children[directory]):
+        # ECMA-119 9.3 compares names before extensions. Level 1 here always emits version 1.
+        for path in sorted(children[directory], key=lambda p: p[len(directory):].rstrip("/").partition(".")):
             name = path[len(directory) :].rstrip("/") + ("" if path in children else ";1")
             entries.append((path, name.encode("ascii")))
         payload = bytearray()
         for filename, raw in entries:
-            entry = record(offsets[filename], sizes[filename], filename in children, raw)
+            entry = record(lbn_base + offsets[filename], sizes[filename], filename in children, raw)
             if len(payload) % SECTOR + len(entry) > SECTOR:
                 payload.extend(bytes(-len(payload) % SECTOR))
             payload.extend(entry)
@@ -90,6 +93,7 @@ def build_iso(files: Mapping[str, bytes], volume: str = "PC98") -> bytes:
             sizes[path] = len(listing(path))
         offsets[path] = cursor
         cursor += (sizes[path] + 2047) // 2048
+        require(lbn_base + cursor < 2**32, "volume space overflow")
     image = bytearray(cursor * 2048)
 
     def put(lbn: int, payload: bytes) -> None:
@@ -98,11 +102,11 @@ def build_iso(files: Mapping[str, bytes], volume: str = "PC98") -> bytes:
     pvd = bytearray(2048)
     pvd[:7] = b"\1CD001\1"
     pvd[8:72] = b" " * 32 + volume.encode().ljust(32)
-    pvd[80:88] = dual(cursor, 4)
+    pvd[80:88] = dual(lbn_base + cursor, 4)
     pvd[120:140] = dual(1, 2) * 2 + dual(2048, 2) + dual(size, 4)
-    pvd[140:144] = (18).to_bytes(4, "little")
-    pvd[148:152] = (18 + sectors).to_bytes(4, "big")
-    pvd[156:190] = record(offsets[""], sizes[""], True, b"\0")
+    pvd[140:144] = (lbn_base + 18).to_bytes(4, "little")
+    pvd[148:152] = (lbn_base + 18 + sectors).to_bytes(4, "big")
+    pvd[156:190] = record(lbn_base + offsets[""], sizes[""], True, b"\0")
     pvd[190:813] = b" " * 623
     pvd[813:881] = (b"0" * 16 + b"\0") * 4
     pvd[881] = 1
@@ -115,5 +119,5 @@ def build_iso(files: Mapping[str, bytes], volume: str = "PC98") -> bytes:
     for path, data in files.items():
         put(offsets[path], data)
     result = bytes(image)
-    require(extract_iso(result) == files, "ISO verification failed")
+    require(extract_iso(result, lbn_base=lbn_base) == files, "ISO verification failed")
     return result

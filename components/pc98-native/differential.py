@@ -5,7 +5,7 @@ import os
 import random
 import sys
 from types import ModuleType
-from typing import cast
+from typing import Any, cast
 import unittest
 from unittest.mock import patch
 
@@ -28,6 +28,7 @@ class Differential(unittest.TestCase):
         rng = random.Random(1995)
         for a, b in [(b"", b""), (b"", b"x"), (b"abc", b"abcx"), (b"xz", b"yzq"),
                      (b"x", b"yz"), (b"x" * 4400, b"y" * 4400), (b"x" * 4400, b"y" * 4096 + b"x" * 304),
+                     (bytes(12289), bytes(8191) + b"!!" + bytes(4095) + b"xx"),
                      (rng.randbytes(17000), rng.randbytes(18000))]:
             for left, right in ((a, b), (b, a)):
                 with patch.object(os, "environ", dict(os.environ, PC98_BACKEND="python")):
@@ -42,6 +43,17 @@ class Differential(unittest.TestCase):
             module.relocate_fields(b'', ((0, 1),))
         with self.assertRaises(ValueError):
             module.lzss_compress(b'', ())
+        for bad in ((True, 1, 0, False, True), (0, True, 1, True, False), (0, 1, True, False, False),
+                    (0, 1, 1, 1, False), (0, 1, 1, True, 1), (2**80, 1, 1, True, True),
+                    (0, 1, -(2**80), True, False), (0, 3, 0, False, False), (3, 2, 0, False, False)):
+            fields_bad = (cast(Any, bad),)
+            with self.assertRaises(ValueError):
+                module.relocate_fields(bytes(4), fields_bad)
+            with patch.object(os, "environ", dict(os.environ, PC98_BACKEND="python")), self.assertRaises(ValueError) as py:
+                native.relocate_fields(bytes(4), fields_bad)
+            with self.assertRaises(type(py.exception)) as cpp:
+                native.relocate_fields(bytes(4), fields_bad)
+            self.assertEqual(str(cpp.exception), str(py.exception))
         rng = random.Random(991)
         for n in (0, 1, 87, 1024):
             data = rng.randbytes(5 * n)
@@ -63,6 +75,8 @@ class Differential(unittest.TestCase):
                 self.assertIsNotNone(native.resolve(name, SKILLS))
             self.assertIsNone(native.resolve('lzss_decompress', SKILLS))
             self.assertIsNone(native.resolve('verify_bitmap', SKILLS))
+            self.assertIsNone(native.resolve('difference_runs', SKILLS))
+            self.assertIsNone(native.resolve('relocate_fields', SKILLS))
             self.assertEqual(z.decompress(z.compress(b'123' * 100, z.Params()), 300, z.Params()), b'123' * 100)
 
     def test_images(self):

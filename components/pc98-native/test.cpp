@@ -26,6 +26,18 @@ int main() {
     }
     check(assertion_failed);
     check(api_version() == 2);
+    const std::array<Field, 3> fields{{{0, 1, -1, true, false}, {1, 2, 0x1234, false, true},
+                                       {3, 4, 0x12345678, false, false}}};
+    check(relocate_fields(Bytes(7), fields) == Bytes{255, 18, 52, 120, 86, 52, 18});
+    rejects([] { relocate_fields(Bytes(2), std::array<Field, 1>{{{1, 2, 0, false, true}}}); });
+    rejects([] { relocate_fields(Bytes(2), std::array<Field, 1>{{{0, 1, 128, true, false}}}); });
+    const Bytes reference(3 * 4096 + 1);
+    Bytes changed = reference;
+    changed[8191] = changed[8192] = changed.back() = 1;
+    changed.push_back(2);
+    check(difference_runs(reference, changed) == std::vector<Point>{{8191, 8193}, {12288, 12290}});
+    check(difference_runs(changed, reference) == difference_runs(reference, changed));
+    check(difference_runs(reference, reference).empty());
     const std::array<Field, 3> patches{{{0, 1, -128, true, false}, {1, 2, -2, true, true},
                                        {4, 4, 0xfefdfcfb, false, false}}};
     check(relocate_fields(Bytes(8, 1), patches) == Bytes({128, 255, 254, 1, 251, 252, 253, 254}));

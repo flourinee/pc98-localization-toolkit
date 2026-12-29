@@ -66,3 +66,11 @@
 - 最终编码文本需通过 OP 解析与源控制符一致性检查。
 - 字符收集覆盖有效译文、显式覆盖层及补充 UI/姓名/片尾来源。
 - 保持原生几何、稳定码位、保留槽、来源哈希与各字体许可证。
+
+## Win16 点阵字体
+
+`build_win16_ttf.py --config` 绑定 `win16_family`、`win16_code_format`、`win16_advance_mode`、`win16_monochrome`。
+
+- 默认检查 Shift-JIS 字节结构，保留自定义槽到 Unicode 字形的映射。JIS 区位须显式加 `--code-format jis`，例如 3021 将转换为 889F。自定义槽仍需在目标 GDI 验证。
+- `--advance-mode slot` 对双字节使用完整字格，对单字节使用半个字高（向下取整，最小 1，不超过字格宽度）。`--advance-mode cell` 保留统一步进。每个条目的 `win16_advance` 可按实测指定像素步进，优先于上述策略。超出步进的墨迹会被拒绝，不缩放或裁切。
+- 同一字体名写入英文和日文 Windows 名称记录。`--monochrome` 添加请求网格拟合、关闭灰度的 `gasp` 偏好。栅格器可自行决定效果，发布前应在实际 Windows 环境检查枚举、选字和字距。

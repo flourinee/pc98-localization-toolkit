@@ -54,7 +54,7 @@
 
 ## 工具参数绑定
 
-- `restore_text_structure.py` 使用 `context.batch`、`context.reviewed_csv`、`context.structure`，显式传入同名 CLI 参数可覆盖路径。
+- `restore_text_structure.py` 可用 `options.strict_anchors` 要求确认风险落点。`--anchors` 按文本 ID 和结构项序号指定。默认将提示写入 `restoration.json`。使用 `context.batch`、`context.reviewed_csv`、`context.structure`，显式传入同名 CLI 参数可覆盖路径。
 
 - `prepare_context.py`：`--overrides` ← `overrides`
 - `terminology.py`：`--overrides` ← `overrides`

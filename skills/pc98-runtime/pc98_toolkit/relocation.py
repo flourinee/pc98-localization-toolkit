@@ -21,6 +21,7 @@ from .address_fields import (
 )
 
 from .static_adapter import SpecAdapter
+from .page_graph import Pages, bind_pages, read_pages
 
 
 def relocate(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str]) -> tuple[bytes, dict[str, Any]]:
@@ -30,7 +31,8 @@ def relocate(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str]) -> tup
 
 def _direct(adapter: SpecAdapter) -> SpecAdapter:
     require(adapter.spec.semantics_complete, "incomplete semantics")
-    return SpecAdapter(adapter.spec, adapter.stream_id, direct_relocation=True)
+    require(not adapter.external_links, "cross-page links require a joint page build")
+    return adapter.derive(direct_relocation=True)
 
 
 def relocate_by_id(adapter: SpecAdapter, data: bytes, translations: Mapping[str, str]) -> tuple[bytes, dict[str, Any]]:
@@ -53,7 +55,7 @@ def inspect_baseline(adapter: SpecAdapter, data: bytes, translations: Mapping[st
                      ) -> tuple[dict[str, Any], list[str], list[str], int]:
     """Verify prior bytes and predict edits by encoded record boundaries, never by total size alone."""
     direct, before, edits = _prepare(adapter, data, translations)
-    after = direct.parse(output)
+    after = direct.parse_output(output)
     verify_fields(direct, before, after)
     changed, moved = [], []
     end = 0
@@ -65,7 +67,7 @@ def inspect_baseline(adapter: SpecAdapter, data: bytes, translations: Mapping[st
             if old.raw != original.raw:
                 prior[original.offset] = old.text
             expected = direct.encode_text(edits[original.offset], original) if original.offset in edits else original.raw
-            if old.raw != expected or old.text != edits.get(original.offset, original.text):
+            if old.raw != direct.audited_text_bytes(original, expected, old) or old.text != edits.get(original.offset, original.text):
                 changed.append(original.metadata["id"])
                 end += len(expected) - old.length
         if start != old.offset or end != old.offset + old.length:
@@ -74,12 +76,64 @@ def inspect_baseline(adapter: SpecAdapter, data: bytes, translations: Mapping[st
     return report, changed, moved, end
 
 
+def _candidate(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str],
+               before: list[Token]) -> tuple[bytes, list[Token]]:
+    # Until addresses are rewritten, old operands are not trustworthy run boundaries.
+    if adapter.text_runs:
+        raw = bytearray()
+        starts = []
+        for token in before:
+            starts.append(len(raw))
+            text = edits.get(token.offset)
+            raw.extend(adapter.encode_text(text, token) if token.kind == "text" and text else token.raw)
+        candidate = bytes(raw)
+        return candidate, adapter.parse_output(candidate, protected_offsets=starts)
+    candidate = adapter.rebuild(data, edits, tokens=before)
+    return candidate, adapter.parse_output(candidate)
+
+
+def relocate_pages(adapter: SpecAdapter, sources: Mapping[str, bytes], translations: Mapping[str, str],
+                   links: Mapping[str, str]) -> tuple[dict[str, bytes], dict[str, dict[str, Any]]]:
+    """Lay out every page before resolving any field, including cyclic transfers."""
+    adapters, before, transfers = read_pages(_direct(adapter), sources, links)
+    require(transfers.keys() == links.keys(), "indirect page link needs project relocation")
+    edits: dict[str, dict[int, str]] = {name: {} for name in sources}
+    records = {t.metadata["id"]: (name, t.offset) for name, tokens in before.items() for t in tokens if t.kind == "text"}
+    for key, text in translations.items():
+        require(key in records and isinstance(text, str) and bool(text), "invalid page translation mapping")
+        name, offset = records[key]
+        edits[name][offset] = text
+
+    candidates: dict[str, bytes] = {}
+    layout: Pages = {}
+    for name, page in adapters.items():
+        candidates[name], layout[name] = _candidate(page, sources[name], edits[name], before[name])
+    bind_pages(adapters, before, layout, transfers)
+    output = {name: relocate_fields(candidates[name], direct_fields(page, before[name], layout[name]))
+              for name, page in adapters.items()}
+    after = {name: page.parse_output(output[name]) for name, page in adapters.items()}
+    bind_pages(adapters, before, after, transfers)
+    reports = {}
+    for name, page in adapters.items():
+        report = _report(page, sources[name], edits[name], before[name], output[name], after[name])
+        report["links"] = []
+        reports[name] = report
+    for key, (name, field, dest, old) in transfers.items():
+        binding = adapters[name].bindings[key, field]
+        reports[name]["links"].append({"record_id": key, "field": field, "page": dest,
+            "target_id": binding.before[old].metadata["id"], "before": old, "after": binding.offsets[old],
+            "source_sha256": reports[dest]["source_sha256"], "output_sha256": reports[dest]["output_sha256"]})
+    return output, reports
+
+
 def _relocate(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str],
               before: list[Token]) -> tuple[bytes, dict[str, Any]]:
-    candidate = adapter.rebuild(data, edits, tokens=before)
-    preliminary = adapter.parse(candidate)
+    candidate, preliminary = _candidate(adapter, data, edits, before)
     output = relocate_fields(candidate, direct_fields(adapter, before, preliminary))
-    after = adapter.parse(output)
+    if adapter.protected_offsets:
+        moved = {a.offset: b.offset for a, b in zip(before, preliminary, strict=True)}
+        adapter.output_offsets = [moved[offset] for offset in adapter.protected_offsets]
+    after = adapter.parse_output(output)
     return output, _report(adapter, data, edits, before, output, after)
 
 

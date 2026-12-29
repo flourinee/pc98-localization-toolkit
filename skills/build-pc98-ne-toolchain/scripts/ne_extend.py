@@ -45,7 +45,7 @@ def assemble(operations, origin, segment, image, data_only):
               "expected [mnemonic, operands...]")
         op, *args = instruction
         at = origin + len(code)
-        check(not data_only or op == "hex", "data segments accept only literal bytes")
+        check(not data_only or op in ("hex", "ptr_far"), "data segments accept only bytes and far pointers")
         if op == "hex" and len(args) == 1 and isinstance(args[0], str):
             raw = bytes.fromhex(args[0])
             check(raw, "empty byte sequence")
@@ -57,7 +57,7 @@ def assemble(operations, origin, segment, image, data_only):
         elif op in ("call", "jmp") and len(args) == 1:
             code.extend(near(op, at, args[0]))
             destinations.append(args[0])
-        elif op in ("call_far", "call_import") and len(args) == 2:
+        elif op in ("call_far", "call_import", "ptr_far") and len(args) == 2:
             number, offset = map(word, args)
             if op == "call_import":
                 check(1 <= number <= len(image.modules) and offset, "unknown module or zero import ordinal")
@@ -66,16 +66,20 @@ def assemble(operations, origin, segment, image, data_only):
             else:
                 check(1 <= number <= min(254, len(image.segments)), "unknown internal segment")
                 other = image.segments[number - 1]
-                check(other["file_offset"] is not None and not other["flags"] & 1, "far call needs backed code")
+                check(other["file_offset"] is not None and (op == "ptr_far" or not other["flags"] & 1),
+                      "far call needs backed code and pointer needs a backed target")
                 if number == segment:
                     destinations.append(offset)
                 else:
-                    check(offset < other["declared_bytes"], "far call exceeds target code")
+                    check(offset < other["declared_bytes"], "far operand exceeds target segment")
                 target = dict(kind="internal-segment", segment=number, offset=offset)
                 flags = 0
-            code.extend(b"\x9a\xff\xff\0\0")
-            records.append(struct.pack("<BBHHH", 3, flags, word(at + 1), number, offset))
-            changes.append(dict(segment=segment, source_offset=at + 1, before=None, reason=op,
+            if op != "ptr_far":
+                code.append(0x9a)
+            source = word(origin + len(code))
+            code.extend(b"\xff\xff\0\0")
+            records.append(struct.pack("<BBHHH", 3, flags, source, number, offset))
+            changes.append(dict(segment=segment, source_offset=source, before=None, reason=op,
                                 after=dict(source_type=3, additive=False, target=target, addend_hex=None)))
         else:
             raise NEError("unsupported operation or operands: " + op)

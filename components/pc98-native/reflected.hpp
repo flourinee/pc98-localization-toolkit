@@ -3,6 +3,7 @@
 #include <array>
 #include <meta>
 #include <string_view>
+#include <type_traits>
 #include <pybind11/pybind11.h>
 
 // Compiler-only metadata: members remain in declaration order, no ABI offsets
@@ -14,13 +15,18 @@ consteval auto members() {
         ^^T, std::meta::access_context::current()));
 }
 
-template<class T>
-T from_tuple(const pybind11::tuple& row) {
+struct TupleCast {
+    template<class Member>
+    Member operator()(pybind11::handle value) const { return value.cast<Member>(); }
+};
+
+template<class T, class Read = TupleCast>
+T from_tuple(const pybind11::tuple& row, Read read = {}) {
     if (row.size() != members<T>().size()) throw pybind11::value_error("invalid parameter count");
     T result{};
     std::size_t index = 0;
     template for (constexpr auto m : members<T>()) {
-        result.[:m:] = row[index++].cast<decltype(result.[:m:])>();
+        result.[:m:] = read.template operator()<decltype(result.[:m:])>(row[index++]);
     }
     return result;
 }

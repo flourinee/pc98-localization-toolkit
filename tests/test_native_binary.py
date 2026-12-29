@@ -39,6 +39,25 @@ class BinaryBatch(unittest.TestCase):
             with self.assertRaises(ToolkitError):
                 binary.check_int(value, "v", 0, 1)
 
+    def test_strict_and_legacy_api_two(self):
+        module = ModuleType("strict")
+        module.__dict__["STRICT_FIELDS"] = True
+        good = [(0, 1, 66, False, False)]
+        with patch.object(native, "_extension", return_value=module), patch.object(native, "resolve") as load:
+            load.return_value.return_value = b"B"
+            with patch.object(native, "_validate_fields", side_effect=AssertionError):
+                self.assertEqual(native.relocate_fields(b"A", good), b"B")
+            load.return_value.side_effect = ValueError("native failure")
+            with self.assertRaisesRegex(ToolkitError, "invalid relocation field types"):
+                native.relocate_fields(b"A", [(True, 1, 1, True, True)])
+            with self.assertRaisesRegex(ValueError, "native failure"):
+                native.relocate_fields(b"A", good)
+            del module.__dict__["STRICT_FIELDS"]
+            load.return_value.reset_mock()
+            with self.assertRaisesRegex(ToolkitError, "invalid relocation field types"):
+                native.relocate_fields(b"A", [(True, 1, 1, True, True)])
+            load.return_value.assert_not_called()
+
     def test_invalid_fields(self):
         for bad in ((True, 1, 0, False, True), (0, True, 0, True, True), (0, 1, True, True, False),
                     (0, 1, 0, 0, True), (0, 1, 0, True, 0),

@@ -18,7 +18,7 @@ from typing import Any
 import wave
 
 ROOT = Path(__file__).resolve().parents[1]
-CASES = ("compress", "decompress", "vram", "indexed", "pcm", "bitmap", "relocate", "diff")
+CASES = ("compress", "decompress", "vram", "indexed", "pcm", "bitmap", "relocate", "diff", "diff-sparse", "diff-dense")
 
 
 def prepare(path, case, quick):
@@ -53,11 +53,12 @@ def workload(skills, case, path, quick):
         if case == 'compress':
             return lambda: z.compress(data, p)
         return lambda: z.decompress(data, 131072, p)
-    if case == 'diff':
+    if case in ('diff', 'diff-sparse', 'diff-dense'):
         from pc98_toolkit.binary import difference_runs
         left = data * (1 if quick else 8)
         right = bytearray(left)
-        for pos in range(0, len(left), 4096):
+        # One byte in every sixteenth page, every page (legacy), or every 64-byte line.
+        for pos in range(0, len(left), {"diff-sparse": 65536, "diff": 4096, "diff-dense": 64}[case]):
             right[pos] ^= 1
         target = bytes(right)
         return lambda: difference_runs(left, target)

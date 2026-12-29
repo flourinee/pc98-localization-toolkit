@@ -5,7 +5,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/pc98-runtime"))
 from pc98_toolkit.disc import tracks, lba, edc, raw_payload, extract_iso, inspect_raw
-from pc98_toolkit.cd_image import build_iso
+from pc98_toolkit.cd_image import build_iso, dual
+from pc98_toolkit.io import digest
 
 
 def mode_one(index, payload):
@@ -16,6 +17,17 @@ def mode_one(index, payload):
 
 
 class Discs(unittest.TestCase):
+    def test_edc(self):
+        self.assertEqual(edc(b"123456789"), 0x6EC2EDC4)
+        self.assertEqual(edc(b""), 0)
+        expected = 0
+        data = bytes(range(256)) * 8 + bytes(16)
+        for value in data:
+            expected ^= value
+            for _ in range(8):
+                expected = (expected >> 1) ^ (0xD8018001 if expected & 1 else 0)
+        self.assertEqual(edc(data), expected)
+
     def test_iso(self):
         files = {"A/B/C.DAT": b"abcd" * 1700, "Z.DAT": b""}
         files.update({f"A/{n}.BIN": bytes(n) for n in range(120)})
@@ -32,6 +44,50 @@ class Discs(unittest.TestCase):
         for invalid in ("../A.BIN", "A.Long", "BAD/Aux.txt"):
             with self.assertRaises(ValueError):
                 build_iso({invalid: b""})
+
+    def test_directory_order(self):
+        files = {name: b"!" for name in ("VOICE.DAT", "VOICE/M.BIN", "VOICE.C", "VOICE0.A", "VOI.X")}
+        iso = build_iso(files)
+        root = iso[20 * 2048:21 * 2048]
+        pos = 68
+        names = []
+        while root[pos]:
+            names.append(root[pos + 33:pos + 33 + root[pos + 32]])
+            pos += root[pos]
+        self.assertEqual(names, [b"VOI.X;1", b"VOICE", b"VOICE.C;1", b"VOICE.DAT;1", b"VOICE0.A;1"])
+        self.assertEqual(extract_iso(iso), files)
+
+    def test_audio_then_data(self):
+        sheet = 'FILE "A.BIN" BINARY\n TRACK 01 AUDIO\n INDEX 01 00:00:00\n TRACK 02 MODE1/2352\n INDEX 01 00:00:10'
+        files = {"VOICE/V.DAT": b"nested", "VOICE.DAT": b"top"}
+        for base, origin in ((0, "track"), (10, "disc")):
+            iso = build_iso(files, lbn_base=base)
+            pvd = iso[16 * 2048:17 * 2048]
+            self.assertEqual(pvd[80:88], dual(len(iso) // 2048 + base, 4))
+            self.assertEqual(pvd[158:166], dual(20 + base, 4))
+            self.assertEqual(int.from_bytes(pvd[140:144], "little"), 18 + base)
+            self.assertEqual(int.from_bytes(pvd[148:152], "big"), 19 + base)
+            self.assertEqual(int.from_bytes(iso[18 * 2048 + 2:18 * 2048 + 6], "little"), 20 + base)
+            self.assertEqual(int.from_bytes(iso[19 * 2048 + 2:19 * 2048 + 6], "big"), 20 + base)
+            self.assertEqual(extract_iso(iso, lbn_base=base), files)
+            raw = bytes(10 * 2352) + b"".join(
+                mode_one(10 + i // 2048, iso[i:i + 2048]) for i in range(0, len(iso), 2048)
+            )
+            track = inspect_raw(raw, sheet, lbn_origin=origin)["tracks"][1]
+            self.assertEqual(track["files"], {n: digest(data) for n, data in files.items()})
+            with self.assertRaises(ValueError):
+                inspect_raw(raw, sheet, lbn_origin="disc" if origin == "track" else "track")
+        with self.assertRaises(ValueError):
+            inspect_raw(raw, sheet, lbn_origin="auto")
+        for pos in (16 * 2048 + 158, 20 * 2048 + 68 + 2):
+            broken = iso[:pos] + dual(9, 4) + iso[pos + 8:]
+            with self.assertRaises(ValueError):
+                extract_iso(broken, lbn_base=10)
+        for invalid in (True, -1, 2**32 - 1):
+            with self.assertRaises(ValueError):
+                build_iso(files, lbn_base=invalid)
+            with self.assertRaises(ValueError):
+                extract_iso(iso, lbn_base=invalid)
 
     def test_mixed(self):
         sheet = 'FILE "A.BIN" BINARY\n TRACK 01 MODE1/2352\n INDEX 01 00:00:00\n TRACK 02 AUDIO\n INDEX 00 00:00:23\n INDEX 01 00:00:25'

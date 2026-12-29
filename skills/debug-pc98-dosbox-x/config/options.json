@@ -139,23 +139,31 @@
       "minimum": 0,
       "maximum": 9
     },
+    "rgb_tolerance": {
+      "type": "integer",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 255,
+      "description": "两份 PNG 各 RGB 通道允许的绝对差值。原始显存始终精确比较。",
+      "used_by": "compare_routes.py → --rgb-tolerance"
+    },
     "ignore_fields": {
       "type": "strings",
       "default": [],
       "description": "事件比较时忽略的字段。报告列出比较范围。",
-      "used_by": "compare_event_traces.py → --ignore-field"
+      "used_by": "compare_event_traces.py / compare_routes.py → --ignore-field"
     },
     "compare_addresses": {
       "type": "boolean",
       "default": false,
       "description": "是否要求事件地址相等。",
-      "used_by": "compare_event_traces.py → --compare-addresses"
+      "used_by": "compare_event_traces.py / compare_routes.py → --compare-addresses"
     },
     "compare_text": {
       "type": "boolean",
       "default": false,
       "description": "是否要求事件显示文本相等。",
-      "used_by": "compare_event_traces.py → --compare-text"
+      "used_by": "compare_event_traces.py / compare_routes.py → --compare-text"
     },
     "binary_start": {
       "type": "integer",
@@ -184,11 +192,13 @@
         "file_offset",
         "index",
         "runtime_address",
+        "runtime_cs",
+        "runtime_ip",
         "timestamp",
         "timestamp_ms"
       ],
       "description": "compare_addresses=false 时的基础忽略字段；报告保留实际范围。",
-      "used_by": "compare_event_traces.py → --base-ignore-field"
+      "used_by": "compare_event_traces.py / compare_routes.py → --base-ignore-field"
     },
     "enable_project_vcs": {
       "type": "boolean",
@@ -216,7 +226,13 @@
       "context": {}
     },
     "compare_routes.py": {
-      "arguments": {"compare_addresses": "compare_addresses", "compare_text": "compare_text"},
+      "arguments": {
+        "compare_addresses": "compare_addresses",
+        "compare_text": "compare_text",
+        "ignore_field": "ignore_fields",
+        "base_ignore_field": "base_ignored_fields",
+        "rgb_tolerance": "rgb_tolerance"
+      },
       "context": {}
     },
     "compare_event_traces.py": {
