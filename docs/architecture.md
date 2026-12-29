@@ -1,6 +1,6 @@
 # Repository layout and interfaces
 
-This distribution implements all eight operations in Python and defaults to the Python backend. Optional build files and measurements live on the [C++20 branch](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20).
+This distribution implements the shared operations in Python and defaults to the Python backend. Optional build files and measurements live on the [C++20 branch](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20).
 
 The shared runtime exposes `pc98_toolkit`. Its binary, graphics and font codec modules provide bounded integers, range differences, planar decoding, indexed comparisons, packed masks and stable encoding. Translation, font and release tools use the same contracts. Text manifests, project manifests, run options, project history and OP adapters use relative imports inside that namespace. Historical script paths remain CLI/import facades, and the installer still deploys the same flat skill layout. Use one deployment per interpreter; the standalone example selects its requested runtime before importing toolkit code.
 

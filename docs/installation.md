@@ -12,7 +12,7 @@ The [IDA-MCP integration](ida-mcp.md) uses an optional Git submodule. The defaul
 
 ## Python backend
 
-This branch uses `PC98_BACKEND=python` by default and includes no native build target. All eight operations run with the Python implementations. For an optional extension, follow the [C++20 branch installation instructions](https://github.com/flourinee/pc98-localization-toolkit/blob/cpp20/docs/installation.md). The branch-specific build files and native manifests belong to that checkout.
+This branch uses `PC98_BACKEND=python` by default and includes no native build target. All shared operations run with the Python implementations. For an optional extension, follow the [C++20 branch installation instructions](https://github.com/flourinee/pc98-localization-toolkit/blob/cpp20/docs/installation.md). The branch-specific build files and native manifests belong to that checkout.
 
 ## Targets and selection
 
