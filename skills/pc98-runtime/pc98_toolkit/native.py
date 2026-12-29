@@ -95,6 +95,13 @@ def selftest() -> None:
         raise ToolkitError("native relocation self-test failed")
     if module.difference_runs(b"abc", b"xxcy") != [[0, 2], [3, 4]]:
         raise ToolkitError("native binary comparison self-test failed")
+    for name, args, expected in (
+        ("qnt_decode", (b"z", 1, 1, 1), b"z"), ("qnt_encode", (b"xy", 2, 1, 1), b"x\xff"),
+        ("pms_decode", (b"\xfd\0!", 4, 1, 1), b"!!!!"), ("pms_encode", (b"!!!!", 4, 1, 1), b"\xfd\0!"),
+        ("vsp_decode", (b"\0\0" * 4, 8, 1), bytes(8)), ("vsp_encode", (bytes(8), 8, 1), bytes(8)),
+    ):
+        if hasattr(module, name) and getattr(module, name)(*args) != expected:
+            raise ToolkitError(f"native {name} self-test failed")
     if hasattr(module, "mode1_payloads"):
         raw = bytes.fromhex("00 ff ff ff ff ff ff ff ff ff ff 00 00 02 00 01") + bytes(2048)
         if module.mode1_payloads(raw + bytes.fromhex("c513682b") + bytes(284), 0) != bytes(2048):

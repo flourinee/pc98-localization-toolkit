@@ -5,7 +5,7 @@ import zlib
 from collections.abc import Iterator
 
 from ..errors import ToolkitError
-from .raster import Raster, dimensions
+from .raster import Raster, dimensions, transform
 
 
 def inflate(data: bytes, bound: int) -> bytes:
@@ -46,6 +46,24 @@ def _indices(width: int, height: int) -> Iterator[int]:
                         yield ((y + dy) * width + x + dx) * 3 + channel
 
 
+def _plane(data: bytes, w: int, h: int, channels: int, encode: bool) -> bytes:
+    if not data:
+        return b""
+    result = transform("qnt_encode" if encode else "qnt_decode", data, w, h, channels)
+    if result is not None:
+        return result
+    if channels == 1:
+        return _predict(data, w, 1, encode)
+    if encode:
+        packed = _predict(data, w, 3, True)
+        return bytes(packed[i] if i >= 0 else 0 for i in _indices(w, h))
+    pixels = bytearray(w * h * 3)
+    for i, index in enumerate(_indices(w, h)):
+        if index >= 0:
+            pixels[index] = data[i]
+    return _predict(bytes(pixels), w, 3, False)
+
+
 def decode_qnt(raw: bytes) -> Raster:
     if len(raw) < 48 or raw[:4] != b"QNT\0":
         raise ToolkitError("expected QNT")
@@ -69,16 +87,12 @@ def decode_qnt(raw: bytes) -> Raster:
             mask = bytes(rows)
         elif len(mask) != w * h:  # older toolkit files used compact rows
             raise ToolkitError("invalid QNT alpha length")
-    pixels = bytearray()
+    source = b""
     if colors:
         source = inflate(raw[size:end], limit)
         if len(source) != limit:
             raise ToolkitError("invalid QNT color length")
-        pixels = bytearray(w * h * 3)
-        for i, index in enumerate(_indices(w, h)):
-            if index >= 0:
-                pixels[index] = source[i]
-    return Raster(w, h, 24, _predict(bytes(pixels), w, 3, False), x, y, alpha=_predict(mask, w, 1, False))
+    return Raster(w, h, 24, _plane(source, w, h, 3, False), x, y, alpha=_plane(mask, w, h, 1, False))
 
 
 def encode_qnt(image: Raster, *, template: bytes | None = None) -> bytes:
@@ -90,13 +104,12 @@ def _encode_template(image: Raster, template: bytes | None, original: Raster | N
         raise ToolkitError("QNT requires RGB24")
     if template is not None and (original if original is not None else decode_qnt(template)) == image:
         return template
-    pixels = _predict(image.pixels, image.width, 3, True)
     colors = mask = b""
     w, h = image.width, image.height
-    if pixels:
-        colors = zlib.compress(bytes(pixels[i] if i >= 0 else 0 for i in _indices(w, h)), 9)
+    if image.pixels:
+        colors = zlib.compress(_plane(image.pixels, w, h, 3, True), 9)
     if image.alpha:
-        data = _predict(image.alpha, w, 1, True)
+        data = _plane(image.alpha, w, h, 1, True)
         pitch = (w + 1) & ~1
         padded = bytearray(pitch * ((h + 1) & ~1))
         for row in range(h):

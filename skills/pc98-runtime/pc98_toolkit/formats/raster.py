@@ -4,7 +4,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .. import native
 from ..errors import ToolkitError
+
+
+def transform(name: str, data: bytes, *geometry: int) -> bytes | None:
+    """Select a whole plane at once. A rejected native stream must never be retried."""
+    kernel = native.resolve(name, native.PACKAGE.parents[1])
+    if kernel is None:
+        return None
+    try:
+        return bytes(kernel(bytes(data), *geometry))
+    except ValueError as exc:
+        raise ToolkitError(str(exc)) from exc
 
 
 def dimensions(width: int, height: int) -> None:

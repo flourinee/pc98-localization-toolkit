@@ -49,6 +49,30 @@ static Field field(const py::tuple& row) {
 
 PYBIND11_MODULE(_pc98_native, m) {
     m.attr("STRICT_FIELDS") = true;
+    m.def("qnt_decode", [](py::bytes raw, size_t w, size_t h, size_t channels) {
+        auto data = view(raw);
+        return as_bytes(compute([&] { return qnt_transform(data, w, h, channels, false); }));
+    });
+    m.def("pms_decode", [](py::bytes raw, size_t w, size_t h, size_t stride) {
+        auto data = view(raw);
+        return as_bytes(compute([&] { return pms_decode(data, w, h, stride); }));
+    });
+    m.def("vsp_decode", [](py::bytes raw, size_t w, size_t h) {
+        auto data = view(raw);
+        return as_bytes(compute([&] { return vsp_decode(data, w, h); }));
+    });
+    m.def("qnt_encode", [](py::bytes raw, size_t w, size_t h, size_t channels) {
+        auto data = view(raw);
+        return as_bytes(compute([&] { return qnt_transform(data, w, h, channels, true); }));
+    });
+    m.def("pms_encode", [](py::bytes raw, size_t w, size_t h, size_t stride) {
+        auto data = view(raw);
+        return as_bytes(compute([&] { return pms_encode(data, w, h, stride); }));
+    });
+    m.def("vsp_encode", [](py::bytes raw, size_t w, size_t h) {
+        auto data = view(raw);
+        return as_bytes(compute([&] { return vsp_encode(data, w, h); }));
+    });
     m.def("mode1_payloads", [](py::bytes data, size_t first) {
         auto input = view(data);
         return as_bytes(compute([&] { return mode1_payloads(input, first); }));

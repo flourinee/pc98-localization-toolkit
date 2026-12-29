@@ -23,6 +23,49 @@ class Differential(unittest.TestCase):
         usage.start()
         self.addCleanup(usage.stop)
 
+    def test_raster_kernels(self):
+        from pc98_toolkit.formats.raster import Raster
+        from pc98_toolkit.formats import qnt, vsp, pms
+        from pc98_toolkit.errors import ToolkitError
+        rng = random.Random(98)
+        for w, h in ((1, 1), (3, 2), (16, 5), (8, 480), (264, 7)):
+            n = w*h
+            for raw in (bytes(n), rng.randbytes(n), b"\xff"*n, (bytes(range(8))*(n//8+1))[:n]):
+                samples = [
+                    (pms, Raster(w, h, 8, raw, palette=bytes(768))),
+                    (pms, Raster(w, h, 16, raw*2, alpha=raw)),
+                    (qnt, Raster(w, h, 24, raw*3, alpha=raw)),
+                    (qnt, Raster(w, h, 24, b"", alpha=raw))]
+                if w % 8 == 0:
+                    samples.append((vsp, Raster(w, h, 4, bytes(v & 15 for v in raw), palette=bytes(48), bank=4)))
+                for codec, frame in samples:
+                    name = codec.__name__.rsplit(".", 1)[1]
+                    encode, decode = getattr(codec, "encode_"+name), getattr(codec, "decode_"+name)
+                    with patch.dict(os.environ, PC98_BACKEND="python"):
+                        packed = encode(frame)
+                        self.assertEqual(decode(packed), frame)
+                    self.assertEqual(encode(frame), packed)
+                    self.assertEqual(decode(packed), frame)
+        # Include streams the canonical encoders never emit, with matching error precedence.
+        for stride in (1, 2):
+            for _ in range(300):
+                stream = rng.randbytes(28)
+                with patch.dict(os.environ, PC98_BACKEND="python"):
+                    try:
+                        result = pms._decode(stream, 4, 2, stride)
+                    except ToolkitError as error:
+                        message = str(error)
+                    else:
+                        message = ""
+                if message:
+                    with self.assertRaises(ToolkitError) as bad:
+                        pms._decode(stream, 4, 2, stride)
+                    self.assertEqual(str(bad.exception), message)
+                else:
+                    self.assertEqual(pms._decode(stream, 4, 2, stride), result)
+        self.assertTrue({f"{name}_{op}" for name in ("pms", "qnt", "vsp") for op in ("encode", "decode")}
+                        <= native.used_capabilities())
+
     def test_disc(self):
         from pc98_toolkit.disc import edc, mode1_payloads
         from pc98_toolkit.errors import AdapterError
