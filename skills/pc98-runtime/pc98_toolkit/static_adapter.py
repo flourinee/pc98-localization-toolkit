@@ -55,8 +55,16 @@ class SpecAdapter(EngineAdapter):
         self.encoding = spec.data["encoding"]
         self.stream_id = stream_id
         self.rules = {rule["name"]: rule for rule in spec.data["rules"]}
-        self.matchers = [(rule, bytes.fromhex(rule["match"]["hex"]) if "hex" in rule["match"] else None)
-                         for rule in spec.data["rules"]]
+        # Keep the declared order, including ranges interleaved with long prefixes.
+        self.matchers: dict[int, list[tuple[dict[str, Any], bytes | None]]] = {}
+        for rule in spec.data["rules"]:
+            match = rule["match"]
+            if "hex" in match:
+                prefix = bytes.fromhex(match["hex"])
+                self.matchers.setdefault(prefix[0], []).append((rule, prefix))
+            else:
+                for byte in {b for lo, hi in match["ranges"] for b in range(lo, hi + 1)}:
+                    self.matchers.setdefault(byte, []).append((rule, None))
         self.address_rules = {rule["name"] for rule in self.rules.values()
                               if any("target" in operand for operand in rule["operands"])
                               or (rule["semantics"] is not None and
@@ -151,9 +159,8 @@ class SpecAdapter(EngineAdapter):
         return decode_mapped_text(value, self._read_map, fallback_encoding=sjis_codec(codec))
 
     def decode_next(self, data: bytes, offset: int, state: dict[str, Any]) -> Token:
-        for rule, prefix in self.matchers:
-            if (prefix is not None and data.startswith(prefix, offset)) or (
-                    prefix is None and in_ranges(data[offset], rule["match"]["ranges"])):
+        for rule, prefix in self.matchers.get(data[offset], ()):
+            if prefix is None or data.startswith(prefix, offset):
                 try:
                     return self._decode(rule, len(prefix) if prefix is not None else 1, data, offset, state)
                 except (UnicodeError, OverflowError, MappingError) as error:

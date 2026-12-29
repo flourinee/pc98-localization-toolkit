@@ -256,12 +256,7 @@ def command_verify(args: argparse.Namespace) -> int:
                 )
                 glyph_x = entry["glyph_x"]
                 glyph_y = entry["glyph_y"]
-                difference = sum(
-                    (rendered.get_bit(glyph_x + x, glyph_y + y) == rendered.black_bit)
-                    != expected[y][x]
-                    for y in range(layout.glyph_height)
-                    for x in range(layout.glyph_width)
-                )
+                difference = rendered.mask_difference(glyph_x, glyph_y, layout.glyph_width, expected)
                 if difference:
                     mismatched.append(ch)
                     mismatched_pixels += difference

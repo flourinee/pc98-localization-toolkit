@@ -130,6 +130,19 @@ class Bmp1Image:
         bits = int.from_bytes(self.data[offset:offset + size], "big") >> (size * 8 - self.abs_width)
         return bits if self.black_bit else bits ^ ((1 << self.abs_width) - 1)
 
+    def mask_difference(self, x: int, y: int, width: int, rows: Sequence[Sequence[bool]]) -> int:
+        """Count pixel differences in ink order, excluding padding and neighbouring slots."""
+        self._span(x, width)
+        shift = self.abs_width - x - width
+        mask = (1 << width) - 1
+        count = 0
+        for i, row in enumerate(rows):
+            expected = 0
+            for bit in row:
+                expected = (expected << 1) | bit
+            count += (((self.ink_row(y + i) >> shift) & mask) ^ expected).bit_count()
+        return count
+
     def black_pixels(self, x: int, y: int, width: int, height: int) -> int:
         self._span(x, width)
         mask = ((1 << width) - 1) << (self.abs_width - x - width)
