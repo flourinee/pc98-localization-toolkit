@@ -8,3 +8,4 @@ mypy==2.4.1
 coverage==7.17.1
 jsonschema==4.26.0
 uv==0.13.7
+unicorn==2.1.4
