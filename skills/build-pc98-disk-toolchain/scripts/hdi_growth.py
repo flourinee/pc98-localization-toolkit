@@ -166,7 +166,12 @@ def grow_to_fit(
     def preserve(label: str, source: int, target: int, length: int) -> None:
         content = image.disk[source:source + length]
         data[target:target + length] = content
+        # HDI physical addresses start at the disk payload, independently of BPB sector size.
+        source_lba, source_in_sector = divmod(source, image.sector_size)
+        target_lba, target_in_sector = divmod(target, image.sector_size)
         relocations.append({"region": label, "source_offset": source, "target_offset": target,
+                            "source_lba": source_lba, "source_in_sector": source_in_sector,
+                            "target_lba": target_lba, "target_in_sector": target_in_sector,
                             "bytes": length, "sha256": sha(content)})
 
     fat = bytearray(fat_bytes)
@@ -207,10 +212,13 @@ def grow_to_fit(
     grown = parse_image(bytes(header) + bytes(data) + image.trailer, "hdi")
     region = select_volume(grown, fs.region.get("index"), mode or "auto")
     verified = FatVolume(grown.disk, region, fs.encoding)
+    moved = [item["region"] for item in relocations if item["bytes"] and item["source_offset"] != item["target_offset"]]
     return grown, verified, {"changed": True, "requirements": requirements, "old_disk_bytes": image.disk_size,
         "new_disk_bytes": grown.disk_size, "old_volume_bytes": fs.total_bytes, "new_volume_bytes": verified.total_bytes,
         "old_cylinders": image.cylinders, "new_cylinders": cylinders, "fat_type": f"FAT{fs.bits}",
         "old_fat_bytes": fs.fat_bytes, "new_fat_bytes": fat_bytes, "old_root_entries": fs.root_count,
         "new_root_entries": root_count, "cluster_numbers_preserved": True, "partition_end_mode": mode,
+        "physical_sector_bytes": image.sector_size, "physical_addresses_changed": bool(moved),
+        "moved_regions": moved, "cluster_data_moved": verified.data_start != fs.data_start,
         "relocations": relocations, "bpb_field_offsets": bpb_fields, "partition_end_field_offset": partition_field,
         "alignment_padding_bytes": disk_bytes - preserved_end}

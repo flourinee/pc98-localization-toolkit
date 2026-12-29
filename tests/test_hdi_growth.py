@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Exercise HDI growth with synthetic disks and an independent read-only FAT parser."""
+import json
 from pathlib import Path
 import struct
 import tempfile
@@ -70,6 +71,14 @@ class HdiGrowthTests(unittest.TestCase):
         (work / "files/HELLO.TXT").write_bytes(content)
         report, grown, final = self.pack(image, fs, work, self.root / "output")
         self.assertTrue(report["growth"]["changed"])
+        growth = json.loads((self.root / "output/report.json").read_text("utf-8"))["growth"]
+        self.assertEqual(growth, report["growth"])
+        self.assertTrue(growth["cluster_numbers_preserved"])
+        self.assertTrue(growth["physical_addresses_changed"])
+        self.assertTrue(growth["cluster_data_moved"])
+        self.assertEqual(growth["moved_regions"], ["root-directory", "existing-data-clusters"])
+        data = next(row for row in growth["relocations"] if row["region"] == "existing-data-clusters")
+        self.assertEqual((data["source_lba"], data["target_lba"]), (213, 215))
         self.assertGreater(grown.disk_size, image.disk_size)
         self.assertGreater(final.fat_bytes, fs.fat_bytes)
         self.assertEqual(grown.declared_size, grown.disk_size + grown.header_size)
@@ -88,6 +97,9 @@ class HdiGrowthTests(unittest.TestCase):
         work = self.root / "work"; disk.extract(image, fs, work)
         report, grown, _ = self.pack(image, fs, work, self.root / "roundtrip", no_edit=True)
         self.assertFalse(report["growth"]["changed"])
+        self.assertFalse(report["growth"]["physical_addresses_changed"])
+        self.assertFalse(report["growth"]["cluster_data_moved"])
+        self.assertEqual(report["growth"]["moved_regions"], [])
         self.assertEqual(grown.raw, image.raw)
         (work / "files/HELLO.TXT").write_bytes(b"tiny")
         report, grown, final = self.pack(image, fs, work, self.root / "small")
@@ -95,6 +107,34 @@ class HdiGrowthTests(unittest.TestCase):
         self.assertEqual(len(grown.raw), len(image.raw))
         self.assertEqual(len(final.find("HELLO.TXT")["clusters"]), 1)
         self.independent_readback(grown, final, {**facts["files"], "HELLO.TXT": b"tiny"})
+
+    def test_fat12_growth_distinguishes_empty_tail_tail_only_and_unaligned_cluster_moves(self):
+        for physical, spc, extra_slots, moved in (
+            (512, 1, 0, []),
+            (512, 2, 0, ["volume-tail"]),
+            (1024, 1, 16, ["existing-data-clusters"]),
+        ):
+            with self.subTest(physical=physical, spc=spc):
+                image, fs, facts = self.prepare(bits=12, physical=physical, logical=512, cluster_sectors=spc)
+                request = dict(needs_growth=True, required_usable_clusters=fs.cluster_count + 1,
+                               root_entries=fs.root_count + extra_slots)
+                grown, final, growth = disk.grow_to_fit(image, fs, request, 512 * 1024 * 1024)
+                self.assertGreater(grown.disk_size, image.disk_size)
+                self.assertEqual(growth["physical_sector_bytes"], physical)
+                self.assertEqual(growth["physical_addresses_changed"], bool(moved))
+                self.assertEqual(growth["moved_regions"], moved)
+                self.assertEqual(growth["cluster_data_moved"], bool(extra_slots))
+                self.assertEqual(final.find("HELLO.TXT")["clusters"], [2, 4])
+                for row in growth["relocations"]:
+                    for side in ("source", "target"):
+                        self.assertEqual(divmod(row[side + "_offset"], physical),
+                                         (row[side + "_lba"], row[side + "_in_sector"]))
+                    if row["region"] == "existing-data-clusters":
+                        self.assertEqual(row["source_offset"], fs.cluster_offset(2))
+                        self.assertEqual(row["target_offset"], final.cluster_offset(2))
+                        if extra_slots:
+                            self.assertEqual((row["source_in_sector"], row["target_in_sector"]), (512, 0))
+                self.independent_readback(grown, final, facts["files"])
 
     def test_fat12_physical_logical_sector_sizes_and_all_ipl1_end_modes(self):
         for mode in ("cylinder-exclusive", "cylinder-inclusive", "chs-inclusive"):
