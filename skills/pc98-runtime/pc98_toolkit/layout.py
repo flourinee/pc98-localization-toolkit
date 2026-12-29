@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Render decoded events in pixel space. Only the profile defines control semantics."""
+
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
@@ -27,9 +28,15 @@ class Window:
     indent: int = 0
 
     def __post_init__(self) -> None:
-        require(all(type(v) is int for v in vars(self).values()) and self.cell >= 2 and self.line > 0
-                and self.height >= self.line and min(self.inset, self.indent) >= 0
-                and self.width > self.inset + self.indent, "invalid window metrics")
+        require(
+            all(type(v) is int for v in vars(self).values())
+            and self.cell >= 2
+            and self.line > 0
+            and self.height >= self.line
+            and min(self.inset, self.indent) >= 0
+            and self.width > self.inset + self.indent,
+            "invalid window metrics",
+        )
 
 
 def advance(char: str, window: Window, widths: Mapping[str, int]) -> int:
@@ -54,7 +61,7 @@ def reflow(text: str, window: Window, widths: Mapping[str, int], samples: Mappin
                 if x > window.width:
                     break
                 end += 1
-            while start < end < len(units) and (units[end][0] in CLOSING or units[end-1] in OPENING):
+            while start < end < len(units) and (units[end][0] in CLOSING or units[end - 1] in OPENING):
                 end -= 1
             require(end > start, "no legal line break in window")
             lines.append("".join(units[start:end]))
@@ -75,8 +82,11 @@ def audit_screen(events: Iterable[dict[str, Any]], profile: dict[str, Any], *, l
     widths = profile.get("widths", {})
     rules = profile.get("controls", {})
     samples = profile.get("samples", {})
-    require(initial in windows and all(isinstance(v, list) and v and all(isinstance(x, str) for x in v)
-                                       for v in samples.values()), "invalid initial window or samples")
+    require(
+        initial in windows
+        and all(isinstance(v, list) and v and all(isinstance(x, str) for x in v) for v in samples.values()),
+        "invalid initial window or samples",
+    )
     count = prod(len(v) for v in samples.values())
     require(count <= limit, "layout sample limit exceeded")
     trace = list(events)
@@ -123,5 +133,10 @@ def audit_screen(events: Iterable[dict[str, Any]], profile: dict[str, Any], *, l
                 require(False, f"unclassified display event: {name}")
             positions[current] = (x, y)
         screens.append({"sample": values, "draws": draws})
-    return {"format": "pc98-screen-audit-v1", "ok": not issues, "samples": count, "problems": issues,
-            "screens": screens}
+    return {
+        "format": "pc98-screen-audit-v1",
+        "ok": not issues,
+        "samples": count,
+        "problems": issues,
+        "screens": screens,
+    }

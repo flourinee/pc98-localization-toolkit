@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 — 2026-12-29
+
+- Compile direct references with explicit fixups and independently reparse each target. Export address maps for external tables, playback windows and validated save migrations.
+- Add reviewed phrase anchors, dynamic window simulation, a local layout editor, bounded branch witnesses, cross-stream calls, table lookup and state analysis.
+- Add constrained NE extensions, offline x86 execution, timed port observations, and paired emulator comparisons.
+- Read and rebuild DRI, ALD, VSP, PMS, QNT and indexed ZL variants. Construct a Win16 dual-cmap font directly from verified glyph interchange masks.
+- Support mixed-mode CD inspection, ISO creation, HDI/FDI save transfer, atomic file publication, block patches, scene and speaker review, and local route guides.
+- Synchronize the Python tools across three branches. Add native API 2 field relocation and binary difference kernels on cpp20 and main. Keep C++26 reflection on main.
+- Expand testing to first-party Python scripts, subprocesses and tests, with native differential and source coverage checks.
+
 ## 0.3.0 — 2026-12-28
 
 - Split the optional native extension baseline across branches: make `cpp20` the default branch with a C++20 compiler baseline, keep `main` as the experimental C++26 and `<meta>` reflection branch, and leave `python` as the Python-only maintenance branch.

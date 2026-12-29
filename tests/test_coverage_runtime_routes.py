@@ -8,7 +8,7 @@ import sys
 from unittest.mock import patch
 
 from PIL import Image
-from helpers import dump, skill
+from helpers import dump, skill, SKILLS
 from test_coverage_runtime_audits import RuntimeCase
 
 routes = skill("debug-pc98-dosbox-x", "compare_routes")
@@ -16,6 +16,37 @@ routes = skill("debug-pc98-dosbox-x", "compare_routes")
 
 def bind(path):
     return dict(path=path.name, sha256=routes.digest(path.read_bytes()))
+
+
+class EventComparison(RuntimeCase):
+    def test_cli_normalization_insertions_and_rejected_reports(self):
+        src, dst, report = (self.root / name for name in ("first", "second", "comparison"))
+        script = SKILLS / "debug-pc98-dosbox-x/scripts/compare_event_traces.py"
+
+        def compare(status, *args):
+            argv = [str(script), str(src), str(dst), *map(str, args)]
+            with patch.object(sys, "argv", argv), redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()), \
+                    self.assertRaises(SystemExit) as result:
+                runpy.run_path(str(script), run_name="__main__")
+            self.assertEqual(result.exception.code, status)
+            return out.getvalue()
+
+        original = {"kind": "text", "text": "原文", "parameters": [{"index": 1}], "file_offset": 1}
+        candidate = dict(original, text="译文", file_offset=3)
+        dump(src, [original])
+        dump(dst, {"events": [candidate]})
+        self.assertTrue(json.loads(compare(0))["ok"])
+        compare(1, "--compare-text", "--compare-addresses", "--report", report)
+        difference = json.loads(report.read_text("utf-8"))["differences"][0]
+        self.assertEqual(difference["operation"], "replace")
+        self.assertEqual(difference["candidate_first"]["file_offset"], 3)
+        dump(dst, [candidate, {"kind": "wait"}])
+        self.assertIsNone(json.loads(compare(1))["differences"][0]["original_first"])
+        dump(dst, [])
+        self.assertIsNone(json.loads(compare(1))["differences"][0]["candidate_first"])
+        compare(2, "--report", src)
+        dump(dst, [0])
+        compare(2)
 
 
 class CapturePairs(RuntimeCase):
