@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import unittest
+from typing import Any
 from helpers import skill
 
 tool = skill("localize-game-text-two-pass", "text_structure")
@@ -18,6 +19,7 @@ class Anchors(unittest.TestCase):
             self.assertEqual(tool.restore_text(tool.split_text(original), translated, anchors=anchors)['text'], expected)
 
     def test_reject_unconfirmed(self):
+        rule: Any
         for rule in ([], {'2':1},{'0':'end','1':'start'}, {'0':-1},{'0':True},{'0':{'after':''}},
                      {'0':{'before':'甲'}},{'0':{'after':'乙'}},{'0':{'after':1}}, {'0':{'unexpected':'甲'}}):
             with self.assertRaises(ValueError):

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import unittest
+from typing import Any
 from test_relocation import DATA, SPEC, SpecAdapter, load_spec
 from pc98_toolkit.routes import explore
 from pc98_toolkit.guides import guide, speakers
@@ -8,7 +9,7 @@ from pc98_toolkit.guides import guide, speakers
 class Guides(unittest.TestCase):
     def test_guide(self):
         r = explore(SpecAdapter(load_spec(SPEC)),DATA,{})
-        goals = [{"id":"stream:message:0","title":"<script>","related":["other"],
+        goals: list[dict[str, Any]] = [{"id":"stream:message:0","title":"<script>","related":["other"],
                   "progress":[{"field":{"offset":0,"width":1},"equals":2}]},
                  {"id":"other","title":"Later"}]
         page = guide(r, goals, b"\2")

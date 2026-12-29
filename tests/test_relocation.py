@@ -14,6 +14,8 @@ from pc98_toolkit.static_interpreter import main
 from pc98_toolkit.static_op_spec import load_spec
 from pc98_toolkit.static_vm import execute
 
+__all__ = ["SPEC", "DATA", "SpecAdapter", "digest", "relocate", "load_spec", "execute", "main"]
+
 EXAMPLE = ROOT / "examples/static-interpreter"
 SPEC = EXAMPLE / "op-spec.json"
 DATA = (EXAMPLE / "SCENE.BIN").read_bytes()
