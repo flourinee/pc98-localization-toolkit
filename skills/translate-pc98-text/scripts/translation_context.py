@@ -5,8 +5,9 @@ import json
 from pathlib import Path
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "build-pc98-text-toolchain/scripts"))
-import text_manifest
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+
+from pc98_toolkit import text_manifest
 
 tm = text_manifest
 from terminology import validate_terms
@@ -78,7 +79,7 @@ def validate_context(snapshot, data=None, terminology=None):
     full = snapshot["full_text"]
     if len(full) != len(originals):
         raise ValueError("review context omits text rows")
-    for row, (file, original) in zip(full, originals):
+    for row, (file, original) in zip(full, originals, strict=True):
         if (row.get("id"), row.get("file"), row.get("original_text"), row.get("scope")) != (
             original["id"],
             file,

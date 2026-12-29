@@ -4,32 +4,29 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
+import sys
 import json
 from pathlib import Path
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_toolkit.binary import check_int
+from pc98_toolkit.io import sha256_file
+
+
 def integer(value: object) -> int:
-    if isinstance(value, int):
-        return value
-    if isinstance(value, str):
-        return int(value, 0)
-    raise ValueError(f"not an integer: {value!r}")
+    return check_int(int(value, 0) if isinstance(value, str) else value, "address", 0)
 
 
 def physical(segment: int, offset: int, a20_mask: bool) -> int:
-    if not 0 <= segment <= 0xFFFF or not 0 <= offset <= 0xFFFF:
-        raise ValueError('segment and offset must fit 16 bits')
+    check_int(segment, "segment", 0, 0xffff)
+    check_int(offset, "offset", 0, 0xffff)
     value = (segment << 4) + offset
     return value & 0xFFFFF if a20_mask else value
 
 
 def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest().upper()
+    return sha256_file(path).upper()
 
 
 def command_convert(args: argparse.Namespace) -> int:
@@ -59,15 +56,16 @@ def command_map(args: argparse.Namespace) -> int:
     address = physical(args.segment, args.offset, args.a20_mask)
     matches = []
     for entry in segments:
-        if not isinstance(entry, dict):
-            continue
+        if not isinstance(entry, dict) or not {"runtime_segment", "size", "file_offset"} <= entry.keys():
+            raise ValueError("invalid segment record")
+        base = integer(entry["file_offset"])
         runtime = physical(integer(entry["runtime_segment"]), integer(entry.get("runtime_offset", 0)), args.a20_mask)
         size = integer(entry["size"])
         delta = address - runtime
         if args.a20_mask:
             delta %= 1 << 20
         if 0 <= delta < size:
-            file_offset = integer(entry["file_offset"]) + delta
+            file_offset = base + delta
             matches.append(
                 {
                     "name": entry.get("name", "unnamed"),
@@ -109,7 +107,6 @@ def main() -> int:
         return int(args.func(args))
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
-    return 2
 
 
 if __name__ == "__main__":

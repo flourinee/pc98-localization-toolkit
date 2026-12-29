@@ -1,51 +1,21 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import copy
-import csv
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
-from pathlib import Path
 import sys
-import tempfile
-import threading
 import unittest
 from unittest.mock import patch
 
-from test_run_options import SKILLS, cli, dump, options
+from helpers import SKILLS, cli, dump, options
 sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
-import test_pc98_suite as suite
+import helpers as suite
 sys.path.insert(0, str(SKILLS / "translate-pc98-text/scripts"))
 import translation_gaps as gaps
 import translation_context as context
 import local_model
 
 
-def edit_csv(path, edit):
-    with path.open(encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle); fields = reader.fieldnames; rows = list(reader)
-    edit(rows)
-    with path.open("w", encoding="utf-8-sig", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields); writer.writeheader(); writer.writerows(rows)
-
-
-class ExchangeFixture(unittest.TestCase):
-    def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="pc98-exchange-")
-        self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name).resolve()
-        self.data = suite.fixture(self.root, ("Alpha {NAME}", "Second scene", "Already done"))
-        records = [r for _, r in suite.tm.text_records(self.data)]
-        records[0]["scene"] = "first"; records[1]["scene"] = "second"; records[2]["scene"] = "third"
-        records[2].update(translation_draft="已完成", translation_final="已完成")
-        self.master = dump(self.root / "master.json", self.data)
-        self.terms = dump(self.root / "terms.json", suite.term_data())
-        self.batch = self.root / "batch"
-
-    def export(self, **kwargs):
-        return gaps.export_batch(self.master, self.terms, self.batch, **kwargs)
-
-    def accept(self, value="Beta {NAME}", index=0):
-        edit_csv(self.batch / "translations.csv", lambda rows: rows[index].update(translation=value, decision="accept"))
+from helpers import ExchangeFixture, edit_csv
 
 
 class ExchangeTests(ExchangeFixture):
@@ -60,6 +30,9 @@ class ExchangeTests(ExchangeFixture):
         override = dump(self.root / "override.json", {"overrides": [{"id": records[0]["id"],
             "source_sha256": suite.tm.digest(records[0]["original_text"].encode()),
             "expected_translation_sha256": suite.tm.digest(records[0]["original_text"].encode()), "translation_final": "已翻译 {NAME}"}]})
+        with self.assertRaisesRegex(ValueError, "locked"):
+            gaps.scan(data, [override])
+        records[0]["locked"] = False
         self.assertTrue(gaps.scan(data, [override])["ok"])
         dump(self.master, data)
         result = self.export(overrides=[override], include_suspects=True)
@@ -78,10 +51,10 @@ class ExchangeTests(ExchangeFixture):
         result = gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)
         self.assertTrue(result["applied"])
         data = suite.tm.load(self.master)
-        self.assertEqual(data["files"][0]["records"][1]["translation_final"], "Beta {NAME}")
-        self.assertEqual(data["files"][2]["records"][1]["translation_final"], "主线的新改动")
-        self.assertEqual(data["files"][1]["records"][1]["translation_final"], "")
-        for before_file, after_file in zip(current["files"], data["files"]):
+        self.assertEqual(data["files"][0]["records"][1].get("translation_final"), "Beta {NAME}")
+        self.assertEqual(data["files"][2]["records"][1].get("translation_final"), "主线的新改动")
+        self.assertEqual(data["files"][1]["records"][1].get("translation_final"), "")
+        for before_file, after_file in zip(current["files"], data["files"], strict=True):
             self.assertEqual([r for r in before_file["records"] if r["kind"] != "text"], [r for r in after_file["records"] if r["kind"] != "text"])
         saved = self.master.read_bytes()
         again = gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)
@@ -93,17 +66,17 @@ class ExchangeTests(ExchangeFixture):
     def test_one_conflict_rejects_the_entire_import(self):
         self.export(); self.accept(); self.accept("第二句", 1)
         current = suite.tm.load(self.master)
-        current["files"][1]["records"][1]["notes"] = "new mainline note"
+        list(suite.tm.text_records(current))[1][1]["notes"] = "new mainline note"
         dump(self.master, current); before = self.master.read_bytes()
         result = gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)
         self.assertFalse(result["ok"])
         self.assertEqual(self.master.read_bytes(), before)
-        self.assertEqual(suite.tm.load(self.master)["files"][0]["records"][1]["translation_final"], "")
+        self.assertEqual(suite.tm.load(self.master)["files"][0]["records"][1].get("translation_final"), "")
 
     def test_last_moment_mainline_edit_is_not_overwritten(self):
         self.export(); self.accept()
         concurrent = copy.deepcopy(self.data)
-        concurrent["files"][1]["records"][1]["notes"] = "Concurrent mainline edit"
+        list(suite.tm.text_records(concurrent))[1][1]["notes"] = "Concurrent mainline edit"
         expected = gaps.json_bytes(concurrent)
         atomic = gaps.tm.atomic_json
         def edit_before_write(path, value, **kwargs):
@@ -138,7 +111,7 @@ class ExchangeTests(ExchangeFixture):
         with self.assertRaisesRegex(ValueError, "terminology"):
             gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)
         dump(self.terms, suite.term_data())
-        current = suite.tm.load(self.master); current["files"][0]["records"][1]["speaker"] = "different"
+        current = suite.tm.load(self.master); next(suite.tm.text_records(current))[1]["speaker"] = "different"
         dump(self.master, current)
         with self.assertRaisesRegex(ValueError, "source"):
             gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)
@@ -207,7 +180,7 @@ class ExchangeTests(ExchangeFixture):
         config = dump(self.root / "config.json", {"format": options.CONFIG_FORMAT, "skill": "translate-pc98-text", "options": {}, "context": {}})
         script = SKILLS / "translate-pc98-text/scripts/translation_gaps.py"
         cli(script, "import", "--manifest", self.master, "--batch", self.batch, "--csv", self.batch / "translations.csv", "--terminology", self.terms, "--config", config)
-        self.assertEqual(suite.tm.load(self.master)["files"][0]["records"][1]["translation_final"], "Beta {NAME}")
+        self.assertEqual(suite.tm.load(self.master)["files"][0]["records"][1].get("translation_final"), "Beta {NAME}")
 
     def test_configured_full_review_requires_current_reading_evidence_and_protects_inputs(self):
         data = suite.fixture(self.root, ("Alpha",))
@@ -255,24 +228,43 @@ class LocalModelTests(ExchangeFixture):
         kwargs.setdefault('handoff_options', {'allow_localized_adaptation': False})
         return super().export(**kwargs)
 
-    # The endpoint is an in-process fixture; no real model service or game is used.
-    def server(self, transform=None, declared_extra=0):
-        received = []
-        class Handler(BaseHTTPRequestHandler):
-            def do_POST(self):
-                payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                received.append((self.path, payload, self.headers.get("Authorization")))
-                body = json.loads(payload["messages"][1]["content"])
-                items = [{"id": row["id"], "translation": "Beta {NAME}" if "{NAME}" in row["original_text"] else "第二句", "uncertainties": []} for row in body["targets"]]
-                result = {"model": payload["model"], "choices": [{"finish_reason": "stop", "message": {"content": json.dumps({"translations": items})}}]}
-                if transform: result = transform(result)
-                raw = json.dumps(result).encode()
-                self.send_response(200); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(raw) + declared_extra)); self.end_headers(); self.wfile.write(raw)
-            def log_message(self, *args): pass
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
-        self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
-        return f"http://127.0.0.1:{server.server_port}/v1", received
+    def test_resume_only_reuses_matching_validated_batches(self):
+        self.export()
+        base, requests = self.server()
+        out = self.root / "results"
+        for _ in range(2):
+            local_model.generate(self.batch, self.batch / "translations.csv", out, base=base,
+                                 model="fixture-model", batch_items=1)
+        self.assertEqual(len(requests), 2)
+        (out / "response-0001.json").write_bytes(b"changed")
+        local_model.generate(self.batch, self.batch / "translations.csv", out, base=base,
+                             model="fixture-model", batch_items=1)
+        self.assertEqual(len(requests), 3)
+
+    def test_key_requires_secure_transport_and_http_error_has_detail(self):
+        from urllib.error import HTTPError
+        from io import BytesIO
+        from email.message import Message
+        from typing import Any
+        args: dict[str, Any] = dict(timeout=1, retries=0, max_response_bytes=1024, api_key="example-key")
+        from urllib import request
+        with patch.object(request, "build_opener") as opener:
+            with self.assertRaisesRegex(ValueError, "HTTPS"):
+                local_model.call_local("http://example.invalid", {}, **args)
+            opener.return_value.open.assert_not_called()
+            opener.return_value.open.side_effect = HTTPError("url", 400, "bad", Message(), BytesIO(b"invalid model example-key"))
+            with self.assertRaisesRegex(ValueError, r"400: invalid model \[redacted\]"):
+                local_model.call_local("http://[::1]", {}, **args)
+
+    def test_short_http_body_retries_without_publishing_candidates(self):
+        self.export()
+        base, requests = self.server(declared_extra=10)
+        out = self.root / "short"
+        with patch("time.sleep"), self.assertRaisesRegex(ValueError, "2 attempt"):
+            local_model.generate(self.batch, self.batch / "translations.csv", out,
+                                 base=base, model="fixture-model", retries=1)
+        self.assertEqual(len(requests), 2)
+        self.assertFalse((out / "translations.csv").exists())
 
     def test_loopback_model_gets_full_text_each_time_and_never_approves_or_writes_mainline(self):
         self.export(); before = self.master.read_bytes()

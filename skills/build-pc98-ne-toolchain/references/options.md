@@ -8,14 +8,16 @@
 |---|---|---|---|---|
 | `allow_runtime_checks` | `true` | boolean | 沿用项目动态开关；本工具本身只做离线文件处理。 | 后续运行验证工作流 |
 | `max_file_bytes` | `67108864` | 64..不限 | 读取每个输入文件的最大字节数；audit-patch 同时约束原文件、修改文件和清单。 | 全部命令 → --max-file-bytes |
-| `source_encoding` | `null` | string | null | 按实际源文和客体环境选择；null 不猜测。 | export-strings / scan-native-strings → --encoding |
-| `target_encoding` | `null` | string | null | null 沿用源编码；转换仍需实际字体和DBCS支持。 | rebuild-strings → --target-encoding |
+| `source_encoding` | `null` | string \| null | 按实际源文和客体环境选择；null 不猜测。 | export-strings / scan-native-strings → --encoding |
+| `target_encoding` | `null` | string \| null | null 沿用源编码；转换仍需实际字体和DBCS支持。 | rebuild-strings → --target-encoding |
 | `allocation_policy` | `"in-place"` | in-place / append | 保留原资源槽，或经消费者/EOF分析后显式选择追加。 | rebuild-strings → --allocation |
 | `enable_project_vcs` | `false` | boolean | 为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。 | project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py |
-| `scan_min_chars` | `2` | 1..4096 | NUL 字串候选的最小 Unicode 字符数；过滤项仍记录，不能据此确认全量提取。 | scan-native-strings → --min-chars |
+| `scan_min_chars` | `2` | 1..4096 | NUL 字串候选的最小 Unicode 字符数。报告保留过滤统计。 | scan-native-strings → --min-chars |
 | `scan_max_candidates` | `100000` | 1..1000000 | 候选数量上限；达到上限时报告未处理范围并以非零状态结束。 | scan-native-strings → --max-candidates |
 
 ## 工具参数绑定
+
+- `ne_extend.py` 使用 `--max-file-bytes` 限制原文件与扩展计划。
 
 - `ne_tool.py:inspect`：`--max-file-bytes` ← `max_file_bytes`
 - `ne_tool.py:extract-resources`：`--max-file-bytes` ← `max_file_bytes`

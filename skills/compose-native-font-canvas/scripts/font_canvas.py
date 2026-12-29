@@ -3,22 +3,23 @@
 from __future__ import annotations
 
 import argparse
+from typing import Any
 import copy
-import hashlib
+from pathlib import Path
+import sys
+import tempfile
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+from pc98_toolkit.io import digest, read_json, publish_directory
+from pc98_toolkit.graphics import pack_rows, png_bytes as render_png
 import io
 import json
 import math
-from pathlib import Path
 import re
 import unicodedata
 
 RECIPE = "native-font-canvas-recipe-v1"
 COMPONENT = "native-font-canvas-component-v1"
 ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
-
-
-def digest(data):
-    return hashlib.sha256(data).hexdigest()
 
 
 def integer(value, name, low, high):
@@ -35,12 +36,6 @@ def check_rows(rows, width=None, height=None):
         raise ValueError("pixel dimensions mismatch")
     if any(not isinstance(row, str) or len(row) != width or set(row) - {"0", "1"} for row in rows):
         raise ValueError("pixel rows must be equal-width 0/1 strings")
-
-
-def pack_rows(rows: list[str]) -> bytes:
-    width = len(rows[0])
-    stride = (width + 7) // 8
-    return b"".join(int(row.ljust(stride * 8, "0"), 2).to_bytes(stride, "big") for row in rows)
 
 
 def unpack_rows(raw, width, height):
@@ -84,17 +79,8 @@ def join_tiles(raw, width, height, tile_width, tile_height):
 
 
 def png_bytes(rows):
-    from PIL import Image
     check_rows(rows)
-    height, width = len(rows), len(rows[0])
-    img = Image.new("1", (width, height), 1)
-    for y, row in enumerate(rows):
-        for x, bit in enumerate(row):
-            if bit == "1":
-                img.putpixel((x, y), 0)
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    return buf.getvalue()
+    return render_png(rows)
 
 
 def read_png(raw, width, height):
@@ -183,7 +169,7 @@ def compose(entry, glyphs, font_size):
         top = y_origin + line_index * line_height
         line_layouts.append({"line": line_index, "x": x_origin, "y": top, "advance_width": used_width})
         cursor = x_origin
-        for ch, step in zip(line, advances):
+        for ch, step in zip(line, advances, strict=True):
             glyph = glyphs[ch]
             left = cursor + glyph["bearing"][0] + offsets["glyph_offset_x"]
             y_top = top + glyph["bearing"][1] + offsets["glyph_offset_y"]
@@ -255,9 +241,12 @@ def load_font(source, recipe_dir, characters):
 
 def verify(component_path):
     path = Path(component_path)
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = read_json(path)
     if data.get("format") != COMPONENT or not data.get("entries"):
         raise ValueError("invalid component")
+    for font in data["fonts"].values():
+        for glyph in font["glyphs"].values():
+            validate_glyph(glyph)
     names = set()
     pixels = 0
     for item in data["entries"]:
@@ -296,7 +285,7 @@ def build(recipe_path, output):
     recipe_path, output = Path(recipe_path).resolve(), Path(output).resolve()
     if output == recipe_path or recipe_path.is_relative_to(output):
         raise ValueError("output must not overwrite recipe")
-    recipe = json.loads(recipe_path.read_text(encoding="utf-8-sig"))
+    recipe = read_json(recipe_path)
     if recipe.get("format") != RECIPE or not isinstance(recipe.get("fonts"), dict) or not recipe.get("entries"):
         raise ValueError("invalid font-canvas recipe")
     fonts = {}
@@ -304,7 +293,9 @@ def build(recipe_path, output):
         characters = {ch for entry in recipe["entries"] if entry["font"] == name for ch in entry["text"] if ch != "\n"}
         if characters:
             fonts[name] = load_font(source, recipe_path.parent, characters)
-    component = {
+            for glyph in fonts[name]["glyphs"].values():
+                validate_glyph(glyph)
+    component: dict[str, Any] = {
         "format": COMPONENT,
         "pixel_format": "1bpp-row-major-msb-ink1-tile-major",
         "pillow_version": pillow_version,
@@ -352,10 +343,14 @@ def build(recipe_path, output):
     sources = {recipe_path, *(Path(font['path']) for font in fonts.values())}
     if any((output / name).resolve() in sources for name in files):
         raise ValueError('canvas output overlaps a source file')
-    for relative, content in files.items():
-        target = output / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(content)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        stage = Path(tmp) / "component"
+        for relative, content in files.items():
+            target = stage / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+        publish_directory(stage, output, replace=True)
     return {"ok": True, "canvases": len(names), "pixels": area}
 
 
@@ -374,7 +369,6 @@ def main():
         return 0
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
-    return 2
 
 
 if __name__ == "__main__":

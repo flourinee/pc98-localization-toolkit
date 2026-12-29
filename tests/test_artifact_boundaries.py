@@ -11,11 +11,13 @@ from unittest.mock import patch
 import zipfile
 
 from PIL import Image
-from test_run_options import SKILLS, cli, dump
-from test_ne_toolchain import fixture as ne_fixture, NEImage, export_strings
+from helpers import SKILLS, cli, dump
+from helpers import ne_fixture, skill
+ne_format = skill("build-pc98-ne-toolchain", "ne_format")
+NEImage, export_strings = ne_format.NEImage, ne_format.export_strings
 
 sys.path.insert(0, str(SKILLS / 'build-pc98-release/scripts'))
-import test_pc98_suite as suite
+import helpers as suite
 from common.pc98_font import encode_text, decode_text, MappingError
 sys.path.insert(0, str(SKILLS / 'game-compression-codecs/scripts'))
 import lzss_toolkit as lzss
@@ -63,7 +65,7 @@ class ArtifactBoundaryTests(unittest.TestCase):
         self.assertEqual(source.read_bytes(), before)
 
     def test_zip_outputs_and_font_sources_are_distinct_even_with_force(self):
-        profile, mapping, _ = suite.FontReleaseTests().fixture_font(self.root)
+        profile, mapping, _ = suite.fixture_font(self.root)
         data = json.loads(profile.read_bytes())
         fonts = self.root / 'fonts'
         fonts.mkdir()
@@ -85,7 +87,7 @@ class ArtifactBoundaryTests(unittest.TestCase):
             self.assertIn('宋体.ttf', archive.read(sums).decode('utf-8'))
 
     def test_packager_rejects_unrelated_atlas(self):
-        profile, mapping, _ = suite.FontReleaseTests().fixture_font(self.root)
+        profile, mapping, _ = suite.fixture_font(self.root)
         glyphs = self.root / 'glyphs'
         suite.fonts.build(profile, mapping, glyphs)
         Image.new('1', (1, 1)).save(glyphs / 'atlas.png')
@@ -95,7 +97,7 @@ class ArtifactBoundaryTests(unittest.TestCase):
         self.assertFalse(output.exists())
 
     def test_encoding_rejects_reassigned_donor_and_incompatible_codec(self):
-        _, _, mapping = suite.FontReleaseTests().fixture_font(self.root)
+        _, _, mapping = suite.fixture_font(self.root)
         with self.assertRaises(MappingError):
             encode_text('亜', mapping, mapping_policy='unencodable')
         with self.assertRaises(MappingError):

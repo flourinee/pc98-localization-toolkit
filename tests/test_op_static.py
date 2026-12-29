@@ -8,10 +8,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from test_run_options import SKILLS, cli, dump, options
+from helpers import SKILLS, cli, dump, options
 sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
-import test_pc98_suite as suite
-from engine_adapter import AdapterError, EngineAdapter, Reference, Token, StructuralFixup
+import helpers as suite
+from pc98_toolkit.engine_adapter import AdapterError, EngineAdapter, Reference, Token, StructuralFixup
 from pc98_toolkit import audit_ops
 
 
@@ -40,6 +40,8 @@ class ByteAdapter(EngineAdapter):
 
 class OpAdapterTests(unittest.TestCase):
     def test_programming_errors_propagate_instead_of_becoming_audit_findings(self):
+        with self.assertRaisesRegex(ValueError, "truncated wait"):
+            ByteAdapter().parse(b"\xf0")
         class BrokenDecoder(ByteAdapter):
             def decode_next(self, data, offset, state):
                 raise KeyError('decoder contract bug')
@@ -69,14 +71,15 @@ class OpAdapterTests(unittest.TestCase):
             def encode_text(self, text, token):
                 return text.encode('ascii')
 
-            def references(self, data):
+            def references(self, data, *, tokens=None):
                 return [Reference(str(i), 'target', 'missing' if self.broken else str(i)) for i in range(len(data))]
 
         adapter = CountingAdapter()
+        self.assertEqual(adapter.rebuild(b"A", {0: "B"}), b"B")
         for count in (10, 1000):
             adapter.parse_count = 0
             adapter.verify_rebuild(b'A' * count, b'A' * count)
-            self.assertEqual(adapter.parse_count, 4)
+            self.assertEqual(adapter.parse_count, 2)
         adapter.broken = True
         with self.assertRaisesRegex(AdapterError, 'validated record identity'):
             adapter.verify_rebuild(b'A', b'A')
@@ -132,19 +135,31 @@ class OpAdapterTests(unittest.TestCase):
         invalid = b'\xf0\xffAB\0'
         self.assertFalse(adapter.audit_rebuild(invalid,invalid,{})['ok'])
 
-    def test_project_verifier_cannot_replace_generic_control_checks(self):
+    def test_project_verifier_called_once_per_stream(self):
         class ProjectVerifier(ByteAdapter):
-            def verify_rebuild(self, original, rebuilt, **kwargs):
-                pass
+            verifications = 0
+            parses = 0
 
-        result = ProjectVerifier().audit_rebuild(b'A\xf0\x02B\0', b'A\xf0\x03B\0', {})
+            def parse(self, data):
+                self.parses += 1
+                return super().parse(data)
+
+            def verify_rebuild(self, original, rebuilt, *, source_tokens=None, target_tokens=None, **kwargs):
+                self.verifications += 1
+                super().verify_rebuild(original, rebuilt, source_tokens=source_tokens,
+                                       target_tokens=target_tokens, **kwargs)
+
+        adapter = ProjectVerifier()
+        result = adapter.audit_rebuild(b'A\xf0\x02B\0', b'A\xf0\x03B\0', {})
         self.assertFalse(result['checks']['controls'])
+        self.assertEqual((adapter.verifications, adapter.parses), (2, 3))
 
     def test_inline_controls_and_unknown_records_cannot_disappear(self):
         class Inline(EngineAdapter):
             def decode_next(self, data, offset, state):
                 return Token("text", 0, len(data), data, text=data.decode("ascii"))
             def encode_text(self, text, token):return text.encode("ascii")
+        self.assertTrue(Inline().audit_rebuild(b"A\n", b"B\n", {0: "B\n"})["ok"])
         report = Inline().audit_rebuild(b"A\nB\tC", b"XYZ", {0: "XYZ"})
         self.assertFalse(report["ok"])
         self.assertIn("inline control", report["problems"][0]["error"])

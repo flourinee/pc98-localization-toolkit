@@ -6,19 +6,22 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import os
 from collections import defaultdict
-from pathlib import Path, PurePosixPath
-from typing import Iterable, Mapping, TypedDict
+from pathlib import Path
+from typing import TypedDict
+from collections.abc import Iterable, Mapping
 
 import sys
-from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
 
 
+from pc98_toolkit.binary import check_int, safe_relative_posix
+from pc98_toolkit.font_codec import LoadedFontMap, MappingError, encode_mapped_text, load_map
+from pc98_toolkit import text_manifest as tm
+
+
 REQUIRED_FIELDS = {"file", "offset", "length", "raw_hex", "original_text"}
-CODE_FIELDS = ("code", "code_hex", "sjis_hex", "bytes_hex", "encoded_hex")
 
 
 class ParsedRow(TypedDict):
@@ -40,13 +43,7 @@ def integer(value: str) -> int:
 
 
 def safe_relative(value: str) -> Path:
-    normalized = value.replace("\\", "/")
-    path = PurePosixPath(normalized)
-    if path.is_absolute() or not path.parts or ".." in path.parts:
-        raise ToolError(f"unsafe relative file path: {value!r}")
-    if ":" in path.parts[0]:
-        raise ToolError(f"unsafe drive-qualified file path: {value!r}")
-    return Path(*path.parts)
+    return Path(safe_relative_posix(value))
 
 
 def parse_hex(value: str, label: str) -> bytes:
@@ -57,6 +54,12 @@ def parse_hex(value: str, label: str) -> bytes:
 
 
 def load_rows(path: Path) -> list[ParsedRow]:
+    if path.suffix.lower() == ".json":
+        master = tm.load(path)
+        return [ParsedRow(line=i, id=record["id"], file=safe_relative(entry["file"]),
+                          offset=record["offset"], length=record["length"], raw=bytes.fromhex(record["raw_hex"]),
+                          source=tm.row_for(entry, record))
+                for i, (entry, record) in enumerate(tm.text_records(master), 1)]
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
         fields = set(reader.fieldnames or [])
@@ -70,12 +73,10 @@ def load_rows(path: Path) -> list[ParsedRow]:
                 raise ToolError(f"CSV line {line}: row width differs from header")
             relative = safe_relative(source["file"] or "")
             try:
-                offset = integer(source["offset"] or "")
-                length = integer(source["length"] or "")
+                offset = check_int(integer(source["offset"] or ""), "offset", 0)
+                length = check_int(integer(source["length"] or ""), "length", 0)
             except ValueError as exc:
                 raise ToolError(f"CSV line {line}: invalid offset or length") from exc
-            if offset < 0 or length < 0:
-                raise ToolError(f"CSV line {line}: offset and length must be nonnegative")
             raw = parse_hex(source["raw_hex"] or "", f"CSV line {line} raw_hex")
             if len(raw) != length:
                 raise ToolError(
@@ -132,38 +133,6 @@ def verify_source(rows: Iterable[ParsedRow], source_root: Path) -> int:
     return count
 
 
-def load_map(path: Path | None) -> dict[str, bytes]:
-    if path is None:
-        return {}
-    data = json.loads(path.read_text(encoding="utf-8-sig"))
-    result: dict[str, bytes] = {}
-    if isinstance(data, dict) and isinstance(data.get("entries"), list):
-        entries = data["entries"]
-        for entry in entries:
-            if not isinstance(entry, dict):
-                continue
-            char = entry.get("char") or entry.get("character")
-            code = next((entry.get(key) for key in CODE_FIELDS if entry.get(key)), None)
-            if isinstance(char, str) and len(char) == 1 and isinstance(code, str):
-                result[char] = parse_hex(code, f"map entry for {char!r}")
-    elif isinstance(data, dict):
-        for char, code in data.items():
-            if isinstance(char, str) and len(char) == 1 and isinstance(code, str):
-                result[char] = parse_hex(code, f"map entry for {char!r}")
-    if not result:
-        raise ToolError(f"no character mappings found in {path}")
-    reverse: dict[bytes, str] = {}
-    for char, code in result.items():
-        if not code:
-            raise ToolError(f"empty mapping for {char!r}")
-        if code in reverse and reverse[code] != char:
-            raise ToolError(
-                f"duplicate mapped code {code.hex().upper()} for {reverse[code]!r} and {char!r}"
-            )
-        reverse[code] = char
-    return result
-
-
 def load_reserved(values: list[str], json_path: Path | None) -> list[tuple[str, bytes]]:
     result = [(f"command-line:{value}", parse_hex(value, "--reserved-hex")) for value in values]
     if json_path is not None:
@@ -189,19 +158,6 @@ def load_reserved(values: list[str], json_path: Path | None) -> list[tuple[str, 
             raise ToolError(f"reserved sequence {name!r} cannot be empty")
         unique.setdefault(code, name)
     return [(name, code) for code, name in unique.items()]
-
-
-def encode_text(text: str, mapping: dict[str, bytes], encoding: str) -> tuple[bytes, list[bytes]]:
-    output = bytearray()
-    units: list[bytes] = []
-    for char in text:
-        try:
-            unit = mapping[char] if char in mapping else char.encode(encoding)
-        except UnicodeEncodeError as exc:
-            raise ToolError(f"character {char!r} is not mapped and cannot encode as {encoding}") from exc
-        output.extend(unit)
-        units.append(unit)
-    return bytes(output), units
 
 
 def collision_messages(
@@ -235,7 +191,7 @@ def selected_text(row: ParsedRow, field: str) -> str:
 def audit_rows(
     rows: list[ParsedRow],
     field: str,
-    mapping: dict[str, bytes],
+    mapping: LoadedFontMap,
     encoding: str,
     reserved: list[tuple[str, bytes]],
 ) -> tuple[int, list[str]]:
@@ -246,7 +202,12 @@ def audit_rows(
         if not text:
             continue
         checked += 1
-        encoded, units = encode_text(text, mapping, encoding)
+        units: list[bytes] = []
+        try:
+            encoded = encode_mapped_text(text, mapping, fallback_encoding=encoding, units=units)
+        except MappingError as exc:
+            problems.append(f"{row['id']}: {exc}")
+            continue
         for message in collision_messages(encoded, units, reserved):
             problems.append(f"{row['id']}: {message}")
     return checked, problems
@@ -302,7 +263,7 @@ def build_parser() -> argparse.ArgumentParser:
     validate.set_defaults(func=command_validate)
 
     audit = subparsers.add_parser("audit", help="encode translations and flag reserved byte sequences")
-    audit.add_argument("--csv", type=Path, required=True)
+    audit.add_argument("--csv", "--manifest", type=Path, required=True)
     add_encoding_options(audit)
     audit.set_defaults(func=command_audit)
 
@@ -316,7 +277,6 @@ def main() -> int:
         return int(args.func(args))
     except (ToolError, ValueError, OSError) as exc:
         parser.error(str(exc))
-    return 2
 
 
 if __name__ == "__main__":

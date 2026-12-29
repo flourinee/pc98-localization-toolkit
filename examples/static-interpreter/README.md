@@ -2,9 +2,9 @@
 
 本例是刻意构造的 26 字节脚本，用于演示“逆向 OP 结果 → 生成解释器 →
 解码／控制流／状态与事件”。[证据说明](evidence.md)给出独立的预期行为；
-[规格](op-spec.json)是可运行的结构化输入，不代表真实游戏的逆向结果。
+[规格](op-spec.json)定义可执行的规则、操作数和状态。
 
-在仓库根目录运行，输出目录需是新目录：
+在仓库根目录运行以下命令。重复构建会更新同一目录中的生成文件。
 
 ```sh
 python skills/build-pc98-text-toolchain/scripts/static_interpreter.py build --spec examples/static-interpreter/op-spec.json --out-dir .artifacts/static-interpreter/generated

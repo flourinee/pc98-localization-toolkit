@@ -169,7 +169,7 @@
     "gap_target_field": {
       "type": "string",
       "default": "translation_final",
-      "description": "补译回写字段；终稿列表示构建用文本，不代表已经校对。",
+      "description": "补译回写字段。构建使用终稿列，审校状态由账本记录。",
       "used_by": "translation_gaps.py export → --target-field",
       "choices": [
         "translation_draft",
@@ -319,12 +319,32 @@
         "allow_localized_adaptation": "allow_localized_adaptation"
       },
       "context": {}
+    },
+    "restore_text_structure.py": {
+      "arguments": {},
+      "context": {
+        "batch": "batch",
+        "reviewed_csv": "reviewed_csv",
+        "structure": "structure"
+      }
     }
   },
   "context": {
     "handoff_notes": {
       "json": false,
       "description": "可选的本项目 UTF-8 补充交接说明；与 --handoff-notes 指向同一文件并绑定内容哈希。"
+    },
+    "batch": {
+      "json": false,
+      "description": "待回插的补译批次目录"
+    },
+    "reviewed_csv": {
+      "json": false,
+      "description": "已校对的纯正文 CSV"
+    },
+    "structure": {
+      "json": false,
+      "description": "正文结构映射 JSON"
     }
   },
   "shared": {

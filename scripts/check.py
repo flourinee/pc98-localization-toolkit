@@ -23,6 +23,8 @@ def run_command(label, command, logs, *, unittest_report=None):
     if unittest_report is not None:
         try:
             stats = json.loads(unittest_report.read_text(encoding='utf-8'))
+            if not isinstance(stats, dict) or not isinstance(stats.get("counts"), dict):
+                raise ValueError("invalid unittest result")
             counts = stats['counts']
             keys = ('tests', 'failures', 'errors', 'skipped', 'expected_failures', 'unexpected_successes')
             valid = (stats.get('format') == 'pc98-unittest-result-v1' and
@@ -30,14 +32,14 @@ def run_command(label, command, logs, *, unittest_report=None):
             entry.update(counts=counts, skipped_tests=bool(counts.get('skipped')))
             entry['ok'] = (entry['ok'] and valid and stats.get('ok') is True and counts['tests'] > 0
                            and not any(counts[key] for key in ('failures', 'errors', 'skipped', 'unexpected_successes')))
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        except (OSError, ValueError, KeyError) as error:
             entry.update(ok=False, result_error=str(error))
     print(label + ": " + ("passed" if entry["ok"] else "FAILED"), flush=True)
     if not entry["ok"]:
         print(content[-6000:], flush=True)
     return entry
 
-def check(report, coverage=False):
+def check(report, coverage=False, *, require_full=False, merge_coverage=()):
     report = Path(report).resolve()
     logs = report.parent / "logs"
     logs.mkdir(parents=True, exist_ok=True)
@@ -55,19 +57,9 @@ def check(report, coverage=False):
                 previous.unlink()
         runner = python + ['-m', 'coverage', 'run', '--parallel-mode', '--data-file', str(coverage_file),
                            '--rcfile', str(ROOT / 'pyproject.toml')]
-    suites = [
-        ('pc98-integration', 'skills/build-pc98-release/scripts', 'test_pc98_suite.py'),
-        ('translation-structure', 'skills/translate-pc98-text/scripts', 'test_structure_workflow.py'),
-        ('ne-audits', 'skills/build-pc98-ne-toolchain/tests', 'test_ne_tools.py'),
-        ('review-ledger', 'skills/localize-game-text-two-pass/scripts', 'test_*.py'),
-        ('font-canvas', 'skills/compose-native-font-canvas/scripts', 'test_font_canvas.py'),
-        ('distribution', 'tests', 'test_*.py'),
-    ]
-    results = []
-    for name, start, pattern in suites:
-        stats = logs / (name + '.json')
-        command = runner + ['scripts/run_unittests.py', '--start', start, '--pattern', pattern, '--report', str(stats)]
-        results.append(run_command(name, command, logs, unittest_report=stats))
+    stats = logs / 'unittests.json'
+    command = runner + ['scripts/run_unittests.py', '--start', 'tests', '--pattern', 'test_*.py', '--report', str(stats)]
+    results = [run_command("unittests", command, logs, unittest_report=stats)]
     tests = [
         ("compression", ["skills/game-compression-codecs/scripts/lzss_toolkit.py", "selftest"]),
         ("font-adapter", ["skills/build-pc98-fonts/scripts/font_container_adapter.py", "self-test"]),
@@ -89,8 +81,12 @@ def check(report, coverage=False):
             if not entry["ok"]:
                 break
     if coverage:
+        # Discovery imports tests. Also check the standalone help entry points.
+        for path in sorted((ROOT / 'tests').glob('test_*.py')):
+            if 'unittest.main(' in path.read_text(encoding='utf8'):
+                results.append(run_command(path.stem+'-help',runner+[str(path),'--help'],logs))
         commands = [
-            ('coverage-combine', ['combine', '--data-file', str(coverage_file), str(coverage_file.parent)]),
+            ('coverage-combine', ['combine', '--data-file', str(coverage_file), '--keep', str(coverage_file.parent), *map(str,merge_coverage)]),
             ('coverage-json', ['json', '--data-file', str(coverage_file), '-o', str(coverage_file.parent / 'coverage.json')]),
             ('coverage-xml', ['xml', '--data-file', str(coverage_file), '-o', str(coverage_file.parent / 'coverage.xml')]),
         ]
@@ -102,15 +98,26 @@ def check(report, coverage=False):
     result = {"ok": all(r["ok"] for r in results), "python": sys.version.split()[0], "platform": sys.platform, "structure": structure, "checks": results}
     if coverage and (coverage_file.parent / 'coverage.json').is_file():
         result['coverage'] = {'totals': json.loads((coverage_file.parent / 'coverage.json').read_text(encoding='utf-8'))['totals']}
+    if require_full:
+        totals = result.get("coverage", {}).get("totals", {})
+        result["full_python_coverage"] = (totals.get("num_statements", 0) > 0
+                                           and totals.get("num_branches", 0) > 0
+                                           and totals.get("missing_lines") == 0
+                                           and totals.get("missing_branches") == 0)
+        result["ok"] = result["ok"] and result["full_python_coverage"]
     write_json(report, result)
     return result["ok"]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path, default=ROOT / ".artifacts" / "checks" / "report.json")
-    parser.add_argument('--coverage', action='store_true', help='Write shared-runtime branch coverage JSON/XML (development dependencies required)')
+    parser.add_argument('--coverage', action='store_true', help='Write repository Python line and branch coverage JSON/XML (development dependencies required)')
+    parser.add_argument('--require-full', action='store_true', help='Fail for any uncovered Python line or branch')
+    parser.add_argument('--merge-coverage', type=Path, action='append', default=[],
+                        help='Also combine an independent platform or native differential coverage.py database')
     args = parser.parse_args()
-    return 0 if check(args.report, coverage=args.coverage) else 1
+    return 0 if check(args.report, coverage=args.coverage or args.require_full or bool(args.merge_coverage),
+                      require_full=args.require_full, merge_coverage=args.merge_coverage) else 1
 
 if __name__ == "__main__":
     raise SystemExit(main())

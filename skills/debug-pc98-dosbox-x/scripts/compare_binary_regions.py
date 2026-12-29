@@ -18,30 +18,15 @@ def integer(value: str) -> int:
     return int(value, 0)
 
 
-def difference_runs(left: bytes, right: bytes, base: int) -> list[dict[str, object]]:
-    limit = max(len(left), len(right))
-    runs: list[dict[str, object]] = []
-    start: int | None = None
-    for index in range(limit):
-        a = left[index] if index < len(left) else None
-        b = right[index] if index < len(right) else None
-        if a != b and start is None:
-            start = index
-        if a == b and start is not None:
-            runs.append(make_run(left, right, start, index, base))
-            start = None
-    if start is not None:
-        runs.append(make_run(left, right, start, limit, base))
-    return runs
+from pc98_toolkit.binary import difference_runs as difference_runs
 
 
-def make_run(left: bytes, right: bytes, start: int, end: int, base: int) -> dict[str, object]:
-    return {
-        "offset": base + start,
-        "length": end - start,
-        "original_hex": left[start:end].hex(" "),
-        "candidate_hex": right[start:end].hex(" "),
-    }
+def read_region(path: Path, start: int, length: int | None) -> bytes:
+    with path.open("rb") as stream:
+        if start + (length or 0) > stream.seek(0, 2):
+            raise ValueError("requested interval exceeds an input file")
+        stream.seek(start)
+        return stream.read(length) if length is not None else stream.read()
 
 
 def main() -> int:
@@ -50,25 +35,17 @@ def main() -> int:
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--start", type=integer, default=0)
     parser.add_argument("--length", type=integer)
-    parser.add_argument("--expect-identical", action="store_true")
+    parser.add_argument("--expect-identical", action=argparse.BooleanOptionalAction)
     parser.add_argument("--json", action="store_true")
     args = configured_args(parser, "debug-pc98-dosbox-x", "compare_binary_regions.py")
 
+    if args.start < 0 or (args.length is not None and args.length < 0):
+        parser.error("--start and --length must be nonnegative")
     try:
-        original = args.original.read_bytes()
-        candidate = args.candidate.read_bytes()
+        left = read_region(args.original, args.start, args.length)
+        right = read_region(args.candidate, args.start, args.length)
     except CLI_ERRORS as exc:
         parser.error(str(exc))
-    if args.start < 0:
-        parser.error("--start cannot be negative")
-    end = None if args.length is None else args.start + args.length
-    if args.length is not None and args.length < 0:
-        parser.error("--length cannot be negative")
-    available = min(len(original), len(candidate))
-    if args.start > available or (end is not None and end > available):
-        parser.error('requested interval exceeds an input file')
-    left = original[args.start:end]
-    right = candidate[args.start:end]
     runs = difference_runs(left, right, args.start)
     report = {
         "original": str(args.original),
@@ -86,7 +63,7 @@ def main() -> int:
         print(f"identical={report['identical']} differences={len(runs)}")
         for run in runs:
             print(f"0x{run['offset']:X} len={run['length']}: {run['original_hex']} -> {run['candidate_hex']}")
-    return 1 if args.expect_identical and runs else 0
+    return 1 if runs else 0
 
 
 if __name__ == "__main__":

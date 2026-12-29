@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Regenerate separate universal, hash-checked toolkit dependency locks."""
 import argparse
+import importlib.util
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -16,9 +18,12 @@ def main():
     parser.add_argument('--uv', type=Path, help='Optional uv executable for bootstrapping the development environment')
     args = parser.parse_args()
     command = [str(args.uv.resolve())] if args.uv else [sys.executable, '-m', 'uv']
-    inputs = []
-    if args.component in ('all', 'toolkit'):
-        inputs += ['requirements.in', 'requirements-dev.in']
+    if not args.uv and importlib.util.find_spec("uv") is None:
+        executable = shutil.which("uv")
+        if not executable:
+            parser.error("install uv or supply --uv")
+        command = [executable]
+    inputs = ['requirements.in', 'requirements-dev.in']
     for source in inputs:
         output = str(Path(source).with_suffix('.lock'))
         options = ['--universal', '--python-version', '3.11', '--no-python-downloads',

@@ -6,9 +6,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from typing import Any
 from pathlib import Path
 
-import audit_review_ledger as tool
+from helpers import skill
+
+tool = skill("localize-game-text-two-pass", "audit_review_ledger")
 
 
 def row(row_id="dialogue:1", **updates):
@@ -63,6 +66,7 @@ class ReviewLedgerTests(unittest.TestCase):
 
     def test_full_read_with_findings_or_pending_actions_is_not_ready(self):
         current = row()
+        update: dict[str, Any]
         for update in ({"accuracy": "needs_work"}, {"terminology": "pending"}, {"pending_actions": ["confirm speaker"]}):
             with self.subTest(update=update):
                 result = tool.audit([current], [review(current, **update)])
@@ -72,6 +76,7 @@ class ReviewLedgerTests(unittest.TestCase):
 
     def test_exact_fingerprints_detect_changed_translation_source_and_controls(self):
         original = row()
+        update: dict[str, Any]
         for update in ({"translation_final": "你好。\x1f%01"}, {"original_text": "こんばんは。\x1f%01"},
                        {"translation_final": "早上好。␟%01"}, {"translation_final": original["translation_final"] + " "}):
             with self.subTest(update=update):
@@ -89,6 +94,7 @@ class ReviewLedgerTests(unittest.TestCase):
 
     def test_unproved_full_coverage_and_not_applicable_rejected(self):
         current = row()
+        update: dict[str, Any]
         for update in ({"context_refs": []}, {"first_pass_reviewed": "true"},
                        {"voice": "not_applicable"}, {"accuracy": "not_applicable"}):
             with self.subTest(update=update):
@@ -106,6 +112,7 @@ class ReviewLedgerTests(unittest.TestCase):
 
     def test_malformed_status_values_are_integrity_errors(self):
         current = row()
+        update: dict[str, Any]
         for update in ({"coverage": []}, {"accuracy": {}}, {"pending_actions": "none"}):
             with self.subTest(update=update):
                 self.assertFalse(tool.audit([current], [review(current, **update)])["integrity_ok"])

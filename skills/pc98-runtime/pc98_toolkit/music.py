@@ -117,7 +117,7 @@ def smooth_repeat(pcm: bytes, loop: Loop, channels: int, width: int, blend: int 
         a = (loop.end_exclusive - size + i) * stride
         b = (loop.start - size + i) * stride
         left, right = _samples(pcm[a:a+stride], width), _samples(pcm[b:b+stride], width)
-        for channel, (x, y) in enumerate(zip(left, right)):
+        for channel, (x, y) in enumerate(zip(left, right, strict=True)):
             value = round(x + (y - x) * (i + 1) / size)
             offset = a + channel * width
             result[offset:offset+width] = value.to_bytes(width, "little", signed=width != 1)
@@ -187,9 +187,9 @@ def write_loop(source: Path, destination: Path, loop: Loop | None) -> None:
                                       0, 0, loop.start, loop.end_exclusive-1, 0, 0))
         struct.pack_into("<I", output, 4, len(output)-8)
         data = bytes(output)
-        if _read_loop(data, frames, stride) != loop:
-            raise ValueError("loop readback mismatch")
-    atomic_write(destination, data, overwrite=False)
+    if destination.resolve() == source.resolve():
+        raise ValueError("loop output overlaps source")
+    atomic_write(destination, data)
 
 
 def audit_loop(path: Path, track: dict[str, Any]) -> dict[str, Any] | None:
@@ -212,7 +212,7 @@ def audit_loop(path: Path, track: dict[str, Any]) -> dict[str, Any] | None:
         wav.setpos(loop.start)
         first = _samples(wav.readframes(1), width)
     result: dict[str, Any] = dict(intro_frames=loop.start, loop_frames=loop.length, tail_frames=tail,
-                                  seam_delta=[b-a for a, b in zip(last, first)], timing="unverified")
+                                  seam_delta=[b-a for a, b in zip(last, first, strict=True)], timing="unverified")
     if "channel_intro_period_ticks" in spec or "loop_ticks" in spec or "timers" in spec:
         channels = spec["channel_intro_period_ticks"]
         if set(channels) != set(track["active_channels"]):

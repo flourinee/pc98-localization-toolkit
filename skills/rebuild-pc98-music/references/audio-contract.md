@@ -12,7 +12,7 @@ File checks validate declared ending-evidence identity, not its semantic truth. 
 
 ## Optional per-track checks for v1
 
-Existing plans may omit the new fields. A verified track covers only requested static checks. The report always marks `runtime_playback` as `unverified`. Keep device and native-driver results separately.
+Legacy plans may omit the optional fields. A verified track passed the requested checks. Record device playback and driver evidence in the project. A damaged RIFF/WAVE input fails PCM validation. Other formats use FFmpeg when available.
 
 For PCM WAV use `"loop": null` on natural endings to check absence of a sampler loop. On loop tracks supply the following fields alongside the existing file, duration and evidence entries. This synthetic example uses 8 kHz, 12 frames, and two release frames.
 

@@ -7,6 +7,7 @@
 *.BIN -text
 LICENSE -text -whitespace
 components/ida-mcp export-ignore
+components/pc98-native/LICENSE -text -whitespace
 LICENSES/** -text -whitespace
 skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/** -text -whitespace -whitespace
 tests/fixtures/fonts/** -text -whitespace

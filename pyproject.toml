@@ -5,7 +5,7 @@ include = ["**/*.py"]
 extend-exclude = ["components/ida-mcp", ".artifacts", ".venv-*"]
 
 [tool.ruff.lint]
-select = ["E9", "F63", "F7", "F82"]
+select = ["E9", "F", "B023", "B904", "B905", "UP006", "UP007", "UP035"]
 
 [tool.mypy]
 python_version = "3.11"
@@ -13,24 +13,14 @@ strict = true
 follow_imports = "silent"
 files = ["skills/pc98-runtime/pc98_toolkit"]
 
-# Existing dynamic CLI/serialization functions are checked too; annotations on
-# public contracts are strict, while older function signatures migrate in place.
-[[tool.mypy.overrides]]
-module = [
-  "pc98_toolkit.options", "pc98_toolkit.text_manifest",
-  "pc98_toolkit.project_manifest", "pc98_toolkit.project_vcs",
-  "pc98_toolkit.audit_ops",
-]
-disallow_untyped_defs = false
-disallow_untyped_calls = false
-warn_return_any = false
-check_untyped_defs = true
-
 [tool.coverage.run]
 branch = true
-source = ["skills/pc98-runtime/pc98_toolkit"]
+source = ["skills", "scripts", "examples", "tests"]
+parallel = true
+patch = ["subprocess"]
 relative_files = true
 
 [tool.coverage.report]
+include_namespace_packages = true
 show_missing = true
 skip_empty = true

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Compare indexed pixels, palette, transparency and visible RGBA independently."""
-from dataclasses import dataclass
 import argparse
 import hashlib
 import json
@@ -10,48 +9,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
 from pc98_toolkit.io import CLI_ERRORS
+from pc98_toolkit.graphics import Frame as Frame, compare_frames as compare_frames, pixel_difference as pixel_difference, prepare_output
+from pc98_toolkit.errors import ToolkitError
 
-@dataclass(frozen=True)
-class Frame:
-    width: int
-    height: int
-    indices: bytes
-    palette: tuple[tuple[int, int, int], ...]
-    transparent_index: int | None = None
-
-    def validate(self):
-        if self.width <= 0 or self.height <= 0 or len(self.indices) != self.width * self.height:
-            raise ValueError('invalid geometry or pixel count')
-        if not 1 <= len(self.palette) <= 256 or any(len(c) != 3 or any(not 0 <= v <= 255 for v in c) for c in self.palette):
-            raise ValueError('palette requires 1..256 RGB8 triples')
-        if max(self.indices, default=0) >= len(self.palette):
-            raise ValueError('pixel index outside palette')
-        if self.transparent_index is not None and not 0 <= self.transparent_index < len(self.palette):
-            raise ValueError('invalid transparent index')
-        return self
-
-    def rgba(self):
-        return [(0,0,0,0) if i == self.transparent_index else (*self.palette[i], 255) for i in self.indices]
-
-def pixel_difference(left, right, width, height):
-    """Compare width*height pixels on each side, as established by the caller."""
-    count, x0, y0, x1, y1 = 0, width, height, -1, -1
-    for i, (a,b) in enumerate(zip(left,right)):
-        if a != b:
-            count += 1
-            x,y = i % width, i // width
-            x0,y0,x1,y1 = min(x0,x),min(y0,y),max(x1,x),max(y1,y)
-    return {'count': count, 'bbox_inclusive': [x0,y0,x1,y1] if count else None}
-
-def compare_frames(before, after):
-    """Compare valid frames; loaders/Frame.validate establish pixel and palette shape."""
-    if (before.width,before.height) != (after.width,after.height):
-        raise ValueError('geometry differs; resampling/alignment must be explicit outside comparison')
-    indices = pixel_difference(before.indices, after.indices, before.width, before.height)
-    rgba = pixel_difference(before.rgba(), after.rgba(), before.width, before.height)
-    changed = [i for i in range(max(len(before.palette),len(after.palette))) if (before.palette[i] if i < len(before.palette) else None) != (after.palette[i] if i < len(after.palette) else None)]
-    transparency_equal = before.transparent_index == after.transparent_index
-    return {'pixel_indices': indices, 'visible_rgba': rgba, 'palette_equal': not changed, 'palette_changed_indices': changed, 'transparency_equal': transparency_equal, 'visible_rgba_identical': not rgba['count'], 'identical': not indices['count'] and not changed and transparency_equal, 'geometry': {'width': before.width, 'height': before.height}}
 
 def load_frame(path):
     from PIL import Image
@@ -70,16 +30,10 @@ def load_frame(path):
             if len(zeros) > 1 or any(a not in (0,255) for a in transparency):
                 raise ValueError('multiple/partial alpha requires an explicit project adapter')
             transparency = zeros[0] if zeros else None
+        if transparency is not None and type(transparency) is not int:
+            raise ToolkitError("invalid indexed transparency")
         palette = tuple((raw_palette[i], raw_palette[i+1], raw_palette[i+2]) for i in range(0,len(raw_palette),3))
         return Frame(image.width,image.height,image.tobytes(),palette,transparency).validate()
-
-def prepare_output(directory: Path, previews: bool) -> None:
-    directory.mkdir(parents=True, exist_ok=True)
-    previous = directory / 'comparison.json'
-    if not previews and previous.is_file() and json.loads(previous.read_text(encoding='utf-8')).get('run_options', {}).get('previews'):
-        for name in ('before.png', 'after.png'):
-            (directory / name).unlink(missing_ok=True)
-
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -104,7 +58,7 @@ def main():
         report['run_options']={'previews':a.previews,'png_compress_level':a.png_compress_level}
         (a.out_dir/'comparison.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         print(json.dumps(report,ensure_ascii=False))
-        return 0 if report['identical'] else 2
+        return 0 if report['identical'] else 1
     except CLI_ERRORS as e:
         p.error(str(e))
 if __name__ == '__main__':

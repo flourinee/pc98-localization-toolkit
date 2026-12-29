@@ -1,7 +1,7 @@
 {
   "format": "pc98-skill-bundle-v1",
   "name": "pc98-localization-toolkit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "GPL-2.0-only",
   "python_min": "3.11",
   "skills": [
@@ -64,6 +64,7 @@
       "kind": "pc98",
       "requires": [
         "rebuild-pc98-images",
+        "build-pc98-ne-toolchain",
         "reverse-pc98-ida"
       ]
     },
@@ -115,7 +116,10 @@
         "debug-pc98-dosbox-x",
         "build-pc98-release",
         "build-pc98-disk-toolchain",
-        "build-pc98-ne-toolchain"
+        "build-pc98-ne-toolchain",
+        "compose-native-font-canvas",
+        "localize-game-text-two-pass",
+        "ida-mcp-reverse"
       ]
     }
   ],

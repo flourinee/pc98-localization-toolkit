@@ -20,6 +20,14 @@ The public repository normalizes shared dependencies into one skills directory. 
 
 Machine-specific IDA settings and absolute personal paths have been replaced by local configuration. Historical CINEMA references remain optional project evidence with their original version and coverage limits.
 
+## Updating to 0.3.0
+
+Reinstall from Git to update the shared runtime and remove legacy test files from managed skills. Run tests from the repository. Regenerate OP adapters once to switch from runtime source hashes to the public specification version and project evidence. Older absolute report paths remain readable. Regenerate reports before moving a project.
+
+Readers should consume measured status fields and fingerprints. Static and audio reports, NE candidates, model runs, imports and source packages omit constant scope and review disclaimers. Record-specific scope and proof of review still belong to the text master and ledger. Comparison scripts return 0 for equality, 1 for differences and 2 for invalid inputs.
+
+Derived reports and batches can be regenerated at their original paths. Keep manual edits in a separate working copy or project history. Repeating a matching local-model run reuses completed requests whose response hashes still match. Explicit CLI lists replace configured lists. Boolean overrides use the positive and negative forms listed by each tool.
+
 ## 0.1.0 to 0.2.0 run options
 
 The maintenance refactor keeps the existing script paths, command arguments, skill names and v1/v2 readers. Implementations now live in the installed `pc98-runtime/pc98_toolkit` namespace. Update a managed skill selection through the installer so its shared runtime moves with the entry points; copying one facade alone is insufficient. Font source release tools include their options-runtime dependency closure.

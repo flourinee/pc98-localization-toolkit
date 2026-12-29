@@ -8,7 +8,7 @@ from pathlib import Path, PureWindowsPath
 import sys
 import tempfile
 
-from disk_formats import DiskError, parse_image, read_image, partitions, select_volume, sha
+from disk_formats import DiskError, read_image, partitions, select_volume, sha
 from fat_volume import FatVolume, components
 from hdi_growth import allocation_requirements, grow_to_fit
 
@@ -111,7 +111,6 @@ def split(image, out_dir):
 
 
 def emit_image(out_dir, image, rebuilt, report, container=None):
-    parse_image(rebuilt, image.format)
     container = container or image
     if len(rebuilt) != len(container.raw) or rebuilt[:container.header_size] != container.header or rebuilt[container.header_size + container.disk_size:] != container.trailer:
         raise DiskError("container geometry/header/trailer unexpectedly changed")
@@ -227,14 +226,13 @@ def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="pres
     if no_edit and (replacements or any(plan.values())):
         raise DiskError("no-edit operation has content or directory changes")
     container = image
-    growth = {"changed": False}
+    growth: dict[str, Any] = {"changed": False}
     if capacity_policy == "grow-hdi":
         requirements = allocation_requirements(fs, replacements, additions, plan["mkdir"], plan["delete"])
         growth["requirements"] = requirements
         expanded = grow_to_fit(image, fs, requirements, max_image_bytes)
         if expanded:
             container, fs, growth = expanded
-    fs = FatVolume(container.disk, fs.region, fs.encoding)
     if allocation_policy == "resize-chain":
         replacements.sort(key=lambda item: (len(item[1]) + fs.cluster_bytes - 1) // fs.cluster_bytes > len(fs.find(item[0])["clusters"]))
     for name in plan["delete"]:
@@ -245,6 +243,7 @@ def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="pres
         fs.add(name, directory=True)
     for name, content in sorted(additions, key=lambda item: item[0].casefold()):
         fs.add(name, content)
+    fs.scan()
     rebuilt = container.header + bytes(fs.data) + container.trailer
     if no_edit and rebuilt != image.raw:
         raise DiskError("no-edit filesystem rebuild is not byte-identical")
@@ -270,6 +269,7 @@ def main():
         if command in ("join", "pack"):
             p.add_argument("--workspace", type=Path, required=True)
             p.add_argument("--no-edit", action="store_true")
+            p.add_argument("--edit", dest="no_edit", action="store_false")
         if command in ("list", "extract", "pack", "verify"):
             p.add_argument("--partition-index", type=int)
             p.add_argument("--partition-end-mode", choices=["auto", "chs-inclusive", "cylinder-inclusive", "cylinder-exclusive"], default="auto")

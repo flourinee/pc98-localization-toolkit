@@ -82,11 +82,11 @@ When faithful translation and later content editing are separate assignments, re
 - For repeated sentences across adaptations, use source-span positions and actual bilingual alignment. Equal line counts, punctuation splitting, frequency, or identical Japanese alone cannot establish interchangeable Chinese. Reread affected scenes after applying choices.
 - Keep control instructions outside translated prose; preserve native wrapping unless the selected adaptation contract calls for layout changes. Measure expanded names/macros, font advances, and punctuation rules; distinguish ordinary line breaks from engine paragraph/page controls.
 
-仅在项目明确选用这套段内排版规则时，才查阅[分句、续行缩进与超宽折半](references/project-paragraph-reflow.md)。选择 PC-98 平台或允许本地化调整，都不代表项目选用了这套排版规则。
+仅在项目明确选用这套段内排版规则时，才查阅[分句、续行缩进与超宽折半](references/project-paragraph-reflow.md)。
 
 ## Evidence and Handoff
 
-Track mechanical checks, full bilingual reading, limited review, decisions, applied edits, and runtime verification separately. A row may be revised and still have open questions. Identical submitted and accepted texts are valid after actual review; two populated columns do not prove two translations or any review occurred.
+Track mechanical checks, full bilingual reading, limited review, decisions, applied edits, and runtime verification separately. Identical submitted and accepted texts are valid after actual review; two populated columns do not prove two translations or any review occurred.
 
 校对结果由项目已有的导入脚本按稳定 ID 单向写回唯一主表，记录修改前后值、理由及依据。下批工作表从主表重新导出。静态门禁、字库增量核对和人工分层审读的判据见[翻译与校对细则](references/two-pass-localization-rubric.md)。
 

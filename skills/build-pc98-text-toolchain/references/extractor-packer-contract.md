@@ -20,7 +20,7 @@ Use UTF-8 with a header. The default full view retains the following fields; the
 | `file` | safe relative source path |
 | `offset` | original byte offset, decimal or `0x...` |
 | `length` | original byte length |
-| `raw_hex` | exact original bytes, space-separated hex |
+| `raw_hex` | original bytes as contiguous hexadecimal pairs, two digits per byte |
 | `codec` | original decoder or literal-region kind |
 | `original_text` | decoded source including visible punctuation |
 | `translation_draft` | first-pass translation |

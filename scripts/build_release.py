@@ -58,7 +58,6 @@ def build(root, output, force=False, *, source_manifest=None):
         "name": data["name"],
         "version": data["version"],
         "license": data["license"],
-        "license_scope": "Original toolkit code; independent source components and third-party assets retain their own licenses.",
         "source_components": data.get("source_components", []),
         "source_git": git_state,
         "files": [{"path": name, "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()} for name, content in sorted(blobs.items())],

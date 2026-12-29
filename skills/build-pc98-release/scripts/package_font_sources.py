@@ -5,13 +5,13 @@ import copy
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 
 
 def stage(profile_path, skill_root, root, map_path=None, interchange_dir=None, *, profile=None):
     font_scripts = Path(skill_root) / 'scripts'
-    sys.path.insert(0, str(font_scripts))
-    from font_sources import load_profile, file_item, sha
+    from pc98_toolkit.font_sources import load_profile, file_item, sha
     profile_path = Path(profile_path)
     if profile is None:
         profile = load_profile(profile_path, distribution=True)
@@ -22,17 +22,16 @@ def stage(profile_path, skill_root, root, map_path=None, interchange_dir=None, *
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
 
-    for name in ('__init__.py', 'pc98_font.py', 'fontmap_tool.py'):
-        copy_file(common / name, root / 'source' / 'assets' / 'common' / name)
+    for module in common.glob('*.py'):
+        copy_file(module, root / 'source' / 'assets' / 'common' / module.name)
     for name in ('font_sources.py', 'build_font_interchange.py', 'build_wqy_interchange.py', 'font_container_adapter.py'):
         copy_file(font_scripts / name, root / 'source' / 'scripts' / name)
     from package_gpl_release import copy_options_runtime
-    for directory in (root / 'source', root / 'source' / 'scripts', root / 'source' / 'assets' / 'common'):
-        copy_options_runtime(directory)
+    copy_options_runtime(root / 'source', Path(skill_root))
     copy_file(common / 'FONT_SOURCE_AND_LICENSES' / 'GPL-2.0.txt', root / 'LICENSES' / 'tools-GPL-2.0.txt')
     portable = copy.deepcopy(profile)
     allowed = {'.ttf', '.otf', '.ttc', '.pcf', '.bdf', '.sfd', '.txt', '.md', '.c', '.h', '.py', '.json', '.yaml', '.yml', '.license', ''}
-    for original, source in zip(profile['sources'], portable['sources']):
+    for original, source in zip(profile['sources'], portable['sources'], strict=True):
         path = file_item(profile_path.parent, original)
         if path.suffix.lower() not in ('.ttf', '.otf', '.ttc'):
             raise ValueError('renderable sources must be TTF/OTF/TTC')
@@ -40,7 +39,7 @@ def stage(profile_path, skill_root, root, map_path=None, interchange_dir=None, *
         copy_file(path, root / 'source' / target)
         source['path'] = target.as_posix()
         for field, directory in (('license_files', 'licenses'), ('source_files', 'provenance')):
-            for index, (item, out_item) in enumerate(zip(original.get(field, []), source.get(field, []))):
+            for index, (item, out_item) in enumerate(zip(original.get(field, []), source.get(field, []), strict=True)):
                 source_path = file_item(profile_path.parent, item)
                 if source_path.suffix.lower() not in allowed:
                     raise ValueError('unsupported source/provenance file; do not include game containers')
@@ -48,14 +47,13 @@ def stage(profile_path, skill_root, root, map_path=None, interchange_dir=None, *
                 copy_file(source_path, root / 'source' / relative)
                 out_item['path'] = relative.as_posix()
     portable_path = root / 'source' / 'font-sources.json'
-    portable_path.write_text(json.dumps(portable, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    portable_path.write_text(json.dumps(portable, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline="\n")
     (root / 'NOTICE.txt').write_text(
         'Tools: GPL-2.0-only. Each font retains its own license; the WQY font exception does not apply to other fonts.\n\n'
         + '\n'.join(s['id'] + ': ' + s['license'] + '\n' + s['notice'] for s in profile['sources'])
         + '\n',
-        encoding='utf-8',
+        encoding='utf-8', newline="\n",
     )
-    (root / 'source' / 'requirements.lock').write_text('Pillow==12.2.0\nfonttools==4.67.0\n', encoding='ascii')
     if map_path:
         copy_file(Path(map_path), root / 'source' / 'font-map.json')
     columns = 32
@@ -78,11 +76,16 @@ def stage(profile_path, skill_root, root, map_path=None, interchange_dir=None, *
             raise ValueError('unknown font build defaults')
         columns = component.get('build_options', {}).get('columns', 32)
         portable['sources'] = [{**defaults, **source} for source in portable['sources']]
-        portable_path.write_text(json.dumps(portable, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-        from build_font_interchange import build
+        portable_path.write_text(json.dumps(portable, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline="\n")
         from PIL import Image
         dist = root / 'dist'
-        rebuilt = build(portable_path, root / 'source' / 'font-map.json', dist, columns=columns)
+        # Exercise the portable source closure in its own interpreter.
+        run = subprocess.run([sys.executable, "-X", "utf8", "-B", str(root / "source/scripts/build_font_interchange.py"),
+                              "build", "--profile", str(portable_path), "--map", str(root / "source/font-map.json"),
+                              "--out-dir", str(dist), "--columns", str(columns)], capture_output=True, encoding="utf-8")
+        if run.returncode:
+            raise ValueError(run.stderr)
+        rebuilt = json.loads((dist / "glyphs.json").read_text(encoding="utf-8"))
         if component['entries'] != rebuilt['entries'] or component['interchange_sha256'] != rebuilt['interchange_sha256']:
             raise ValueError('component glyphs differ from the portable source build')
         with Image.open(original_dir / 'atlas.png') as supplied, Image.open(dist / 'atlas.png') as expected:
@@ -98,6 +101,6 @@ def stage(profile_path, skill_root, root, map_path=None, interchange_dir=None, *
         + str(columns)
         + '\n\nNative game adapters remain project inputs. This package contains source fonts and neutral source-derived glyphs, not a game font template. Repack verified unchanged release contents with:\n\n'
         '    python source/package_gpl_release.py package --release-root . --out ../repacked.zip\n',
-        encoding='utf-8',
+        encoding='utf-8', newline="\n",
     )
     return {'profile_sha256': sha(profile_path), 'sources': len(profile['sources']), 'ok': True}

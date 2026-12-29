@@ -2,7 +2,6 @@
 """Synthetic loader-layout and preservation regressions, with no game assets."""
 from pathlib import Path
 import copy
-import importlib.util
 import json
 import struct
 import subprocess
@@ -16,48 +15,7 @@ sys.path.insert(0, str(SCRIPTS))
 from ne_format import NEError, NEImage, export_strings, identify, rebuild_strings
 
 
-def fixture(*, os_type=2, block_id=2, named=False, aliases=False):
-    """Hand-authored NE: resource alignment 16, segment alignment 512."""
-    b = bytearray(0x430)
-    b[:2] = b'MZ'; struct.pack_into('<I', b, 0x3C, 0x80)
-    base = 0x80; b[base:base + 2] = b'NE'
-    b[base + 54] = os_type
-    for off, val in {0x16: 1, 0x1C: 1, 0x1E: 1, 0x22: 0x40, 0x24: 0x48, 0x32: 9, 0x3E: 0x030A}.items():
-        struct.pack_into('<H', b, base + off, val)
-    struct.pack_into('<4H', b, 0xC0, 2, 16, 0x100, 16)
-    table = bytearray(struct.pack('<H', 4))
-    table += struct.pack('<HHI', 0x8006, 2 if aliases else 1, 0)
-    first_name_pos = len(table) + 6
-    table += struct.pack('<6H', 0x20, 4, 0x30, 0x8000 | block_id, 0, 0)
-    if aliases:
-        table += struct.pack('<6H', 0x20, 4, 0x30, 0x8000 | (block_id + 1), 0, 0)
-    table += struct.pack('<HHI', 0x800A, 1, 0)
-    table += struct.pack('<6H', 0x28, 1, 0x30, 0x8007, 0, 0)
-    table += b'\0\0'
-    if named:
-        struct.pack_into('<H', table, first_name_pos, len(table))
-        table += b'\x08../BLOCK'
-    b[0xC8:0xC8 + len(table)] = table
-    resident = 0xC8 + len(table)
-    names = b'\x04DEMO\0\0\0'
-    b[resident:resident + len(names)] = names
-    modtab = resident + len(names); struct.pack_into('<H', b, modtab, 0)
-    imptab = modtab + 2; b[imptab:imptab + 5] = b'\x04USER'
-    entry = imptab + 5; b[entry:entry + 6] = b'\x01\x01\x01\x02\x00\x00'
-    for off, val in {4: entry - base, 6: 6, 0x26: resident - base, 0x28: modtab - base, 0x2A: imptab - base}.items():
-        struct.pack_into('<H', b, base + off, val)
-    nonresident = b'\x07CAPTION\x01\x00\x00'
-    struct.pack_into('<H', b, base + 0x20, len(nonresident))
-    struct.pack_into('<I', b, base + 0x2C, 0x180)
-    b[0x180:0x180 + len(nonresident)] = nonresident
-    strings = [b'Hello', b'World'] + [b''] * 14
-    payload = b''.join(bytes([len(s)]) + s for s in strings)
-    b[0x200:0x200 + len(payload)] = payload
-    b[0x280:0x290] = b'CUSTOM-UNCHANGED!'
-    b[0x400:0x410] = b'\xff\xff' + b'\x90' * 14
-    b[0x410:0x41A] = b'\x01\x00' + struct.pack('<BBHHH', 5, 1, 0, 1, 37)
-    b[0x41A:] = b'OPAQUE-EOF-DATA' + bytes(8)
-    return bytes(b)
+from helpers import ne_fixture as fixture
 
 
 class NETests(unittest.TestCase):

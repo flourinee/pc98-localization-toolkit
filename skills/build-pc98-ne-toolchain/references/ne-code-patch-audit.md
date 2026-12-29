@@ -17,7 +17,7 @@ python scripts/ne_tool.py audit-relocations --input ORIGINAL.EXE --output work/r
 
 `sites` 的每个元素含段号、段内源位置、文件偏移、宽度、目标、additive 标志、原加数及来源记录原字节。`target` 使用原始模块/符号名称字节，而非假定某个 Win32 同名 API 或 ordinal。
 
-`ok=true` 表示当前文件的重定位结构和符号引用在已支持范围内可解释；没有加载依赖 DLL 检查其导出，`import_exports_verified` 和 `runtime_verified` 始终为 false。
+`ok=true` 表示已解析当前文件支持的重定位结构和符号引用。依赖 DLL 的导出核验及运行结果分别登记。
 
 ## 补丁声明
 
@@ -94,7 +94,7 @@ selector-only 的 `offset` 是 null。名称和 additive 的 `addend_hex` 使用
 
 ## 16 位指令与 ABI 核验
 
-在原始代码、汇编输出、最终回插文件三个层次核验指令。汇编器接受源码不代表其生成的操作数宽度符合 Win16：本次使用的 Keystone 在 16 位模式下，某些 `call`、`ret` 和立即数 `push` 写法会生成带 66 前缀的 32 位操作。
+核对原始代码、汇编输出及回插文件中的操作数宽度。案例中 Keystone 的部分 16 位 `call`、`ret` 和立即数 `push` 写法会生成带 66 前缀的 32 位操作。
 
 不要一律禁止 66 前缀。DWORD 参数、32 位计时计算可以合法使用它；需要检查的是每个调用点的协议：
 

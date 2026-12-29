@@ -14,10 +14,10 @@ import yaml
 
 from bundle import ROOT, ROOT_FILES, SOURCE_DIRS, load_bundle, read_json, sha256, source_files
 
-TEXT_SUFFIXES = {".py", ".md", ".txt", ".json", ".yaml", ".yml", ".toml", ".conf", ".ini", ".in", ".lock", ".c", ".h"}
+TEXT_SUFFIXES = {".py", ".md", ".txt", ".json", ".yaml", ".yml", ".toml", ".conf", ".ini", ".in", ".lock", ".c", ".h", ".cpp", ".hpp", ".cmake"}
 PRIVATE_PATH = re.compile(r"(?i)(?:[a-z]:[\\/]+Users[\\/]+[A-Za-z0-9_. -]+|/(?:Users|home)/[A-Za-z0-9_.-]+|\.codex[\\/]+(?:tmp|skill-backups)[\\/])")
 CREDENTIAL = re.compile(r"\b(?:ghp_|github_pat_|sk-proj-)[A-Za-z0-9_]{20,}")
-FORBIDDEN = {".exe", ".dll", ".idb", ".i64", ".hdi", ".fdi", ".d88", ".pyc"}
+FORBIDDEN = {".exe", ".dll", ".idb", ".i64", ".hdi", ".fdi", ".d88", ".pyc", ".pyd", ".so", ".o", ".a", ".obj"}
 
 
 def validate(root=ROOT, check_git=True, source_manifest=None):
@@ -37,6 +37,12 @@ def validate(root=ROOT, check_git=True, source_manifest=None):
         problems.append("skills directory differs from bundle manifest")
     sys.path.insert(0, str(root / "skills" / "pc98-runtime"))
     from pc98_options import resolve, resolve_one
+    from pc98_toolkit.options import project_catalog
+    project_defaults = project_catalog()
+    pins = [s for s in (root / "requirements.in").read_text("ascii").splitlines()
+            if s.lower().startswith(("pillow==", "fonttools=="))]
+    if pins != (root / "skills/pc98-runtime/pc98_toolkit/font-requirements.in").read_text("ascii").splitlines():
+        problems.append("font packaging pins disagree with requirements.in")
     try:
         resolve(root / "run-options.example.json", root / "skills")
     except (OSError, ValueError) as error:
@@ -48,6 +54,9 @@ def validate(root=ROOT, check_git=True, source_manifest=None):
                 resolve_one(folder / "config" / "defaults.json", root / "skills")
                 catalog = read_json(folder / "config" / "options.json")
                 defaults = read_json(folder / "config" / "defaults.json")
+                for key, option in catalog["options"].items():
+                    if key in project_defaults and option["default"] != project_defaults[key]["default"]:
+                        raise ValueError(f"{key}: default differs from project catalog")
                 if defaults.get("options") != {k: v["default"] for k, v in catalog["options"].items()} or defaults.get("context") != {}:
                     raise ValueError("shipped defaults disagree with catalog")
                 for name, tool in catalog["tools"].items():

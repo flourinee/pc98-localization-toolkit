@@ -2,13 +2,13 @@
 import copy
 import csv
 import json
-from pathlib import Path
 import unittest
 
-import test_translation_exchange as exchange
-from test_translation_exchange import ExchangeFixture, edit_csv, gaps, local_model, suite
-from test_run_options import SKILLS, cli, dump, options
-from restore_text_structure import restore_batch
+from helpers import ExchangeFixture, edit_csv, gaps, local_model
+import helpers as suite
+from helpers import SKILLS, cli, dump, options
+from helpers import skill
+restore_batch = skill("translate-pc98-text", "restore_text_structure").restore_batch
 
 
 def decide(path, index=0):
@@ -18,6 +18,16 @@ def decide(path, index=0):
 
 
 class MinimalCsvTests(ExchangeFixture):
+    def test_target_is_required_even_when_historical_draft_has_no_placeholder(self):
+        self.data["files"][0]["records"][1]["translation_draft"] = "old draft"
+        dump(self.master, self.data)
+        self.export(csv_layout="minimal")
+        csv_path = self.batch / "translations.csv"
+        decide(self.batch / "decisions.json")
+        self.assertFalse(gaps.import_batch(self.master, self.batch, csv_path, self.terms)["ok"])
+        edit_csv(csv_path, lambda rows: rows[0].update(translation_final="Beta {NAME}"))
+        self.assertTrue(gaps.import_batch(self.master, self.batch, csv_path, self.terms)["ok"])
+
     def test_minimal_view_has_exactly_five_fields_and_roundtrips_all_phases(self):
         path = self.root / "minimal.csv"
         suite.tm.export_views(self.data, path, self.root / "controls.json", "minimal")
@@ -26,7 +36,7 @@ class MinimalCsvTests(ExchangeFixture):
         self.assertEqual(suite.tm.import_view(self.data, path, "minimal"), self.data)
         edit_csv(path, lambda rows: rows[0].update(translation_draft="First {NAME}", translation_second="Second {NAME}", translation_final="Final {NAME}"))
         result = suite.tm.import_view(self.data, path, "minimal")
-        first = result["files"][0]["records"][1]
+        first = dict(result["files"][0]["records"][1])
         self.assertEqual([first[key] for key in suite.tm.TRANSLATION_FIELDS], ["First {NAME}", "Second {NAME}", "Final {NAME}"])
         self.assertEqual(result["files"][1:], self.data["files"][1:])
         with self.assertRaisesRegex(ValueError, "stale"):
@@ -47,7 +57,7 @@ class MinimalCsvTests(ExchangeFixture):
 
     def test_legacy_master_and_old_full_view_do_not_require_a_second_pass_field(self):
         data = copy.deepcopy(self.data)
-        for _, row in suite.tm.text_records(data):row.pop("translation_second", None)
+        for _, item in suite.tm.text_records(data):item.pop("translation_second", None)
         suite.tm.validate(data)
         path = self.root / "old.csv"
         fields = [key for key in suite.tm.FIELDS if key != "translation_second"]
@@ -55,10 +65,10 @@ class MinimalCsvTests(ExchangeFixture):
             writer = csv.DictWriter(handle, fieldnames=fields);writer.writeheader()
             for file, record in suite.tm.text_records(data):
                 row = suite.tm.row_for(file, record)
-                row["translation_fingerprint"] = suite.tm.fingerprint({key:record[key] for key in suite.tm.LEGACY_EDITABLE})
+                row["translation_fingerprint"] = suite.tm.fingerprint({key:record.get(key) for key in suite.tm.LEGACY_EDITABLE})
                 writer.writerow({key:row[key] for key in fields})
         self.assertEqual(suite.tm.import_view(data, path), data)
-        data["files"][0]["records"][1]["translation_second"] = "new second pass"
+        next(suite.tm.text_records(data))[1]["translation_second"] = "new second pass"
         with self.assertRaisesRegex(ValueError, "stale"):
             suite.tm.import_view(data, path)
 
@@ -76,8 +86,8 @@ class MinimalCsvTests(ExchangeFixture):
         imported = gaps.import_batch(self.master, self.batch, csv_path, self.terms)
         self.assertTrue(imported["applied"])
         current = suite.tm.load(self.master)
-        self.assertEqual(current["files"][0]["records"][1]["translation_second"], "Second {NAME}")
-        self.assertEqual(current["files"][1]["records"][1]["translation_final"], "")
+        self.assertEqual(current["files"][0]["records"][1].get("translation_second"), "Second {NAME}")
+        self.assertEqual(current["files"][1]["records"][1].get("translation_final"), "")
         self.assertFalse(gaps.import_batch(self.master, self.batch, csv_path, self.terms)["applied"])
         self.assertFalse(self.master.with_name("master.json.bak").exists())
 
@@ -119,14 +129,14 @@ class MinimalCsvTests(ExchangeFixture):
         self.assertTrue(gaps.import_batch(self.master, self.batch, csv_path, self.terms)["applied"])
         gaps.review_context(self.master, self.batch, csv_path, self.terms, self.root / "review-after.json")
         data = suite.tm.load(self.master)
-        data["files"][0]["records"][1]["translation_second"] = "New second pass {NAME}"
+        next(suite.tm.text_records(data))[1]["translation_second"] = "New second pass {NAME}"
         dump(self.master, data)
         with self.assertRaisesRegex(ValueError, "baseline is stale"):
             gaps.review_context(self.master, self.batch, csv_path, self.terms, self.root / "stale.json")
 
     def test_local_model_writes_minimal_candidates_without_accepting_any_phase(self):
         self.export(csv_layout="minimal", target_field="translation_draft")
-        base, received = exchange.LocalModelTests.server(self)
+        base, received = self.server()
         out = self.root / "model"
         local_model.generate(self.batch, self.batch / "translations.csv", out, base=base, model="fixture-model", allow_localized_adaptation=False)
         meta, _ = gaps.load_batch(self.batch)
@@ -150,7 +160,7 @@ class MinimalCsvTests(ExchangeFixture):
         cli(tool, "export", "--manifest", self.master, "--csv", path, "--controls", self.root / "controls.json", "--config", config)
         edit_csv(path, lambda rows: rows[0].update(translation_second="Second {NAME}"))
         cli(tool, "import", "--manifest", self.master, "--csv", path, "--out", self.master, "--config", config)
-        self.assertEqual(suite.tm.load(self.master)["files"][0]["records"][1]["translation_second"], "Second {NAME}")
+        self.assertEqual(suite.tm.load(self.master)["files"][0]["records"][1].get("translation_second"), "Second {NAME}")
         self.assertFalse(self.master.with_name("master.json.bak").exists())
         exported=self.root/'stream.csv'
         cli(SKILLS/'build-pc98-text-toolchain/scripts/export_stream_records.py','--input',self.master,'--text-csv',exported,

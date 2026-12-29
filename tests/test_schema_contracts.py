@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from typing import Any
 
 from jsonschema import Draft202012Validator
 
@@ -22,15 +23,21 @@ class SchemaContractTests(unittest.TestCase):
 
     def test_project_shapes_match_and_legacy_workflow_default_survives(self):
         schema = self.schema('build-pc98-release', 'project-manifest.schema.json')
-        valid = project.create('fixture', 'font')
+        valid: Any = project.create('fixture', 'font')
         valid['artifacts']['input'] = dict(path='input.bin', bytes=1, sha256='a' * 64, sources=[], source_hashes={})
         cases = [valid]
         legacy_default = copy.deepcopy(valid); del legacy_default['project']['workflow']; cases.append(legacy_default)
+        value: object
         for field, value in [('stages', {}), ('project', None), ('artifacts', [])]:
             data = copy.deepcopy(valid); data[field] = value; cases.append(data)
         data = copy.deepcopy(valid); del data['project']['name']; cases.append(data)
         data = copy.deepcopy(valid); data['project']['workflow'] = 'misspelled'; cases.append(data)
         invalid = copy.deepcopy(valid); invalid['stages']['baseline']['status'] = 'typo'; cases.append(invalid)
+        invalid_fields: dict[str, Any] = {"bytes": -1, "sources": [3], "sha256": "f"*63}
+        for key, invalid_value in invalid_fields.items():
+            invalid = copy.deepcopy(valid)
+            invalid["artifacts"]["input"][key] = invalid_value
+            cases.append(invalid)
         for data in cases:
             with self.subTest(data=data):
                 try:
@@ -40,11 +47,24 @@ class SchemaContractTests(unittest.TestCase):
                 self.assertEqual(schema.is_valid(data), accepted)
         self.assertTrue(schema.is_valid(valid))
 
+    def test_static_interpreter_records_are_valid_manifest_inputs(self):
+        from pc98_toolkit.static_adapter import SpecAdapter
+        from pc98_toolkit.static_interpreter import decode
+        from pc98_toolkit.static_op_spec import load_spec
+
+        root = ROOT / "examples/static-interpreter"
+        adapter = SpecAdapter(load_spec(root / "op-spec.json"), "SCENE.BIN")
+        decoded = decode(adapter, (root / "SCENE.BIN").read_bytes(), "SCENE.BIN")
+        master = text.create(decoded, root)
+        schema = self.schema("build-pc98-text-toolchain", "text-manifest.schema.json")
+        schema.validate(master)
+        self.assertTrue(any(row.get("parameters") for row in master["files"][0]["records"]))
+
     def test_text_shapes_match_and_second_pass_remains_optional(self):
         schema = self.schema('build-pc98-text-toolchain', 'text-manifest.schema.json')
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary); (root / 'text.bin').write_bytes(b'A')
-            valid = text.create({'adapter_id': 'fixture', 'files': [{'file': 'text.bin', 'records': [
+            valid: Any = text.create({'adapter_id': 'fixture', 'files': [{'file': 'text.bin', 'records': [
                 {'id': 'line', 'kind': 'text', 'offset': 0, 'length': 1, 'raw_hex': '41', 'original_text': 'A'}]}]}, root)
             cases = [valid]
             legacy = copy.deepcopy(valid); del legacy['files'][0]['records'][0]['translation_second']; cases.append(legacy)

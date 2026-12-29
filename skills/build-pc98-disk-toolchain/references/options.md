@@ -9,10 +9,10 @@
 | `allow_runtime_checks` | `true` | boolean | 是否允许后续启动目标系统验证；本工具自身只做离线检查。 | 共享动态检查总开关 |
 | `image_format` | `"auto"` | auto / hdi / fdi | auto 根据 hdi/fdi 扩展名选择 Anex86 线性头解析，仍校验几何和长度。 | 全部命令 → --image-format |
 | `max_image_bytes` | `536870912` | 32..不限 | 最大输入及自动扩容后的镜像字节数；实现使用内存副本，可按实际内存调整。 | 全部命令 → --max-image-bytes |
-| `partition_index` | `null` | 0..不限 | IPL1 表中从 0 开始的原始槽号；多个分区时必须明确选择。 | 文件级命令 → --partition-index |
+| `partition_index` | `null` | 0..不限 | IPL1 表的原始槽号，从 0 开始。存在多个分区时显式选择。 | 文件级命令 → --partition-index |
 | `partition_end_mode` | `"auto"` | auto / chs-inclusive / cylinder-inclusive / cylinder-exclusive | auto 只接受所有可能边界都容纳 BPB 的范围；歧义须依据项目证据明确。 | 文件级命令 → --partition-end-mode |
 | `volume_offset` | `null` | 0..不限 | 显式卷起点，单位是磁盘 payload 内的字节；不包含镜像头。 | 文件级命令 → --volume-offset |
-| `volume_size` | `null` | 1..不限 | 显式卷边界字节数，必须与 offset 一起给出。 | 文件级命令 → --volume-size |
+| `volume_size` | `null` | 1..不限 | 卷边界长度（字节），与 offset 配对。 | 文件级命令 → --volume-size |
 | `filename_encoding` | `"cp932"` | string | DOS 短文件名编码，不用于转码文件内容。 | 文件级命令 → --filename-encoding |
 | `export_layout` | `"tree"` | tree / ids | tree 保留短文件名目录树；ids 用稳定目录项 ID 避免宿主保留名。 | extract → --export-layout |
 | `allocation_policy` | `"preserve-chain"` | preserve-chain / resize-chain | 默认不移动或扩充既有簇链；resize-chain 允许使用 FAT 空闲簇并在缩短时释放多余簇。 | pack → --allocation-policy |

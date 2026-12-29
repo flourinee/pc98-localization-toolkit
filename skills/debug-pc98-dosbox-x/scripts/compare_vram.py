@@ -7,24 +7,14 @@ import io
 import json
 from pathlib import Path
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "rebuild-pc98-images" / "scripts"))
-from indexed_compare import Frame, compare_frames, pixel_difference, prepare_output
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
 from pc98_toolkit.io import CLI_ERRORS
+from pc98_toolkit.graphics import Frame, compare_frames, pixel_difference, prepare_output, decode_planar
+
+decode = decode_planar
 
 WIDTH, HEIGHT, STRIDE, PLANE_BYTES = 640, 400, 80, 0x8000
-
-
-def decode(raw):
-    if len(raw) != 4 * PLANE_BYTES:
-        raise ValueError('Expected exactly four concatenated 0x8000-byte planes')
-    return bytes(
-        sum(((raw[p * PLANE_BYTES + y * STRIDE + x // 8] >> (7 - x % 8)) & 1) << p for p in range(4))
-        for y in range(HEIGHT)
-        for x in range(WIDTH)
-    )
 
 
 def palette_rgb(raw, fmt):
@@ -89,13 +79,13 @@ def compare(before, after, palette_format, out_dir, vram_name='CGVRAM.BIN', pale
                 'palette_sha256': hashlib.sha256(f['palette']).hexdigest(),
                 'pixels_sha256': hashlib.sha256(f['pixels']).hexdigest(),
             }
-            for folder, f in zip([before, after], frames)
+            for folder, f in zip([before, after], frames, strict=True)
         ],
         'run_options': {'previews': previews, 'png_compress_level': png_compress_level},
     }
     prepare_output(out_dir, previews)
     if previews:
-        for label, frame in zip(['before', 'after'], frames):
+        for label, frame in zip(['before', 'after'], frames, strict=True):
             (out_dir / (label + '.png')).write_bytes(png(frame['pixels'], frame['rgb_palette'], png_compress_level))
     (out_dir / 'comparison.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     return report
@@ -115,10 +105,9 @@ def main():
     try:
         report = compare(args.before, args.after, args.palette_format, args.out_dir, args.vram_name, args.palette_name, args.previews, args.png_compress_level)
     except CLI_ERRORS as error:
-        print(json.dumps({'ok': False, 'error': f'{type(error).__name__}: {error}'}, ensure_ascii=False))
-        return 1
+        parser.error(str(error))
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    return 0 if report['identical'] else 2
+    return 0 if report['identical'] else 1
 
 
 if __name__ == '__main__':

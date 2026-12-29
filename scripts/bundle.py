@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 import os
+import fnmatch
 from pathlib import Path
 import re
 import subprocess
@@ -35,7 +36,8 @@ SOURCE_DIRS = {".github", "skills", "scripts", "tests", "examples", "docs", "LIC
 # A populated external checkout stays outside toolkit releases, including non-Git inventories.
 EXTERNAL_COMPONENTS = {"ida-mcp"}
 COMPONENT_TRANSIENT_DIRS = {".git", ".artifacts", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "dist", "build"}
-COMPONENT_ARTIFACT_SUFFIXES = {".exe", ".dll", ".idb", ".i64", ".id0", ".id1", ".id2", ".nam", ".til", ".zip", ".pyc", ".pyo"}
+COMPONENT_ARTIFACT_SUFFIXES = {".exe", ".dll", ".idb", ".i64", ".id0", ".id1", ".id2", ".nam", ".til", ".zip", ".pyc", ".pyo",
+                               ".pyd", ".so", ".o", ".a", ".obj"}
 
 
 def component_source_files(directory: Path) -> Iterator[Path]:
@@ -57,12 +59,18 @@ def component_source_files(directory: Path) -> Iterator[Path]:
                 yield path
 
 
-def inventory(folder: Path) -> dict[str, str]:
+DEPLOY_EXCLUDES = ("tests", "test_*.py", "op_test_fixture.py", "requirements-test.txt")
+
+
+def inventory(folder: Path, *, deployment_source: bool = False) -> dict[str, str]:
     result = {}
     for path in sorted(folder.rglob("*")):
         if path.is_symlink():
             raise ValueError(f"symbolic links are not source/installation files: {path}")
         if "__pycache__" in path.parts or path.suffix == ".pyc":
+            continue
+        if deployment_source and any(fnmatch.fnmatch(part, pattern)
+                                     for part in path.relative_to(folder).parts for pattern in DEPLOY_EXCLUDES):
             continue
         if path.is_file():
             result[path.relative_to(folder).as_posix()] = sha256(path)
@@ -152,6 +160,15 @@ def source_files(root: Path, *, source_manifest: str | Path | None = None, requi
             if path.is_file():
                 result.append(path)
     return sorted(result)
+
+
+def native_revision(root: Path) -> SourceGit | None:
+    """A binary can be installed only against identifiable, matching source."""
+    state = source_git(root)
+    if state is None and (root / 'SOURCE_MANIFEST.json').is_file():
+        source_files(root, require_manifest=True)
+        state = read_json(root / 'SOURCE_MANIFEST.json').get('source_git')
+    return state
 
 
 def load_bundle(root: Path) -> dict[str, Any]:

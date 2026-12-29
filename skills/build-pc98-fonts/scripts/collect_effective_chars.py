@@ -8,10 +8,10 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'assets'))
-sys.path.insert(0, str(ROOT.parent / 'build-pc98-text-toolchain' / 'scripts'))
-from common.fontmap_tool import CharacterCollector
+sys.path.insert(0, str(ROOT.parent / 'pc98-runtime'))
+from common.collector import CharacterCollector
 from common.pc98_font import FontToolError
-from text_manifest import load, effective_records, read_json, digest, atomic_json
+from pc98_toolkit.text_manifest import load, effective_records, read_json, digest, atomic_json
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args

@@ -2,7 +2,7 @@
 
 本文描述当前通用工具的严格逐条对应路径。翻译前仍先分离正文与控制符、构建时合并；`allow_localized_adaptation=true` 不改变本工具的比较语义。项目若实际改变文本对应或控制结构，须由自己的适配器提供[调整映射、控制计划及对应验收接线](../../translate-pc98-text/references/translation-contract.md#localized-adaptation)。该扩展路径不是下面的通用报告格式已经支持的能力；不得伪造计数或通过标志。
 
-已有结构化逆向 OP 规格时，可以先用[静态解释器生成器](static-interpreter.md)构建 `adapter.py` 和 `op-profile.json`，直接接入本文接口。生成适配器固定规格、证据与运行库哈希，拒绝未知语义和未经项目验证的地址重定位；生成报告、CFG 和单路径事件轨迹均不能代替本验收报告。
+[静态解释器生成器](static-interpreter.md)根据逆向规格生成 `adapter.py` 和 `op-profile.json`。适配器绑定项目规格、声明证据与公开格式版本。审计报告按报告所在目录解析相对路径，跨盘符时保留绝对路径。
 
 验收在进程内按唯一模块名加载项目适配器（`create_adapter(profile, file_entry)`），并在加载与校验完成后清理新增的本地辅助模块，避免不同项目的同名模块冲突。辅助文件列入 `profile.dependencies` 并绑定哈希。
 
@@ -11,7 +11,7 @@
 1. 最终编码后的文本按真实解释器优先级重新解析，仍被完整消费为预期文字，不与 opcode、宏、表达式、终止符或转义控制碰撞，也不能被解释为另一种 OP。
 2. 最终控制记录与源记录逐项一致：数量、顺序、身份、具体 OP／变体、操作数和语义目标均保持。不得丢失、增添或让文本吞并控制符。
 
-字节扫描只是候选筛查。合法双字节字形的尾字节可能与 OP 字节相同；是否实际碰撞由解析优先级和上下文决定。空保留码表不构成通过；pc98_text_tool.py audit 明确不提供完整 OP 验收结论。
+`pc98_text_tool.py audit` 使用项目保留码表筛查候选。双字节尾码可能与 OP 相同，最终判定由真实解析优先级和上下文决定。
 
 ## 检查真实的最终字节
 
@@ -50,7 +50,7 @@ profile 示例（哈希须替换为实际值）：
 - protected_text_controls 默认按顺序保留文本中的 C0／DEL 控制字符。项目若使用文本形式的内联宏或转义表示，覆盖此方法返回完整有序签名；翻译视图中的真正 OP 必须单独导出；旧主清单的受保护内联表示先由项目适配器分离，不能把控制语义藏成普通文字后忽略。
 - references 返回稳定 record_id、field、target_id、target_part、unit、base。目标必须有已验证的记录身份；跨文件目标须通过 reference_target_ids 扩展并提供对应哈希绑定证据，不能使用 invalid／unknown 占位目标通过检查。
 
-控制操作码、参数、顺序或未知记录不允许自由修改。仅对经证明的地址／长度／校验修正提供 StructuralFixup，包含 record_id、before_hex、after_hex、reason，并实现 validate_fixup 验证精确变更与目标。OP／变体和其他行为保持；声明“允许修改”不等于验证。未知记录始终逐字节保留。适配器自定义 verify_rebuild 只能增加检查，不能取消基类控制比较。
+未知记录逐字节保留。地址、长度或校验修正用 `StructuralFixup` 声明 `record_id`、`before_hex`、`after_hex` 和 `reason`，通过 `validate_fixup` 核验目标。覆写 `verify_rebuild` 的适配器应调用基类实现，并透传可选的 `source_tokens` 和 `target_tokens`。普通重建后显式调用 `verify_rebuild` 或 `audit_rebuild`。
 
 源主清单必须与适配器对原始文件的解析逐条吻合；否则不能用另一个分词结果去证明本批译文安全。无编辑往返也必须逐字节一致。
 

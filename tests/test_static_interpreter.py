@@ -246,7 +246,7 @@ class StaticInterpreterTests(unittest.TestCase):
         with self.assertRaisesRegex(AdapterError, "width"):
             adapter.rebuild(data, {0: "a" * 256})
 
-    def test_generated_adapter_rejects_an_already_loaded_foreign_runtime(self):
+    def test_generated_adapter_accepts_compatible_runtime(self):
         output = self.root / "generated"
         build(self.path, output)
         runtime = self.root / "another-runtime"
@@ -256,8 +256,7 @@ class StaticInterpreterTests(unittest.TestCase):
                 "import pc98_toolkit.static_adapter; runpy.run_path(" + repr(str(output / "adapter.py")) + ")")
         result = subprocess.run([sys.executable, "-I", "-X", "utf8", "-B", "-c", code],
                                 capture_output=True, text=True, encoding="utf-8")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("different interpreter runtime", result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_cstrings_fixed_strings_and_raw_bytes(self):
         self.spec["rules"] = [self.spec["rules"][0], rule("message", "30", [
@@ -282,10 +281,10 @@ class StaticInterpreterTests(unittest.TestCase):
         same_width = adapter.rebuild(self.data, {7: "OK"})
         self.assertTrue(adapter.audit_rebuild(self.data, same_width, {7: "OK"})["ok"])
         with self.assertRaisesRegex(AdapterError, "relocation"):
-            adapter.rebuild(self.data, {7: "LONG"})
+            adapter.verify_rebuild(self.data, adapter.rebuild(self.data, {7: "LONG"}))
         # Equal total size still moves instruction boundaries.
         with self.assertRaisesRegex(AdapterError, "layout"):
-            adapter.rebuild(self.data, {7: "Y", 12: "LONG"})
+            adapter.verify_rebuild(self.data, adapter.rebuild(self.data, {7: "Y", 12: "LONG"}))
 
     def test_rejects_invalid_specification_instead_of_ignoring_mistakes(self):
         changes = [
@@ -332,15 +331,15 @@ class StaticInterpreterTests(unittest.TestCase):
         (self.model / "evidence.md").write_text("Changed evidence", encoding="utf-8")
         self.assertFalse(audit_ops.validate_report(report_path, master)["ok"])
         failed = self.cli("run", "--input", self.model / "SCENE.BIN", "--output", trace_path,
-                          script=output / "adapter.py", expected=1)
-        self.assertIn("input changed", failed.stderr)
+                          script=output / "adapter.py", expected=2)
+        self.assertIn("evidence fingerprint", failed.stderr)
 
     def test_generated_profile_audits_restored_translation_bytes(self):
         original = b"\x30\x06" + b"A{n}BC" + b"\x00"
         (self.model / "SCENE.BIN").write_bytes(original)
         adapter = self.adapter()
         master = text_manifest.create(decode(adapter, original, "SCENE.BIN"), self.model)
-        row = master["files"][0]["records"][0]
+        _, row = next(text_manifest.text_records(master))
         structure = split_text(row["original_text"], record_id=row["id"])
         self.assertEqual(structure["plain_text"], "ABC")
         restored = restore_text(structure, "XY")["text"]
@@ -359,11 +358,12 @@ class StaticInterpreterTests(unittest.TestCase):
         candidate.write_bytes(adapter.rebuild(original, {row["offset"]: "XY"}))
         self.assertFalse(audit_ops.audit(*args)["ok"])
 
-    def test_stale_evidence_duplicate_json_and_existing_output_are_rejected(self):
+    def test_repeat_build_and_reject_stale_evidence_or_duplicate_json(self):
         self.adapter()
         build(self.path, self.root / "generated")
-        with self.assertRaisesRegex(AdapterError, "already exists"):
-            build(self.path, self.root / "generated")
+        build(self.path, self.root / "generated")
+        with self.assertRaisesRegex(ValueError, "overlaps"):
+            build(self.path, self.model)
         self.assertEqual(list(self.root.glob(".pc98-interpreter-*")), [])
         (self.model / "evidence.md").write_text("different", encoding="utf-8")
         with self.assertRaisesRegex(AdapterError, "fingerprint"):
@@ -381,7 +381,7 @@ class StaticInterpreterTests(unittest.TestCase):
             self.assertEqual(json.loads(result.stdout)["ok"], command != "run")
             report = read_json(output)
             roles = {item["role"] for item in report["inputs"]}
-            self.assertTrue({"op_spec", "op_evidence", "consumer_stream", "interpreter_runtime"} <= roles)
+            self.assertTrue({"op_spec", "op_evidence", "consumer_stream"} == roles)
         original = self.path.read_bytes()
         self.cli("decode", "--spec", self.path, "--input", self.model / "SCENE.BIN", "--output", self.path, expected=2)
         self.assertEqual(self.path.read_bytes(), original)

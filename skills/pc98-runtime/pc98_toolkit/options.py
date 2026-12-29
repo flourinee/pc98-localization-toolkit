@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Resolve skill/project configurations and bind CLI defaults."""
 from __future__ import annotations
+from collections.abc import Iterator
 
 import argparse
 from collections.abc import Mapping, Sequence
@@ -15,9 +16,11 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from .contracts import TranslationContract
 
+from .errors import ToolkitError
 from .io import CLI_ERRORS, atomic_json, digest as digest, fingerprint as fingerprint, read_json as read_json
 
-SKILLS = Path(__file__).resolve().parents[2]
+_PACKAGE = Path(__file__).resolve().parent
+SKILLS = _PACKAGE.parent if (_PACKAGE.parent / "build-pc98-fonts").is_dir() else _PACKAGE.parents[1]
 CONFIG_FORMAT = "pc98-skill-options-v1"
 PROJECT_FORMAT = "pc98-project-options-v1"
 PROJECT_VCS_STATE = ".pc98-vcs.json"
@@ -43,13 +46,13 @@ LOCALIZED_ADAPTATION_QUESTION = (
 )
 
 
-def project_vcs_enabled(path):
+def project_vcs_enabled(path: str | Path) -> bool:
     for parent in Path(path).resolve().parents:
         marker = parent / PROJECT_VCS_STATE
         if marker.is_file():
             state = read_json(marker)
             if state.get("format") != "pc98-project-vcs-v1":
-                raise ValueError("invalid project version-control state marker")
+                raise ToolkitError("invalid project version-control state marker")
             return bool(state.get("enabled"))
     return False
 
@@ -68,28 +71,28 @@ def translation_contract(values: Mapping[str, Any]) -> TranslationContract:
     }
 
 
-def validate_review_options(values):
+def validate_review_options(values: Mapping[str, Any]) -> None:
     for key in REVIEW_REQUIREMENTS:
         if key in values and not isinstance(values[key], bool):
-            raise ValueError(f"{key}: expected boolean")
+            raise ToolkitError(f"{key}: expected boolean")
     if values.get("skip_second_pass_and_review", False) and any(values.get(key, False) for key in REVIEW_REQUIREMENTS):
-        raise ValueError("skip_second_pass_and_review conflicts with required review methods")
+        raise ToolkitError("skip_second_pass_and_review conflicts with required review methods")
 
 
-def validate_run_options(values):
+def validate_run_options(values: object) -> None:
     if not isinstance(values, dict) or set(values) - set(RUN_OPTION_KEYS):
-        raise ValueError("run_options contains unknown settings")
+        raise ToolkitError("run_options contains unknown settings")
     for key, value in values.items():
         if key == "font_deployment":
             if value not in FONT_DEPLOYMENTS:
-                raise ValueError("font_deployment must be emulator or embedded")
+                raise ToolkitError("font_deployment must be emulator or embedded")
         elif not isinstance(value, bool):
-            raise ValueError(f"{key}: expected boolean")
+            raise ToolkitError(f"{key}: expected boolean")
     if values.get("font_deployment", "emulator") == "embedded" and values.get("build_both_emulator_fonts", False):
-        raise ValueError("font_deployment=embedded conflicts with build_both_emulator_fonts=true")
+        raise ToolkitError("font_deployment=embedded conflicts with build_both_emulator_fonts=true")
 
 
-def execution_plan(entry):
+def execution_plan(entry: Mapping[str, Any]) -> dict[str, Any]:
     values = entry["options"]
     plan: dict[str, Any] = {}
     if "allow_localized_adaptation" in values:
@@ -126,16 +129,16 @@ def execution_plan(entry):
     return plan
 
 
-def catalog(skill, skills_root=SKILLS):
+def catalog(skill: str, skills_root: Path = SKILLS) -> dict[str, Any]:
     if not isinstance(skill, str) or not skill or "/" in skill or "\\" in skill or ".." in skill:
-        raise ValueError("invalid skill name")
+        raise ToolkitError("invalid skill name")
     data = read_json(Path(skills_root) / skill / "config" / "options.json")
-    if data.get("format") != "pc98-option-catalog-v1" or data.get("skill") != skill:
-        raise ValueError("invalid option catalog")
+    if not isinstance(data, dict) or data.get("format") != "pc98-option-catalog-v1" or data.get("skill") != skill:
+        raise ToolkitError("invalid option catalog")
     return data
 
 
-def validate_value(key, value, spec):
+def validate_value(key: str, value: Any, spec: Mapping[str, Any]) -> None:
     if value is None and spec.get("nullable"):
         return
     kind = spec["type"]
@@ -147,22 +150,32 @@ def validate_value(key, value, spec):
         "strings": isinstance(value, list) and all(isinstance(v, str) for v in value),
     }.get(kind, False)
     if not valid:
-        raise ValueError(f"{key}: expected {kind}")
+        raise ToolkitError(f"{key}: expected {kind}")
     if kind in ("integer", "number"):
         if not math.isfinite(value) or value < spec.get("minimum", -math.inf) or value > spec.get("maximum", math.inf):
-            raise ValueError(f"{key}: outside allowed range")
+            raise ToolkitError(f"{key}: outside allowed range")
     values = value if kind == "strings" else [value]
     if "choices" in spec and any(v not in spec["choices"] for v in values):
-        raise ValueError(f"{key}: allowed values are {spec['choices']}")
+        raise ToolkitError(f"{key}: allowed values are {spec['choices']}")
 
 
-def resolve_one(path, skills_root=SKILLS, project_options=None):
+def project_catalog() -> dict[str, Any]:
+    return dict(read_json(Path(__file__).with_name("project_options.json")))
+
+
+def resolve_one(
+    path: str | Path,
+    skills_root: Path = SKILLS,
+    project_options: Mapping[str, Any] | None = None,
+    *,
+    project_root: Path | None = None,
+) -> dict[str, Any]:
     """Parse one external configuration into its effective options."""
     path = Path(path).resolve()
-    return _resolve_one(path, read_json(path), skills_root, project_options)
+    return _resolve_one(path, read_json(path), skills_root, project_options, project_root)
 
 
-def _context_file(path, spec, key):
+def _context_file(path: str | Path, spec: Mapping[str, Any], key: str) -> dict[str, Any]:
     source = Path(path).resolve()
     info: dict[str, Any] = {"path": str(source)}
     if source.is_file():
@@ -173,24 +186,38 @@ def _context_file(path, spec, key):
     return info
 
 
-def _resolve_one(path, raw, skills_root, project_options=None):
+def _resolve_one(
+    path: Path,
+    raw: Any,
+    skills_root: Path,
+    project_options: Mapping[str, Any] | None = None,
+    project_root: Path | None = None,
+) -> dict[str, Any]:
     if not isinstance(raw, dict) or raw.get("format") != CONFIG_FORMAT:
-        raise ValueError(f"expected {CONFIG_FORMAT}")
+        raise ToolkitError(f"expected {CONFIG_FORMAT}")
+    if not isinstance(raw.get("options", {}), dict) or not isinstance(raw.get("context", {}), dict):
+        raise ToolkitError("options and context must be objects")
+    if not isinstance(raw.get("skill"), str):
+        raise ToolkitError("skill must be a name")
     spec = catalog(raw["skill"], skills_root)
+    for key, filename in raw.get("context", {}).items():
+        if key not in spec.get("context", {}) or not isinstance(filename, str) or not filename:
+            raise ToolkitError(f"unknown context key or invalid path: {key}")
     supplied = dict(raw.get("options", {}))
     if "actions" in supplied:
         supplied.pop("actions")
         print("Legacy options.actions is retired; commands are selected by the caller.", file=sys.stderr)
     context = raw.get("context", {})
     if set(supplied) - set(spec["options"]):
-        raise ValueError(f"unknown options: {sorted(set(supplied) - set(spec['options']))}")
+        raise ToolkitError(f"unknown options: {sorted(set(supplied) - set(spec['options']))}")
     project_overrides = {k: v for k, v in (project_options or {}).items() if k in spec["options"]}
     effective = {}
     for key, definition in spec["options"].items():
         value = copy.deepcopy(project_overrides.get(key, supplied.get(key, definition["default"])))
         validate_value(key, value, definition)
         if definition.get("path") and value is not None:
-            value = [str((path.parent / v).resolve()) for v in value] if isinstance(value, list) else str((path.parent / value).resolve())
+            base = project_root if key in project_overrides and project_root else path.parent
+            value = [str((base / v).resolve()) for v in value] if isinstance(value, list) else str((base / value).resolve())
         effective[key] = value
     validate_run_options({key: value for key, value in effective.items() if key in RUN_OPTION_KEYS})
     validate_review_options(effective)
@@ -202,42 +229,52 @@ def _resolve_one(path, raw, skills_root, project_options=None):
     return {**result, "fingerprint": fingerprint(result)}
 
 
-def resolve(path, skills_root=SKILLS, selected=None):
+def resolve(
+    path: str | Path, skills_root: Path = SKILLS, selected: Sequence[str] | None = None
+) -> dict[str, dict[str, Any]]:
     path = Path(path).resolve()
     raw = read_json(path)
     if not isinstance(raw, dict):
-        raise ValueError("config must be a JSON object")
+        raise ToolkitError("config must be a JSON object")
     if raw.get("format") == CONFIG_FORMAT:
         one = _resolve_one(path, raw, skills_root)
         if selected and set(selected) != {one["skill"]}:
-            raise ValueError("skill is absent from config")
+            raise ToolkitError("skill is absent from config")
         return {one["skill"]: one}
     if raw.get("format") != PROJECT_FORMAT or not isinstance(raw.get("skills"), dict) or not raw["skills"]:
-        raise ValueError(f"expected {CONFIG_FORMAT} or nonempty {PROJECT_FORMAT}")
+        raise ToolkitError(f"expected {CONFIG_FORMAT} or nonempty {PROJECT_FORMAT}")
     run_options = raw.get("run_options", {})
     validate_run_options(run_options)
     translation_options = raw.get("translation_options", {})
     if not isinstance(translation_options, dict) or set(translation_options) - set(TRANSLATION_OPTION_KEYS):
-        raise ValueError("translation_options contains unknown settings")
+        raise ToolkitError("translation_options contains unknown settings")
     project_options = {**run_options, **translation_options}
+    definitions = project_catalog()
+    for key, value in translation_options.items():
+        validate_value(key, value, definitions[key])
+    validate_review_options(project_options)
     if selected and not set(selected) <= set(raw["skills"]):
-        raise ValueError("skill is absent from project config")
+        raise ToolkitError("skill is absent from project config")
     entries = {}
     for skill, filename in raw["skills"].items():
         if selected and skill not in selected:
             continue
-        one = resolve_one(path.parent / filename, skills_root, project_options)
+        if not isinstance(filename, str) or not filename:
+            raise ToolkitError(f"expected filename for {skill}")
+        one = resolve_one(path.parent / filename, skills_root, project_options, project_root=path.parent)
         if one["skill"] != skill:
-            raise ValueError(f"project key and skill config disagree: {skill}")
+            raise ToolkitError(f"project key and skill config disagree: {skill}")
         entries[skill] = one
     return entries
 
 
-def inherit(entries, skill, shared, skills_root=SKILLS):
+def inherit(
+    entries: Mapping[str, dict[str, Any]], skill: str, shared: str, skills_root: Path = SKILLS
+) -> dict[str, Any]:
     """Hand off resolved entries to a shared skill."""
     spec = catalog(skill, skills_root)
     if shared not in spec.get("shared", {}):
-        raise ValueError(f"{skill} does not hand off options to {shared}")
+        raise ToolkitError(f"{skill} does not hand off options to {shared}")
     entry = entries[skill]
     return {
         "format": "pc98-shared-options-v1",
@@ -249,12 +286,39 @@ def inherit(entries, skill, shared, skills_root=SKILLS):
     }
 
 
-def _parsers(parser):
+def _parsers(parser: argparse.ArgumentParser) -> Iterator[argparse.ArgumentParser]:
     yield parser
     for action in parser._actions:
         if isinstance(action, argparse._SubParsersAction):
             for sub in action.choices.values():
                 yield from _parsers(sub)
+
+
+def _command(parser: argparse.ArgumentParser, argv: Sequence[str]) -> str | None:
+    choices = next((a.choices for a in parser._actions if isinstance(a, argparse._SubParsersAction)), {})
+    args = iter(argv)
+    for arg in args:
+        if arg in choices:
+            return arg
+        action = parser._option_string_actions.get(arg)
+        if action and action.nargs != 0:
+            for _ in range(action.nargs if isinstance(action.nargs, int) else 1):
+                next(args, None)
+    return None
+
+
+def _parse(parser: argparse.ArgumentParser, args: Sequence[str]) -> argparse.Namespace:
+    defaults = {}
+    for sub in _parsers(parser):
+        for action in sub._actions:
+            if isinstance(action, argparse._AppendAction) and action.default:
+                defaults[action.dest] = action.default
+                action.default = argparse.SUPPRESS
+    result = parser.parse_args(args)
+    for dest, default in defaults.items():
+        if not hasattr(result, dest):
+            setattr(result, dest, default)
+    return result
 
 
 def configured_args(parser: argparse.ArgumentParser, skill: str, script: str,
@@ -268,7 +332,7 @@ def configured_args(parser: argparse.ArgumentParser, skill: str, script: str,
     if not config.config:
         if config.show_options:
             parser.error("--show-options requires --config")
-        result = parser.parse_args(remaining)
+        result = _parse(copy.deepcopy(parser), remaining)
         result.pc98_options = {}
         result.pc98_context = {}
         return result
@@ -278,12 +342,11 @@ def configured_args(parser: argparse.ArgumentParser, skill: str, script: str,
         entries = resolve(config.config, skills_root, [skill])
         entry = entries[skill]
         spec = catalog(skill, skills_root)
-        command = remaining[0] if remaining and f"{script}:{remaining[0]}" in spec["tools"] else None
+        command = _command(parser, remaining)
         tool = spec["tools"].get(f"{script}:{command}", spec["tools"].get(script, {}))
         bindings = tool.get("arguments", {})
         context_bindings = tool.get("context", {})
         parser = copy.deepcopy(parser)
-        list_defaults = {}
         for sub in _parsers(parser):
             for action in sub._actions:
                 if action.dest in bindings:
@@ -292,20 +355,13 @@ def configured_args(parser: argparse.ArgumentParser, skill: str, script: str,
                     value = entry["context"][context_bindings[action.dest]]["path"]
                 else:
                     continue
-                if value is not None and action.type and isinstance(value, (str, list)):
+                if value is not None and callable(action.type) and isinstance(value, (str, list)):
                     value = [action.type(v) for v in value] if isinstance(value, list) else action.type(value)
-                if isinstance(action, argparse._AppendAction):
-                    list_defaults[action.dest] = value
-                    action.default = argparse.SUPPRESS
-                else:
-                    action.default = value
+                action.default = value
                 if value is not None:
                     action.required = False
                 sub._defaults.pop(action.dest, None)
-        result = parser.parse_args(remaining)
-        for dest, default in list_defaults.items():
-            if not hasattr(result, dest):
-                setattr(result, dest, default)
+        result = _parse(parser, remaining)
         effective_options = dict(entry["options"])
         for dest, key in bindings.items():
             value = getattr(result, dest)
@@ -325,11 +381,11 @@ def configured_args(parser: argparse.ArgumentParser, skill: str, script: str,
             print(json.dumps({"effective": shown, "tool": script, "execution": False}, ensure_ascii=False, indent=2))
             raise SystemExit(0)
         if script == "run_probe.py" and not getattr(result, "check", False) and not effective_options.get("allow_runtime_checks", True):
-            raise ValueError("allow_runtime_checks=false")
+            raise ToolkitError("allow_runtime_checks=false")
         if script == "package_gpl_release.py" and not getattr(result, "release_root", None):
             source_mode = effective_options.get("font_sources", "wqy")
             if source_mode == "none" or (source_mode == "profile") != bool(result.profile):
-                raise ValueError("font_sources must match this source-package operation (wqy or profile)")
+                raise ToolkitError("font_sources must match this source-package operation (wqy or profile)")
         result.pc98_options = effective_options
         result.pc98_context = effective_context
         return result
@@ -337,7 +393,7 @@ def configured_args(parser: argparse.ArgumentParser, skill: str, script: str,
         parser.error(str(error))
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     init = sub.add_parser("init", help="write skill configs and project index into an options folder")
@@ -360,8 +416,9 @@ def main():
             args.out_dir.mkdir(parents=True, exist_ok=True)
             for name, data in configs.items():
                 atomic_json(args.out_dir / (name + ".json"), data, overwrite=False)
-            run_options = {key: data["options"][key] for data in configs.values() for key in RUN_OPTION_KEYS if key in data["options"]}
-            translation_options = {key: data["options"][key] for data in configs.values() for key in TRANSLATION_OPTION_KEYS if key in data["options"]}
+            defaults = project_catalog()
+            run_options = {key: defaults[key]["default"] for key in RUN_OPTION_KEYS}
+            translation_options = {key: defaults[key]["default"] for key in TRANSLATION_OPTION_KEYS}
             atomic_json(
                 args.out_dir / "project.json",
                 {"format": PROJECT_FORMAT, "run_options": run_options, "translation_options": translation_options, "skills": {name: name + ".json" for name in names}},
@@ -374,7 +431,7 @@ def main():
                 result = {"skills": entries}
             else:
                 if len(entries) != 1:
-                    raise ValueError("inherit requires --skill when config contains multiple skills")
+                    raise ToolkitError("inherit requires --skill when config contains multiple skills")
                 result = inherit(entries, next(iter(entries)), args.shared)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0

@@ -28,5 +28,7 @@ config.local.json
 *.d88
 *.exe
 *.dll
+*.pyd
+*.so
 .DS_Store
 Thumbs.db

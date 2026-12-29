@@ -16,7 +16,7 @@
 - 句内回插偏移从 0 开始，按 Unicode 码点计数：它等于该项目之前保留下来的正文字符数，已经排除之前分离的结构项。不是文件字节数、UTF-8 字节数、UTF-16 单元数或含结构标记的原字符串下标。
 - 同时保留原字符串的 `source_start`、`source_end` 和原文指纹，便于验证分离过程；不得覆盖主清单原有的文件 `offset`。
 - 每项记录其原始内容、类型和原顺序。相邻结构项可以有相同的正文偏移，不能合并丢失其顺序或身份。
-- 不规范化原文 Unicode，不折叠空格，不转换原控制字符或 CR/LF。原生字节与控制参数仍由上游原始清单保存；文本表示的无损往返不等于原生字节已经验证。
+- 保持 Unicode、空格、原控制字符和 CR/LF 原样。原生字节与控制参数保存在上游清单中。
 
 只有剥离后的正文进入待翻译与待校对的文本字段。ID、说话人、术语、分支和必要的语义说明作为独立上下文提供；不能把移除的标记换成另一种标记塞回正文，也不能让译者猜测变量值或补出原文没有的人物。
 
@@ -62,13 +62,11 @@ python scripts/text_structure.py split --input source-row.json --out structure.j
 python scripts/text_structure.py restore --structure structure.json --reviewed-text reviewed-plain.txt --out restored.txt --report restoration.json
 ```
 
-配套 JSON 保存原文、纯文本、结构项和指纹。回插工具核对指纹与原文关系，输出每项实际位置及越界追加情况。输出必须使用新文件，不覆盖原文或配套记录。多个文本单元由调用方按稳定 ID 逐条调用 Python `split_text` / `restore_text`，或使用项目适配器批处理。
+配套 JSON 保存原文、正文、结构项和指纹。输出路径与输入分开，可重复更新。批处理按稳定 ID 调用 `split_text` 和 `restore_text`。
 
 ## 本地模型与交接
 
-以下接口取决于调用方安装的版本。先核对相应工具的 `--help` 及批次目录。缺少批次回插入口时，固定 ID 的文本单元可直接使用上节的 `text_structure.py` 分离、回插，再交给项目的写回工具。项目已批准改变文本单元或控制对应关系时，改由项目适配器按核准的映射重建。
-
-Index 的 CLI 在调用前分离已识别结构，`--structural-symbol` 可重复指定项目符号，`--structure-spans` 可传解析器区间数组。`--json` 返回纯文本候选和 `structure`；也可用 `--structure-out` 保存配套文件。含结构的原文使用普通文本输出时必须保存配套文件，防止移除信息失去去向。模型成功返回不自动回插，也不代表校对完成。
+固定 ID 的文本单元使用 `text_structure.py`。经批准改变文本单元或控制对应关系时，由项目适配器按映射重建。
 
 PC-98 `local_model.py` 使用既有 `--placeholder-regex` 及可重复的 `--structural-symbol` 分离全文与目标文本，保存 `structures.json`、`plain-review.json` 和纯文本候选 CSV；原始批次及全文快照保持原始身份。完整 CSV 的冻结原文列仍用于追溯，模型和语言校对使用纯文本视图。先核对项目规则，再启动已选择的本地翻译请求。
 
@@ -78,10 +76,10 @@ PC-98 `local_model.py` 使用既有 `--placeholder-regex` 及可重复的 `--str
 python scripts/restore_text_structure.py --batch work/gaps --reviewed-csv work/local-draft/translations.csv --structure work/local-draft/structures.json --out-dir work/restored
 ```
 
-该脚本仅向新目录输出回插后的 CSV 和位置报告，保留原有逐条采用决定，不自动修改主清单或声称审校完成。含 `structures.json` 的纯文本候选目录不能直接导入主线；使用回插后目录再执行既有 `import --check`、接受条目回写及技术审计。候选纯文本变更后，校对记录和回插报告必须绑定最新内容。
+工具在指定派生目录中发布 CSV 和位置报告，保留已有采用决定并跳过尚无译文的待处理正文。以恢复后的 CSV 执行 `import --check`，核对结果后回写。
 
 ## 回插后的验收
 
-分别保留纯文本校对证据、结构映射指纹、回插后的最终文本指纹和技术验收。不要用纯文本指纹冒充包含控制符的最终文本指纹，也不要因回插发生变化就伪称执行过第二遍翻译。
+将纯文本校对记录、结构映射、回插后的最终文本指纹和技术验收关联到同一批次。
 
 回插后检查原结构内容、数量、顺序和参数，按项目解析器验证标签配对、变量展开、OP 边界、控制目标和字节容量。按数值偏移恢复成功只证明执行了此规则；若恢复位置令引擎语法或显示失效，保留报告并交由项目适配器处理，不静默删除结构、改用其他定位法或绕过最终验收。

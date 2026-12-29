@@ -15,7 +15,7 @@
     "build_both_emulator_fonts": {
       "type": "boolean",
       "default": false,
-      "description": "仅用于 font_deployment=emulator；同时构建 NP2 与 DOSBox-X 字库。false 沿用项目的单个模拟器目标；不能与 embedded 同时启用。",
+      "description": "仅适用于 emulator。true 同时构建 NP2 与 DOSBox-X 字库，false 使用项目指定的单个目标。",
       "used_by": "字库工作流 / project_manifest.py 的 font_np2、font_dosbox_x 阶段"
     },
     "allow_runtime_checks": {
@@ -58,7 +58,7 @@
     "font_size": {
       "type": "integer",
       "default": 18,
-      "description": "WQY 预设字号；多来源必须在每个 source 指定字号。",
+      "description": "WQY 预设字号。多来源配置为每个 source 指定字号。",
       "used_by": "build_wqy_interchange.py → --font-size / fontmap_tool.py verify 原生来源核验",
       "minimum": 1
     },
@@ -122,13 +122,13 @@
     "reserve": {
       "type": "strings",
       "default": [],
-      "description": "必须保留原生字形的代码。",
+      "description": "保留原生字形的代码。",
       "used_by": "fontmap_tool.py build-map → --reserve"
     },
     "target": {
       "type": "strings",
       "default": [],
-      "description": "显式 CHAR=SJISHEX 分配；不可改动既有码位。",
+      "description": "显式 CHAR=SJISHEX 分配，保持既有码位稳定。",
       "used_by": "fontmap_tool.py build-map → --target"
     },
     "mapping_policy": {

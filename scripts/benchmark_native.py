@@ -18,7 +18,7 @@ from typing import Any
 import wave
 
 ROOT = Path(__file__).resolve().parents[1]
-CASES = ("compress", "decompress", "vram", "indexed", "pcm", "bitmap")
+CASES = ("compress", "decompress", "vram", "indexed", "pcm", "bitmap", "relocate", "diff")
 
 
 def prepare(path, case, quick):
@@ -53,6 +53,18 @@ def workload(skills, case, path, quick):
         if case == 'compress':
             return lambda: z.compress(data, p)
         return lambda: z.decompress(data, 131072, p)
+    if case == 'diff':
+        from pc98_toolkit.binary import difference_runs
+        left = data * (1 if quick else 8)
+        right = bytearray(left)
+        for pos in range(0, len(left), 4096):
+            right[pos] ^= 1
+        target = bytes(right)
+        return lambda: difference_runs(left, target)
+    if case == 'relocate':
+        from pc98_toolkit.native import relocate_fields
+        fields = [(4 * i, 2, i, False, i % 2 == 0) for i in range(128 if quick else 32768)]
+        return lambda: relocate_fields(data, fields)
     if case == 'bitmap':
         from common.pc98_font import FontLayout, FontMap, Bmp1Image, verify_bmp
         layout = FontLayout('bench', 1024, 1024, 16, 16, 16, 16, 0, 0, 0, 0, 33, 96, 33, 96, 'cp932')
@@ -77,7 +89,7 @@ def workload(skills, case, path, quick):
     palette = tuple((i, 0, i) for i in range(256))
     a = Frame(640, 400, pixels, palette)
     frames = [a, Frame(640, 400, pixels[::-1], palette), Frame(640, 400, pixels, palette, 0)]
-    return lambda: [compare_frames(a, frames[i % 3]) for i in range(count)]
+    return lambda: [compare_frames(a, frames[(i + 1) % 3]) for i in range(count)]
 
 
 def peak_bytes():
@@ -96,6 +108,10 @@ def peak_bytes():
 
 def worker(args):
     run = workload(args.skills_dir.resolve(), args.worker, args.input, args.quick)
+    if os.environ['PC98_BACKEND'] == 'native':
+        # Cold loading and API validation count toward process time, not algorithm time.
+        from pc98_toolkit.native import _extension
+        _extension()
     start = time.perf_counter_ns()
     result = run()
     elapsed = time.perf_counter_ns() - start

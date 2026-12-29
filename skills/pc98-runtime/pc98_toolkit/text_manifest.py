@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Canonical PC-98 text manifest, validated CSV views, and explicit v1 migration."""
 from __future__ import annotations
+from collections.abc import Mapping
 
 import argparse
 from collections.abc import Iterator, Sequence
 import copy
 import csv
-from pathlib import Path, PurePosixPath
+from pathlib import Path
+import tempfile
+from .binary import check_int, safe_relative_posix as safe_relative
+from .io import atomic_csv, publish_directory
 from typing import Any, cast
 
 from .contracts import CsvLayout, EffectiveRecord, TextFile, TextManifest, TextRecord
@@ -25,14 +29,7 @@ MINIMAL_FORMAT = 'pc98-minimal-text-view-v1'
 SCOPES = {'editable', 'structural', 'resource_key', 'empty', 'out_of_scope'}
 
 
-def safe_relative(value):
-    path = PurePosixPath(str(value).replace('\\', '/'))
-    if not path.parts or path.is_absolute() or '..' in path.parts or ':' in str(path):
-        raise ToolkitError(f'unsafe relative path: {value!r}')
-    return path.as_posix()
-
-
-def source_file(root, name):
+def source_file(root: str | Path, name: str) -> Path:
     root = Path(root).resolve()
     path = (root / safe_relative(name)).resolve()
     if not path.is_relative_to(root):
@@ -40,7 +37,7 @@ def source_file(root, name):
     return path
 
 
-def atomic_json(path, data, *, expected=None, backup=False):
+def atomic_json(path: str | Path, data: object, *, expected: str | None = None, backup: bool = False) -> None:
     _atomic_json(path, data, expected=expected, backup=backup and not project_vcs_enabled(path))
 
 
@@ -77,6 +74,11 @@ def validate(data: Any, source_root: str | Path | None = None) -> TextManifest:
         raise ToolkitError('a verified adapter_id is required')
     if not isinstance(data.get('files'), list) or not data['files']:
         raise ToolkitError('files must be a nonempty list')
+    if not isinstance(data.get("context", {}), dict):
+        raise ToolkitError("context must be an object")
+    history = data.get("translation_imports", [])
+    if not isinstance(history, list) or any(not isinstance(row, dict) for row in history):
+        raise ToolkitError("translation_imports must be an array of objects")
     files, ids = set(), set()
     for entry in data['files']:
         if not isinstance(entry, dict) or not {'file', 'size', 'sha256', 'records'} <= entry.keys():
@@ -95,11 +97,18 @@ def validate(data: Any, source_root: str | Path | None = None) -> TextManifest:
             if not isinstance(identifier, str) or not identifier or identifier in ids:
                 raise ToolkitError(f'missing/duplicate record id: {identifier}')
             ids.add(identifier)
+            if type(record['length']) is not int or not isinstance(record['raw_hex'], str) or len(record['raw_hex']) != 2 * record['length']:
+                raise ToolkitError(f'{identifier}: invalid raw_hex')
             try:
                 raw = bytes.fromhex(record['raw_hex'])
             except (ValueError, TypeError) as error:
                 raise ToolkitError(f'{identifier}: invalid raw_hex') from error
-            if type(record['offset']) is not int or type(record['length']) is not int or not isinstance(record['kind'], str) or not record['kind']:
+            if any(key in record and not isinstance(record[key], dict) for key in ("parameters", "metadata")):
+                raise ToolkitError(f"{identifier}: parameters and metadata must be objects")
+            if any(key in record and not isinstance(record[key], str)
+                   for key in ("name", "visible_output", "rendered_text", "codec", "speaker", "scene", "scope_reason")):
+                raise ToolkitError(f"{identifier}: invalid string field")
+            if type(record['offset']) is not int or not isinstance(record['kind'], str) or not record['kind']:
                 raise ToolkitError(f'{identifier}: invalid token kind or byte range')
             if record['offset'] != cursor or record['length'] <= 0 or len(raw) != record['length']:
                 raise ToolkitError(f'coverage gap/overlap or raw length mismatch: {identifier}')
@@ -111,6 +120,10 @@ def validate(data: Any, source_root: str | Path | None = None) -> TextManifest:
                         raise ToolkitError(f'{identifier}: {field} must be a string')
                 if not isinstance(record.get('translation_second', ''), str):
                     raise ToolkitError(f'{identifier}: translation_second must be a string')
+                if record.get("byte_limit") is not None:
+                    check_int(record["byte_limit"], "byte_limit", low=0)
+                if type(record.get("locked", False)) is not bool:
+                    raise ToolkitError(f"{identifier}: locked must be boolean")
                 scope = record.get('scope')
                 reason = record.get('scope_reason')
                 if not isinstance(scope, str) or scope not in SCOPES or (
@@ -130,8 +143,9 @@ def load(path: str | Path, source_root: str | Path | None = None) -> TextManifes
     return validate(read_json(path), source_root)
 
 
-def create(parser_data, source_root):
-    data = copy.deepcopy(parser_data)
+def create(parser_data: Mapping[str, Any], source_root: str | Path) -> TextManifest:
+    data = {k: copy.deepcopy(v) for k, v in parser_data.items()
+            if k in ('adapter_id', 'files', 'context', 'translation_imports')}
     data['format'] = FORMAT
     for entry in data['files']:
         entry['file'] = safe_relative(entry['file'])
@@ -153,15 +167,15 @@ def create(parser_data, source_root):
     return validate(data)
 
 
-def row_for(entry, record):
-    row = {field: str(record.get(field, '')) for field in FIXED + EDITABLE}
+def row_for(entry: TextFile, record: TextRecord) -> dict[str, str]:
+    row = {field: str(record.get(field, '')) if record.get(field) is not None else '' for field in FIXED + EDITABLE}
     row.update(file=entry['file'], offset=f"0x{record['offset']:X}", length=str(record['length']))
     row['source_fingerprint'] = fingerprint({'file_sha256': entry['sha256'], 'record': {k: v for k, v in record.items() if k not in EDITABLE}})
     row['translation_fingerprint'] = fingerprint({k: record.get(k, '') for k in EDITABLE})
     return row
 
 
-def minimal_identity_path(csv_path):
+def minimal_identity_path(csv_path: str | Path) -> Path:
     return Path(str(csv_path) + '.identity.json')
 
 
@@ -175,11 +189,8 @@ def export_views(data: TextManifest, csv_path: str | Path, controls_path: str | 
     views = [row_for(e, r) for e, r in text_records(data)]
     for path in (csv_path, controls_path):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-    with Path(csv_path).open('w', encoding='utf-8-sig', newline='') as handle:
-        fields = MINIMAL_FIELDS if layout == 'minimal' else FIELDS
-        writer = csv.DictWriter(handle, fieldnames=fields)
-        writer.writeheader()
-        writer.writerows({key: row[key] for key in fields} for row in views)
+    fields = MINIMAL_FIELDS if layout == 'minimal' else FIELDS
+    rows = ({key: row[key] for key in fields} for row in views)
     if layout == 'minimal':
         identity = {
             'format': MINIMAL_FORMAT,
@@ -187,7 +198,14 @@ def export_views(data: TextManifest, csv_path: str | Path, controls_path: str | 
             'records': [{key: row[key] for key in ('id', 'offset', 'source_fingerprint', 'translation_fingerprint')} for row in views],
         }
         identity['fingerprint'] = fingerprint(identity)
-        atomic_json(minimal_identity_path(csv_path), identity, backup=False)
+        target = Path(csv_path).resolve()
+        with tempfile.TemporaryDirectory(dir=target.parent) as folder:
+            stage = Path(folder)
+            atomic_csv(stage / target.name, fields, rows)
+            atomic_json(minimal_identity_path(stage / target.name), identity)
+            publish_directory(stage, target.parent, replace=True)
+    else:
+        atomic_csv(csv_path, fields, rows)
     controls: dict[str, Any] = {'format': 'pc98-controls-v1', 'adapter_id': data['adapter_id'], 'files': []}
     for entry in data['files']:
         controls['files'].append({**{k: entry[k] for k in ('file', 'size', 'sha256')}, 'records': [r for r in entry['records'] if r['kind'] != 'text']})
@@ -255,7 +273,7 @@ def import_view(data: TextManifest, csv_path: str | Path, layout: CsvLayout = 'f
 def effective_records(data: TextManifest, overrides: Sequence[str | Path] = ()) -> list[EffectiveRecord]:
     records: dict[str, EffectiveRecord] = {
         r['id']: {
-            **copy.deepcopy(r),
+            **r,
             'file': e['file'],
             'effective_text': r['translation_final'] or r['original_text'],
             'effective_source': 'translation_final' if r['translation_final'] else 'original_text',
@@ -277,6 +295,8 @@ def effective_records(data: TextManifest, overrides: Sequence[str | Path] = ()) 
                 raise ToolkitError(f'duplicate/unknown override: {identifier}')
             seen.add(identifier)
             record = records[identifier]
+            if record.get('locked') or record['scope'] != 'editable':
+                raise ToolkitError(f'override of locked or noneditable record: {identifier}')
             if item.get('source_sha256') != digest(record['original_text'].encode('utf-8')):
                 raise ToolkitError(f'override source fingerprint mismatch: {identifier}')
             if item.get('expected_translation_sha256') != digest(record['effective_text'].encode('utf-8')):
@@ -289,7 +309,14 @@ def effective_records(data: TextManifest, overrides: Sequence[str | Path] = ()) 
     return list(records.values())
 
 
-def migrate(old, csv_path, controls, source_root, first_field='translation_draft', final_field='translation_final'):
+def migrate(
+    old: dict[str, Any],
+    csv_path: str | Path,
+    controls: dict[str, Any],
+    source_root: str | Path,
+    first_field: str = "translation_draft",
+    final_field: str = "translation_final",
+) -> TextManifest:
     if old.get('format') != 'pc98-stream-manifest-v1' or controls.get('format') != 'pc98-controls-v1':
         raise ToolkitError('expected legacy stream manifest and controls v1')
     if old.get('adapter_id') != controls.get('adapter_id'):
@@ -320,14 +347,16 @@ def migrate(old, csv_path, controls, source_root, first_field='translation_draft
             if row is None or row['file'] != entry['file'] or int(row['offset'], 0) != record['offset'] or int(row['length'], 0) != record['length']:
                 raise ToolkitError('legacy row missing or identity differs')
             used.add(row['id'])
-            record.update({k: row.get(k, '') for k in ('raw_hex', 'codec', 'original_text', 'speaker', 'scene', 'notes', 'byte_limit')})
+            record.update({k: row.get(k, '') for k in ('raw_hex', 'codec', 'original_text', 'speaker', 'scene', 'notes')})
+            limit = row.get('byte_limit', '').strip()
+            record['byte_limit'] = int(limit) if limit else None
             record.update(translation_draft=row[first_field], translation_final=row[final_field])
     if used != set(by_id):
         raise ToolkitError('unmatched legacy rows')
     return create(data, source_root)
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
     p = sub.add_parser('create'); p.add_argument('--input', type=Path, required=True); p.add_argument('--source-root', type=Path, required=True); p.add_argument('--out', type=Path, required=True)

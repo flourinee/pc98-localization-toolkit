@@ -148,13 +148,12 @@ def control_flow(adapter: SpecAdapter, data: bytes, entry: int = 0) -> dict[str,
     return {"format": "pc98-static-cfg-v1", "ok": not problems, "complete": not problems,
             "entry": entry, "nodes": nodes, "edges": edges, "problems": problems,
             "reachable_offsets": sorted(reachable),
-            "unreached_offsets": sorted(set(t.offset for t in tokens) - reachable),
-            "reachability": "Conservative structural graph; both branches and all call continuations. "
-                            "Unreached nodes are not proven unreachable when targets are unresolved."}
+            "unreached_offsets": sorted(set(t.offset for t in tokens) - reachable)}
 
 
 def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state: dict[str, Any] | None = None,
-            max_steps: int = 10000, max_call_depth: int = 128) -> dict[str, Any]:
+            max_steps: int = 10000, max_call_depth: int = 128,
+            pages: Mapping[str, bytes] | None = None, links: Mapping[str, str] | None = None) -> dict[str, Any]:
     integer(max_steps, 1, 1000000, "max_steps")
     integer(max_call_depth, 1, 4096, "max_call_depth")
     integer(entry, 0, (1 << 63) - 1, "entry")
@@ -165,15 +164,25 @@ def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state:
     for name, value in overrides.items():
         state[name] = state_value(value, declarations[name])
     starting = snapshot(state)
-    tokens = adapter.parse(data)
-    by_offset = {t.offset: t for t in tokens}
+    scene = adapter.stream_id
+    streams = {scene: {t.offset: t for t in adapter.parse(data)}}
+    for name, page in (pages or {}).items():
+        require(name not in streams, "duplicate stream")
+        streams[name] = {t.offset: t for t in SpecAdapter(adapter.spec, name).parse(page)}
+    destinations = links or {}
+    linkable = {t.metadata["id"] for page_tokens in streams.values() for t in page_tokens.values()
+                if t.kind != "unknown" and (adapter.rules[t.name]["semantics"] or {}).get("flow", {}).get("type")
+                in ("call", "jump", "branch")}
+    require(destinations.keys() <= linkable and set(destinations.values()) <= streams.keys(), "unknown page link")
+    by_offset = streams[scene]
+    return_pages: list[str] = []
     events: list[dict[str, Any]] = []
     stack: list[int] = []
     problems: list[dict[str, Any]] = []
     pc, steps, status = entry, 0, "step_limit"
 
-    def valid_target(target: object) -> bool:
-        return type(target) is int and target in by_offset and by_offset[target].kind != "unknown"
+    def valid_target(target: object, page_tokens: Mapping[int, Token]) -> bool:
+        return type(target) is int and target in page_tokens and page_tokens[target].kind != "unknown"
 
     while steps < max_steps:
         token = by_offset.get(pc)
@@ -201,6 +210,7 @@ def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state:
             event["text"] = token.text
             text_operand = adapter.rules[token.name]["text"].get("operand")
             event["parameters"] = {name: value for name, value in parameters.items() if name != text_operand}
+        event["stream"] = scene
         events.append(event)
         steps += 1
         following = token.offset + token.length
@@ -213,7 +223,7 @@ def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state:
                 else:
                     values = {name: evaluate(value, parameters, state) for name, value in effect["parameters"].items()}
                     events.append({"index": len(events), "step": steps - 1, "kind": effect["kind"],
-                                   "name": effect["name"], "file_offset": pc, "parameters": snapshot(values),
+                                   "name": effect["name"], "file_offset": pc, "stream": scene, "parameters": snapshot(values),
                                    "unknown_parameters": [name for name, value in values.items() if value is UNKNOWN],
                                    "state_before": snapshot(state), "state_after": snapshot(state)})
             event["state_after"] = snapshot(state)
@@ -226,6 +236,8 @@ def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state:
                     status = "stack_underflow"
                     break
                 following = stack.pop()
+                scene = return_pages.pop()
+                by_offset = streams[scene]
             elif kind in ("jump", "branch", "call"):
                 condition = evaluate(flow["condition"], parameters, state) if kind == "branch" else True
                 if condition is UNKNOWN:
@@ -240,19 +252,24 @@ def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state:
                         status = "needs_input"
                         break
                     event["target"] = target
-                    if not valid_target(target):
+                    destination = destinations.get(token.metadata["id"], scene)
+                    event["target_stream"] = destination
+                    if not valid_target(target, streams[destination]):
                         status = "invalid_target"
                         break
                     if kind == "call":
-                        if not valid_target(following):
+                        if not valid_target(following, by_offset):
                             status = "invalid_return_address"
                             break
                         if len(stack) >= max_call_depth:
                             status = "call_depth_limit"
                             break
                         stack.append(following)
+                        return_pages.append(scene)
+                    scene = destination
+                    by_offset = streams[scene]
                     following = target
-            if not valid_target(following):
+            if not valid_target(following, by_offset):
                 status = "unknown_opcode" if following in by_offset else "invalid_target"
                 problems.append({"offset": pc, "target": following})
                 break
@@ -269,6 +286,5 @@ def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state:
             "status": status, "entry": entry, "pc": pc, "steps": steps, "max_steps": max_steps,
             "max_call_depth": max_call_depth, "initial_state": starting, "state": snapshot(state),
             "unknown_state": [name for name, value in state.items() if value is UNKNOWN],
-            "call_stack": stack, "events": events, "problems": problems,
-            "model_complete": adapter.spec.semantics_complete and all(t.kind != "unknown" for t in tokens),
-            "scope": "One path under the supplied state and recovered semantics; no native game execution or all-path proof."}
+            "call_stack": stack, "return_streams": return_pages, "stream": scene, "events": events, "problems": problems,
+            "model_complete": adapter.spec.semantics_complete and all(t.kind != "unknown" for page in streams.values() for t in page.values())}

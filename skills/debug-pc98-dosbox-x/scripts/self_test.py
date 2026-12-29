@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Check capture comparisons, preflight rejection, and optionally real DOS I/O."""
 import argparse
+from typing import Any
 import copy
-import hashlib
 import json
 from pathlib import Path
 import struct
@@ -86,7 +86,7 @@ def main():
     require_error(lambda: comparison.compare(a, b, 'brg4-planar', a), ValueError)
     checks.append('bad lengths, invalid 4-bit values, output overwrite and input protection')
     for path in ['../escape', '..\\escape', 'C:\\escape', '/escape', '\\\\host\\share\\file']:
-        require_error(lambda: runner.relative(path), ValueError)
+        require_error(lambda path=path: runner.relative(path), ValueError)
     checks.append('relative path containment')
 
     if bool(args.emulator) != bool(args.font):
@@ -95,7 +95,7 @@ def main():
         game = out / 'game'
         game.mkdir()
         (game / 'PROBE.COM').write_bytes(dos_writer())
-        plan = {'entry': 'PROBE.COM', 'inputs': [{'source': 'PROBE.COM', 'sha256': runner.digest(game / 'PROBE.COM')}],
+        plan: dict[str, Any] = {'entry': 'PROBE.COM', 'inputs': [{'source': 'PROBE.COM', 'sha256': runner.digest(game / 'PROBE.COM')}],
                 'font': {'mode': 'bmp', 'path': str(args.font.resolve()), 'sha256': runner.digest(args.font)},
                 'outputs': [{'path': 'DONE.BIN', 'bytes': 4}], 'timeout_seconds': 15}
         plan_path = out / 'probe-plan.json'
@@ -118,10 +118,11 @@ def main():
         report = runner.run(job)
         assert report['ok'], report
         assert (job['out'] / 'DONE.BIN').read_bytes() == b'PC98'
-        report = runner.run(job_for('real-run', plan))
+        require_error(lambda: job_for('real-run', plan), ValueError)
+        report = runner.run(job_for('repeat-run', plan))
         assert report['ok'], report
         require_error(lambda: runner.preflight(argparse.Namespace(plan=plan_path, game_dir=game, out_dir=game, emulator=args.emulator)), ValueError)
-        checks.append('actual PC-98 DOS file output, font log, cleanup, output overwrite and game_dir protection')
+        checks.append('actual PC-98 DOS file output, font log, cleanup, stale output rejection, repeat run and game_dir protection')
         (game / 'SPIN.COM').write_bytes(b'\xeb\xfe')
         spin = copy.deepcopy(plan)
         spin['entry'] = 'SPIN.COM'

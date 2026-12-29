@@ -3,16 +3,16 @@
 import json
 from unittest.mock import patch
 
-import test_translation_exchange as exchange
-from test_run_options import SKILLS, cli, dump, options
+import helpers as exchange
+from helpers import SKILLS, cli, dump, options
 
 
 class TranslationPolicyTests(exchange.ExchangeFixture):
     def setUp(self):
         super().setUp()
         # Pure text tokens and distinct control records from the synthetic adapter.
-        self.data = exchange.suite.fixture(self.root, ('Hello', 'Second scene', 'Already done'))
-        rows = [row for _, row in exchange.suite.tm.text_records(self.data)]
+        self.data = exchange.fixture(self.root, ('Hello', 'Second scene', 'Already done'))
+        rows = [row for _, row in exchange.tm.text_records(self.data)]
         rows[-1]['translation_final'] = 'Complete'
         dump(self.master, self.data)
 
@@ -37,8 +37,9 @@ class TranslationPolicyTests(exchange.ExchangeFixture):
                     self.assertEqual(contract['text_control_separation'], 'required')
                 inherited = options.inherit(entries, 'translate-pc98-text', 'localize-game-text-two-pass')
                 self.assertIs(inherited['options']['allow_localized_adaptation'], choice)
-                data = exchange.suite.projects.create('fixture', run_options=entries['build-pc98-release']['options'])
+                data = exchange.projects.create('fixture', run_options=entries['build-pc98-release']['options'])
                 self.assertIs(data['project']['translation_options']['allow_localized_adaptation'], choice)
+        bad: object
         for bad in ('false', 0, [], {}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 options.resolve(self.config(bad))
@@ -63,7 +64,7 @@ class TranslationPolicyTests(exchange.ExchangeFixture):
         self.assertFalse(out.exists())
 
     def test_selected_choice_is_in_model_payload_and_run_record(self):
-        base, received = exchange.LocalModelTests.server(self)
+        base, received = self.server()
         original = self.master.read_bytes()
         for index, (saved, explicit, expected) in enumerate(((False, None, False), (True, None, True), (None, True, True))):
             with self.subTest(saved=saved, explicit=explicit):

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Behavior of configured runs, CLI overrides, shared inheritance and portable deployment."""
 import argparse
+from typing import Any
 import hashlib
 import json
 from pathlib import Path
@@ -18,21 +19,7 @@ sys.path.insert(0, str(SKILLS / "pc98-runtime"))
 sys.path.insert(0, str(ROOT / "scripts"))
 import pc98_options as options
 import install
-from test_distribution import fixture as distribution_fixture
-
-
-def dump(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
-    return path
-
-
-def cli(script, *args, expected=0):
-    result = subprocess.run([sys.executable, "-X", "utf8", "-B", str(script), *map(str, args)],
-                            capture_output=True, encoding="utf-8", cwd=ROOT)
-    if result.returncode != expected:
-        raise AssertionError(f"exit {result.returncode}, expected {expected}\n{result.stdout}\n{result.stderr}")
-    return result
+from helpers import distribution_fixture, cli, dump
 
 
 class OptionTests(unittest.TestCase):
@@ -66,7 +53,7 @@ class OptionTests(unittest.TestCase):
     def test_init_preserves_existing_project_and_options(self):
         directory = self.root / 'options'
         tool = SKILLS / 'pc98-runtime/pc98_options.py'
-        args = ('init', '--out-dir', directory, '--skill', 'translate-pc98-text')
+        args: tuple[str | Path, ...] = ('init', '--out-dir', directory, '--skill', 'translate-pc98-text')
         cli(tool, *args)
         path = directory / 'translate-pc98-text.json'
         data = options.read_json(path)
@@ -98,7 +85,7 @@ class OptionTests(unittest.TestCase):
         out = self.root / "out"
         cli(script, a, b, "--out-dir", out, "--config", path, "--show-options")
         self.assertFalse(out.exists())
-        cli(script, a, b, "--out-dir", out, "--config", path, expected=2)
+        cli(script, a, b, "--out-dir", out, "--config", path, expected=1)
         report = options.read_json(out / "comparison.json")
         self.assertEqual(report["pixel_indices"]["count"], 0)
         self.assertEqual(report["visible_rgba"]["count"], 1)
@@ -106,8 +93,8 @@ class OptionTests(unittest.TestCase):
         self.assertFalse((out / "before.png").exists())
         note = out / "notes.txt"
         note.write_text("keep")
-        cli(script, a, b, "--out-dir", out, "--previews", expected=2)
-        cli(script, a, b, "--out-dir", out, "--no-previews", expected=2)
+        cli(script, a, b, "--out-dir", out, "--previews", expected=1)
+        cli(script, a, b, "--out-dir", out, "--no-previews", expected=1)
         self.assertFalse((out / "before.png").exists())
         self.assertEqual(note.read_text(), "keep")
 
@@ -150,7 +137,7 @@ class OptionTests(unittest.TestCase):
             stream.writeframes(struct.pack("<80h", *([32767] * 80)))
         evidence = self.root / "ending.json"; evidence.write_text("{}", encoding="utf-8")
         sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
-        track = {"path": audio.name, "sha256": sha(audio), "ending": "natural", "expected_duration_seconds": .01,
+        track: dict[str, Any] = {"path": audio.name, "sha256": sha(audio), "ending": "natural", "expected_duration_seconds": .01,
                  "ending_evidence": {"path": evidence.name, "sha256": sha(evidence)}, "max_full_scale_samples": 80}
         plan = dump(self.root / "audio-plan.json", {"format": "pc98-audio-validation-v1", "tracks": [track]})
         path = self.config("rebuild-pc98-music", {"read_frames": 7, "max_full_scale_samples": 0}, {"audio_plan": plan.name})
@@ -174,8 +161,8 @@ class OptionTests(unittest.TestCase):
     def test_all_declared_compressed_pcm_modes_decode_completely(self):
         import imageio_ffmpeg
         sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
-        import test_pc98_suite as suite
-        path, track = suite.AudioTests().make_audio(self.root, [1000, -1000] * 100)
+        import helpers as suite
+        path, track = suite.make_audio(self.root, [1000, -1000] * 100)
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
         flac = self.root / "audio.flac"
         subprocess.run([ffmpeg, "-v", "error", "-i", str(path), str(flac)], check=True)
@@ -226,8 +213,8 @@ class OptionTests(unittest.TestCase):
 
     def test_font_defaults_and_preview_columns_survive_source_packaging(self):
         sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
-        import test_pc98_suite as suite
-        profile, mapping, _ = suite.FontReleaseTests().fixture_font(self.root, multi=True)
+        import helpers as suite
+        profile, mapping, _ = suite.fixture_font(self.root, multi=True)
         data = options.read_json(profile); data["sources"][0]["x_offset"] = 0; dump(profile, data)
         path = self.config("build-pc98-fonts", {"columns": 1, "x_offset": 1}, {"font_profile": profile.name})
         glyphs = self.root / "glyphs"
@@ -248,7 +235,7 @@ class OptionTests(unittest.TestCase):
 
     def test_translation_encoding_budget_and_shared_inheritance(self):
         sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
-        import test_pc98_suite as suite
+        import helpers as suite
         manifest = suite.fixture(self.root)
         row = manifest["files"][0]["records"][1]
         row.update(translation_draft="Beta", translation_final="Beta")

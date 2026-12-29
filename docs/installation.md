@@ -8,6 +8,20 @@ The repository is the canonical source. Installing creates deployment copies rat
 
 The [IDA-MCP integration](ida-mcp.md) uses an optional Git submodule. The default installation works with the submodule uninitialized. To check out its pinned source, run `git submodule update --init -- components/ida-mcp` from the repository root. The upstream server and optional IDA GUI bridge are installed separately.
 
+## Optional native kernels
+
+Use a clean checkout with CMake 3.25+, Ninja, a C++20 compiler and CPython development headers. The C++ compiler is needed only to build the extension. The [migration notes](cpp-migration.md) cover measured workloads and backend selection.
+
+```sh
+python -m pip install -r components/pc98-native/requirements-build.txt
+python scripts/build_native.py
+python scripts/check_native.py
+python scripts/install.py install --native-manifest .artifacts/native/package/native-manifest.json --target .artifacts/accelerated
+python scripts/install.py verify --target .artifacts/accelerated
+```
+
+Only install trusted local binaries. The manifest pins the source revision, ABI, file hash and capabilities. The installer runs a staged self-test before replacing the runtime. Run the deployed scripts to use the extension. The default `PC98_BACKEND=auto` uses four kernels. LZSS decompression and bitmap verification use Python in auto mode. Installation and verification check the extension hash and capability list. Startup checks platform, filename and API compatibility. Force `native` to exercise all six or `python` to bypass loading. Start a new process after changing deployments. Reinstall the same selection without `--native-manifest` to return to Python-only operation.
+
 ## Targets and selection
 
 install.py uses --target when supplied. Otherwise it reads CODEX_HOME/skills, falling back to the user's .codex/skills directory. It never changes CODEX_HOME or installs Python packages globally.
@@ -57,4 +71,4 @@ Each project still supplies its hash-verified inputs, recovered layout and engin
 
 ## Run-option resource
 
-Version 0.2.0 installs pc98-runtime alongside any selected PC-98 skill. It has no SKILL.md and is not an extra entrypoint. The receipt tracks its hashes alongside the skills. Updating a managed 0.1.0 selection adds this resource without changing the selected skills. Keep project configs outside installed directories; see [run options](run-options.md).
+Version 0.3.0 includes pc98-runtime for all ten PC-98 skills and the shared canvas, translation and address tools. Tests stay in the repository. It has no SKILL.md and is not an extra entrypoint. The receipt tracks its hashes alongside the skills. Updating a managed 0.1.0 selection adds this resource without changing the selected skills. Keep project configs outside installed directories; see [run options](run-options.md).

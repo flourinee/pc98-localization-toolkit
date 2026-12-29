@@ -7,8 +7,12 @@ import unittest
 
 from pyfatfs.PyFat import PyFat
 
-from test_disk_toolchain import disk, parse_image, DiskError, sha, fat_image
-from test_run_options import ROOT, cli, dump, options
+from helpers import skill
+from disk_fixtures import fat_image
+
+disk = skill("build-pc98-disk-toolchain", "pc98_disk")
+from disk_formats import parse_image, DiskError, sha
+from helpers import ROOT, cli, dump, options
 
 
 class HdiGrowthTests(unittest.TestCase):
@@ -16,6 +20,18 @@ class HdiGrowthTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix="pc98-hdi-growth-")
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
+
+    def test_padding_never_allocates_reserved_numbers(self):
+        for bits in (12, 16):
+            with self.subTest(bits=bits):
+                image, fs, _ = self.prepare(bits=bits)
+                request = dict(needs_growth=True, required_usable_clusters=fs.reserved_value - 2,
+                               root_entries=fs.root_count)
+                _, grown, _ = disk.grow_to_fit(image, fs, request, 512 * 1024 * 1024)
+                self.assertEqual(grown.cluster_count, fs.reserved_value - 2)
+                request["required_usable_clusters"] += 1
+                with self.assertRaises(DiskError):
+                    disk.grow_to_fit(image, fs, request, 512 * 1024 * 1024)
 
     def prepare(self, **kwargs):
         raw, facts = fat_image(kind="hdi", **kwargs)

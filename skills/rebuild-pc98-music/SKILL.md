@@ -5,14 +5,13 @@ description: "恢复 PC-98 采样或驱动序列音乐，定义原驱动回放�
 
 # PC-98 音乐重建
 
-
 ## 执行契约
 
 依据[执行契约与配置](../pc98-runtime/USAGE.md)，复用用户任务、项目配置及有效上游交接。开工前集中询问主要关键契约项，当前会话已确认的项直接沿用；常规实现参数自主决定。参数说明见[本技能选项](references/options.md)，通过 `--config` 提供默认配置，命令行显式参数优先覆盖。
 
 先判断负载是采样音频还是驻留驱动解释的序列。使用项目已有、哈希匹配的分析；需要新分析时调用 [PC-98 IDA 逆向](../reverse-pc98-ida/SKILL.md)。
 
-先确认 `build_music`：`false` 时不调用项目音乐构建器，仍可按任务分析来源或审计已有音频；`true` 时安排重建和音频静态验收。`allow_runtime_checks=false` 时不启动原驱动、游戏或模拟器验证，离线解码、合成及音频文件检查可继续。
+按 `build_music` 选择流程。启用时执行项目构建器及成品审计，关闭时可分析已有来源或核对现有音频。
 
 ## 重建与证据
 
@@ -32,8 +31,8 @@ description: "恢复 PC-98 采样或驱动序列音乐，定义原驱动回放�
 python scripts/audit_audio.py --plan work/audio-validation.json --report work/audio-report.json
 ```
 
-WAV 完整读取；其他格式通过可用 FFmpeg 完整解码，也可显式传 `--ffmpeg`。报告分别列出已验证、失败和解码器缺失导致的未验证。满幅采样点是削波复核候选，不能单凭计数断言模拟波形削波。新增循环 WAV 在逐轨计划中提供 `loop`，自然结束 WAV 用 `loop: null` 检查无循环标记。提供 `volume_events` 复核音量命令。静态通过后仍须单列原生播放验证结果。
+RIFF/WAVE 文件按 PCM 完整读取，结构损坏记为失败。其余格式通过 FFmpeg 解码，可使用 `--ffmpeg` 指定程序。按轨记录实际状态、时长、循环、音量及问题。
 
 输出音频、事件日志、输入与驱动身份、结束策略、渲染参数和验证报告。模拟器取证交给 [调试](../debug-pc98-dosbox-x/SKILL.md)，发行与来源交给 [构建发行版](../build-pc98-release/SKILL.md)。
 
-原始资源和驱动保持只读；重建结果写入新文件，并保留输入哈希。压缩层按需使用 [通用压缩技能](../game-compression-codecs/SKILL.md) 的真实解码语义、原生验证与容量规则。
+原件与驱动保持只读。保留输入哈希，更新派生文件时使用原子替换。压缩层参见[通用压缩技能](../game-compression-codecs/SKILL.md)。

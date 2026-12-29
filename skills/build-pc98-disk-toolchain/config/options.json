@@ -29,7 +29,7 @@
     "partition_index": {
       "type": "integer",
       "default": null,
-      "description": "IPL1 表中从 0 开始的原始槽号；多个分区时必须明确选择。",
+      "description": "IPL1 表的原始槽号，从 0 开始。存在多个分区时显式选择。",
       "used_by": "文件级命令 → --partition-index",
       "nullable": true,
       "minimum": 0
@@ -57,7 +57,7 @@
     "volume_size": {
       "type": "integer",
       "default": null,
-      "description": "显式卷边界字节数，必须与 offset 一起给出。",
+      "description": "卷边界长度（字节），与 offset 配对。",
       "used_by": "文件级命令 → --volume-size",
       "nullable": true,
       "minimum": 1

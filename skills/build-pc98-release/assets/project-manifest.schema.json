@@ -30,8 +30,165 @@
             "font",
             "disk"
           ]
+        },
+        "created_utc": {
+          "type": "string"
+        },
+        "omitted_checks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "completion_scope": {
+          "type": "string"
+        },
+        "version_control": {
+          "type": "object"
+        },
+        "run_options": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "build_both_emulator_fonts": {
+              "type": "boolean"
+            },
+            "translation_subagents": {
+              "type": "boolean"
+            },
+            "skip_second_pass_and_review": {
+              "type": "boolean"
+            },
+            "allow_runtime_checks": {
+              "type": "boolean"
+            },
+            "build_music": {
+              "type": "boolean"
+            },
+            "extract_cg": {
+              "type": "boolean"
+            },
+            "build_hdi_image": {
+              "type": "boolean"
+            },
+            "enable_project_vcs": {
+              "type": "boolean"
+            },
+            "font_deployment": {
+              "type": "string",
+              "enum": [
+                "emulator",
+                "embedded"
+              ]
+            }
+          }
+        },
+        "translation_options": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "translation_backend": {
+              "type": "string",
+              "enum": [
+                "agent",
+                "local-openai"
+              ]
+            },
+            "target_language": {
+              "type": "string"
+            },
+            "local_api_base": {
+              "type": "string"
+            },
+            "local_model": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "local_api_key_env": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "local_temperature": {
+              "minimum": 0,
+              "maximum": 2,
+              "type": "number"
+            },
+            "local_max_tokens": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "local_timeout_seconds": {
+              "minimum": 0.1,
+              "maximum": 600,
+              "type": "number"
+            },
+            "local_retries": {
+              "minimum": 0,
+              "maximum": 3,
+              "type": "integer"
+            },
+            "local_batch_items": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "local_max_input_chars": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "local_max_response_bytes": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "local_json_mode": {
+              "type": "boolean"
+            },
+            "gap_include_suspects": {
+              "type": "boolean"
+            },
+            "gap_target_field": {
+              "type": "string",
+              "enum": [
+                "translation_draft",
+                "translation_second",
+                "translation_final"
+              ]
+            },
+            "gap_project_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "text_csv_layout": {
+              "type": "string",
+              "enum": [
+                "full",
+                "minimal"
+              ]
+            },
+            "require_two_pass": {
+              "type": "boolean"
+            },
+            "require_independent_review": {
+              "type": "boolean"
+            },
+            "require_full_read": {
+              "type": "boolean"
+            },
+            "allow_localized_adaptation": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
         }
-      }
+      },
+      "additionalProperties": false
     },
     "artifacts": {
       "type": "object",
@@ -82,8 +239,12 @@
                 }
               ]
             }
+          },
+          "registered_utc": {
+            "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "propertyNames": {
         "type": "string",
@@ -91,7 +252,23 @@
       }
     },
     "artifact_history": {
-      "type": "array"
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "role",
+          "entry"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "entry": {
+            "$ref": "#/properties/artifacts/additionalProperties"
+          }
+        }
+      }
     },
     "stages": {
       "type": "object",
@@ -147,13 +324,33 @@
                 }
               ]
             }
+          },
+          "updated_utc": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "invalidated_reason": {
+            "type": "string"
+          },
+          "legacy_status": {
+            "enum": [
+              "pending",
+              "in_progress",
+              "complete",
+              "blocked",
+              "stale"
+            ]
           }
-        }
+        },
+        "additionalProperties": false
       },
       "propertyNames": {
         "type": "string",
         "minLength": 1
       }
     }
-  }
+  },
+  "additionalProperties": false
 }

@@ -2,6 +2,7 @@
 """Generate an EngineAdapter from ordered, recovered opcode rules."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 from .contracts import TextFile
@@ -15,8 +16,9 @@ def in_ranges(value: int, ranges: list[list[int]]) -> bool:
 
 
 class SpecAdapter(EngineAdapter):
-    def __init__(self, spec: LoadedSpec, stream_id: str = "stream") -> None:
+    def __init__(self, spec: LoadedSpec, stream_id: str = "stream", *, direct_relocation: bool = False) -> None:
         self.spec = spec
+        self.direct_relocation = direct_relocation
         self.adapter_id = spec.data["adapter_id"]
         self.encoding = spec.data["encoding"]
         self.stream_id = stream_id
@@ -47,6 +49,7 @@ class SpecAdapter(EngineAdapter):
     def _decode(self, rule: dict[str, Any], prefix_size: int, data: bytes, offset: int, state: dict[str, Any]) -> Token:
         cursor = offset + prefix_size
         parameters: dict[str, Any] = {}
+        locations: dict[str, int] = {}
         text, codec = "", ""
         unit = rule.get("text", {})
         if "length" in unit:
@@ -60,6 +63,8 @@ class SpecAdapter(EngineAdapter):
             text = raw.decode(codec, errors="strict")
         for operand in rule["operands"]:
             key, kind = operand["name"], operand["type"]
+            if "target" in operand:
+                locations[key] = cursor - offset
             if kind in INTEGER_TYPES:
                 size, order, signed = INTEGER_TYPES[kind]
                 require(cursor + size <= len(data), f"truncated {key} at 0x{offset:X}")
@@ -85,7 +90,8 @@ class SpecAdapter(EngineAdapter):
                     text, codec = parameters[key], operand.get("encoding", self.encoding)
         return Token(rule["kind"], offset, cursor - offset, data[offset:cursor], name=rule["name"],
                      text=text, codec=codec, metadata={"id": self._identity(rule["name"], state),
-                         "opcode": data[offset:offset + prefix_size].hex(), "parameters": parameters})
+                         "opcode": data[offset:offset + prefix_size].hex(), "parameters": parameters,
+                         "address_offsets": locations})
 
     def encode_text(self, text: str, token: Token) -> bytes:
         rule = self.rules[token.name]
@@ -135,8 +141,8 @@ class SpecAdapter(EngineAdapter):
         destination: int = base + target.get("addend", 0) + token.metadata["parameters"][operand_name]
         return destination
 
-    def references(self, data: bytes) -> list[Reference]:
-        tokens = self.parse(data)
+    def references(self, data: bytes, *, tokens: Sequence[Token] | None = None) -> list[Reference]:
+        tokens = self.parse(data) if tokens is None else tokens
         by_offset = {token.offset: token for token in tokens if token.kind != "unknown"}
         result = []
         for token in tokens:
@@ -150,24 +156,34 @@ class SpecAdapter(EngineAdapter):
                                             by_offset[target].metadata["id"], base=operand["target"]["base"]))
         return result
 
+    def validate_fixup(self, original: bytes, rebuilt: bytes, before: Token,
+                       after: Token, fixup: StructuralFixup) -> None:
+        # verify_fields compares every byte before the parent checks these receipts.
+        require(fixup.reason == "direct-address" and bool(before.metadata["address_offsets"]),
+                "unverified relocation type")
+
     def verify_rebuild(self, original: bytes, rebuilt: bytes, *, no_edit: bool = False,
-                       fixups: tuple[StructuralFixup, ...] = ()) -> None:
+                       fixups: tuple[StructuralFixup, ...] = (),
+                       source_tokens: Sequence[Token] | None = None,
+                       target_tokens: Sequence[Token] | None = None) -> None:
         require(self.spec.semantics_complete, "incomplete OP semantics cannot certify a generated adapter")
-        before, after = self.parse(original), self.parse(rebuilt)
+        before = self.parse(original) if source_tokens is None else source_tokens
+        after = self.parse(rebuilt) if target_tokens is None else target_tokens
         require(not any(t.kind == "unknown" for t in (*before, *after)), "unknown bytes prevent generated OP acceptance")
         if any(token.name in self.address_rules for token in (*before, *after)):
-            def layout(tokens: list[Token]) -> list[tuple[str, str, int, int]]:
+            def layout(tokens: Sequence[Token]) -> list[tuple[str, str, int, int]]:
                 return [(t.metadata["id"], t.kind, t.offset, t.length) for t in tokens]
-            require(layout(before) == layout(after), "address-bearing stream layout changed; project relocation is required")
-        super().verify_rebuild(original, rebuilt, no_edit=no_edit, fixups=fixups)
-
-    def finalize(self, original: bytes, rebuilt_stream: bytes, tokens: list[Token]) -> bytes:
-        self.verify_rebuild(original, rebuilt_stream, no_edit=original == rebuilt_stream)
-        return rebuilt_stream
+            if self.direct_relocation or fixups:
+                from .relocation import verify_fields
+                verify_fields(self, before, after)
+            else:
+                require(layout(before) == layout(after), "address-bearing stream layout changed; project relocation is required")
+        super().verify_rebuild(original, rebuilt, no_edit=no_edit, fixups=fixups,
+                               source_tokens=before, target_tokens=after)
 
 
 def create_adapter(profile: dict[str, Any], file_entry: TextFile) -> SpecAdapter:
     spec = load_spec(profile["_paths"]["op_spec"])
     require(spec.data["adapter_id"] == profile["adapter_id"], "generated adapter revision differs from profile")
     require(spec.data["encoding"] == profile["encoding"], "generated adapter encoding differs from profile")
-    return SpecAdapter(spec, file_entry["file"])
+    return SpecAdapter(spec, file_entry["file"], direct_relocation=profile.get("relocation") == "direct-v1")

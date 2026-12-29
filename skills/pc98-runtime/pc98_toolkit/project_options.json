@@ -1,0 +1,153 @@
+{
+  "build_both_emulator_fonts": {
+    "type": "boolean",
+    "default": false
+  },
+  "translation_subagents": {
+    "type": "boolean",
+    "default": true
+  },
+  "skip_second_pass_and_review": {
+    "type": "boolean",
+    "default": false
+  },
+  "allow_runtime_checks": {
+    "type": "boolean",
+    "default": true
+  },
+  "build_music": {
+    "type": "boolean",
+    "default": false
+  },
+  "extract_cg": {
+    "type": "boolean",
+    "default": false
+  },
+  "build_hdi_image": {
+    "type": "boolean",
+    "default": false
+  },
+  "enable_project_vcs": {
+    "type": "boolean",
+    "default": false
+  },
+  "font_deployment": {
+    "type": "string",
+    "default": "emulator",
+    "choices": [
+      "emulator",
+      "embedded"
+    ]
+  },
+  "translation_backend": {
+    "type": "string",
+    "default": "agent",
+    "choices": [
+      "agent",
+      "local-openai"
+    ]
+  },
+  "target_language": {
+    "type": "string",
+    "default": "简体中文"
+  },
+  "local_api_base": {
+    "type": "string",
+    "default": "http://127.0.0.1:1234/v1"
+  },
+  "local_model": {
+    "type": "string",
+    "default": null,
+    "nullable": true
+  },
+  "local_api_key_env": {
+    "type": "string",
+    "default": null,
+    "nullable": true
+  },
+  "local_temperature": {
+    "type": "number",
+    "default": 0.0,
+    "minimum": 0,
+    "maximum": 2
+  },
+  "local_max_tokens": {
+    "type": "integer",
+    "default": 4096,
+    "minimum": 1
+  },
+  "local_timeout_seconds": {
+    "type": "number",
+    "default": 120,
+    "minimum": 0.1,
+    "maximum": 600
+  },
+  "local_retries": {
+    "type": "integer",
+    "default": 1,
+    "minimum": 0,
+    "maximum": 3
+  },
+  "local_batch_items": {
+    "type": "integer",
+    "default": 16,
+    "minimum": 1
+  },
+  "local_max_input_chars": {
+    "type": "integer",
+    "default": 120000,
+    "minimum": 1
+  },
+  "local_max_response_bytes": {
+    "type": "integer",
+    "default": 4194304,
+    "minimum": 1
+  },
+  "local_json_mode": {
+    "type": "boolean",
+    "default": true
+  },
+  "gap_include_suspects": {
+    "type": "boolean",
+    "default": false
+  },
+  "gap_target_field": {
+    "type": "string",
+    "default": "translation_final",
+    "choices": [
+      "translation_draft",
+      "translation_second",
+      "translation_final"
+    ]
+  },
+  "gap_project_name": {
+    "type": "string",
+    "default": null,
+    "nullable": true
+  },
+  "text_csv_layout": {
+    "type": "string",
+    "default": "full",
+    "choices": [
+      "full",
+      "minimal"
+    ]
+  },
+  "require_two_pass": {
+    "type": "boolean",
+    "default": false
+  },
+  "require_independent_review": {
+    "type": "boolean",
+    "default": false
+  },
+  "require_full_read": {
+    "type": "boolean",
+    "default": false
+  },
+  "allow_localized_adaptation": {
+    "type": "boolean",
+    "nullable": true,
+    "default": null
+  }
+}

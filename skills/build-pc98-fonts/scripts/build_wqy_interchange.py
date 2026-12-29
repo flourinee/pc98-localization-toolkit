@@ -5,53 +5,17 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-import os
-import sys
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
+import sys
+_base = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(_base if (_base / "pc98_toolkit").is_dir() else _base.parent / "pc98-runtime"))
 from pc98_options import configured_args
-from pc98_toolkit.io import CLI_ERRORS
+from pc98_toolkit.io import CLI_ERRORS, protect_inputs, sha256_file, digest
 
 
 FORMAT = "pc98-wqy-glyph-interchange-v1"
 EXPECTED_FONT_HASH = "F6CEE919184896FBCB2DD9CA3F9EC51E697665C56215D13941D5837C4C12C42D"
-
-
-class InterchangeError(RuntimeError):
-    pass
-
-
-def sha256_bytes(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest().upper()
-
-
-def sha256_file(path: Path) -> str:
-    return sha256_bytes(path.read_bytes())
-
-
-def pack_rows(rows: list[list[bool]]) -> bytes:
-    width = len(rows[0])
-    stride = (width + 7) // 8
-    output = bytearray()
-    for row in rows:
-        if len(row) != width:
-            raise InterchangeError("inconsistent glyph row width")
-        packed = bytearray(stride)
-        for x, value in enumerate(row):
-            if value:
-                packed[x // 8] |= 1 << (7 - x % 8)
-        output.extend(packed)
-    return bytes(output)
-
-
-def atomic_bytes(path: Path, data: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_bytes(data)
-    os.replace(temporary, path)
 
 
 def main() -> int:
@@ -68,14 +32,9 @@ def main() -> int:
     parser.add_argument("--out-dir", type=Path, required=True)
     args = configured_args(parser, "build-pc98-fonts", "build_wqy_interchange.py")
     skill_root = Path(__file__).resolve().parents[1]
-    common_root = (args.common_root or skill_root / "assets").resolve()
-    sys.path.insert(0, str(common_root))
-    try:
-        from PIL import Image, ImageFont
-        from common.fontmap_tool import render_glyph_mask
-        from common.pc98_font import FontToolError, load_font_map
-    except ImportError as exc:
-        parser.error(f"Pillow/common import failed: {exc}")
+    if args.common_root:
+        sys.path.insert(0, str(args.common_root.resolve()))
+    from build_font_interchange import render, publish
     font_path = args.font or (
         skill_root
         / "assets"
@@ -84,77 +43,30 @@ def main() -> int:
         / "WenQuanYi Bitmap Song 15px.ttf"
     )
     try:
+        protect_inputs(args.out_dir, [args.map, font_path])
         font_hash = sha256_file(font_path)
-        if font_hash != EXPECTED_FONT_HASH:
-            raise InterchangeError(
-                f"unexpected WQY font hash {font_hash}; expected {EXPECTED_FONT_HASH}"
-            )
-        font_map = load_font_map(args.map)
-        layout = font_map.layout
-        font = ImageFont.truetype(str(font_path), args.font_size)
-        entries = []
-        component = bytearray()
-        masks: list[list[list[bool]]] = []
-        for index, entry in enumerate(font_map.entries):
-            char = str(entry["char"])
-            rows = render_glyph_mask(
-                char,
-                font,
-                layout.glyph_width,
-                layout.glyph_height,
-                font_size=args.font_size,
-                scale=1,
-                threshold=args.threshold,
-                mode=args.render_mode,
-                x_offset=args.x_offset,
-                y_offset=args.y_offset,
-            )
-            raw = pack_rows(rows)
-            offset = len(component)
-            component.extend(raw)
-            masks.append(rows)
-            entries.append(
-                {
-                    "index": index,
-                    "char": char,
-                    "unicode": f"U+{ord(char):04X}",
-                    "code": entry["code"],
-                    "offset": offset,
-                    "length": len(raw),
-                    "sha256": sha256_bytes(raw),
-                }
-            )
-        if not entries:
-            raise InterchangeError("font map has no entries")
-        binary = bytes(component)
-        args.out_dir.mkdir(parents=True, exist_ok=True)
-        binary_path = args.out_dir / "pc98-wqy-glyph-interchange.bin"
-        manifest_path = args.out_dir / "pc98-wqy-glyph-interchange.json"
-        atlas_path = args.out_dir / "pc98-wqy-glyph-atlas.png"
-        atomic_bytes(binary_path, binary)
-        columns = max(1, args.columns)
-        rows_count = (len(masks) + columns - 1) // columns
-        atlas = Image.new("1", (columns * layout.glyph_width, rows_count * layout.glyph_height), 1)
-        for index, mask in enumerate(masks):
-            origin_x = (index % columns) * layout.glyph_width
-            origin_y = (index // columns) * layout.glyph_height
-            for y, row in enumerate(mask):
-                for x, value in enumerate(row):
-                    if value:
-                        atlas.putpixel((origin_x + x, origin_y + y), 0)
-        atlas.save(atlas_path, format="PNG", optimize=False)
+        if font_hash != EXPECTED_FONT_HASH.lower():
+            raise ValueError(f"unexpected WQY font hash {font_hash}")
+        source = dict(id="wqy", path=str(font_path.resolve()), sha256=font_hash, font_size=args.font_size,
+                      threshold=args.threshold, render_mode=args.render_mode, x_offset=args.x_offset,
+                      y_offset=args.y_offset, license="GPL-2.0-only WITH Font-exception-2.0")
+        result, binary, atlas = render({"sources": [source], "default_source": "wqy"}, skill_root,
+                                       args.map, max(1, args.columns), fixed_columns=True)
+        entries = [dict(index=i, unicode=f"U+{ord(item['char']):04X}",
+                        **{k: item[k] for k in ("char", "code", "offset", "length", "sha256")})
+                   for i, item in enumerate(result["entries"])]
         manifest = {
             "format": FORMAT,
             "license": "GPL-2.0-only WITH Font-exception-2.0",
             "source_font": font_path.name,
             "source_font_sha256": font_hash,
-            "map_sha256": sha256_file(args.map),
-            "interchange_sha256": sha256_bytes(binary),
-            "atlas_sha256": sha256_file(atlas_path),
+            "map_sha256": result["map_sha256"],
+            "interchange_sha256": digest(binary),
+            "atlas_sha256": digest(atlas),
             "glyph_count": len(entries),
-            "glyph_width": layout.glyph_width,
-            "glyph_height": layout.glyph_height,
-            "row_stride": (layout.glyph_width + 7) // 8,
+            "glyph_width": result["width"],
+            "glyph_height": result["height"],
+            "row_stride": result["stride"],
             "bytes_per_glyph": len(binary) // len(entries),
             "font_size": args.font_size,
             "render_mode": args.render_mode,
@@ -163,9 +75,7 @@ def main() -> int:
             "y_offset": args.y_offset,
             "entries": entries,
         }
-        temporary = manifest_path.with_name(manifest_path.name + ".tmp")
-        temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        os.replace(temporary, manifest_path)
+        publish(args.out_dir, manifest, binary, atlas, "pc98-wqy-glyph-interchange", "pc98-wqy-glyph-atlas.png")
         print(
             json.dumps(
                 {
@@ -178,9 +88,8 @@ def main() -> int:
             )
         )
         return 0
-    except (InterchangeError, FontToolError, *CLI_ERRORS) as exc:
+    except CLI_ERRORS as exc:
         parser.error(str(exc))
-    return 2
 
 
 if __name__ == "__main__":

@@ -6,10 +6,10 @@ import sys
 import tempfile
 import unittest
 
-from test_run_options import SKILLS, cli, dump, options
+from helpers import SKILLS, cli, dump, options
 
 sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
-import test_pc98_suite as suite
+import helpers as suite
 
 
 class WorkflowSwitchTests(unittest.TestCase):

@@ -8,10 +8,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from test_run_options import SKILLS, cli, dump, options
+from helpers import SKILLS, cli, dump, options
 sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
 import project_vcs as vcs
-import test_pc98_suite as suite
+import helpers as suite
 
 
 class ProjectVcsTests(unittest.TestCase):

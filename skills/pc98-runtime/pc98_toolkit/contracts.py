@@ -24,6 +24,9 @@ class Record(TypedDict):
     raw_hex: str
     name: NotRequired[str]
     metadata: NotRequired[dict[str, Any]]
+    parameters: NotRequired[dict[str, Any]]
+    visible_output: NotRequired[str]
+    rendered_text: NotRequired[str]
 
 
 class TextRecord(Record):
@@ -117,6 +120,7 @@ class Stage(TypedDict):
     input_hashes: NotRequired[dict[str, str | None]]
     updated_utc: NotRequired[str | None]
     invalidated_reason: NotRequired[str]
+    legacy_status: NotRequired[StageStatus]
 
 
 class ArtifactHistory(TypedDict):

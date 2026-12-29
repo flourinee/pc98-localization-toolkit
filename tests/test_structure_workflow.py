@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import local_model
-import restore_text_structure
+from helpers import local_model, skill
+restore_text_structure = skill("translate-pc98-text", "restore_text_structure")
 import translation_gaps as gaps
 
 
@@ -33,12 +33,12 @@ class PC98StructureTests(unittest.TestCase):
                 batch, candidates = work/'batch', work/'candidates'
                 gaps.export_batch(manifest,terms,batch,csv_layout=layout,
                                   handoff_options={'allow_localized_adaptation':False})
-                quality_path = (Path(__file__).resolve().parents[2] / 'localize-game-text-two-pass' /
+                quality_path = (Path(__file__).resolve().parents[1] / "skills" / 'localize-game-text-two-pass' /
                                 'references' / 'translation-quality.md')
                 quality = quality_path.read_text(encoding='utf-8').partition('\n')[2].strip()
                 self.assertIn(quality, (batch / 'HANDOFF.md').read_text(encoding='utf-8'))
 
-                def endpoint(url,payload,**kwargs):
+                def endpoint(url,payload,quality=quality,**kwargs):
                     self.assertIn(quality, payload['messages'][0]['content'])
                     request = json.loads(payload['messages'][1]['content'])
                     self.assertEqual(request['targets'][0]['original_text'],'先生、はまだ来ません。')
@@ -48,7 +48,7 @@ class PC98StructureTests(unittest.TestCase):
                 with patch.object(local_model,'call_local',side_effect=endpoint):
                     generated = local_model.generate(batch,batch/'translations.csv',candidates,model='offline',structural_symbols=['★'])
                 self.assertEqual(generated['translation_stage'],'plain-unreviewed')
-                self.assertFalse(generated['reviewed'])
+                self.assertNotIn('reviewed', generated)
                 with self.assertRaises(ValueError):
                     gaps.import_batch(manifest,batch,candidates/'translations.csv',terms,check=True)
                 with self.assertRaisesRegex(ValueError, 'restore plain candidates'):
@@ -68,7 +68,7 @@ class PC98StructureTests(unittest.TestCase):
                 self.assertTrue(gaps.import_batch(manifest,batch,restored/'translations.csv',terms,check=True)['ok'])
                 applied = gaps.import_batch(manifest,batch,restored/'translations.csv',terms)
                 self.assertEqual(applied['changed_ids'], ['line'])
-                self.assertEqual(gaps.tm.load(manifest)['files'][0]['records'][0]['translation_final'], '没来。{name}★\n')
+                self.assertEqual(gaps.tm.load(manifest)['files'][0]['records'][0].get('translation_final'), '没来。{name}★\n')
                 with self.assertRaises(ValueError):
                     restore_text_structure.restore_batch(batch,restored/'translations.csv',candidates/'structures.json',work/'twice')
 

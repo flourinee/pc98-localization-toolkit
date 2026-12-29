@@ -4,11 +4,14 @@
 from __future__ import annotations
 
 import argparse
+import inspect
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, Mapping
+from collections.abc import Sequence
+from typing import Any
+from collections.abc import Mapping
 
-from .errors import AdapterError
+from .errors import AdapterError as AdapterError
 
 
 @dataclass(frozen=True)
@@ -84,8 +87,8 @@ class EngineAdapter(ABC):
             raise AdapterError(f"parser ended at 0x{cursor:X}, file size is 0x{len(data):X}")
         return tokens
 
-    def rebuild(self, original: bytes, translations: Mapping[int, str]) -> bytes:
-        tokens = self.parse(original)
+    def rebuild(self, original: bytes, translations: Mapping[int, str], *, tokens: list[Token] | None = None) -> bytes:
+        tokens = self.parse(original) if tokens is None else tokens
         output = bytearray()
         for token in tokens:
             translation = translations.get(token.offset, "")
@@ -102,13 +105,14 @@ class EngineAdapter(ABC):
             if token.kind != "text"
         ]
 
-    def references(self, data: bytes) -> list[Reference]:
+    def references(self, data: bytes, *, tokens: Sequence[Token] | None = None) -> list[Reference]:
         """Override for every indexed/aliased consumer, using stable semantic targets."""
         return []
 
-    def reference_target_ids(self, data: bytes) -> set[str]:
+    def reference_target_ids(self, data: bytes, *, tokens: Sequence[Token] | None = None) -> set[str]:
         """Override for external targets only with hash-bound consumer evidence."""
-        return {token.metadata['id'] for token in self.parse(data) if isinstance(token.metadata.get('id'), str)}
+        tokens = self.parse(data) if tokens is None else tokens
+        return {token.metadata['id'] for token in tokens if isinstance(token.metadata.get('id'), str)}
 
     def validate_fixup(self, original: bytes, rebuilt: bytes, before: Token,
                        after: Token, fixup: StructuralFixup) -> None:
@@ -116,18 +120,22 @@ class EngineAdapter(ABC):
         raise AdapterError("structural fixups require an engine-specific validator")
 
     def verify_rebuild(self, original: bytes, rebuilt: bytes, *, no_edit: bool = False,
-                       fixups: tuple[StructuralFixup, ...] = ()) -> None:
+                       fixups: tuple[StructuralFixup, ...] = (),
+                       source_tokens: Sequence[Token] | None = None,
+                       target_tokens: Sequence[Token] | None = None) -> None:
         if no_edit and original != rebuilt:
             raise AdapterError("no-edit rebuild is not byte-identical")
-        left = [t for t in self.parse(original) if t.kind != "text"]
-        right = [t for t in self.parse(rebuilt) if t.kind != "text"]
+        source_tokens = self.parse(original) if source_tokens is None else source_tokens
+        target_tokens = self.parse(rebuilt) if target_tokens is None else target_tokens
+        left = [t for t in source_tokens if t.kind != "text"]
+        right = [t for t in target_tokens if t.kind != "text"]
         if len(left) != len(right):
             raise AdapterError("control token count changed")
         declarations = {f.record_id: f for f in fixups}
         if len(declarations) != len(fixups) or any(not f.record_id or not f.reason for f in fixups):
             raise AdapterError("duplicate/incomplete fixup declaration")
         used = set()
-        for before, after in zip(left, right):
+        for before, after in zip(left, right, strict=True):
             if (before.kind, before.name) != (after.kind, after.name):
                 raise AdapterError("control token kind/order changed")
             identity = before.metadata.get("id")
@@ -148,13 +156,18 @@ class EngineAdapter(ABC):
             used.add(identity)
         if used != set(declarations):
             raise AdapterError("unused fixup declaration")
-        old_refs, new_refs = self.references(original), self.references(rebuilt)
-        for stream, refs in ((original, old_refs), (rebuilt, new_refs)):
+        # External v1 adapters may implement only the original data argument.
+        def kwargs(method: Any, tokens: Sequence[Token]) -> dict[str, Any]:
+            return {"tokens": tokens} if "tokens" in inspect.signature(method).parameters else {}
+
+        old_refs = self.references(original, **kwargs(self.references, source_tokens))
+        new_refs = self.references(rebuilt, **kwargs(self.references, target_tokens))
+        for stream, refs, tokens in ((original, old_refs, source_tokens), (rebuilt, new_refs, target_tokens)):
             if len({(r.record_id, r.field) for r in refs}) != len(refs):
                 raise AdapterError("duplicate semantic reference identity")
             if any(not r.target_id or not r.record_id or not r.field for r in refs):
                 raise AdapterError("incomplete semantic reference")
-            targets = self.reference_target_ids(stream) if refs else set()
+            targets = self.reference_target_ids(stream, **kwargs(self.reference_target_ids, tokens)) if refs else set()
             if any(r.target_id not in targets for r in refs):
                 raise AdapterError("reference target has no validated record identity")
         if {(r.record_id, r.field): r for r in old_refs} != {(r.record_id, r.field): r for r in new_refs}:
@@ -165,27 +178,31 @@ class EngineAdapter(ABC):
         return tuple(char for char in text if ord(char) < 32 or ord(char) == 127)
 
     def audit_rebuild(self, original: bytes, rebuilt: bytes, translations: Mapping[int, str], *,
-                      fixups: tuple[StructuralFixup, ...] = ()) -> dict[str, Any]:
+                      fixups: tuple[StructuralFixup, ...] = (), source_tokens: list[Token] | None = None) -> dict[str, Any]:
         """Verify actual text consumption and the complete original control sequence."""
         errors: list[dict[str, Any]] = []
         checks = {"encoded_text": False, "controls": False, "no_edit_roundtrip": False}
         try:
-            source_tokens = self.parse(original)
+            source_tokens = self.parse(original) if source_tokens is None else source_tokens
             target_tokens = self.parse(rebuilt)
         except (AdapterError, UnicodeError) as error:
             return {"ok": False, "checks": checks, "problems": [{"check": "parse", "error": str(error)}]}
-        def verify(stream: bytes, *, no_edit: bool = False, declarations: tuple[StructuralFixup, ...] = ()) -> None:
-            EngineAdapter.verify_rebuild(self, original, stream, no_edit=no_edit, fixups=declarations)
-            if type(self).verify_rebuild is not EngineAdapter.verify_rebuild:
-                self.verify_rebuild(original, stream, no_edit=no_edit, fixups=declarations)
+        def verify(stream: bytes, tokens: Sequence[Token], *, no_edit: bool = False,
+                   declarations: tuple[StructuralFixup, ...] = ()) -> None:
+            extra: dict[str, Any] = {}
+            if "source_tokens" in inspect.signature(self.verify_rebuild).parameters:
+                extra.update(source_tokens=source_tokens, target_tokens=tokens)
+            self.verify_rebuild(original, stream, no_edit=no_edit, fixups=declarations, **extra)
 
         try:
-            verify(self.rebuild(original, {}), no_edit=True)
+            no_edit = (self.rebuild(original, {}, tokens=source_tokens)
+                       if type(self).rebuild is EngineAdapter.rebuild else self.rebuild(original, {}))
+            verify(no_edit, self.parse(no_edit), no_edit=True)
             checks["no_edit_roundtrip"] = True
         except (AdapterError, UnicodeError) as error:
             errors.append({"check": "no_edit_roundtrip", "error": str(error)})
         try:
-            verify(rebuilt, declarations=fixups)
+            verify(rebuilt, target_tokens, declarations=fixups)
             checks["controls"] = True
         except (AdapterError, UnicodeError) as error:
             errors.append({"check": "controls", "error": str(error)})
@@ -296,10 +313,9 @@ def self_test() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("self-test",))
-    args = parser.parse_args()
-    if args.command == "self-test":
-        self_test()
-        print("engine_adapter_self_test=ok")
+    parser.parse_args()
+    self_test()
+    print("engine_adapter_self_test=ok")
     return 0
 
 

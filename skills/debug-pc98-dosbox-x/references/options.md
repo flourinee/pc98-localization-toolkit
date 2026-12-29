@@ -10,20 +10,20 @@
 | `timeout_seconds` | `40` | 1..600 | 隔离探针最长运行秒数。 | run_probe.py → plan 缺省 timeout_seconds |
 | `cycles` | `12000` | 1..不限 | DOSBox-X 固定周期值。 | run_probe.py → plan 缺省 cycles |
 | `font_port_readback` | `false` | boolean | 是否为 CG 字库端口回读关闭 vsync 限制。 | run_probe.py → plan 缺省 font_port_readback |
-| `font_log_marker` | `null` | string | null | null 使用 bmp/rom 对应加载日志标记；计划可覆盖。 | run_probe.py → plan 缺省 font_log_marker |
+| `font_log_marker` | `null` | string \| null | null 使用 bmp/rom 对应加载日志标记；计划可覆盖。 | run_probe.py → plan 缺省 font_log_marker |
 | `memsize` | `16` | 1..63 | DOS 内存大小 MiB。 | run_probe.py → [dosbox] memsize |
-| `cpu_core` | `"normal"` | normal / simple / full / dynamic / auto | CPU 核心；切换后必须重新绑定运行证据。 | run_probe.py → [cpu] core |
+| `cpu_core` | `"normal"` | normal / simple / full / dynamic / auto | CPU 核心。切换后重新绑定运行证据。 | run_probe.py → [cpu] core |
 | `output` | `"surface"` | surface / overlay / opengl / openglnb / ddraw | 显示输出后端；仅选择安装版本实际支持的值。 | run_probe.py → [sdl] output |
 | `poll_seconds` | `0.2` | 0.01..10 | 检查捕获文件的轮询间隔。 | run_probe.py → run |
 | `stable_polls` | `3` | 1..100 | 连续满足输出大小的采样次数。 | run_probe.py → run |
 | `terminate_timeout_seconds` | `5` | 0.1..60 | 关闭自有探针后的等待时限。 | run_probe.py → run |
 | `kill_timeout_seconds` | `5` | 0.1..60 | 终止自有探针后的等待时限。 | run_probe.py → run |
-| `palette_format` | `null` | brg4-planar / rgb8-interleaved | 必须依据捕获方式明确选定，不能按文件长度猜。 | compare_vram.py → --palette-format |
+| `palette_format` | `null` | brg4-planar / rgb8-interleaved | 按显存捕获方式选择调色板格式。 | compare_vram.py → --palette-format |
 | `vram_name` | `"CGVRAM.BIN"` | string | 捕获的显存文件名。 | compare_vram.py → --vram-name |
 | `palette_name` | `"CGPAL.BIN"` | string | 捕获的调色板文件名。 | compare_vram.py → --palette-name |
 | `previews` | `true` | boolean | 是否生成显存前后预览。 | compare_vram.py → --previews/--no-previews |
 | `png_compress_level` | `9` | 0..9 | PNG 压缩等级，不改变像素。 | compare_vram.py → PNG writer |
-| `ignore_fields` | `[]` | strings | 事件比较中明确忽略的字段；报告必须列出比较范围。 | compare_event_traces.py → --ignore-field |
+| `ignore_fields` | `[]` | strings | 事件比较时忽略的字段。报告列出比较范围。 | compare_event_traces.py → --ignore-field |
 | `compare_addresses` | `false` | boolean | 是否要求事件地址相等。 | compare_event_traces.py → --compare-addresses |
 | `compare_text` | `false` | boolean | 是否要求事件显示文本相等。 | compare_event_traces.py → --compare-text |
 | `binary_start` | `0` | 0..不限 | 二进制比较起始偏移。 | compare_binary_regions.py → --start |

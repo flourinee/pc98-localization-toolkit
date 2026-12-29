@@ -2,7 +2,9 @@
 """Deterministic JSON, streaming hashes and atomic file replacement."""
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+import csv
+import io
 from contextlib import contextmanager
 import filecmp
 import hashlib
@@ -51,7 +53,7 @@ def _write_lock(target: Path) -> Iterator[None]:
     locks = Path(tempfile.gettempdir()) / user_scope
     locks.mkdir(mode=0o700, exist_ok=True)
     entry = target.parent.resolve() / target.name
-    key = digest(os.fsencode(os.path.normcase(entry)))[:2]
+    key = digest(os.fsencode(os.path.normcase(entry)))
     with (locks / key).open('a+b') as lock:
         lock.seek(0)
         if sys.platform == 'win32':
@@ -78,6 +80,24 @@ def atomic_write(path: PathLike, payload: bytes, *, expected: str | None = None,
         temporary.unlink(missing_ok=True)
 
 
+def atomic_text(path: PathLike, text: str, *, encoding: str = "utf-8") -> None:
+    atomic_write(path, text.encode(encoding))
+
+
+def atomic_csv(path: PathLike, fields: Sequence[str], rows: Iterable[Mapping[str, Any]]) -> None:
+    stream = io.StringIO(newline="")
+    writer = csv.DictWriter(stream, fieldnames=fields)
+    writer.writeheader()
+    writer.writerows(rows)
+    atomic_text(path, stream.getvalue(), encoding="utf-8-sig")
+
+
+def protect_inputs(destination: Path, inputs: Iterable[PathLike]) -> None:
+    target = destination.resolve()
+    if any(Path(source).resolve().is_relative_to(target) for source in inputs):
+        raise ToolkitError(f"output overlaps an input: {destination}")
+
+
 def publish_file(staged: Path, target: Path, *, overwrite: bool = True,
                  expected: str | None = None, backup: bool = False) -> None:
     """Commit one complete file under the destination's write contract."""
@@ -88,11 +108,12 @@ def publish_file(staged: Path, target: Path, *, overwrite: bool = True,
         if expected is not None and (prior is None or digest(prior) != expected):
             raise ToolkitError('manifest changed before write')
         if backup and prior is not None:
-            target.with_name(target.name + '.bak').write_bytes(prior)
+            atomic_write(target.with_name(target.name + '.bak'), prior)
         os.replace(staged, target)
 
 
-def publish_directory(staged: Path, destination: Path, *, replace: bool = False) -> None:
+def publish_directory(staged: Path, destination: Path, *, replace: bool = False,
+                      expected: Mapping[str, str] | None = None) -> None:
     """Publish staged files together. Existing editable outputs may only be reused verbatim."""
     destination = destination.resolve()
     with _write_lock(destination):
@@ -114,6 +135,8 @@ def publish_directory(staged: Path, destination: Path, *, replace: bool = False)
             if target.exists():
                 if not target.is_file():
                     raise FileExistsError(target)
+                if expected is not None and sha256_file(target) not in (expected[source.relative_to(staged).as_posix()], sha256_file(source)):
+                    raise ToolkitError(f"modified deployment file: {target}")
                 if not replace:
                     if filecmp.cmp(source, target, shallow=False):
                         continue
