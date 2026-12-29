@@ -1,5 +1,7 @@
 # Installation and removal
 
+[Choose a skill set by task](skill-selection.md#english-quick-guide) for a smaller download, an isolated trial or a change to an existing installation. [中文裁剪说明](skill-selection.md)
+
 ## Python environment
 
 Create an isolated Python 3.11+ environment. requirements.txt pins runtime/build dependencies; requirements-dev.txt adds the compressed-audio decoder and independent FAT reader used by tests. The installer itself uses only the standard library.

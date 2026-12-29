@@ -5,7 +5,7 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](requirements.txt)
 [![License: GPL-2.0-only](https://img.shields.io/badge/license-GPL--2.0--only-blue)](LICENSE)
 
-[English](README.en.md) · [快速开始](#快速开始) · [安装与更新技能](#安装与更新技能) · [功能索引](#十个专用模块) · [更新日志](CHANGELOG.md)
+[English](README.en.md) · [快速开始](#快速开始) · [按任务选技能与精简下载](docs/skill-selection.md) · [安装与更新技能](#安装与更新技能) · [功能索引](#十个专用模块) · [更新日志](CHANGELOG.md)
 
 为 **PC-98 DOS 与 Windows 3.x（Win16）游戏汉化**提供 14 个 Agent 技能和一套 Python 命令行工具。你可以提取剧本、校对译文、预览排版，再用同一份终稿分别构建 DOS 和 Win16 资源。工具会重新解析输出，检查控制指令、跳转目标和容量限制。
 
@@ -104,6 +104,8 @@ python skills/build-pc98-text-toolchain/scripts/layout_editor.py --manifest .art
 | [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | C++26 试验分支。支持 `<meta>` 时，通过静态反射获取字段名并解码参数元组。 |
 
 ## 安装与更新技能
+
+只做文本提取或排版可选 `--skill build-pc98-text-toolchain`。翻译校对可选 `--skill translate-pc98-text`，安装器会自动补齐依赖。已有完整安装时，先看[组合、缩减和稀疏下载说明](docs/skill-selection.md)。
 
 只运行上面的示例可以跳过安装。安装器默认部署 14 个技能和共享运行库 `pc98-runtime`，目标为 `$CODEX_HOME/skills`，未设置 `CODEX_HOME` 时使用 `~/.codex/skills`。每次安装只更新一个目录。如果还使用 `~/.agents/skills`，请为该目录单独执行安装和验证，在每条 `scripts/install.py` 命令后加上 `--target "$HOME/.agents/skills"`。
 
