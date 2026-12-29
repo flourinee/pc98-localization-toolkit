@@ -10,22 +10,22 @@
 
 | 任务 / Task | 单选技能 / `--skill` | 技能数¹ | 约占用¹ |
 |---|---|---:|---:|
-| 脚本提取、排版编辑、路径分析 / Script & layout | [`build-pc98-text-toolchain`](../skills/build-pc98-text-toolchain/SKILL.md) | 1 | 458 KiB |
-| 日译中、校对、补译 / Translation & review | [`translate-pc98-text`](../skills/translate-pc98-text/SKILL.md) | 3 | 683 KiB |
-| HDI、FDI 和镜像内存档 / Disk images & saves | [`build-pc98-disk-toolchain`](../skills/build-pc98-disk-toolchain/SKILL.md) | 1 | 455 KiB |
-| 点阵字库与 Win16 TTF / Font building | [`build-pc98-fonts`](../skills/build-pc98-fonts/SKILL.md) | 3 | 10.59 MiB |
-| Win16 程序和资源 / NE tools | [`build-pc98-ne-toolchain`](../skills/build-pc98-ne-toolchain/SKILL.md) | 1 | 474 KiB |
-| PC-98 引擎分析 / Engine analysis | [`reverse-pc98-ida`](../skills/reverse-pc98-ida/SKILL.md) | 2 | 396 KiB |
-| 索引图与资源格式 / Indexed images | [`rebuild-pc98-images`](../skills/rebuild-pc98-images/SKILL.md) | 4 | 440 KiB |
-| 音乐与音频核查 / Audio checks | [`rebuild-pc98-music`](../skills/rebuild-pc98-music/SKILL.md) | 4 | 453 KiB |
-| CPU 探针和模拟器对照 / Debugging | [`debug-pc98-dosbox-x`](../skills/debug-pc98-dosbox-x/SKILL.md) | 6 | 659 KiB |
-| 多目标构建、差分、光盘与发布 / Release tools | [`build-pc98-release`](../skills/build-pc98-release/SKILL.md) | 14 | 11.34 MiB |
-| 已有文本的通用译校 / General review | [`localize-game-text-two-pass`](../skills/localize-game-text-two-pass/SKILL.md) | 1 | 440 KiB |
-| 像素画与字形切片 / Pixel art and glyphs | [`compose-native-font-canvas`](../skills/compose-native-font-canvas/SKILL.md) | 1 | 393 KiB |
-| IDA 地址和实例核对 / IDA helpers | [`ida-mcp-reverse`](../skills/ida-mcp-reverse/SKILL.md) | 1 | 374 KiB |
+| 脚本提取、排版编辑、路径分析 / Script & layout | [`build-pc98-text-toolchain`](../skills/build-pc98-text-toolchain/SKILL.md) | 1 | 516 KiB |
+| 日译中、校对、补译 / Translation & review | [`translate-pc98-text`](../skills/translate-pc98-text/SKILL.md) | 3 | 773 KiB |
+| HDI、FDI 和镜像内存档 / Disk images & saves | [`build-pc98-disk-toolchain`](../skills/build-pc98-disk-toolchain/SKILL.md) | 1 | 511 KiB |
+| 点阵字库与 Win16 TTF / Font building | [`build-pc98-fonts`](../skills/build-pc98-fonts/SKILL.md) | 3 | 10.69 MiB |
+| Win16 程序和资源 / NE tools | [`build-pc98-ne-toolchain`](../skills/build-pc98-ne-toolchain/SKILL.md) | 1 | 530 KiB |
+| PC-98 引擎分析 / Engine analysis | [`reverse-pc98-ida`](../skills/reverse-pc98-ida/SKILL.md) | 2 | 452 KiB |
+| 索引图与资源格式 / Indexed images | [`rebuild-pc98-images`](../skills/rebuild-pc98-images/SKILL.md) | 4 | 496 KiB |
+| 音乐与音频核查 / Audio checks | [`rebuild-pc98-music`](../skills/rebuild-pc98-music/SKILL.md) | 4 | 515 KiB |
+| CPU 探针和模拟器对照 / Debugging | [`debug-pc98-dosbox-x`](../skills/debug-pc98-dosbox-x/SKILL.md) | 6 | 715 KiB |
+| 多目标构建、差分、光盘与发布 / Release tools | [`build-pc98-release`](../skills/build-pc98-release/SKILL.md) | 14 | 11.48 MiB |
+| 已有文本的通用译校 / General review | [`localize-game-text-two-pass`](../skills/localize-game-text-two-pass/SKILL.md) | 1 | 496 KiB |
+| 像素画与字形切片 / Pixel art and glyphs | [`compose-native-font-canvas`](../skills/compose-native-font-canvas/SKILL.md) | 1 | 493 KiB |
+| IDA 地址和实例核对 / IDA helpers | [`ida-mcp-reverse`](../skills/ida-mcp-reverse/SKILL.md) | 1 | 430 KiB |
 | 独立 LZSS 编解码 / LZSS only | [`game-compression-codecs`](../skills/game-compression-codecs/SKILL.md) | 1 | 25 KiB |
 
-¹ 按 0.4.0 独立目标的纯 Python 安装测量。技能数包含自动加入的依赖，不计共享运行库。体积包含所需的 `pc98-runtime`，不含回执、缓存、Python 环境、可选原生扩展和外部程序。实际大小随版本及文件系统变化。只有单独选择 `game-compression-codecs` 的基础安装无需运行库。
+¹ 按 0.5.0 开发期间的独立目录实装测量（`cpp20` 提交 `2fcc3c0`，含像素画工具，未启用原生扩展）。技能数包含自动加入的依赖，不计共享运行库。体积包含所需的 `pc98-runtime`，不含回执、缓存、Python 环境、可选原生扩展和外部程序。实际大小随版本及文件系统变化。只有单独选择 `game-compression-codecs` 的基础安装无需运行库。
 
 - **只做翻译**时选择 `translate-pc98-text`，自动带上 `build-pc98-text-toolchain` 和 `localize-game-text-two-pass`。已有通用双语文本、无需 PC-98 脚本接口时，可单选通用译校技能。
 - **只想试用排版编辑器**时选择 `build-pc98-text-toolchain`，自备[窗口配置和文本主清单](../skills/build-pc98-text-toolchain/references/layout-editor.md)。字库构建需要另选字体技能。
@@ -45,7 +45,9 @@ python scripts/install.py verify --target .artifacts/selected-skills
 
 先阅读预览，确认 `skills`、`resources`、`updated_components` 及 `remove_native`。成功核验会返回 `"ok": true` 和 `"changed_skills": []`。正式安装时对整组命令使用同一个目标。省略 `--target` 使用 `$CODEX_HOME/skills`，未设置时使用 `~/.codex/skills`。其他发现目录如 `~/.agents/skills` 需单独操作。自定义测试目录只用于试装，Agent 不会自动发现任意目录。
 
-**组合安装时，重复传入 `--skill` 并保留原有选择。** 例如在翻译基础上加磁盘工具，只需列出两项。安装器去重后共装 4 个技能和运行库，约 782 KiB。
+预览中的 `selection.components` 会说明每一项的选择原因，`required_by` 列出直接使用它的已选技能。逐级查看可追溯到最初的选择。`selection.installed_bytes` 是整组部署文件的字节数，`selection.staged_bytes` 只统计本次需更新组件的文件。两者都不代表磁盘峰值占用。原生扩展可能被移除时，检查 `selection.warnings` 和 `remove_native`。
+
+**组合安装时，重复传入 `--skill` 并保留原有选择。** 例如在翻译基础上加磁盘工具，只需列出两项。安装器去重后共装 4 个技能和运行库，约 872 KiB。
 
 ```sh
 python scripts/install.py install --skill translate-pc98-text --skill build-pc98-disk-toolchain --target .artifacts/selected-skills --dry-run
@@ -54,6 +56,22 @@ python scripts/install.py verify --target .artifacts/selected-skills
 ```
 
 在这个组合上再加 `--skill build-pc98-fonts` 得到 6 个技能。再加 `--skill build-pc98-ne-toolchain` 得到 7 个。若要保留原生加速，安装和预览命令都要传入当前提交的 `--native-manifest`，详见[安装说明](installation.md)。
+
+## 仅使用共享运行库中的命令
+
+任意带有 `pc98-runtime` 的组合都可直接调用 `pc98-runtime/plan_tools.py`。只做 `wrap` 中文断行、`screen` 整屏检查、`migrate` 普通存档迁移或 `patch` 文件差分，无需安装带入全部 14 项的发行总控。镜像内的存档读写仍需磁盘工具。完整项目协调、发行验收与打包仍选 `build-pc98-release`。
+
+例如使用前面试装的翻译组合，把以下内容保存为 `.artifacts/wrap.json`。
+
+```json
+{"window":{"width":32,"height":32},"text":"甲乙丙"}
+```
+
+```sh
+python .artifacts/selected-skills/pc98-runtime/plan_tools.py wrap --plan .artifacts/wrap.json --out .artifacts/wrapped.json
+```
+
+结果文件的 `text` 字段应显示两行，第一行“甲乙”，第二行“丙”。其余动作按[计划文件说明](../skills/build-pc98-release/references/production.md)填写，计划中的路径相对于计划本身。输出请指定独立的新文件或目录。
 
 ## 从完整安装缩减
 
@@ -85,7 +103,7 @@ python -m pip install -r requirements.txt
 python scripts/install.py install --skill translate-pc98-text --target .artifacts/selected-skills --dry-run
 ```
 
-以上命令停在预览。确认后按上文的[组合安装与验证](#组合安装与验证)执行安装与核验。在 0.4.0 上实测，工作树约从 14.47 MiB 减至 1.75 MiB，未计 `.git`。实际网络流量取决于服务器是否支持按需拉取。只加 `--depth 1` 仍会下载当前提交里的大文件。
+以上命令停在预览。确认后按上文的[组合安装与验证](#组合安装与验证)执行安装与核验。按 `2fcc3c0` 跟踪文件合计，工作树约从 14.72 MiB 减至 1.91 MiB，未计 `.git`。实际网络流量取决于服务器是否支持按需拉取。只加 `--depth 1` 仍会下载当前提交里的大文件。
 
 **精简检出中必须显式选择技能。** 安装回执只核对已部署文件，不能发现上游被稀疏检出省略的所有素材。安装字体或发行技能、运行依赖字库的完整示例、构建原生扩展、执行完整测试和打包之前，先恢复本次检出的所有文件。
 
@@ -108,5 +126,7 @@ git sparse-checkout disable
 Use the [task table](#按任务选择) to choose a skill. Column three counts automatically selected skills. Column four includes the shared runtime where required, excluding Python packages and compiled extensions. The default selection and `build-pc98-release` both install all 14 skills.
 
 Follow the [staging commands](#组合安装与验证) from the source root. Repeat `--skill` for each requested task and include your previous selection when expanding it. Check `remove_native` in the preview. Keep `--native-manifest` on both preview and install commands to retain acceleration. To [reduce an existing installation](#从完整安装缩减), test in a fresh directory first or verify, preview uninstall, remove the managed bundle and reinstall the smaller selection.
+
+The preview shows dependency reasons and deployment byte counts in `selection`. Any skill set with `pc98-runtime` can run [standalone plan commands](#仅使用共享运行库中的命令) such as `wrap`, `screen`, `migrate` and `patch` without installing the full release coordinator.
 
 The [sparse checkout](#精简下载) saves space for text work by omitting tests and bundled font assets. Always specify `--skill` there. Restore the files with `git sparse-checkout disable` before using fonts, the release coordinator, full examples, native builds or tests. Keep the original skills directory structure and installation receipt intact.
