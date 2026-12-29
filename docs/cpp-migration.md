@@ -1,6 +1,6 @@
 # Python 工作流与可选 C++26 计算核心
 
-Python 负责命令行、配置、文件和项目适配器。可选扩展提供六个内核，自动模式选择 LZSS 压缩、平面解码、索引图比较及 PCM 统计。LZSS 解压和位图校验可在 `native` 模式使用。
+Python 负责命令行、配置、文件和项目适配器。可选扩展提供八个内核，自动模式选择 LZSS 压缩、平面解码、索引图比较及 PCM 统计。LZSS 解压、位图校验、批量重定位与差异区间比较可在 `native` 模式使用。
 
 ## 构建、安装与恢复
 
@@ -18,8 +18,32 @@ python scripts/benchmark_native.py --skills-dir .artifacts/accelerated --compare
 ```
 
 - 运行安装目标内的命令才能使用该扩展。源码树的 Skill 继续使用纯 Python。空目录、空格和中文路径都支持。只信任自己构建或已单独核验的本地二进制，清单内的哈希用于验证一致性。构建输出仅限当前平台和 Python ABI。
-- `PC98_BACKEND=auto` 是默认值。用新进程设置 `PC98_BACKEND=python` 即可临时关闭加速，`native` 用于强制验证六项能力，缺少所需模块会报错。卸载某个扩展前先退出已加载它的进程，使用相同安装范围重跑安装命令并省略 `--native-manifest`。可先加 `--dry-run` 查看 `remove_native`。
+- `PC98_BACKEND=auto` 是默认值。用新进程设置 `PC98_BACKEND=python` 即可临时关闭加速，`native` 用于强制验证八项能力，缺少所需模块会报错。卸载某个扩展前先退出已加载它的进程，使用相同安装范围重跑安装命令并省略 `--native-manifest`。可先加 `--dry-run` 查看 `remove_native`。
 - 安装时检查工具链提交和所选 Skill 的文件清单。Git 跟踪的更改未提交、清单与源码版本不一致或出现未跟踪的安装输入时，先核对源码再重新构建。无 Git 元数据的发布源码需要与之配套、可验证的 `SOURCE_MANIFEST.json`。普通安装方式不受影响。
+
+## 0.4.0 静态反射实验
+
+此分支在 CMake 探针通过后，将 GCC 的 `-freflection` 用于绑定模块。编译期枚举
+`Lzss` 和 `Field` 的非静态成员，生成 Python 元组解码与字段名元数据。
+`LZSS_FIELDS` 和 `RELOCATION_FIELDS` 由差分测试对照 Python 期望顺序。缺少
+`<meta>` 时继续使用显式解析器，此时构建清单的 `reflection` 为 false。
+核查反射路径时应确认 `reflection=true` 后再运行差分测试，Clang 覆盖报告
+只能证明实际编译的路径。已用 GCC 16.2 和 CPython 3.13 验证静态反射构建。
+
+## 0.4.0 批量写入与差异审计
+
+扩展 API 升为 2。使用旧二进制时请重新构建、安装并校验。Python 调用者通过
+`pc98_toolkit.native.relocate_fields(data, fields)` 一次写入已计算的地址。
+字段按偏移升序给出 `(offset, width, value, signed, big_endian)`；宽度是 1、2 或 4 字节。
+拒绝重叠、截断、负偏移与越界值。地址意义和跳转目标验证仍由引擎适配器负责。
+`pc98_toolkit.binary.difference_runs` 可批量查找连续差异并保留跨页、尾部长短变化和基址。
+使用 `--case relocate --case diff` 可单独比较两项基准，默认仍使用 Python。
+
+在 Linux 使用带有开发头文件的 CPython、pybind11、CMake、Ninja、Clang 和同版本
+LLVM 工具。执行 `python scripts/coverage_native.py --suffix=-19`（无版本后缀时省略该参数）。
+命令在临时目录重新编译，合并 CTest、强制原生差分测试的 LLVM 插桩结果，并在
+`.artifacts/native/llvm-coverage.json` 保存行和分支详情。任一 C++ 编译单元缺失、
+覆盖项为空、行或分支漏测均失败。安装及回滚另跑 `scripts/check_native.py`。
 
 ## 0.3.0 性能与选择
 

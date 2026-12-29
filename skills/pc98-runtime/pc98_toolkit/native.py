@@ -15,7 +15,7 @@ from collections.abc import Callable, Sequence
 from .errors import ToolkitError
 from .io import read_json, sha256_file
 
-API = 1
+API = 2
 MANIFEST = 'native-manifest.json'
 MODULE = '_pc98_native'
 PACKAGE = Path(__file__).resolve().parent

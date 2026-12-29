@@ -89,7 +89,7 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
          expected_spec_sha256: str | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
-    for command in ("build", "decode", "cfg", "run"):
+    for command in ("build", "decode", "cfg", "run", "relocate", "explore"):
         child = subparsers.add_parser(command)
         child.add_argument("--spec", type=Path, default=default_spec, required=default_spec is None)
         if command == "build":
@@ -98,6 +98,10 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
         child.add_argument("--input", type=Path, required=True)
         child.add_argument("--output", type=Path, required=True)
         child.add_argument("--file-name", help="Source-relative stream name used in stable record IDs")
+        if command == "explore":
+            child.add_argument("--plan", type=Path, required=True)
+        if command == "relocate":
+            child.add_argument("--edits", type=Path, required=True, help="Hash-bound JSON edits by record ID")
         if command in ("cfg", "run"):
             child.add_argument("--entry", type=lambda value: int(value, 0), default=0)
         if command == "run":
@@ -126,15 +130,32 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
                 initial = read_json(args.state)
                 inputs.append({"role": "initial_state", "path": str(args.state.resolve()), "sha256": state_hash})
             require(args.output.resolve() not in {Path(item["path"]) for item in inputs}, "output must differ from all inputs")
-            if args.command == "decode":
+            if args.command == "explore":
+                from .routes import explore
+                plan_bytes = args.plan.read_bytes()
+                plan = json.loads(plan_bytes)
+                inputs.append({"role":"plan", "path": str(args.plan.resolve()), "sha256":digest(plan_bytes)})
+                pages = {}
+                for name, path in plan.pop("pages", {}).items():
+                    page = (args.plan.parent / path).resolve()
+                    pages[name] = page.read_bytes()
+                    inputs.append({"role":"page", "path":str(page), "sha256":digest(pages[name])})
+                protect_inputs(args.output, [i["path"] for i in inputs])
+                require(plan.keys() <= {"domains","entry","links","max_paths","max_steps","layout"}, "invalid plan")
+                result = explore(adapter, data, pages=pages, **{"domains": {}, **plan})
+            elif args.command == "relocate":
+                from .relocation import rebuild_directory
+                result = rebuild_directory(adapter, data, args.edits, args.output, inputs)
+            elif args.command == "decode":
                 result = decode(adapter, data, file_name)
             elif args.command == "cfg":
                 result = control_flow(adapter, data, args.entry)
             else:
                 result = execute(adapter, data, entry=args.entry, initial_state=initial,
                                  max_steps=args.max_steps, max_call_depth=args.max_call_depth)
-            result.update(adapter_id=adapter.adapter_id, inputs=inputs)
-            atomic_json(args.output, result)
+            if args.command != "relocate":
+                result.update(adapter_id=adapter.adapter_id, inputs=inputs)
+                atomic_json(args.output, result)
         print(json.dumps({"ok": result["ok"], "command": args.command,
                           "output": str(args.out_dir if args.command == "build" else args.output),
                           "status": result.get("status")}, ensure_ascii=False))

@@ -185,9 +185,8 @@ def checkpoint(
                 command([svn, "delete", "--force", "--", path])
             else:
                 raise ValueError("cannot checkpoint an unknown missing SVN file")
-            for parent in path.parents:
-                if parent == root:
-                    break
+            # Only observe ancestors inside this working copy, never its own status.
+            for parent in path.parents[:len(path.relative_to(root).parts) - 1]:
                 status = command([svn, "status", "--xml", "--depth", "empty", "--", parent]).stdout
                 if any(node.get("item") == "added" for node in ET.fromstring(status).iter("wc-status")):
                     targets.add(parent)

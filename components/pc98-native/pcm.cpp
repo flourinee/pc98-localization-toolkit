@@ -6,8 +6,9 @@
 namespace pc98 {
 template<unsigned width>
 static Stats scan(View data) {
-    if (data.size() % width)
-        throw std::invalid_argument("partial PCM sample");
+    if constexpr (width > 1) {
+        if (data.size() % width) throw std::invalid_argument("partial PCM sample");
+    }
     constexpr int64_t sign = int64_t{1} << (width * 8 - 1);
     Stats stats{};
     stats.count = data.size() / width;
