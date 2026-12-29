@@ -26,6 +26,34 @@ int main() {
     }
     check(assertion_failed);
     {
+        rejects([] { check_raster(0, 1); });
+        rejects([] { check_raster(1, 0); });
+        rejects([] { check_raster(4097, 4096); });
+        rejects([] { qnt_transform({}, 1, 1, 2, false); });
+        rejects([] { qnt_transform({}, 1, 1, 3, false); });
+        rejects([] { pms_encode({}, 1, 1, 3); });
+        rejects([] { pms_encode({}, 1, 1, 1); });
+        rejects([] { pms_decode(Bytes{249,1,0,0,1}, 1, 1, 2); });
+        check(pms_decode(Bytes{249,1,0,0,1}, 2, 1, 2) == Bytes({0,0,1,0}));
+        check(pms_decode(Bytes{0,0,1,0,250,251}, 2, 2, 2) == Bytes({0,0,1,0,1,0,0,0}));
+        rejects([] { vsp_decode({}, 0, 1); });
+        rejects([] { vsp_decode({}, 1, 1); });
+        rejects([] { vsp_decode({}, 648, 1); });
+        rejects([] { vsp_decode({}, 8, 0); });
+        rejects([] { vsp_decode({}, 8, 481); });
+        rejects([] { vsp_decode({}, 8, 1); });
+        rejects([] { vsp_decode(Bytes{1,2}, 8, 1); });
+        rejects([] { vsp_decode(Bytes{3,0}, 8, 1); });
+        rejects([] { vsp_encode({}, 8, 1); });
+        check(vsp_encode(Bytes(8), 8, 1) == Bytes({7,0,7,0,7,0,7,0}));
+        check(vsp_decode(Bytes{7,0,6,3,0,0,0,0,0}, 8, 1) == Bytes(8, 2));
+        Bytes stripe(48);
+        for (size_t i = 0; i < stripe.size(); ++i) stripe[i] = (i/8)%2;
+        auto encoded = vsp_encode(stripe, 8, 6);
+        check(encoded[0] == 2);
+        check(vsp_decode(encoded, 8, 6) == stripe);
+    }
+    {
         Bytes block(2352);
         for (size_t i = 1; i <= 10; ++i) block[i] = 255;
         block[13] = 2;
