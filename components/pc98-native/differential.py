@@ -23,6 +23,16 @@ class Differential(unittest.TestCase):
         usage.start()
         self.addCleanup(usage.stop)
 
+    def test_reflection_contract(self):
+        module = cast(ModuleType, native._extension())
+        if hasattr(module, "ENGINE_FIELDS"):
+            from runpy import run_path
+            vectors = Path(__file__).resolve().parents[2] / "tests/reflection_vectors.py"
+            run_path(str(vectors))["check"](module)
+            self.assertTrue(callable(native.resolve("engine_boundaries", SKILLS)))
+        else:
+            self.assertFalse(hasattr(module, "engine_boundaries"))
+
     def test_raster_kernels(self):
         from pc98_toolkit.formats.raster import Raster
         from pc98_toolkit.formats import qnt, vsp, pms

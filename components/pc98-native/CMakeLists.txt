@@ -54,6 +54,8 @@ if(PC98_BINDINGS)
       target_compile_options(_pc98_native PRIVATE -freflection)
     endif()
     if(BUILD_TESTING)
+      add_test(NAME reflected_engines COMMAND Python::Interpreter -I -B
+               "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/reflection_vectors.py" "$<TARGET_FILE_DIR:_pc98_native>")
       add_test(NAME reflected_parameters COMMAND Python::Interpreter -I -B -c [=[
 import sys
 import unittest

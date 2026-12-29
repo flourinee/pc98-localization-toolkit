@@ -66,7 +66,7 @@ def collect(work, suffix):
     # Headers remain in the LLVM input even when inactive. Only a reflection
     # build can exercise the template instantiations in reflected.hpp.
     if probe == "1":
-        sources.append(COMPONENT / "reflected.hpp")
+        sources.extend([COMPONENT / "reflected.hpp", COMPONENT / "engine_records.hpp"])
     report["pc98_build"] = {"compiler": compiler, "reflection": probe == "1",
                             "required_sources": [p.name for p in sources]}
     print("native build:", report["pc98_build"])

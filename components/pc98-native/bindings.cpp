@@ -5,6 +5,9 @@
 #endif
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
+#ifdef PC98_REFLECTION
+#include "engine_records.hpp"
+#endif
 
 namespace py = pybind11;
 using namespace pc98;
@@ -66,6 +69,19 @@ static Field field(const py::tuple& row) {
 
 PYBIND11_MODULE(_pc98_native, m) {
 #ifdef PC98_REFLECTION
+    m.attr("ENGINE_FIELDS") = py::tuple(py::cast(field_names<engines::Boundary>()));
+    m.def("engine_catalog", [] {
+        py::list result;
+        for (const auto& entry : engines::catalog) result.append(engines::record(entry));
+        return result;
+    });
+    m.def("engine_boundaries", [](const std::string& id, py::bytes raw, size_t offset) {
+        const auto data = view(raw);
+        auto rows = compute([&] { return engines::parse(id, data, offset); });
+        py::list result;
+        for (const auto& row : rows) result.append(engines::record(row));
+        return result;
+    }, py::arg("engine"), py::arg("data"), py::arg("offset") = 0);
     m.attr("LZSS_FIELDS") = py::tuple(py::cast(field_names<Lzss>()));
     m.attr("RELOCATION_FIELDS") = py::tuple(py::cast(field_names<Field>()));
 #endif
