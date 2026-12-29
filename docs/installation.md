@@ -20,7 +20,7 @@ python scripts/install.py install --native-manifest .artifacts/native/package/na
 python scripts/install.py verify --target .artifacts/accelerated
 ```
 
-Only install trusted local binaries. The manifest pins the source revision, ABI, file hash and capabilities. The installer runs a staged self-test before replacing the runtime. Run the deployed scripts to use the extension. The default `PC98_BACKEND=auto` uses four kernels. LZSS decompression and bitmap verification use Python in auto mode. Installation and verification check the extension hash and capability list. Startup checks platform, filename and API compatibility. Force `native` to exercise all six or `python` to bypass loading. Start a new process after changing deployments. Reinstall the same selection without `--native-manifest` to return to Python-only operation.
+Only install trusted local binaries. The manifest pins the source revision, ABI, file hash and capabilities. The installer runs a staged self-test before replacing the runtime. Run the deployed scripts to use the extension. The default `PC98_BACKEND=auto` uses four kernels. LZSS decompression and bitmap verification use Python in auto mode. Installation and verification check the extension hash and capability list. Startup checks platform, filename and API compatibility. Force `native` to exercise all eight or `python` to bypass loading. Start a new process after changing deployments. Reinstall the same selection without `--native-manifest` to return to Python-only operation.
 
 ## Targets and selection
 
@@ -71,4 +71,4 @@ Each project still supplies its hash-verified inputs, recovered layout and engin
 
 ## Run-option resource
 
-Version 0.3.0 includes pc98-runtime for all ten PC-98 skills and the shared canvas, translation and address tools. Tests stay in the repository. It has no SKILL.md and is not an extra entrypoint. The receipt tracks its hashes alongside the skills. Updating a managed 0.1.0 selection adds this resource without changing the selected skills. Keep project configs outside installed directories; see [run options](run-options.md).
+Version 0.4.0 includes pc98-runtime for all ten PC-98 skills and the shared canvas, translation and address tools. Tests stay in the repository. It has no SKILL.md and is not an extra entrypoint. The receipt tracks its hashes alongside the skills. Updating a managed 0.1.0 selection adds this resource without changing the selected skills. Keep project configs outside installed directories; see [run options](run-options.md).
