@@ -1,20 +1,27 @@
 # SPDX-License-Identifier: GPL-2.0-only
 from contextlib import redirect_stdout
 import io
+from pathlib import Path
 import sys
 from unittest.mock import patch
 
-from test_layout_editor import Fixture, layout_editor, layout_project, tm, atomic_json
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/build-pc98-text-toolchain/scripts"))
+from test_layout_editor import Fixture
+import layout_editor
+import layout_project
+from pc98_toolkit import text_manifest as tm
+from pc98_toolkit.io import atomic_json
 from pc98_toolkit.layout import Window, advance, reflow, audit_screen
 
 
 class Profiles(Fixture):
     def test_reflow(self):
         window = Window(48, 32, indent=16)
-        profile = dict(initial="w", windows={"w": vars(window)}, inline_controls=["<w>", "<w>+"])
+        controls = ["<w>", "<w>+"]
+        profile = dict(initial="w", windows={"w": vars(window)}, inline_controls=controls)
         for br in ("\r", "\n", "\r\n"):
             text = f"<w>甲{br}乙丙<w>+丁"
-            wrapped = reflow(text, window, {}, {}, inline_controls=profile["inline_controls"])
+            wrapped = reflow(text, window, {}, {}, inline_controls=controls)
             self.assertEqual(wrapped, f"<w>甲{br}乙丙<w>+\n丁")
             report = audit_screen([dict(kind="text", name="msg", text=wrapped)], profile)
             self.assertEqual([(p["char"], p["x"], p["y"]) for p in report["problems"]], [("丁", 16, 32)])

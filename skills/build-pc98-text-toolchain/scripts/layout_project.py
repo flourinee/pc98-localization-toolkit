@@ -10,13 +10,14 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_toolkit import layout, text_manifest as tm
 from pc98_toolkit.audit_localization import DEFAULT_PLACEHOLDERS
+from pc98_toolkit.contracts import CsvLayout
 from pc98_toolkit.errors import ToolkitError
 from pc98_toolkit.io import json_bytes, publish_directory, protect_inputs, read_json, sha256_file
 
 
 class LayoutProject:
     def __init__(self, manifest: Path, profile: Path, view: Path | None = None,
-                 *, csv_layout: tm.CsvLayout = "full"):
+                 *, csv_layout: CsvLayout = "full"):
         self.csv_layout = csv_layout
         paths = [manifest, profile]
         if view is not None:
