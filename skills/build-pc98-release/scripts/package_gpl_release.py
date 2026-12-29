@@ -203,6 +203,10 @@ def main() -> int:
     parser.add_argument("--map", type=Path)
     parser.add_argument("--release-root", type=Path)
     args = configured_args(parser, "build-pc98-release", "package_gpl_release.py")
+    if args.pc98_options and not args.release_root:
+        source_mode = args.pc98_options["font_sources"]
+        if source_mode == "none" or (source_mode == "profile") != bool(args.profile):
+            parser.error("font_sources must match this source-package operation (wqy or profile)")
     try:
         if args.release_root:
             root = args.release_root.resolve()

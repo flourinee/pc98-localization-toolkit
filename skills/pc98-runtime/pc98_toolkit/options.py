@@ -386,12 +386,6 @@ def configured_args(parser: argparse.ArgumentParser, skill: str, script: str,
             shown["fingerprint"] = fingerprint(shown)
             print(json.dumps({"effective": shown, "tool": script, "execution": False}, ensure_ascii=False, indent=2))
             raise SystemExit(0)
-        if script == "run_probe.py" and not getattr(result, "check", False) and not effective_options.get("allow_runtime_checks", True):
-            raise ToolkitError("allow_runtime_checks=false")
-        if script == "package_gpl_release.py" and not getattr(result, "release_root", None):
-            source_mode = effective_options.get("font_sources", "wqy")
-            if source_mode == "none" or (source_mode == "profile") != bool(result.profile):
-                raise ToolkitError("font_sources must match this source-package operation (wqy or profile)")
         result.pc98_options = effective_options
         result.pc98_context = effective_context
         return result

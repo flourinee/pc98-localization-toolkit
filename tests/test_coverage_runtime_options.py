@@ -87,7 +87,7 @@ class OptionContracts(RuntimeCase):
         args = opts.configured_args(parser, self.skill, "audit_capacity.py", ["--config", str(self.config(self.skill))])
         self.assertEqual(args.max_growth, args.pc98_options["max_growth"])
 
-    def test_context_binding_and_disabled_execution(self):
+    def test_context_binding_does_not_apply_tool_execution_policy(self):
         parser = argparse.ArgumentParser()
         parser.add_argument("--pair", nargs=2)
         parser.add_argument("--flag", action="store_true")
@@ -101,11 +101,24 @@ class OptionContracts(RuntimeCase):
         self.assertEqual(resolve().profile, src.resolve())
         self.assertEqual(resolve("--profile", str(other)).pc98_context["font_profile"]["settings"], {"mode": 2})
         self.config(self.skill, options={"font_sources": "none"})
-        with self.assertRaises(SystemExit), redirect_stderr(StringIO()):
-            resolve()
+        self.assertEqual(resolve().pc98_options["font_sources"], "none")
         self.config(self.debugger, options={"allow_runtime_checks": False})
-        with self.assertRaises(SystemExit), redirect_stderr(StringIO()):
-            opts.configured_args(argparse.ArgumentParser(), self.debugger, "run_probe.py", ["--config", str(config)])
+        args = opts.configured_args(argparse.ArgumentParser(), self.debugger, "run_probe.py", ["--config", str(config)])
+        self.assertFalse(args.pc98_options["allow_runtime_checks"])
+
+    def test_font_source_policy_runs_only_at_the_packager_execution_boundary(self):
+        script = SKILLS / self.skill / "scripts/package_gpl_release.py"
+        profile = dump(self.root / "profile.json", {})
+        for mode, extra in (("none", []), ("profile", []), ("wqy", ["--profile", str(profile)])):
+            with self.subTest(mode=mode):
+                config = self.config(self.skill, options={"font_sources": mode})
+                result = cli_run(script, "verify", "--config", config, *extra, expected=2)
+                self.assertIn("font_sources must match", result.stderr)
+                shown = cli_run(script, "verify", "--config", config, *extra, "--show-options")
+                self.assertFalse(json.loads(shown.stdout)["execution"])
+        config = self.config(self.skill, options={"font_sources": "none"})
+        result = cli_run(script, "verify", "--config", config, "--release-root", self.root, expected=2)
+        self.assertIn("--release-root requires", result.stderr)
 
     def test_legacy_options_entrypoint_and_error_reporting(self):
         script = SKILLS / "pc98-runtime/pc98_options.py"

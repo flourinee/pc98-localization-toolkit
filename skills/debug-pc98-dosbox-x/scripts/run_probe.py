@@ -257,6 +257,8 @@ def main():
         parser.add_argument('--' + option, type=Path, required=True)
     parser.add_argument('--check', action='store_true', help='Validate all paths/hashes without writing or launching')
     args = configured_args(parser, "debug-pc98-dosbox-x", "run_probe.py")
+    if not args.check and not args.pc98_options.get("allow_runtime_checks", True):
+        parser.error("allow_runtime_checks=false")
     try:
         job = preflight(args)
         report = {'ok': True, 'preflight_only': True, 'inputs': len(job['inputs']), 'outputs': len(job['outputs'])} if args.check else run(job)
