@@ -19,7 +19,7 @@ description: "PC-98 文本一遍翻译与质量校对，逐项验收忠实、角
 
 ## 执行契约
 
-按[首读范围](../pc98-runtime/USAGE.md#agent-首读范围)复用已确认项，按需查[选项](references/options.md)。先用 `scripts/csv_context.py --csv FILE --id ID` 读取滑动窗口，遇到歧义按完整场景补证。五列视图需带 `--manifest` 或 `--batch`。
+按[首读范围](../pc98-runtime/USAGE.md#agent-首读范围)复用已确认项，按需查[选项](references/options.md)。先用 `scripts/csv_context.py --csv FILE --id ID --context-mode window` 读取[滑动窗口](references/csv-window.md)，遇到歧义按完整场景补证。五列视图需带 `--manifest` 或 `--batch`。
 
 按[共享翻译方法](../localize-game-text-two-pass/SKILL.md)交接校对结果与当前文本指纹。
 

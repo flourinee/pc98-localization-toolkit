@@ -1,6 +1,8 @@
-# 0.4.0 通用构建与回归检查
+# 通用构建与回归检查
 
 下列示例中的 examples 目录位于工具链源码仓库。安装后改用各技能的实际目录。所有示例只读输入文件，输出到单独目录。
+
+工具链 0.5.0 保留原有 production.py 命令。安装了共享运行库的用户也可运行 `python skills/pc98-runtime/plan_tools.py` 加相同的任务与参数。只有需要的处理器会被导入。参见[影响预览](build-impact.md)、[批量登记](batch-registration.md)和[分类日志](../../pc98-runtime/report-views.md)。
 
 ## 从同一译表构建两个目标
 
@@ -38,6 +40,8 @@ production.py 的所有命令都接收 --plan 和 --out。计划是 JSON 文件�
 每个攻略目标有 id、title 和可选 related 数组。progress 可指定多项存档整数等值条件，例如 [{"field":{"offset":8,"width":2},"equals":1}]。仅从指定的本地文件读值。角色规则示例为 {"when":{"speaker":"A","addressee":"B"},"source":"君","allow":["你"],"avoid":["您"]}。使用原文和终稿列 original_text、translation_final。
 
 ## 已审核语音与配乐
+
+核听默认由人完成。Agent 只领取和交接元数据，不调用模型听音。用[人工审核台账](../../rebuild-pc98-music/references/human-listening.md)导出 bindings.json 供已批准的语音使用。已有项目仍可直接提供经人工审核的绑定表。
 
 lines 和 clips 都是带有 id、speaker、scene、text 的 JSON 数组，可提供 previous、next 及相同模型的 embedding 数组，录音侧可附 asr。归一化文本、相邻句、外部转写和说话人向量作为分列证据。工具不下载或训练识别模型，候选不会自动加入正式播放表。
 

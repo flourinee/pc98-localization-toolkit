@@ -79,3 +79,5 @@ PC-98 上的 Windows 3.x／Win16 游戏属于本工具链的 NE 分支。识别 
 ## 相关工具
 
 跨目标构建、存档迁移、光盘、差分、语音和攻略工具通过 `scripts/production.py TASK --plan PLAN --out OUTPUT` 调用。[计划与验证说明](references/production.md) 列出参数和输入边界。
+
+[批量登记](references/batch-registration.md)按同一候选图核对依赖，发布前再独立复核。[改稿影响预览](references/build-impact.md)只标出需要重建或复查的目标，旧流须通过当前输入的独立字节审计才能复用。预览、批量登记和日志摘要都不能代替最终 OP 报告。
