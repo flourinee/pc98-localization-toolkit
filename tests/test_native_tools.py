@@ -40,6 +40,13 @@ class NativeCommands(unittest.TestCase):
         with patch.object(sys, "argv", [str(script), *map(str, args)]):
             runpy.run_path(str(script), run_name="__main__")
 
+    def test_differential_suite_loads_flat_entrypoints(self):
+        script = ROOT / "components/pc98-native/differential.py"
+        with patch.object(sys, "argv", [str(script), str(ROOT / "skills")]):
+            suite = runpy.run_path(str(script))
+        self.assertEqual(suite["SKILLS"], ROOT / "skills")
+        self.assertTrue(issubclass(suite["Differential"], unittest.TestCase))
+
     def test_build_provenance(self):
         directory = self.tmp / "build"
         directory.mkdir()
