@@ -68,6 +68,13 @@ def channels(report: Mapping[str, Any], **context: Any) -> Iterator[tuple[str, R
             yield from channels(file, **{**context, "file": file.get("file", "")})
     for i, route in enumerate(report.get("routes", [])):
         yield from channels(route, **{**context, "route": i})
+    if report.get("format") == "pc98-target-impact-v1":
+        for target, facts in report["targets"].items():
+            yield "changes", _row("target", {"id": target, **facts}, context)
+            if facts.get("reason") == "capacity-exceeded":
+                yield "issues", _row("capacity", {"id": target, **facts}, context)
+        for target in report["removed_targets"]:
+            yield "changes", _row("removed", {"id": target}, context)
     if report.get("full_read_required"):
         for key in ("missing", "invalid"):
             for item in report.get("full_read_evidence", {}).get(key, []):
