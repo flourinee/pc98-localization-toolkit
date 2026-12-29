@@ -35,6 +35,12 @@ def transaction_dir(target):
     return Path(tempfile.mkdtemp(prefix=".pc98-install-", dir=target.parent))
 
 
+def finish_transaction(transaction: Path, keep_recovery: bool) -> None:
+    """Discard staging data unless rollback failed and manual recovery is required."""
+    if not keep_recovery:
+        shutil.rmtree(transaction)
+
+
 def receipt_for(target):
     path = target / RECEIPT
     if not path.exists():
@@ -179,8 +185,7 @@ def install(source, target, requested=(), replace=False, dry_run=False, native_m
             raise OSError(f"rollback incomplete; transaction files retained at {transaction}") from error
         raise
     finally:
-        if not keep_recovery:
-            shutil.rmtree(transaction)
+        finish_transaction(transaction, keep_recovery)
     result["receipt"] = str(target / RECEIPT)
     return result
 
@@ -227,8 +232,7 @@ def uninstall(target, force=False, dry_run=False):
             raise OSError(f"rollback incomplete; transaction files retained at {transaction}") from error
         raise
     finally:
-        if not keep_recovery:
-            shutil.rmtree(transaction)
+        finish_transaction(transaction, keep_recovery)
     return result
 
 
