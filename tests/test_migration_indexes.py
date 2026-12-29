@@ -25,6 +25,26 @@ class Indexes(unittest.TestCase):
         self.assertEqual([x["terms"] for x in report["conflicts"]], [["0", "1"], ["0", "2"], ["1", "2"]])
         self.assertEqual([x["term_id"] for x in report["review_candidates"]], ["1", "2"])
 
+    def test_common_spelling_without_conflict(self):
+        ledger = dict(format="pc98-terminology-v1", version="1", terms=[
+            dict(id=str(i), source="同", status="approved", approved_translation="same") for i in range(2)])
+        self.assertTrue(terms.audit_terms(ledger, [])["ok"])
+
+    def test_long_prefix_falls_through_and_units_are_preserved(self):
+        from test_spec_text import make_spec
+        from test_static_interpreter import rule
+        from pc98_toolkit.static_adapter import SpecAdapter
+        from pc98_toolkit.font_codec import LoadedFontMap, encode_mapped_text
+        adapter = SpecAdapter(make_spec(rule("long", "4142"), rule("short", "41")))
+        self.assertEqual([x.name for x in adapter.parse(b"ABA")], ["long", "short"])
+        text = "aa" + "".join(chr(i) for i in range(0x4e00, 0x4f04)) + "汉汉"
+        mapping = LoadedFontMap.from_mapping({"汉": b"\xf0\x40"})
+        units: list[bytes] = []
+        raw = encode_mapped_text(text, mapping, units=units, fallback_encoding="utf8", mapping_policy="unencodable")
+        self.assertEqual(raw, text[:-2].encode() + b"\xf0\x40"*2)
+        self.assertEqual(b"".join(units), raw)
+        self.assertEqual(len(units), len(text))
+
     def test_first_goal_and_earlier_decisions_only(self):
         events = [dict(record_id=name, step=i, state_before={"seen": i}, taken=True)
                   for i, name in enumerate(("a", "b", "a"))]
