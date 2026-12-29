@@ -49,7 +49,31 @@ bindings 每项提供 line、page、start、stop、clips（一至两项）、who
 
 ## 存档和发行
 
-migrate 的计划绑定 relocation 文件、map_sha256、saves 路径列表及 profile。profile 含 size、十六进制 header、原版与新版脚本的 source_sha256 和 output_sha256、fields 及可选 new_header 和 crc32_tail。每个 field 提供 pointer，含 offset、width 及可选 base、unit、signed、big、addend。return_after 为真时匹配指令末端。调用栈用单字节 count_offset、max_count 和 stride 描述，destination 可改地址基准和字节序。其他校验和、动态内存快照或不兼容存档布局需要项目适配器。
+migrate 的计划绑定 relocation 文件、map_sha256、saves 路径列表及 profile。profile 含 size、十六进制 header、原版与新版脚本的 source_sha256 和 output_sha256、fields 及可选 new_header 和 crc32_tail。每个 field 提供 pointer，含 offset、width 及可选 base、unit、signed、big、addend。return_after 为真时匹配指令末端。调用栈用单字节 count_offset、max_count 和 stride 描述，destination 可改地址基准和字节序。动态内存快照或不兼容存档布局需要项目适配器。
+
+多剧本存档把顶层 `relocation`、`map_sha256` 和 profile 中的两个脚本摘要改为顶层 `pages`。键是存档使用的十进制脚本 ID，值逐页绑定文件名、重定位报告及原版与新版剧本的 SHA-256。每页都须提供与报告相符的 `file`，跨页引用所需的目标页也须列全。迁移结果在 `page_map_sha256` 中记录各页报告摘要。
+
+```json
+{
+  "saves": ["slot.sav"],
+  "pages": {
+    "1": {"file":"A", "relocation":"A.json", "map_sha256":"<A 报告摘要>", "source_sha256":"<A 原版摘要>", "output_sha256":"<A 新版摘要>"},
+    "2": {"file":"B", "relocation":"B.json", "map_sha256":"<B 报告摘要>", "source_sha256":"<B 原版摘要>", "output_sha256":"<B 新版摘要>"}
+  },
+  "profile": {
+    "header":"41", "size":13,
+    "fields":[
+      {"pointer":{"offset":3,"width":2}, "page_pointer":{"offset":2,"width":1},
+       "count_offset":1, "max_count":3, "stride":3, "sentinels":[65535]},
+      {"pointer":{"offset":11,"width":2}, "page":1, "return_after":true}
+    ]
+  }
+}
+```
+
+示例在偏移 1 读取有效栈深，每帧是一个页号和两字节地址。多页模式下每个字段二选一，固定页用整数 `page`，随帧变化的页号用 `page_pointer`，格式同 `pointer`。`page_stride` 默认与地址步长相同，设为 0 可共用同一页号。仅在确认空槽编码后填写 `sentinels`，以无符号原始值匹配，跳过空槽时保留页号和地址。有效地址若迁移后撞上哨兵则整批拒绝。
+
+`profile.checksum` 可选 `sum8`、`sum16le`、`sum16be` 或 `crc32le`，与旧 `crc32_tail` 互斥。校验值存放在文件尾，计入 size。先验证原始文件，再对更新后的文件重算。累加方式按去掉尾部校验值后的所有字节求和，保留低 8 或 16 位。其他算法或覆盖范围需要项目适配器。
 
 | 命令 | 计划字段 | 操作 |
 |---|---|---|
