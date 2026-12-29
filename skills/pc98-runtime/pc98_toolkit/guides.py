@@ -8,7 +8,7 @@ import json
 from typing import Any
 
 from .relocation import Pointer
-from .static_op_spec import require
+from .errors import require
 
 
 def guide(routes: dict[str, Any], goals: list[dict[str, Any]], save: bytes | None = None) -> str:

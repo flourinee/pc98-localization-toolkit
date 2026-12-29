@@ -11,7 +11,7 @@ import math
 from typing import Any
 import unicodedata
 
-from .static_op_spec import require
+from .errors import require
 
 
 def normalize(text: str) -> str:

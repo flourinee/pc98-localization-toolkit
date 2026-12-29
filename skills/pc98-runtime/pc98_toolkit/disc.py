@@ -9,7 +9,7 @@ import re
 from typing import Any
 
 from .io import digest
-from .static_op_spec import require
+from .errors import require
 
 
 def lba(msf: str) -> int:

@@ -11,7 +11,7 @@ import re
 from typing import Any
 import unicodedata
 
-from .static_op_spec import require
+from .errors import require
 
 SLOTS = re.compile(r"\{([\w.:-]+)\}")
 CLOSING = "、。，．？！；：…」』】）》”’！？,.?!"
