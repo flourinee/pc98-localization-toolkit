@@ -171,9 +171,9 @@ class CodecScenarios(unittest.TestCase):
         raw = b'ABABABAB'
         options = lzss.Params()
         with patch.object(lzss,'_has_runtime',return_value=False):
-            with patch.dict(os.environ,PC98_BACKEND='native'), self.assertRaises(ValueError):
+            with patch.object(os,'environ',{**os.environ,'PC98_BACKEND':'native'}), self.assertRaises(ValueError):
                 lzss.compress(raw,options)
-            with patch.dict(os.environ,PC98_BACKEND='python'):
+            with patch.object(os,'environ',{**os.environ,'PC98_BACKEND':'python'}):
                 encoded = lzss.compress(raw,options)
         with patch.object(lzss,'_resolve',return_value=lambda data,params: encoded):
             self.assertEqual(lzss.compress(raw,options),encoded)

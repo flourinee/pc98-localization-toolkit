@@ -93,9 +93,9 @@ class PortableSources(unittest.TestCase):
             bundle.source_git(self.source)
 
     def test_target_and_receipt_validation(self):
-        with patch.dict(os.environ,{'CODEX_HOME':str(self.tmp)}):
+        with patch.object(os,'environ',{**os.environ,'CODEX_HOME':str(self.tmp)}):
             self.assertEqual(install.target_path(),self.tmp / 'skills')
-        with patch.dict(os.environ,{},clear=True),patch.object(Path,'home',return_value=self.tmp):
+        with patch.object(os,'environ',{}),patch.object(Path,'home',return_value=self.tmp):
             self.assertEqual(install.target_path(),self.tmp / '.codex/skills')
         with self.assertRaises(ValueError):
             install.target_path(self.tmp.anchor)
