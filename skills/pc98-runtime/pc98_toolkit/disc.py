@@ -97,19 +97,23 @@ def both(data: bytes, at: int, width: int) -> int:
     return value
 
 
-def extract_iso(data: bytes, *, encoding: str = "ascii", max_bytes: int = 1 << 30) -> dict[str, bytes]:
+def extract_iso(
+    data: bytes, *, encoding: str = "ascii", max_bytes: int = 1 << 30, lbn_base: int = 0
+) -> dict[str, bytes]:
+    """Read a data track whose first 2048 bytes correspond to logical block lbn_base."""
+    require(type(lbn_base) is int and 0 <= lbn_base < 2**32, "invalid ISO LBN base")
     require(len(data) % 2048 == 0, "partial sector")
     pvd = data[16 * 2048 : 17 * 2048]
     require(pvd[:7] == b"\1CD001\1" and both(pvd, 128, 2) == 2048, "unsupported ISO volume")
-    length = both(pvd, 80, 4) * 2048
+    length = (both(pvd, 80, 4) - lbn_base) * 2048
     require(17 * 2048 <= length <= len(data), "invalid declared ISO length")
-    pending = [("", both(pvd, 158, 4), both(pvd, 166, 4))]
+    pending = [("", both(pvd, 158, 4) - lbn_base, both(pvd, 166, 4))]
     seen: set[int] = set()
     files = {}
     names: set[str] = set()
     while pending:
         folder, lbn, size = pending.pop()
-        require(lbn not in seen and 0 < size <= length - lbn * 2048, "invalid ISO directory or cycle")
+        require(0 <= lbn and lbn not in seen and 0 < size <= length - lbn * 2048, "invalid ISO directory or cycle")
         seen.add(lbn)
         current = lbn * 2048
         end = current + size
@@ -140,8 +144,8 @@ def extract_iso(data: bytes, *, encoding: str = "ascii", max_bytes: int = 1 << 3
             path = folder + name
             require(path.casefold() not in names and len(path) <= 1024, "duplicate or long ISO path")
             names.add(path.casefold())
-            addr, amount = both(row, 2, 4), both(row, 10, 4)
-            require(addr * 2048 + amount <= length, "extent outside ISO volume")
+            addr, amount = both(row, 2, 4) - lbn_base, both(row, 10, 4)
+            require(0 <= addr and addr * 2048 + amount <= length, "extent outside ISO volume")
             if row[25] & 2:
                 pending.append((path + "/", addr, amount))
             else:
@@ -151,7 +155,10 @@ def extract_iso(data: bytes, *, encoding: str = "ascii", max_bytes: int = 1 << 3
     return files
 
 
-def inspect_raw(raw: bytes, sheet: str, sub: bytes | None = None) -> dict[str, Any]:
+def inspect_raw(
+    raw: bytes, sheet: str, sub: bytes | None = None, *, lbn_origin: str = "track"
+) -> dict[str, Any]:
+    require(lbn_origin in ("track", "disc"), "expected track or disc LBN origin")
     require(
         len(raw) % 2352 == 0 and (sub is None or len(sub) == len(raw) // 2352 * 96), "track/subchannel length mismatch"
     )
@@ -161,6 +168,8 @@ def inspect_raw(raw: bytes, sheet: str, sub: bytes | None = None) -> dict[str, A
         record: dict[str, Any] = {**vars(track), "sha256": digest(part)}
         if track.mode == "MODE1/2352":
             iso = b"".join(raw_payload(raw[i * 2352 : i * 2352 + 2352], i) for i in range(track.start, track.stop))
-            record["files"] = {n: digest(d) for n, d in extract_iso(iso, encoding="cp932").items()}
+            base = track.start if lbn_origin == "disc" else 0
+            files = extract_iso(iso, encoding="cp932", lbn_base=base)
+            record["files"] = {n: digest(d) for n, d in files.items()}
         result.append(record)
     return {"tracks": result, "sub_sha256": digest(sub) if sub is not None else None}
