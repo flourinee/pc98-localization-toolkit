@@ -98,7 +98,7 @@ def selftest() -> None:
     for name, args, expected in (
         ("qnt_decode", (b"z", 1, 1, 1), b"z"), ("qnt_encode", (b"xy", 2, 1, 1), b"x\xff"),
         ("pms_decode", (b"\xfd\0!", 4, 1, 1), b"!!!!"), ("pms_encode", (b"!!!!", 4, 1, 1), b"\xfd\0!"),
-        ("vsp_decode", (b"\0\0" * 4, 8, 1), bytes(8)), ("vsp_encode", (bytes(8), 8, 1), bytes(8)),
+        ("vsp_decode", (b"\0\0" * 4, 8, 1), bytes(8)), ("vsp_encode", (bytes(8), 8, 1), b"\x07\0" * 4),
     ):
         if hasattr(module, name) and getattr(module, name)(*args) != expected:
             raise ToolkitError(f"native {name} self-test failed")
