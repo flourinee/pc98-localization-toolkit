@@ -82,9 +82,13 @@ def decode_qnt(raw: bytes) -> Raster:
 
 
 def encode_qnt(image: Raster, *, template: bytes | None = None) -> bytes:
+    return _encode_template(image, template, None)
+
+
+def _encode_template(image: Raster, template: bytes | None, original: Raster | None) -> bytes:
     if image.depth != 24:
         raise ToolkitError("QNT requires RGB24")
-    if template is not None and decode_qnt(template) == image:
+    if template is not None and (original if original is not None else decode_qnt(template)) == image:
         return template
     pixels = _predict(image.pixels, image.width, 3, True)
     colors = mask = b""
