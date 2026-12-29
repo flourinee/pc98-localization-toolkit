@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: GPL-2.0-only
+from pathlib import Path
+import struct
+import sys
+import unittest
+from typing import Any, cast
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/pc98-runtime"))
+from pc98_toolkit.formats.archives import read_dri, read_ald
+from pc98_toolkit.errors import ToolkitError
+
+
+def ald():
+    table = b"".join(n.to_bytes(3, "little") for n in (1, 2, 3, 4))
+    mapping = bytes.fromhex("01 01 00 00 00 00 02 1a 00 01 01 00 01 02 00")
+    first = struct.pack("<IIQ", 32, 3, 78) + b"title.sco\0".ljust(16, b"!") + b"abc"
+    second = struct.pack("<IIQ", 32, 3, 44) + b"next.sco\0".ljust(16, b"!") + b"xyz"
+    return (table.ljust(256, b"\0") + mapping.ljust(256, b"\0")
+            + first.ljust(256, b"-") + second.ljust(256, b"_") + b"opaque footer")
+
+
+class Archives(unittest.TestCase):
+    def test_dri(self):
+        raw = struct.pack("<3H", 2, 3, 4).ljust(256, b"\0") + b"a" * 256 + b"b" * 256
+        original = read_dri(raw)
+        self.assertEqual(original.rebuild({}), raw)
+        self.assertEqual(original.rebuild({1: b"b" * 256}), raw)
+        moved = read_dri(original.rebuild({0: b"hello" * 60}))
+        self.assertEqual(moved.payload(0), (b"hello" * 60).ljust(512, b"\0"))
+        self.assertEqual(moved.payload(1), original.payload(1))
+        self.assertEqual(moved.entries[1].offset, 768)
+        for item in ({0: b""}, {True: b"x"}, {9: b"?"}, {1: "not bytes"}, {0: bytes(65535 * 256)}):
+            with self.assertRaises(ToolkitError):
+                original.rebuild(cast(Any, item))
+        for malformed in (b"", raw[:-1], raw + b"x", b"\2\0\1" + raw[3:], b"\2\0\2" + raw[3:]):
+            with self.assertRaises(ToolkitError):
+                read_dri(malformed)
+
+    def test_full_directory(self):
+        raw = struct.pack("<128H", *range(2, 130)) + bytes(127 * 256)
+        self.assertEqual(read_dri(raw).rebuild({}), raw)
+
+    def test_ald(self):
+        raw = ald()
+        archive = read_ald(raw)
+        self.assertEqual(archive.rebuild({0: b"abc"}), raw)
+        self.assertEqual(archive.entries[0].name, "title.sco")
+        self.assertEqual(archive.entries[0].logical_ids, (1, 4))
+        self.assertEqual(archive.entries[1].timestamp, 44)
+        edited = read_ald(archive.rebuild({0: b"A" * 400}))
+        self.assertEqual(edited.payload(0), b"A" * 400)
+        self.assertEqual(edited.payload(1), b"xyz")
+        self.assertEqual(edited.entries[1].offset, 1056)
+        self.assertEqual(edited.raw[1024:], raw[768:])
+        self.assertEqual(edited.raw[256:516], raw[256:516])
+        self.assertEqual(edited.raw[520:544], raw[520:544])
+        self.assertEqual(read_ald(archive.rebuild({1: b""})).payload(1), b"")
+        for disk in (False, 0, 2):
+            with self.assertRaises(ToolkitError):
+                read_ald(raw, disk=disk)
+        for off, replacement in ((6, b"\0"), (512, b"\x10"), (516, b"\xff"), (528, b"n" * 16)):
+            with self.assertRaises(ToolkitError):
+                read_ald(raw[:off] + replacement + raw[off + len(replacement):])
