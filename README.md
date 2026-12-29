@@ -17,6 +17,8 @@
 
 [分类日志](skills/pc98-runtime/report-views.md) · [CSV 窗口](skills/translate-pc98-text/references/csv-window.md) · [批量登记](skills/build-pc98-release/references/batch-registration.md) · [增量构建](skills/build-pc98-release/references/build-impact.md) · [人工核听](skills/rebuild-pc98-music/references/human-listening.md)
 
+[多页脚本构建](skills/build-pc98-release/references/production.md#从主清单联合构建多页)直接使用文本主清单、按目标生效的覆盖译文和中文字槽。构建器按目标页回填调用地址，每个目标单独生成可登记的 OP 审计报告。
+
 ## 快速开始
 
 准备 Python 3.11 或更高版本。下面的合成示例使用仓库自带的脚本、译文和字体。装好依赖后可离线运行，无需游戏原盘、IDA、模拟器或 C++ 编译器。

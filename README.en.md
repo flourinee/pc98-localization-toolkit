@@ -17,6 +17,8 @@ The [offline walkthrough](docs/workflows-0.5.md) covers sliding windows on exist
 
 [Report views](skills/pc98-runtime/report-views.md) · [CSV windows](skills/translate-pc98-text/references/csv-window.md) · [Batch registration](skills/build-pc98-release/references/batch-registration.md) · [Target impact](skills/build-pc98-release/references/build-impact.md) · [Human listening](skills/rebuild-pc98-music/references/human-listening.md)
 
+[Linked builds](skills/build-pc98-release/references/production.md#从主清单联合构建多页) read the text master, ordered target overrides and custom font slots. Calls follow records on the destination page. Each target includes its own OP audit report.
+
 ## Quick start
 
 Use Python 3.11 or later. The synthetic examples include scripts, translations and fonts. After dependency installation they run offline without a game disc, IDA, an emulator or a C++ compiler.

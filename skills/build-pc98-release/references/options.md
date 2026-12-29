@@ -78,3 +78,7 @@
 - 翻译前按引擎语法分离正文与控制符，构建时由项目适配器按映射合并并完成 OP 静态校验。
 - 开始生成译文前向开发者确认 allow_localized_adaptation（null 表示待确认）。
 - 上游产物变化自动使下游阶段标记为 stale；字体源码包保留许可证、哈希与确定性归档。
+
+## 生产计划
+
+`production.py` 和 `pc98-runtime/plan_tools.py` 都接受发布配置的 `context.production_plan` 作为默认 JSON 计划。可用 `--show-options --config FILE` 预览。显式 `--plan` 优先。
