@@ -68,8 +68,12 @@ def decode_vsp(raw: bytes) -> Raster:
 
 
 def encode_vsp(image: Raster, *, template: bytes | None = None) -> bytes:
+    return _encode_template(image, template, None)
+
+
+def _encode_template(image: Raster, template: bytes | None, original: Raster | None) -> bytes:
     if template is not None and image.depth == 8:
-        original = decode_vsp(template)
+        original = original if original is not None else decode_vsp(template)
         if original.depth != 8 or image.x + image.width > 640 or image.y + image.height > 480:
             raise ToolkitError("expected a compatible PMS8 wrapper")
         if original == image:
@@ -79,7 +83,7 @@ def encode_vsp(image: Raster, *, template: bytes | None = None) -> bytes:
     if (image.depth != 4 or image.x % 8 or image.width % 8
             or image.x + image.width > 640 or image.y + image.height > 480):
         raise ToolkitError("unsupported VSP geometry or pixel format")
-    if template is not None and decode_vsp(template) == image:
+    if template is not None and (original if original is not None else decode_vsp(template)) == image:
         return template
     out = bytearray(struct.pack("<4HBB", image.x // 8, image.y, (image.x + image.width) // 8,
                                 image.y + image.height, 0, image.bank))

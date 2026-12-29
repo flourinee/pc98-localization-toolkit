@@ -115,6 +115,10 @@ def _encode(data: bytes, w: int, stride: int) -> bytes:
 
 
 def encode_pms(image: Raster, *, template: bytes | None = None) -> bytes:
+    return _encode_template(image, template, None)
+
+
+def _encode_template(image: Raster, template: bytes | None, original: Raster | None) -> bytes:
     """Preserve template metadata and trailing comments. New images default to v1."""
     if image.depth not in (8, 16):
         raise ToolkitError("PMS requires indexed8 or RGB565")
@@ -122,7 +126,7 @@ def encode_pms(image: Raster, *, template: bytes | None = None) -> bytes:
     struct.pack_into("<2sHH4xH", header, 0, b"PM", 1, 48, 65535)
     comment = b""
     if template is not None:
-        if decode_pms(template) == image:
+        if (original if original is not None else decode_pms(template)) == image:
             return template
         size = struct.unpack_from("<H", template, 4)[0]
         header = bytearray(template[:size])

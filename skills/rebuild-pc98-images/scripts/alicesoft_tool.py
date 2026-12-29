@@ -11,9 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
 from pc98_toolkit.errors import require
 from pc98_toolkit.formats.archives import Archive, read_ald, read_dri
-from pc98_toolkit.formats.pms import decode_pms, encode_pms
-from pc98_toolkit.formats.qnt import decode_qnt, encode_qnt
-from pc98_toolkit.formats.vsp import decode_vsp, encode_vsp
+from pc98_toolkit.formats.pms import decode_pms, _encode_template as encode_pms
+from pc98_toolkit.formats.qnt import decode_qnt, _encode_template as encode_qnt
+from pc98_toolkit.formats.vsp import decode_vsp, _encode_template as encode_vsp
 from pc98_toolkit.formats.zl import decode_zl, encode_zl
 from pc98_toolkit.io import CLI_ERRORS, atomic_write, digest, json_bytes, protect_inputs, publish, read_json
 
@@ -61,7 +61,7 @@ def process(args: argparse.Namespace) -> dict[str, Any]:
         edits = {k: (args.replace / k).read_bytes() for k in files}
         if kind in DECODERS:
             edited = replace(image, **{k[:-4]: v for k, v in edits.items()})
-            result = ENCODERS[kind](edited, template=raw)
+            result = ENCODERS[kind](edited, raw, image)
             require(DECODERS[kind](result) == edited, "raster verification failed")
         elif kind == "zl":
             result = encode_zl(edits["image.bmp"], template=raw)
