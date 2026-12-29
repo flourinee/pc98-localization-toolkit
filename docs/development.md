@@ -16,7 +16,26 @@ Ruff covers all owned Python code, including the native differential harness, ex
 
 The unittest runner discovers tests under `tests/`. Structured counts must show at least one executed test and zero errors, failures and skips. Self-tests, deployment smoke checks and native differential checks have separate results.
 
-With `--coverage`, branch coverage JSON and XML are written under the report directory's `coverage/` folder. Coverage measures shared runtime code imported by unittest runners; native game execution is separate. CI retains these reports on Windows/Linux with Python 3.11/3.13.
+With `--coverage`, JSON and XML under the report directory's `coverage/` folder include the shared runtime, flat scripts, examples, tests and optional native component's Python harness. Child Python interpreters are instrumented. `--require-full` additionally rejects any missing executable Python statement or source branch, using counts before rounding. The ordinary unit, self-test and deployment gates also apply. Type-only declarations and protocol stubs follow Coverage.py defaults.
+
+## Full verification across environments
+
+Use the same revision of every measured source. Run in a clean directory per revision. Archive the coverage data outside the output directory before another invocation. Do not combine reports across edits or different source trees. To exercise both sides of the SVN availability check, run on systems with and without `svn` and `svnadmin`. The additional database can be scoped to the SVN test and implementation. Run from the repository root and retain relative file names.
+
+```sh
+python -m coverage run --data-file .artifacts/svn -m unittest discover -s tests -p test_project_vcs.py
+python -m coverage combine --data-file .artifacts/svn .artifacts
+```
+
+For a C++ branch, build and install the matching extension into an isolated skills directory as described in [the build guide](cpp-migration.md). Then exercise its actual Python differential harness. Use the corresponding SVN database from the other environment. Use a separate database per branch.
+
+```sh
+python -m coverage run --data-file .artifacts/bridge components/pc98-native/differential.py .artifacts/accelerated
+python -m coverage combine --data-file .artifacts/bridge .artifacts
+python scripts/check.py --require-full --merge-coverage .artifacts/bridge --merge-coverage .artifacts/svn
+```
+
+On the Python branch, omit the bridge run and its merge argument. A nonzero exit with all unit tests passing still requires inspection of `full_python_coverage` and `coverage/coverage.json`. Report missing lines and missing branches separately. Keep the C++ result separate from Python. Use `scripts/coverage_native.py` with the appropriate Clang/LLVM suffix to check the C++ source units, bindings and tests. On main, validate GCC reflection independently as described in the build guide. Unsupported compiler probes must not count as a successful reflection test.
 
 ## Dependency locks
 
