@@ -61,8 +61,9 @@ class ReadingIndex:
         last = None
         for i,(identifier,row) in enumerate(self.rows.items()):
             metadata = row.get("metadata",{})
-            branch = row.get("branch_id") or metadata.get("branch_id","")
-            group = row.get("semantic_group") or metadata.get("semantic_group","")
+            source = row.get("source_fields",{})
+            branch = row.get("branch_id") or metadata.get("branch_id") or source.get("branch_id","")
+            group = row.get("semantic_group") or metadata.get("semantic_group") or source.get("semantic_group","")
             scene = (row.get("file",""),row.get("scene",""),branch)
             if i in cuts or scene != last:
                 path = i
@@ -89,9 +90,12 @@ class ReadingIndex:
             raise ValueError("select targets on a single scene path")
         siblings = self.paths[paths.pop()]
         selected=set()
-        for target in targets:
-            _,pos = self.position[target]
-            selected.update(siblings if mode=="scene" else siblings[max(0,pos-before):pos+after+1])
+        if mode=="scene":
+            selected.update(siblings)
+        else:
+            for target in targets:
+                _,pos = self.position[target]
+                selected.update(siblings[max(0,pos-before):pos+after+1])
         primary = {k for x in selected for k in self.members[self.units[x]]}
         links={idx:edge for x in primary for idx,edge in self.edges.get(x,{}).items()}
         linked=set()

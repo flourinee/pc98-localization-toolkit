@@ -21,7 +21,8 @@ from urllib import error, parse, request
 
 from translation_gaps import load_batch, read_csv, write_csv, guard_text, json_bytes, tm
 from gap_handoff import QUALITY_CONTRACT
-from model_requests import FullRequests, preflight
+from model_requests import FullRequests, SelectedRequests, preflight
+from csv_context import settings as context_settings, MODES
 from model_cache import RequestCache
 from pc98_options import configured_args, translation_contract, LOCALIZED_ADAPTATION_QUESTION
 from pc98_toolkit.io import CLI_ERRORS, atomic_json, publish_directory, read_json
@@ -182,10 +183,14 @@ def generate(
     placeholder_regex: str | None = None,
     allow_localized_adaptation: bool | None = None,
     preflight_only: bool = False,
+    context_mode: str = "full",
+    window_before: int = 8,
+    window_after: int = 8,
     structural_symbols: Sequence[str] = (),
 ) -> dict[str, Any]:
     if backend != "local-openai":
         raise ValueError("select translation_backend=local-openai before invoking this backend")
+    context_settings(context_mode,window_before,window_after)
     meta, context = load_batch(folder)
     rows = read_csv(csv_path, meta)
     pending = [row for row in rows if row["decision"] == "pending"]
@@ -213,10 +218,18 @@ def generate(
     url = endpoint_url(base)
     work = [row for row in plain_pending if row["id"] not in structure_only]
     common = {"target_language": target_language, "translation_contract": contract}
-    batches = FullRequests(work, context, plain_full_text, SYSTEM_PROMPT, common, batch_items)
+    batches: FullRequests | SelectedRequests
+    if context_mode == "full":
+        batches = FullRequests(work, context, plain_full_text, SYSTEM_PROMPT, common, batch_items)
+    else:
+        selected_prompt = SYSTEM_PROMPT.replace("完整阅读 full_text、场景上下文及 terminology",
+            "仅根据 context_rows、场景上下文及术语判断。linked_rows 为独立关联证据，不能视作相邻台词。"
+            "区分不同分支，未确认的关联或说话人写入 uncertainties，不猜测，不声称已读全文")
+        batches = SelectedRequests(work, context, plain_full_text, selected_prompt, common, batch_items,
+                                   max_input_chars, context_mode, window_before, window_after)
     budget = preflight(batches, max_input_chars)
     if preflight_only:
-        return {"ok": True, "preflight": budget, "pending": len(work), "structure_only": len(structure_only)}
+        return {"ok": True, "context_mode":context_mode, "preflight": budget, "pending": len(work), "structure_only": len(structure_only)}
     key = None
     if api_key_env:
         key = os.environ.get(api_key_env)
@@ -230,11 +243,12 @@ def generate(
     previous = read_json(out_dir / "run.json") if (out_dir / "run.json").is_file() else {}
     legacy = previous.get("batches", []) if (
         (previous.get("batch_id"), previous.get("endpoint")) == (meta["batch_id"], url)
-        and not previous.get("cache_version") and not structural_symbols and pattern == DEFAULT_PLACEHOLDERS
+        and context_mode=="full" and not previous.get("cache_version") and not structural_symbols and pattern == DEFAULT_PLACEHOLDERS
     ) else []
     policy = {"endpoint":url, "folder":str(Path(folder).resolve()), "adapter":context["source_manifest"]["adapter_id"],
               "target_field":meta["target_field"], "pattern":pattern, "symbols":list(structural_symbols),
-              "full_context":meta["full_context_sha256"]}
+              "mode":context_mode,"before":window_before,"after":window_after,
+              "full_context":meta["full_context_sha256"] if context_mode=="full" else None}
     cache = RequestCache(out_dir, policy, legacy)
     status = {
         "format": "pc98-local-translation-run-v1",
@@ -250,6 +264,10 @@ def generate(
         "structure_only": len(structure_only),
         "preflight": budget,
         "cache_version": 1,
+        "context_mode":context_mode,
+        "window_before":window_before,
+        "window_after":window_after,
+        "full_read_evidence":False,
     }
     try:
         structure_pack = {"format": "pc98-plain-translation-structure-v1", "batch_id": meta["batch_id"],
@@ -335,6 +353,9 @@ def main() -> int:
     p.add_argument("--placeholder-regex")
     p.add_argument("--allow-localized-adaptation", action=argparse.BooleanOptionalAction, default=None)
     p.add_argument("--structural-symbol", action="append", default=[], help="Project-confirmed structural symbol to separate; repeat as needed")
+    p.add_argument("--context-mode",choices=MODES,default="full")
+    p.add_argument("--window-before",type=int,default=8)
+    p.add_argument("--window-after",type=int,default=8)
     p.add_argument("--preflight", action="store_true", help="Check every batch without contacting a model or writing files")
     a = configured_args(p, "translate-pc98-text", "local_model.py")
     try:
@@ -358,6 +379,9 @@ def main() -> int:
             placeholder_regex=a.placeholder_regex,
             structural_symbols=a.structural_symbol,
             preflight_only=a.preflight,
+            context_mode=a.context_mode,
+            window_before=a.window_before,
+            window_after=a.window_after,
             allow_localized_adaptation=a.allow_localized_adaptation,
         )
         print(json.dumps(result, ensure_ascii=False, indent=2))

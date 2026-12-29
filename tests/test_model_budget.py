@@ -130,3 +130,11 @@ class ModelBudget(ExchangeFixture):
         (self.out/"cache-0002.json").write_bytes(b"{}")
         self.generate()
         self.assertEqual(len(self.requests),4)
+
+    def test_no_contradictory_adaptation_setting(self):
+        with self.assertRaisesRegex(ValueError,"localization choice"):
+            self.generate(allow_localized_adaptation=True)
+        self.export()
+        with self.assertRaisesRegex(ValueError,"ask the developer"):
+            self.generate()
+        self.assertEqual(self.requests,[])
