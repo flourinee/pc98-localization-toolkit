@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 
 from . import audit_ops as op_static
+from . import report_logs
 from . import text_manifest
 from .contracts import Artifact, ProjectManifest, ProjectReport
 from .errors import ManifestError as ManifestError, ToolkitError
@@ -629,6 +630,7 @@ def main() -> int:
     q = sub.add_parser('set-stage'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--stage', required=True); q.add_argument('--status', choices=sorted(STATUSES), required=True); q.add_argument('--evidence', action='append', default=[])
     q = sub.add_parser('verify'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--require-complete', action=argparse.BooleanOptionalAction)
     q.add_argument('--report', type=Path, help='Write verification results to a new, separate file')
+    report_logs.add_log_options(q)
     q = sub.add_parser('migrate'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--out', type=Path, required=True)
     a = configured_args(p, "build-pc98-release", "project_manifest.py")
     try:
@@ -641,13 +643,17 @@ def main() -> int:
         else:
             data, revision = _read_revision(a.manifest)
             if a.command == 'verify':
+                report_logs.preflight(a,*([a.report] if a.report else []))
                 result = _verify_current(data, a.manifest)
                 if a.report:
                     inputs = [a.manifest, *(resolve_artifact(a.manifest, e['path']) for e in data['artifacts'].values())]
                     if any(a.report.resolve() == path.resolve() for path in inputs):
                         raise ManifestError("report overlaps manifest or artifact")
                     atomic_json(a.report, result, overwrite=False)
-                print(json.dumps(result, ensure_ascii=False, indent=2))
+                if a.log_dir or a.summary:
+                    report_logs.emit(result,a,a.report)
+                else:
+                    print(json.dumps(result, ensure_ascii=False, indent=2))
                 return 0 if result['ok'] and (not a.require_complete or result['ready']) else 1
             if a.command == 'migrate':
                 if a.out.resolve() == a.manifest.resolve():

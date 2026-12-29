@@ -10,6 +10,7 @@ import tempfile
 from collections.abc import Sequence
 from typing import Any
 
+from . import report_logs
 from .io import protect_inputs, publish_directory, atomic_json, digest, json_bytes, read_json, sha256_file
 from .options import configured_args
 from .static_adapter import SpecAdapter
@@ -96,6 +97,7 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
         if command == "build":
             child.add_argument("--out-dir", type=Path, required=True)
             continue
+        report_logs.add_log_options(child)
         child.add_argument("--input", type=Path, required=True)
         child.add_argument("--output", type=Path, required=True)
         child.add_argument("--file-name", help="Source-relative stream name used in stable record IDs")
@@ -117,6 +119,7 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
         if args.command == "build":
             result = build(args.spec, args.out_dir, expected_sha256=expected_spec_sha256)
         else:
+            report_logs.preflight(args,args.output)
             spec = load_spec(args.spec)
             if expected_spec_sha256 is not None:
                 require(spec.inputs[0]["sha256"] == expected_spec_sha256, "generated interpreter spec changed")
@@ -167,6 +170,10 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
             if args.command != "relocate":
                 result.update(adapter_id=adapter.adapter_id, inputs=inputs)
                 atomic_json(args.output, result)
+        if args.command != "build" and (args.log_dir or args.summary):
+            source = args.output/"relocation.json" if args.command == "relocate" else args.output
+            report_logs.emit(result,args,source)
+            return 0 if result["ok"] else 1
         print(json.dumps({"ok": result["ok"], "command": args.command,
                           "output": str(args.out_dir if args.command == "build" else args.output),
                           "status": result.get("status")}, ensure_ascii=False))

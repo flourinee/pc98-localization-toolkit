@@ -11,7 +11,8 @@ import wave
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_toolkit import cd_image, disc, guides, layout, multimedia, patches, saves, targets, voices
 from pc98_toolkit.io import atomic_json, atomic_write, protect_inputs, read_json
-from pc98_toolkit.static_op_spec import require
+from pc98_toolkit.errors import require
+from pc98_toolkit import report_logs
 
 
 def process(task, plan, out):
@@ -61,6 +62,7 @@ def process(task, plan, out):
             )
         elif task == "screen":
             trace = source("trace")
+            require(trace.get("text_mode","original")=="original","layout requires original text")
             require(trace.get("complete") is True, "incomplete trace")
             result = layout.audit_screen(trace["events"], source("profile"))
         elif task == "wrap":
@@ -116,11 +118,17 @@ def main(argv=None):
     )
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    report_logs.add_log_options(parser)
     args = parser.parse_args(argv)
     try:
+        report_logs.preflight(args,args.out)
         result = process(args.task, args.plan, args.out)
         ok = result.get("ok", True)
-        print(json.dumps({"ok": ok, "output": str(args.out)}, ensure_ascii=False))
+        source = None if args.task in ("install","restore","guide","extract","patch","iso","build","migrate") else args.out
+        if args.log_dir or (args.summary and source):
+            report_logs.emit(result,args,source)
+        else:
+            print(json.dumps({"ok": ok, "output": str(args.out)}, ensure_ascii=False))
         return 0 if ok else 1
     except (OSError, ValueError, KeyError, TypeError, AttributeError, wave.Error, EOFError) as error:
         parser.error(str(error))
