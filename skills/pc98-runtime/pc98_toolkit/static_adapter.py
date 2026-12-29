@@ -66,6 +66,10 @@ class SpecAdapter(EngineAdapter):
         cursor = offset + prefix_size
         parameters: dict[str, Any] = {}
         locations: dict[str, int] = {}
+        integer_offsets: dict[str, int] = {}
+        metadata: dict[str, Any] = {"id": self._identity(rule["name"], state),
+                                    "opcode": data[offset:offset + prefix_size].hex(),
+                                    "parameters": parameters, "address_offsets": locations}
         text, codec = "", ""
         unit = rule.get("text", {})
         if "length" in unit:
@@ -84,6 +88,7 @@ class SpecAdapter(EngineAdapter):
             if kind in INTEGER_TYPES:
                 size, order, signed = INTEGER_TYPES[kind]
                 require(cursor + size <= len(data), f"truncated {key} at 0x{offset:X}")
+                integer_offsets[key] = cursor - offset
                 parameters[key] = int.from_bytes(data[cursor:cursor + size], order, signed=signed)
                 cursor += size
             else:
@@ -101,53 +106,45 @@ class SpecAdapter(EngineAdapter):
                 value = data[cursor:end]
                 parameters[key] = value.hex() if kind == "bytes" else value.decode(
                     operand.get("encoding", self.encoding), errors="strict")
-                cursor = stop
                 if unit.get("operand") == key:
                     text, codec = parameters[key], operand.get("encoding", self.encoding)
+                    metadata["text_span"] = (cursor - offset, end - offset)
+                    if isinstance(operand.get("length"), dict):
+                        metadata["length_offset"] = integer_offsets[operand["length"]["param"]]
+                cursor = stop
         return Token(rule["kind"], offset, cursor - offset, data[offset:cursor], name=rule["name"],
-                     text=text, codec=codec, metadata={"id": self._identity(rule["name"], state),
-                         "opcode": data[offset:offset + prefix_size].hex(), "parameters": parameters,
-                         "address_offsets": locations})
+                     text=text, codec=codec, metadata=metadata)
 
     def encode_text(self, text: str, token: Token) -> bytes:
+        value = text.encode(token.codec, errors="strict")
+        if "text_span" not in token.metadata:
+            return value
+        # Splice only the translated field. Other strings may contain CP932 aliases
+        # that do not round-trip through Python's canonical Unicode encoder.
+        start, end = token.metadata["text_span"]
+        output = bytearray(token.raw)
         rule = self.rules[token.name]
-        description = rule["text"]
-        if "length" in description:
-            return text.encode(description.get("encoding", self.encoding), errors="strict")
-        parameters = dict(token.metadata["parameters"])
-        key = description["operand"]
-        operand = next(item for item in rule["operands"] if item["name"] == key)
-        value = text.encode(operand.get("encoding", self.encoding), errors="strict")
-        if operand["type"] == "string":
+        fields = {item["name"]: item for item in rule["operands"]}
+        operand = fields[rule["text"]["operand"]]
+        if operand["type"] == "cstring":
+            terminator = bytes.fromhex(operand["terminator_hex"])
+            require(_string_end(value + terminator, 0, terminator, token.codec) == len(value),
+                    "encoded text collides with string terminator")
+        elif isinstance(operand["length"], dict):
             length = operand["length"]
-            if isinstance(length, dict):
-                count = length["param"]
-                require(sum(item.get("length") == length for item in rule["operands"]) == 1,
-                        "shared length fields require a project encoder")
-                require(not any(item["name"] == count and "target" in item for item in rule["operands"]),
-                        "length field also used as target requires a project encoder")
-                parameters[count] = len(value)
-            else:
-                require(len(value) == length, "fixed string length changed")
-        parameters[key] = text
-        output = bytearray.fromhex(token.metadata["opcode"])
-        for field in rule["operands"]:
-            name, kind = field["name"], field["type"]
-            if kind in INTEGER_TYPES:
-                size, order, signed = INTEGER_TYPES[kind]
-                try:
-                    output.extend(parameters[name].to_bytes(size, order, signed=signed))
-                except OverflowError as error:
-                    raise AdapterError("encoded length exceeds operand width") from error
-            else:
-                raw = bytes.fromhex(parameters[name]) if kind == "bytes" else parameters[name].encode(
-                    field.get("encoding", self.encoding), errors="strict")
-                if kind == "cstring":
-                    terminator = bytes.fromhex(field["terminator_hex"])
-                    require(_string_end(raw + terminator, 0, terminator, field.get("encoding", self.encoding)) == len(raw),
-                            "encoded text collides with string terminator")
-                    raw += terminator
-                output.extend(raw)
+            count = fields[length["param"]]
+            require(sum(item.get("length") == length for item in rule["operands"]) == 1,
+                    "shared length fields require a project encoder")
+            require("target" not in count, "length field also used as target requires a project encoder")
+            size, order, signed = INTEGER_TYPES[count["type"]]
+            where = token.metadata["length_offset"]
+            try:
+                output[where:where + size] = len(value).to_bytes(size, order, signed=signed)
+            except OverflowError as error:
+                raise AdapterError("encoded length exceeds operand width") from error
+        else:
+            require(len(value) == operand["length"], "fixed string length changed")
+        output[start:end] = value
         return bytes(output)
 
     def target(self, token: Token, operand_name: str) -> int:

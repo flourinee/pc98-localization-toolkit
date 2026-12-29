@@ -39,3 +39,34 @@ class StringBoundaries(unittest.TestCase):
     def test_other_codecs_keep_their_byte_delimiters(self):
         adapter = SpecAdapter(make_spec(message(), encoding="latin_1"))
         self.assertEqual(adapter.parse(b"0\xe1\\")[0].text, "á")
+
+
+class OperandSplice(unittest.TestCase):
+    def test_preserve_noncanonical_tags_and_move_trailing_targets(self):
+        record = rule("choice", "3f", [
+            {"name": "tag", "type": "string", "length": 2},
+            {"name": "size", "type": "u16be"},
+            {"name": "body", "type": "string", "length": {"param": "size"}},
+            {"name": "where", "type": "u16le", "target": {"base": "file"}},
+        ], kind="text", text={"operand": "body"})
+        adapter = SpecAdapter(make_spec(record))
+        # FA40 and EEEF are two distinct spellings of the same CP932 character.
+        old = b"?\xfa\x40\x00\x01A\x00\x00"
+        token, = adapter.parse(old)
+        self.assertEqual(token.metadata["text_span"], (5, 6))
+        self.assertEqual(token.metadata["address_offsets"], {"where": 6})
+        new = adapter.rebuild(old, {0: "日本"})
+        self.assertEqual(new, b"?\xfa\x40\x00\x04" + "日本".encode("cp932") + b"\0\0")
+        self.assertEqual(adapter.parse(new)[0].metadata["address_offsets"], {"where": 9})
+        self.assertEqual(adapter.rebuild(old, {}), old)
+
+    def test_reject_ambiguous_length_updates(self):
+        size = {"name": "size", "type": "u8"}
+        text = {"name": "body", "type": "string", "length": {"param": "size"}}
+        tag = {"name": "tag", "type": "bytes", "length": {"param": "size"}}
+        for fields, source, reason in (
+                ([size, text, tag], b"?\x01AB", "shared length"),
+                ([dict(size, target={"base": "file"}), text], b"?\x01A", "also used as target")):
+            adapter = SpecAdapter(make_spec(rule("choice", "3f", fields, kind="text", text={"operand": "body"})))
+            with self.assertRaisesRegex(AdapterError, reason):
+                adapter.rebuild(source, {0: "ABC"})
