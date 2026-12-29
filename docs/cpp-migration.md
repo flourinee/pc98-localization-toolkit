@@ -1,6 +1,6 @@
 # Python 工作流与可选 C++20 计算核心
 
-Python 负责命令行、配置、文件和项目适配器。可选扩展提供八个内核，自动模式选择 LZSS 压缩、平面解码、索引图比较及 PCM 统计。LZSS 解压、位图校验、批量重定位与差异区间比较可在 `native` 模式使用。
+Python 负责命令行、配置、文件和项目适配器。可选扩展在自动模式选择 LZSS 压缩、平面解码、索引图比较、PCM 统计、MODE1/2352、QNT、四平面 VSP 和 PMS16。PMS8 保持显式启用。详见[复测记录](performance-b8-b15.md)。LZSS 解压、位图校验、批量重定位与差异区间比较可在 `native` 模式使用。
 
 ## API 2 的二进制处理
 
@@ -39,7 +39,7 @@ python scripts/benchmark_native.py --skills-dir .artifacts/accelerated --compare
 ```
 
 - 运行安装目标内的命令才能使用该扩展。源码树的 Skill 继续使用纯 Python。空目录、空格和中文路径都支持。只信任自己构建或已单独核验的本地二进制，清单内的哈希用于验证一致性。构建输出仅限当前平台和 Python ABI。
-- `PC98_BACKEND=auto` 是默认值。用新进程设置 `PC98_BACKEND=python` 即可临时关闭加速，`native` 用于强制验证八项能力，缺少所需模块会报错。卸载某个扩展前先退出已加载它的进程，使用相同安装范围重跑安装命令并省略 `--native-manifest`。可先加 `--dry-run` 查看 `remove_native`。
+- `PC98_BACKEND=auto` 是默认值。用新进程设置 `PC98_BACKEND=python` 即可临时关闭加速，`native` 用于强制验证所请求的能力，缺少所需模块会报错。卸载某个扩展前先退出已加载它的进程，使用相同安装范围重跑安装命令并省略 `--native-manifest`。可先加 `--dry-run` 查看 `remove_native`。
 - 安装时检查工具链提交和所选 Skill 的文件清单。Git 跟踪的更改未提交、清单与源码版本不一致或出现未跟踪的安装输入时，先核对源码再重新构建。无 Git 元数据的发布源码需要与之配套、可验证的 `SOURCE_MANIFEST.json`。普通安装方式不受影响。
 
 ## 0.4.0 批量写入与差异审计
