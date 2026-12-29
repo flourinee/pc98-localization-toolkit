@@ -16,6 +16,17 @@ import project_vcs as vcs
 import helpers as suite
 
 
+class GitRequirementTests(unittest.TestCase):
+    def test_missing_git_fails_integration_setup_instead_of_skipping(self):
+        case = ProjectVcsTests("test_git_init_is_idempotent_and_checkpoints_preserve_only_selected_files")
+        result = unittest.TestResult()
+        with patch.object(shutil, "which", return_value=None):
+            case.run(result)
+        self.assertFalse(result.skipped)
+        self.assertEqual(len(result.errors), 1)
+        self.assertIn("Git is required", result.errors[0][1])
+
+
 class ProjectVcsTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="pc98-project-vcs-")

@@ -125,6 +125,13 @@ class TextTests(unittest.TestCase):
             context.prepare(data)
 
 class AdapterTests(unittest.TestCase):
+    def test_declared_relocation_cannot_change_the_jump_opcode(self):
+        old = b'\xf0\x04AB\0'
+        changed = b'\xf1\x04AB\0'
+        fixup = engine.StructuralFixup("jump", old[:2], changed[:2], "address correction")
+        with self.assertRaisesRegex(engine.AdapterError, "address-only"):
+            PointerAdapter().verify_rebuild(old, changed, fixups=(fixup,))
+
     def test_valid_declared_relocation_and_wrong_target(self):
         adapter=PointerAdapter()
         old=b'\xf0\x04AB\0'

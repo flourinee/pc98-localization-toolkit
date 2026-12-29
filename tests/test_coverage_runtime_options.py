@@ -22,6 +22,22 @@ class OptionContracts(RuntimeCase):
     translation = "translate-pc98-text"
     debugger = "debug-pc98-dosbox-x"
 
+    def test_nested_commands_keep_the_outer_catalog_binding_and_reject_missing_configs(self):
+        parser = opts.ConfiguredParser()
+        parent = parser.add_subparsers(dest="action", required=True).add_parser("init")
+        child = parent.add_subparsers(dest="format", required=True).add_parser("json")
+        child.add_argument("--workflow", required=True)
+        child.add_argument("--stages-file", type=Path)
+        config = self.config(self.skill, options={"workflow": "font"})
+        argv = ["init", "json", "--config", str(config)]
+        args = opts.configured_args(parser, self.skill, "project_manifest.py", argv)
+        self.assertEqual((args.action, args.format, args.workflow), ("init", "json", "font"))
+        errors = StringIO()
+        with redirect_stderr(errors), self.assertRaises(SystemExit) as failure:
+            opts.configured_args(parser, self.skill, "project_manifest.py", [*argv[:-1], str(self.root / "missing.json")])
+        self.assertEqual(failure.exception.code, 2)
+        self.assertIn("missing.json", errors.getvalue())
+
     def config(self, skill, **fields):
         return dump(self.root / "config", dict(format=opts.CONFIG_FORMAT, skill=skill, **fields))
 
