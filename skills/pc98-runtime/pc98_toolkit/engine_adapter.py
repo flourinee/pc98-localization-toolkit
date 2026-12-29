@@ -313,10 +313,9 @@ def self_test() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("self-test",))
-    args = parser.parse_args()
-    if args.command == "self-test":
-        self_test()
-        print("engine_adapter_self_test=ok")
+    parser.parse_args()
+    self_test()
+    print("engine_adapter_self_test=ok")
     return 0
 
 
