@@ -46,8 +46,8 @@ def workload(case: str):
                       exceptions=[dict(id=str(i), reason="synthetic")]) for i in range(n)]
         rows = [dict(id=str(i), original_text=("", "名前", "名前0000 名前", "別名")[i % 4] + f"{i%n:04}",
                      scene="room", effective_text="") for i in range(int(parts[2]))]
-        data = dict(format="pc98-terminology-v1", version="1", terms=terms)
-        return (data, rows), lambda: audit_terms(data, rows)
+        ledger = dict(format="pc98-terminology-v1", version="1", terms=terms)
+        return (ledger, rows), lambda: audit_terms(ledger, rows)
     if kind == "guide":
         from pc98_toolkit.guides import guide
         steps, total = map(int, parts[2:])
@@ -68,8 +68,8 @@ def workload(case: str):
         import lzss_toolkit as codec
         p = codec.Params()
         size = (4 << 20) // n
-        raw = [rng.randbytes(size), bytes(size), b"abcd" * (size//4), rng.randbytes(size//2) + bytes(size//2)]
-        packed = [codec.compress(x, p) for x in raw] * (n//4)
+        samples = [rng.randbytes(size), bytes(size), b"abcd" * (size//4), rng.randbytes(size//2) + bytes(size//2)]
+        packed = [codec.compress(x, p) for x in samples] * (n//4)
         return packed, lambda: [codec.decompress(data, size, p) for data in packed]
     if kind == "archive":
         from pc98_toolkit.formats.archives import read_dri
@@ -87,6 +87,15 @@ def workload(case: str):
                     assert read_dri(data).payload(i) == b.ljust(512, b"\0")
             return data
         return (raw, edits), rebuild
+    if kind == "glyph":
+        from common.bmp1 import Bmp1Image
+        raw = rng.randbytes(128 * 1024)
+        bitmap = Bmp1Image(bytearray(raw), 0, 1024, -1024, 128, 1)
+        masks = [[[bool(rng.getrandbits(1)) for _ in range(16)] for _ in range(16)] for _ in range(n)]
+
+        def compare():
+            return [bitmap.mask_difference(i % 64 * 16, i // 64 * 16, 16, mask) for i, mask in enumerate(masks)]
+        return (raw, masks), compare
     if kind == "encoding":
         from pc98_toolkit.font_codec import LoadedFontMap, encode_mapped_text
         mapping = LoadedFontMap.from_mapping({"汉": b"\xf0\x40"})
@@ -96,7 +105,8 @@ def workload(case: str):
     if kind == "vm":
         from pc98_toolkit.static_vm import execute
         from pc98_toolkit.static_adapter import SpecAdapter
-        from test_spec_text import make_spec, rule
+        from test_spec_text import make_spec
+        from test_static_interpreter import rule
         adapter = SpecAdapter(make_spec(*(rule(f"op{i}", f"{i:02x}") for i in range(64)),
                                         rule("halt", "ff", flow={"type": "halt"})))
         scene = bytes([63]) * (n-1) + b"\xff"
