@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/pc98-runtime"))
-from pc98_toolkit.disc import tracks, lba, edc, raw_payload, extract_iso, inspect_raw
+from pc98_toolkit.disc import tracks, lba, edc, raw_payload, mode1_payloads, extract_iso, inspect_raw
 from pc98_toolkit.cd_image import build_iso, dual
 from pc98_toolkit.io import digest
 
@@ -27,6 +27,22 @@ class Discs(unittest.TestCase):
             for _ in range(8):
                 expected = (expected >> 1) ^ (0xD8018001 if expected & 1 else 0)
         self.assertEqual(edc(data), expected)
+
+    def test_sector_groups(self):
+        # Independent known answer for 00:02:00 and an all-zero payload.
+        good = bytes.fromhex("00 ff ff ff ff ff ff ff ff ff ff 00 00 02 00 01") + bytes(2048)
+        good += bytes.fromhex("c513682b") + bytes(284)
+        self.assertEqual(mode1_payloads(good, 0), bytes(2048))
+        self.assertEqual(mode1_payloads(b"", 0), b"")
+        with self.assertRaisesRegex(ValueError, "sector"):
+            mode1_payloads(good[:-1], 0)
+        bad = bytearray(good + bytes(2352))
+        bad[2064] ^= 1
+        with self.assertRaisesRegex(ValueError, "EDC"):
+            mode1_payloads(bytes(bad), 0)
+        for index in (74, 4349):
+            block = mode_one(index, bytes(2048)) + mode_one(index+1, b"A"*2048)
+            self.assertEqual(mode1_payloads(block, index), bytes(2048) + b"A"*2048)
 
     def test_iso(self):
         files = {"A/B/C.DAT": b"abcd" * 1700, "Z.DAT": b""}
