@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import codecs
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from copy import copy
 from typing import Any
 
-from .address_fields import verify_fields
+from .address_fields import PageBinding, checked_text_bytes, verify_fields
 from .contracts import TextFile
 from .engine_adapter import EngineAdapter, Reference, StructuralFixup, Token
 from .errors import AdapterError
@@ -32,7 +33,12 @@ def _string_end(data: bytes, start: int, terminator: bytes, encoding: str) -> in
 
 
 class SpecAdapter(EngineAdapter):
-    def __init__(self, spec: LoadedSpec, stream_id: str = "stream", *, direct_relocation: bool = False) -> None:
+    def __init__(self, spec: LoadedSpec, stream_id: str = "stream", *, direct_relocation: bool = False,
+                 protected_offsets: Sequence[int] = (), external_links: Mapping[str, str] | None = None) -> None:
+        self.protected_offsets: Sequence[int] = tuple(protected_offsets)
+        self.output_offsets: Sequence[int] = ()
+        self.external_links = dict(external_links or {})
+        self.bindings: Mapping[tuple[str, str], PageBinding] = {}
         self.spec = spec
         self.direct_relocation = direct_relocation
         self.adapter_id = spec.data["adapter_id"]
@@ -45,6 +51,26 @@ class SpecAdapter(EngineAdapter):
                               if any("target" in operand for operand in rule["operands"])
                               or (rule["semantics"] is not None and
                                   rule["semantics"]["flow"]["type"] in ("jump", "branch", "call"))}
+
+    def derive(self, *, stream_id: str | None = None, direct_relocation: bool | None = None,
+               protected_offsets: Sequence[int] | None = None, external_links: Mapping[str, str] | None = None,
+               output_offsets: Sequence[int] | None = None,
+               bindings: Mapping[tuple[str, str], PageBinding] | None = None) -> SpecAdapter:
+        """Share the validated rule tables without changing the caller's page settings."""
+        result = copy(self)
+        if stream_id is not None:
+            result.stream_id = stream_id
+        if direct_relocation is not None:
+            result.direct_relocation = direct_relocation
+        if protected_offsets is not None:
+            result.protected_offsets = tuple(protected_offsets)
+        if external_links is not None:
+            result.external_links = dict(external_links)
+        if output_offsets is not None:
+            result.output_offsets = tuple(output_offsets)
+        if bindings is not None:
+            result.bindings = bindings
+        return result
 
     def decode_next(self, data: bytes, offset: int, state: dict[str, Any]) -> Token:
         for rule, prefix in self.matchers:
@@ -155,8 +181,10 @@ class SpecAdapter(EngineAdapter):
         destination: int = base + target.get("addend", 0) + token.metadata["parameters"][operand_name]
         return destination
 
-    def references(self, data: bytes, *, tokens: Sequence[Token] | None = None) -> list[Reference]:
-        tokens = self.parse(data) if tokens is None else tokens
+    def references(self, data: bytes, *, tokens: Sequence[Token] | None = None,
+                   rebuilt: bool = False) -> list[Reference]:
+        if tokens is None:
+            tokens = self.parse_output(data) if rebuilt else self.parse(data)
         by_offset = {token.offset: token for token in tokens if token.kind != "unknown"}
         result = []
         for token in tokens:
@@ -165,10 +193,25 @@ class SpecAdapter(EngineAdapter):
             for operand in self.rules[token.name]["operands"]:
                 if "target" in operand:
                     target = self.target(token, operand["name"])
-                    require(target in by_offset, f"target 0x{target:X} is not a known instruction boundary")
+                    binding = self.bindings.get((token.metadata["id"], operand["name"]))
+                    destinations: Mapping[int, Token] = by_offset
+                    if binding is not None:
+                        destinations = binding.after if rebuilt else binding.before
+                    require(target in destinations and destinations[target].kind != "unknown",
+                            f"target 0x{target:X} is not a known instruction boundary")
                     result.append(Reference(token.metadata["id"], operand["name"],
-                                            by_offset[target].metadata["id"], base=operand["target"]["base"]))
+                                            destinations[target].metadata["id"], base=operand["target"]["base"]))
         return result
+
+    def reference_target_ids(self, data: bytes, *, tokens: Sequence[Token] | None = None) -> set[str]:
+        identities = super().reference_target_ids(data, tokens=tokens)
+        for binding in self.bindings.values():
+            for page in (binding.before, binding.after):
+                identities.update(item.metadata["id"] for item in page.values())
+        return identities
+
+    def audited_text_bytes(self, token: Token, raw: bytes, current: Token | None) -> bytes:
+        return checked_text_bytes(self, token, raw, current)
 
     def validate_fixup(self, original: bytes, rebuilt: bytes, before: Token,
                        after: Token, fixup: StructuralFixup) -> None:
@@ -182,13 +225,15 @@ class SpecAdapter(EngineAdapter):
                        target_tokens: Sequence[Token] | None = None) -> None:
         require(self.spec.semantics_complete, "incomplete OP semantics cannot certify a generated adapter")
         before = self.parse(original) if source_tokens is None else source_tokens
-        after = self.parse(rebuilt) if target_tokens is None else target_tokens
+        after = target_tokens
+        if after is None:
+            after = self.parse(rebuilt) if no_edit else self.parse_output(rebuilt)
         require(not any(t.kind == "unknown" for t in (*before, *after)), "unknown bytes prevent generated OP acceptance")
         if any(token.name in self.address_rules for token in (*before, *after)):
             def layout(tokens: Sequence[Token]) -> list[tuple[str, str, int, int]]:
                 return [(t.metadata["id"], t.kind, t.offset, t.length) for t in tokens]
             if self.direct_relocation or fixups:
-                verify_fields(self, before, after)
+                verify_fields(self, before, after, no_edit=no_edit)
             else:
                 require(layout(before) == layout(after), "address-bearing stream layout changed; project relocation is required")
         super().verify_rebuild(original, rebuilt, no_edit=no_edit, fixups=fixups,

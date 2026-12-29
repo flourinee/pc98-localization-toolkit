@@ -4,6 +4,7 @@ from dataclasses import replace
 import unittest
 
 from test_static_interpreter import EXAMPLE, AdapterError, SpecAdapter, load_spec, rule, validate_spec
+from pc98_toolkit.address_fields import PageBinding
 
 
 def make_spec(*rules, encoding="cp932"):
@@ -70,3 +71,40 @@ class OperandSplice(unittest.TestCase):
             adapter = SpecAdapter(make_spec(rule("choice", "3f", fields, kind="text", text={"operand": "body"})))
             with self.assertRaisesRegex(AdapterError, reason):
                 adapter.rebuild(source, {0: "ABC"})
+
+
+def jump():
+    return rule("go", "01", [{"name": "dest", "type": "u8", "target": {"base": "file"}}],
+                flow={"type": "jump", "target": "dest"})
+
+
+class OperandReferences(unittest.TestCase):
+    def test_bind_destination_page_without_changing_original_adapter(self):
+        adapter = SpecAdapter(make_spec(jump(), message(), rule("end", "00")), "caller")
+        target = adapter.derive(stream_id="sub")
+        previous = target.parse(b"0A\\\0")[-1]
+        current = target.parse(b"0AB\\\0")[-1]
+        binding = PageBinding({3: previous}, {4: current}, {3: 4})
+        linked = adapter.derive(direct_relocation=True, protected_offsets=[0], output_offsets=[0],
+                                external_links={"caller:go:0": "sub"}, bindings={("caller:go:0", "dest"): binding})
+        self.assertEqual(adapter.bindings, {})
+        self.assertEqual(adapter.external_links, {})
+        self.assertEqual(adapter.protected_offsets, ())
+        self.assertEqual(adapter.output_offsets, ())
+        self.assertFalse(adapter.direct_relocation)
+        self.assertTrue(linked.direct_relocation)
+        self.assertEqual(linked.references(b"\1\3"), linked.references(b"\1\4", rebuilt=True))
+        self.assertEqual(linked.reference_target_ids(b"\1\3"), {"caller:go:0", "sub:end:0"})
+        linked.verify_rebuild(b"\1\3", b"\1\3", no_edit=True)
+        with self.assertRaisesRegex(AdapterError, "known instruction boundary"):
+            linked.references(b"\1\3", rebuilt=True)
+
+    def test_relocation_only_masks_verified_mixed_addresses(self):
+        choice = message()
+        choice["operands"].append({"name": "dest", "type": "u8", "target": {"base": "file"}})
+        adapter = SpecAdapter(make_spec(choice, rule("end", "00")), direct_relocation=True)
+        source = b"0A\\\4\0"
+        result = b"0AB\\\5\0"
+        self.assertTrue(adapter.audit_rebuild(source, result, {0: "AB"})["ok"])
+        self.assertFalse(adapter.audit_rebuild(source, result, {0: "AC"})["ok"])
+        self.assertFalse(adapter.audit_rebuild(source, b"0AB\\\0\0", {0: "AB"})["ok"])
