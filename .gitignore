@@ -1,5 +1,7 @@
 .venv/
 .venv-*/
+.vscode/
+.idea/
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -23,6 +25,7 @@ config.local.json
 *.id2
 *.nam
 *.til
+*.tags
 *.hdi
 *.fdi
 *.d88
