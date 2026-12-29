@@ -2,6 +2,10 @@
 
 ## 0.5.0 — Unreleased
 
+- Build linked script trees from TextManifest, preserve declared text-run entries and verify each target through the project OP gate. Read mapped translations independently from original CP932 bytes.
+- Migrate checked multi-page save references and support explicit ISO block origins. Validate AliceSoft container lengths, image boundaries and individual resource exports.
+- Improve hard breaks, anchor review, Win16 font and relocation handling, probe addresses, text VRAM comparison and voice re-entry. Detect optional Tk and Unicorn capabilities.
+
 - Separate issue, event, change, evidence and review logs. Add compact summaries, stable pagination, per-record filters and comparisons while preserving existing output defaults.
 - Read existing CSV views by window or scene. Preflight local requests before contacting a service, reuse verified responses by content and keep full-context generation as the default.
 - Keep listening decisions with a human reviewer. Resume local work orders, track media budgets and verify ordered PCM and scene identity separately.

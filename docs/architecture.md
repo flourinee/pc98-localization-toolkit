@@ -26,6 +26,8 @@ The image comparison core is shared with the verified DOSBox-X four-plane decode
 
 Multi-source fonts retain stable map assignments and per-glyph source parameters. WQY v1 tools remain available. The release skill's font-source packager is separate from the repository source packager in scripts/build_release.py.
 
+The [linked build plan](../skills/build-pc98-release/references/production.md) resolves every page before writing any direct address. The VM, CFG and OP audit share the same stable page and record identities. Final readback reconstructs these identities from actual files and checks mapped text separately from original byte preservation. An omitted page cannot contribute to a full-project proof.
+
 Project manifest v2 supports dependency graphs and marks affected results stale. Consistent pending work is distinct from a complete deliverable.
 
 The shared IDA skill handles database identity and address mapping. [IDA-MCP](ida-mcp.md) comes from an optional upstream Git submodule with its own environment. The skill installer deploys the instructions and local address helper. The font canvas, translation and codec helpers remain general-purpose shared skills.
@@ -38,7 +40,7 @@ The disk skill preserves linear HDI/FDI container bytes and edits explicitly sel
 
 The grow-hdi capacity policy plans allocation across the full change set and expands a terminal HDI volume when necessary. It retains the FAT type, cluster size and cluster numbers, records layout relocations, and updates the BPB/container/IPL1 capacity fields. Fixed-capacity mode remains the default. Independent PyFat readback is a development check; project boot/runtime evidence remains separate.
 
-The NE skill is the PC-98 Windows 3.x/Win16 branch. It identifies the secondary executable signature, reports segmented loader metadata, and exports or conservatively rebuilds Windows NE RT_STRING blocks. It preserves code/data segments and fixups; runtime selectors and GDI font selection are distinct from DOS real-mode addresses and CGROM replacement.
+The NE skill is the PC-98 Windows 3.x/Win16 branch. It identifies the secondary executable signature, reports segmented loader metadata, and exports or conservatively rebuilds Windows NE RT_STRING blocks. The resource path preserves code/data segments and fixups. Explicit segment extension is a separate operation with checked relocations, including non-additive 16:16 pointers. Unknown relocation types and unsupported stack or DGROUP changes remain blocked. Runtime selectors and GDI font selection are distinct from DOS real-mode addresses and CGROM replacement.
 
 Core Python operations consume established contracts: nested text/file/record, project/stage/artifact and audit types live in pc98_toolkit.contracts. Manifest loading and explicit validate/verify/audit functions establish format and integrity; source projections, effective text and CSV export trust the caller's valid snapshot. Import parses and conflict-checks the incoming view without revalidating unchanged source bytes. Project state updates assess current filesystem evidence without repeating shape validation.
 
