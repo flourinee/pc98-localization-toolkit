@@ -5,6 +5,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/build-pc98-disk-toolchain/scripts"))
@@ -23,6 +24,38 @@ class DiskTests(unittest.TestCase):
         raw, facts = fat_image(**kwargs)
         image = parse_image(raw, facts["kind"])
         return image, disk.open_volume(image), facts
+
+    def test_info_reads_each_usable_fat_entry_once_and_excludes_padding(self):
+        for bits, bad in ((12, 0xFF7), (16, 0xFFF7)):
+            with self.subTest(bits=bits):
+                image, _, facts = self.open(kind="hdi", bits=bits)
+                count = (image.disk_size - facts["data_start"]) // facts["cluster_bytes"]
+                last = count + 1
+                # Mark the last usable cluster bad and poison the next entry in both FAT copies.
+                raw = corrupt_link(image.raw, facts, last, bad)
+                raw = corrupt_link(raw, facts, last + 1, bad)
+                fs = disk.open_volume(parse_image(raw, "hdi"))
+                before = bytes(fs.data)
+                with patch.object(fs, "get_fat", wraps=fs.get_fat) as lookup, \
+                        patch.object(struct, "iter_unpack", wraps=struct.iter_unpack) as unpack:
+                    info = fs.info()
+                if bits == 12:
+                    self.assertEqual([call.args[0] for call in lookup.call_args_list], list(range(2, last + 1)))
+                else:
+                    lookup.assert_not_called()
+                    unpack.assert_called_once()
+                    fmt, table = unpack.call_args.args
+                    self.assertEqual(fmt, "<H")
+                    self.assertEqual(len(table), 2 * count)
+                # The independent fixture owns 2..6, leaves 7 orphaned, and has two reserved entries.
+                self.assertEqual(info["unreferenced_or_bad_allocations"], 2)
+                self.assertEqual(info["free_clusters"], count - 7)
+                self.assertEqual(info["free_bytes"], (count - 7) * facts["cluster_bytes"])
+                self.assertEqual(fs.data, before)
+                fs.set_fat(last, 0)
+                updated = fs.info()
+                self.assertEqual(updated["unreferenced_or_bad_allocations"], 1)
+                self.assertEqual(updated["free_clusters"], count - 6)
 
     def test_zero_length_release_and_tail_zeroing(self):
         _, fs, _ = self.open()
