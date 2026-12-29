@@ -33,6 +33,7 @@ class SchemaContractTests(unittest.TestCase):
 
     def test_project_option_typos_types_and_enums_fail_load_and_verify(self):
         schema = self.schema("build-pc98-release", "project-manifest.schema.json")
+        change: dict[str, Any]
         for change in (
             {"workfow": "font"},
             {"run_options": {"allow_runtime_checks": "false"}},
@@ -95,6 +96,16 @@ class SchemaContractTests(unittest.TestCase):
                     accepted = False
                 self.assertEqual(schema.is_valid(data), accepted)
         self.assertTrue(schema.is_valid(valid))
+
+    def test_addressee_is_optional_text(self):
+        master = self.static_master()
+        schema = self.schema("build-pc98-text-toolchain", "text-manifest.schema.json")
+        record = next(r for r in master["files"][0]["records"] if r["kind"] == "text")
+        record["addressee"] = "A"
+        schema.validate(master)
+        text.validate(master)
+        record["addressee"] = 1
+        self.assert_rejected(schema, text.load, master)
 
     def test_static_interpreter_records_are_valid_manifest_inputs(self):
         master = self.static_master()
