@@ -215,6 +215,10 @@
       },
       "context": {}
     },
+    "compare_routes.py": {
+      "arguments": {"compare_addresses": "compare_addresses", "compare_text": "compare_text"},
+      "context": {}
+    },
     "compare_event_traces.py": {
       "arguments": {
         "ignore_field": "ignore_fields",

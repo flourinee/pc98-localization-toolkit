@@ -207,4 +207,3 @@ class CodecScenarios(unittest.TestCase):
         cli(path,'--out',SKILLS,expected=2)
         with self.assertRaisesRegex(RuntimeError,'failure'):
             example.command(Path('-c'), 'raise SystemExit("failure")')
-

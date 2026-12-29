@@ -20,6 +20,19 @@ The public repository normalizes shared dependencies into one skills directory. 
 
 Machine-specific IDA settings and absolute personal paths have been replaced by local configuration. Historical CINEMA references remain optional project evidence with their original version and coverage limits.
 
+## Updating to 0.4.0
+
+Use the same text and project manifests. Keep earlier automatic placement by omitting
+`--anchors`. Explicit relocation uses the verified direct-target subset of the existing
+interpreter specification. Rebuild generated adapters and re-run OP audits against
+final consumers before publishing. Install the NE skill alongside the debugger for
+Win16 loading. Only driver tests need Unicorn, pinned in requirements-dev.lock.
+
+The optional native extension now has API 2. Rebuild it against the chosen branch
+and interpreter. New kernels support relocation fields and changed byte runs.
+Forced native mode exercises all eight kernels. The Python branch ships no C++
+component. See [production](production.md) for the new plans.
+
 ## Updating to 0.3.0
 
 Reinstall from Git to update the shared runtime and remove legacy test files from managed skills. Run tests from the repository. Regenerate OP adapters once to switch from runtime source hashes to the public specification version and project evidence. Older absolute report paths remain readable. Regenerate reports before moving a project.

@@ -223,4 +223,3 @@ class ExchangeFailures(ExchangeFixture):
             response.read.return_value=b'{}'
             response.length=0
             self.assertEqual(query(0),{})
-

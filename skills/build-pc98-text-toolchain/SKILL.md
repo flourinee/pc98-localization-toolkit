@@ -54,3 +54,7 @@ EXE 定长槽、指针表、压缩包和多条姓名渲染路径参见[按消费
 启用 `enable_project_vcs` 时，主清单、工具和其他工程文件更新前后按[工程版本管理](../build-pc98-release/references/project-version-control.md)提交明确文件，不创建旧文件备份；保留不可变原始输入。禁用该开关的旧接口维持原恢复语义。
 
 输入为 HDI/FDI 时，先通过 [PC-98 磁盘工具链](../build-pc98-disk-toolchain/SKILL.md) 得到经过验证的盘内文件；文本工具不直接把磁盘扇区当脚本。写回后交回磁盘模块组装并复核实际文件系统容量。
+
+## 0.4.0
+
+用 [重定位与探索](references/static-interpreter.md) 校验变长脚本的地址及分支，使用[排版编辑器](references/layout-editor.md) 审定主清单派生的文稿。单段预览完成后，还要按实际清屏边界复核同屏输出。

@@ -36,7 +36,7 @@
 - `pc98_text_tool.py:audit`：`--encoding` ← `encoding`, `--field` ← `field`, `--map` ← `font_map`, `--reserved-hex` ← `reserved_hex`, `--reserved-json` ← `reserved_json`
 - `audit_ops.py`：无额外选项绑定；`--profile` ← `context.op_profile`
 
-- `static_interpreter.py:build/decode/cfg/run`：`--spec` ← `context.op_spec`。输入、输出和执行预算见[静态解释器契约](static-interpreter.md)。
+- `static_interpreter.py:build/decode/cfg/run/relocate/explore`：`--spec` ← `context.op_spec`。输入、输出和执行预算见[静态解释器契约](static-interpreter.md)。
 
 ## 核心不变量
 

@@ -26,6 +26,12 @@ def evaluate(expr: Any, parameters: Mapping[str, Any], state: Mapping[str, Any])
         return parameters[expr["param"]]
     if "var" in expr:
         return state[expr["var"]]
+    if "table" in expr:
+        index = evaluate(expr["index"], parameters, state)
+        if index is UNKNOWN:
+            return UNKNOWN
+        integer(index, 0, len(expr["table"]) - 1, "lookup index")
+        return expr["table"][index]
     if expr["op"] in ("and", "or"):
         left = evaluate(expr["args"][0], parameters, state)
         short_value = expr["op"] == "or"
@@ -151,9 +157,24 @@ def control_flow(adapter: SpecAdapter, data: bytes, entry: int = 0) -> dict[str,
             "unreached_offsets": sorted(set(t.offset for t in tokens) - reachable)}
 
 
+class _ObservedState(dict[str, Any]):
+    """Collect executed variable accesses, including same-value writes and short-circuit reads."""
+    reads: list[str]
+    writes: list[str]
+
+    def __getitem__(self, key: str) -> Any:
+        self.reads.append(key)
+        return super().__getitem__(key)
+
+    def __setitem__(self, key: str, value: Any) -> None:
+        self.writes.append(key)
+        super().__setitem__(key, value)
+
+
 def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state: dict[str, Any] | None = None,
             max_steps: int = 10000, max_call_depth: int = 128,
-            pages: Mapping[str, bytes] | None = None, links: Mapping[str, str] | None = None) -> dict[str, Any]:
+            pages: Mapping[str, bytes] | None = None, links: Mapping[str, str] | None = None,
+            observe_access: bool = False) -> dict[str, Any]:
     integer(max_steps, 1, 1000000, "max_steps")
     integer(max_call_depth, 1, 4096, "max_call_depth")
     integer(entry, 0, (1 << 63) - 1, "entry")
@@ -164,6 +185,8 @@ def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state:
     for name, value in overrides.items():
         state[name] = state_value(value, declarations[name])
     starting = snapshot(state)
+    if observe_access:
+        state = _ObservedState(state)
     scene = adapter.stream_id
     streams = {scene: {t.offset: t for t in adapter.parse(data)}}
     for name, page in (pages or {}).items():
@@ -211,6 +234,9 @@ def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state:
             text_operand = adapter.rules[token.name]["text"].get("operand")
             event["parameters"] = {name: value for name, value in parameters.items() if name != text_operand}
         event["stream"] = scene
+        if isinstance(state, _ObservedState):
+            state.reads, state.writes = [], []
+            event.update(reads=state.reads, writes=state.writes, return_stack=list(zip(return_pages, stack, strict=True)))
         events.append(event)
         steps += 1
         following = token.offset + token.length

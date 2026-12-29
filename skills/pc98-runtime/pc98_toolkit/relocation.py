@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Plan byte-addressed edits from known consumer boundaries, then independently audit the result."""
+
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -29,8 +30,12 @@ class Pointer:
 
     def address(self, data: bytes) -> int:
         require(self.width in (1, 2, 4) and 0 <= self.offset <= len(data) - self.width, "pointer outside file")
-        raw = data[self.offset:self.offset + self.width]
-        return self.base + self.addend + self.unit * int.from_bytes(raw, "big" if self.big else "little", signed=self.signed)
+        raw = data[self.offset : self.offset + self.width]
+        return (
+            self.base
+            + self.addend
+            + self.unit * int.from_bytes(raw, "big" if self.big else "little", signed=self.signed)
+        )
 
     def field(self, target: int) -> tuple[int, int, int, bool, bool]:
         require(self.unit > 0, "invalid address unit")
@@ -53,7 +58,9 @@ def _shape(tokens: Sequence[Token]) -> list[tuple[str, str]]:
     return [(t.metadata["id"], t.kind) for t in tokens]
 
 
-def _fields(adapter: SpecAdapter, before: Sequence[Token], after: Sequence[Token]) -> list[tuple[int, int, int, bool, bool]]:
+def _fields(
+    adapter: SpecAdapter, before: Sequence[Token], after: Sequence[Token]
+) -> list[tuple[int, int, int, bool, bool]]:
     require(_shape(before) == _shape(after), "ambiguous record split, merge or variant change")
     offsets = {a.offset: b.offset for a, b in zip(before, after, strict=True)}
     fields = []
@@ -72,8 +79,9 @@ def _fields(adapter: SpecAdapter, before: Sequence[Token], after: Sequence[Token
             base = {"file": 0, "instruction": new.offset, "next": new.offset + new.length}[parameter["target"]["base"]]
             size, order, signed = INTEGER_TYPES[parameter["type"]]
             location = new.offset + old.metadata["address_offsets"][key]
-            pointer = Pointer(location, size, base, signed=signed, big=order == "big",
-                              addend=parameter["target"].get("addend", 0))
+            pointer = Pointer(
+                location, size, base, signed=signed, big=order == "big", addend=parameter["target"].get("addend", 0)
+            )
             fields.append(pointer.field(offsets[destination]))
     return fields
 
@@ -94,30 +102,56 @@ def relocate(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str]) -> tup
     output = relocate_fields(candidate, _fields(adapter, before, preliminary))
     after = adapter.parse(output)
     pairs = list(zip(before, after, strict=True))
-    changes = tuple(StructuralFixup(a.metadata["id"], a.raw, b.raw, "direct-address")
-                    for a, b in pairs if a.kind != "text" and a.raw != b.raw)
+    changes = tuple(
+        StructuralFixup(a.metadata["id"], a.raw, b.raw, "direct-address")
+        for a, b in pairs
+        if a.kind != "text" and a.raw != b.raw
+    )
     audit = adapter.audit_rebuild(data, output, edits, fixups=changes)
     require(audit["ok"], f"invalid rebuilt stream: {audit['problems']}")
     return output, {
-        "format": "pc98-relocation-v1", "source_sha256": digest(data), "output_sha256": digest(output),
-        "relocation": "direct-v1", "file": adapter.stream_id, "adapter_id": adapter.adapter_id, "op_spec_sha256": adapter.spec.inputs[0]["sha256"],
-        "records": [{"id": a.metadata["id"], "before": a.offset, "after": b.offset,
-                     "before_end": a.offset + a.length, "after_end": b.offset + b.length} for a, b in pairs],
-        "fixups": {adapter.stream_id: [{"record_id": c.record_id, "before_hex": c.before.hex(),
-                                      "after_hex": c.after.hex(), "reason": c.reason} for c in changes]},
+        "format": "pc98-relocation-v1",
+        "source_sha256": digest(data),
+        "output_sha256": digest(output),
+        "relocation": "direct-v1",
+        "file": adapter.stream_id,
+        "adapter_id": adapter.adapter_id,
+        "op_spec_sha256": adapter.spec.inputs[0]["sha256"],
+        "records": [
+            {
+                "id": a.metadata["id"],
+                "before": a.offset,
+                "after": b.offset,
+                "before_end": a.offset + a.length,
+                "after_end": b.offset + b.length,
+            }
+            for a, b in pairs
+        ],
+        "fixups": {
+            adapter.stream_id: [
+                {"record_id": c.record_id, "before_hex": c.before.hex(), "after_hex": c.after.hex(), "reason": c.reason}
+                for c in changes
+            ]
+        },
         "audit": audit,
     }
 
-def rebuild_directory(adapter: SpecAdapter, data: bytes, edits: Path, output: Path,
-                      inputs: list[dict[str, Any]]) -> dict[str, Any]:
+
+def rebuild_directory(
+    adapter: SpecAdapter, data: bytes, edits: Path, output: Path, inputs: list[dict[str, Any]]
+) -> dict[str, Any]:
     protect_inputs(output, [edits, *(i["path"] for i in inputs)])
     raw = edits.read_bytes()
     request = json.loads(raw)
     require(isinstance(request, dict) and request.get("source_sha256") == digest(data), "stale source")
     changes = request.get("translations")
     ids = {t.metadata["id"]: t.offset for t in adapter.parse(data) if t.kind == "text"}
-    require(isinstance(changes, dict) and changes.keys() <= ids.keys() and
-            all(isinstance(s, str) and s for s in changes.values()), "invalid translations or record IDs")
+    require(
+        isinstance(changes, dict)
+        and changes.keys() <= ids.keys()
+        and all(isinstance(s, str) and s for s in changes.values()),
+        "invalid translations or record IDs",
+    )
     result, report = relocate(adapter, data, {ids[k]: v for k, v in changes.items()})
     report.update(ok=True, edits_sha256=digest(raw), inputs=inputs)
     output.parent.mkdir(parents=True, exist_ok=True)

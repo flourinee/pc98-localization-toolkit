@@ -150,8 +150,6 @@ class PortableSources(unittest.TestCase):
             self.assertTrue(any(self.target.glob('.pc98-install-*/*/alpha/SKILL.md')))
 
     def test_native_receipt_identity_rejects_stale_or_wrong_payload(self):
-        if not hasattr(install,'native_payload'):
-            return
         native = install.native
         tool_dir = self.tmp / 'package'
         manifest = dump(tool_dir / native.MANIFEST,{})
@@ -318,4 +316,3 @@ class PortableSources(unittest.TestCase):
                        'handoff','default prompt','short description','unexpected tracked','excluded artifact is tracked',
                        'local artifact is tracked']:
             self.assertIn(reason,errors)
-

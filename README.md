@@ -16,13 +16,19 @@ flowchart LR
   C --> D["4. 静态审计与验收 (OP 审计 / DOSBox-X / 发行)"]
 ```
 
+## 0.4.0 通用构建
+
+从 [双目标与路线示例](docs/production.md) 开始。同一份审定译文可以分别检查容量、重定位和回读。用 [排版编辑器](skills/build-pc98-text-toolchain/references/layout-editor.md) 预览原文字模和动态变量，按轨迹审计整屏，导出新的译表。发行工具还支持存档迁移、差分安装与还原、光盘检查、语音核查和离线攻略。
+
+[资源编解码](docs/alicesoft-formats.md) · [Win16 段扩展](skills/build-pc98-ne-toolchain/references/extend.md) · [Unicorn 离线执行](skills/debug-pc98-dosbox-x/references/x86-probe.md) · [迁移说明](docs/migration.md)
+
 ## 选择分支
 
 | 分支 | 版本与用途 |
 |---|---|
-| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | **0.3.0，默认分支**。新项目和日常更新选用此分支；纯 Python 即可跑通完整工作流，可选原生扩展仅需 C++20 编译器。 |
-| [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | **C++26 试验分支**。与 `0.3.0` 功能同步，原生扩展要求 C++26 模式并探测 `<meta>` 静态反射，供验证新编译器与后续反射实验。 |
-| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | **纯 Python 维护分支**。基于引入原生扩展前的 0.2.0（[基线提交 `5e5d2ec`](https://github.com/flourinee/pc98-localization-toolkit/commit/5e5d2ec5f27540c4460d7e7defbc2aeea27b2e5a)），后续仅同步非 C++ 的必要修复（如上游 IDA-MCP 子模块切换），供复现旧项目。 |
+| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | **0.4.0，默认分支**。新项目和日常更新选用此分支；纯 Python 即可跑通完整工作流，可选原生扩展仅需 C++20 编译器。 |
+| [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | **C++26 试验分支**。同步 0.4.0，在支持 `<meta>` 的工具链上用静态反射生成参数字段和元组解码。 |
+| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | **纯 Python 分支**。共享 0.4.0 工具、规格和测试，默认只使用 Python，不包含 C++ 组件与其构建任务。 |
 
 当前文档对应试验分支 `main`（日常使用请选用默认分支 [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20)）。首次使用可从[快速开始](#快速开始)运行示例，已有安装可直接查看[技能更新步骤](#安装与更新技能)。只想暂时关闭加速时，在新进程中设置 `PC98_BACKEND=python` 即可。
 
@@ -98,7 +104,7 @@ python scripts/install.py verify
 |---|---|
 | `auto`（默认） | 有兼容扩展时加速 LZSS 压缩、四平面显存解码、索引图比较和 PCM 统计。LZSS 解压与位图校验使用 Python。 |
 | `python` | 全部使用 Python，跳过扩展加载。 |
-| `native` | 强制使用原生实现，覆盖上述六项能力。缺少所需能力时报告错误。 |
+| `native` | 强制使用原生实现，覆盖八项能力（另含二进制差异区间与批量重定位）。缺少所需能力时报告错误。 |
 
 ### 确认安装结果
 
@@ -190,7 +196,7 @@ python scripts/doctor.py --config config.local.json
 ```sh
 python scripts/build_release.py --out dist
 python scripts/build_release.py --verify-dir dist
-python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.3.0.zip
+python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.4.0.zip
 ```
 
 此命令生成的源码包包含源代码、许可、测试与合成示例，附内部 `SOURCE_MANIFEST.json` 并与外部 `SHA256SUMS` 一起原子发布。ZIP 使用固定顺序、时间戳、权限和不依赖 zlib 版本的存储方式；`--verify-dir` 同时校验 `SHA256SUMS` 与目录内归档。GitHub 自动生成的源码归档不带这些额外清单，不能使用此处的 `--verify` / `--verify-dir` 校验。详细步骤见 [发行流程](docs/releasing.md)。

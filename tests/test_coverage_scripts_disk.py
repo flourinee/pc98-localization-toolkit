@@ -229,4 +229,3 @@ class DiskBoundaries(unittest.TestCase):
         dump(self.workspace/'manifest.json',[])
         with self.assertRaisesRegex(DiskError,'manifest'):
             pack()
-

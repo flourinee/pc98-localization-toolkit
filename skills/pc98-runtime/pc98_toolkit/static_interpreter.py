@@ -135,6 +135,10 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
                 plan_bytes = args.plan.read_bytes()
                 plan = json.loads(plan_bytes)
                 inputs.append({"role":"plan", "path": str(args.plan.resolve()), "sha256":digest(plan_bytes)})
+                require(isinstance(plan, dict) and isinstance(plan.get("pages",{}),dict)
+                        and all(isinstance(p,str) for p in plan.get("pages",{}).values()), "invalid pages")
+                require(isinstance(plan.get("domains",{}),dict) and isinstance(plan.get("links",{}),dict),
+                        "invalid domains or links")
                 pages = {}
                 for name, path in plan.pop("pages", {}).items():
                     page = (args.plan.parent / path).resolve()
@@ -160,7 +164,7 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
                           "output": str(args.out_dir if args.command == "build" else args.output),
                           "status": result.get("status")}, ensure_ascii=False))
         return 0 if result["ok"] else 1
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, KeyError, TypeError) as error:
         parser.error(str(error))
 
 

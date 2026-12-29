@@ -34,6 +34,7 @@
 - `pc98_disk.py:extract`：`--image-format` ← `image_format`, `--max-image-bytes` ← `max_image_bytes`, `--partition-index` ← `partition_index`, `--partition-end-mode` ← `partition_end_mode`, `--volume-offset` ← `volume_offset`, `--volume-size` ← `volume_size`, `--filename-encoding` ← `filename_encoding`, `--export-layout` ← `export_layout`
 - `pc98_disk.py:pack`：`--image-format` ← `image_format`, `--max-image-bytes` ← `max_image_bytes`, `--partition-index` ← `partition_index`, `--partition-end-mode` ← `partition_end_mode`, `--volume-offset` ← `volume_offset`, `--volume-size` ← `volume_size`, `--filename-encoding` ← `filename_encoding`, `--no-edit` ← `no_edit`, `--allocation-policy` ← `allocation_policy`, `--capacity-policy` ← `capacity_policy`, `--allow-structure-changes` ← `allow_structure_changes`；`--changes` ← `context.changes_plan`
 - `pc98_disk.py:verify`：`--image-format` ← `image_format`, `--max-image-bytes` ← `max_image_bytes`, `--partition-index` ← `partition_index`, `--partition-end-mode` ← `partition_end_mode`, `--volume-offset` ← `volume_offset`, `--volume-size` ← `volume_size`, `--filename-encoding` ← `filename_encoding`
+- `disk_saves.py`：`--image-format` ← `image_format`, `--max-image-bytes` ← `max_image_bytes`, `--partition-index` ← `partition_index`, `--partition-end-mode` ← `partition_end_mode`, `--volume-offset` ← `volume_offset`, `--volume-size` ← `volume_size`, `--filename-encoding` ← `filename_encoding`
 
 ## 核心不变量
 

@@ -16,13 +16,17 @@ flowchart LR
   C --> D["4. Static Audit & Release (OP Audit / DOSBox-X / Pack)"]
 ```
 
+## 0.4.0 production tools
+
+Start with the [multi-target and path examples](docs/production.md). Compile reviewed translations for separate consumers, relocate direct references, inspect full screens and migrate save positions. Try the [layout editor](skills/build-pc98-text-toolchain/references/layout-editor.md), [resource codecs](docs/alicesoft-formats.md), [NE segment extension](skills/build-pc98-ne-toolchain/references/extend.md) and [bounded x86 probes](skills/debug-pc98-dosbox-x/references/x86-probe.md).
+
 ## Choose a branch
 
 | Branch | Version and purpose |
 |---|---|
-| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | **0.3.0, default branch**. Use this for new projects and routine updates. The full workflow runs on Python alone, and the optional native extension requires only a C++20 compiler. |
-| [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | **C++26 experimental branch**. Tracks `0.3.0` while requiring C++26 mode and probing `<meta>` static reflection for compiler and future reflection experiments. |
-| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | **Python-only maintenance branch**. Branched from the last pre-native 0.2.0 revision ([baseline `5e5d2ec`](https://github.com/flourinee/pc98-localization-toolkit/commit/5e5d2ec5f27540c4460d7e7defbc2aeea27b2e5a)) with targeted non-C++ backports (such as the upstream IDA-MCP submodule switch), for reproducing older projects. |
+| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | **0.4.0, default branch**. Use this for new projects and routine updates. The full workflow runs on Python alone, and the optional native extension requires only a C++20 compiler. |
+| [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | **C++26 experimental branch**. Uses static reflection for field metadata and tuple conversion on compilers with `<meta>`. Shares 0.4.0 features. |
+| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | **Python-only branch**. Shares the 0.4.0 tools, contracts and tests, with the Python backend and no C++ source component or compiler jobs. |
 
 The commands below target the experimental `main` branch (use the default [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) branch for routine projects and C++20 builds). Start with the [example](#quick-start) or go straight to [updating an installation](#install-or-update-skills). To disable acceleration temporarily, set `PC98_BACKEND=python` in a fresh process.
 
@@ -98,7 +102,7 @@ Run the deployed scripts in a fresh process. Set `PC98_BACKEND` to choose the im
 |---|---|
 | `auto` (default) | A compatible extension accelerates LZSS compression, planar VRAM decoding, indexed image comparison and PCM statistics. LZSS decompression and bitmap checks use Python. |
 | `python` | Use Python for all operations and skip extension loading. |
-| `native` | Require native implementations for all six supported operations. A missing capability raises an error. |
+| `native` | Require native implementations for all eight supported operations. A missing capability raises an error. |
 
 ### Verify an installation
 
@@ -185,7 +189,7 @@ For offline delivery, a per-file manifest and separate checksums, or release-too
 ```sh
 python scripts/build_release.py --out dist
 python scripts/build_release.py --verify-dir dist
-python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.3.0.zip
+python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.4.0.zip
 ```
 
 This custom ZIP includes source, licenses, tests, and synthetic examples, with an internal `SOURCE_MANIFEST.json` and atomically published `SHA256SUMS`. Fixed entry order, timestamps, permissions, and stored members make it reproducible without depending on zlib versions; `--verify-dir` verifies both `SHA256SUMS` and every ZIP in the directory. GitHub's automatic source archives do not contain these extra manifests and cannot be checked with `--verify` / `--verify-dir`. See the [release procedure](docs/releasing.md).

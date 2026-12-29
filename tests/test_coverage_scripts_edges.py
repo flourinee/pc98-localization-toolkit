@@ -82,11 +82,10 @@ class EntryPoints(unittest.TestCase):
 
     def test_installer_probe_success_and_revision_without_git(self):
         import install
-        if hasattr(install,'probe_runtime'):
-            with patch.object(install.subprocess,'run',return_value=Mock(returncode=0)) as child:
-                install.probe_runtime(self.tmp)
-                self.assertIn('-I',child.call_args.args[0])
-            self.assertIsNone(bundle.native_revision(self.tmp))
+        with patch.object(install.subprocess,'run',return_value=Mock(returncode=0)) as child:
+            install.probe_runtime(self.tmp)
+            self.assertIn('-I',child.call_args.args[0])
+        self.assertIsNone(bundle.native_revision(self.tmp))
 
     def test_validate_oversized_input_without_allocating_100_mib(self):
         target = ROOT / 'VERSION'
@@ -162,8 +161,6 @@ class TranslationBoundaries(ExchangeFixture):
 class PerformanceSmoke(unittest.TestCase):
     def test_candidate_outputs_contain_fingerprints_and_samples(self):
         path = ROOT / 'scripts/profile_candidates.py'
-        if not path.is_file():
-            return
         saved=list(sys.path)
         self.addCleanup(lambda: sys.path.__setitem__(slice(None),saved))
         with patch.object(bundle,'write_json') as writer,redirect_stdout(io.StringIO()), \
@@ -176,4 +173,3 @@ class PerformanceSmoke(unittest.TestCase):
             self.assertGreater(result['median_ms'],0)
             self.assertTrue(result['self_percent'])
         self.assertTrue(callable(runpy.run_path(str(path))['measure']))
-

@@ -147,4 +147,3 @@ class AssetVerification(unittest.TestCase):
         (self.output/'unexpected').touch()
         cli(gpl.__file__,'package','--out',self.tmp/'bundle.zip','--release-root',self.output,expected=2)
         self.assertTrue(json.loads(cli(gpl.__file__,'verify').stdout)['ok'])
-
