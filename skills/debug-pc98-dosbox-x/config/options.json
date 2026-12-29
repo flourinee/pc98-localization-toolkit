@@ -198,6 +198,7 @@
     }
   },
   "tools": {
+    "x86_probe.py": {"arguments": {}, "context": {}},
     "run_probe.py": {
       "arguments": {},
       "context": {

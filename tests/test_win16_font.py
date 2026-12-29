@@ -2,6 +2,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+from typing import Any
 
 from helpers import fixture_font, skill, SKILLS, cli_run
 from fontTools.ttLib import TTFont
@@ -31,6 +32,7 @@ class Win16Font(unittest.TestCase):
                     image = Image.new('1',(16,16))
                     ImageDraw.Draw(image).text((0,0),entry['char'],font=font,fill=1)
                     self.assertEqual(image.tobytes(),masks[entry['offset']:entry['offset']+32])
+            invalid: dict[str, Any]
             for invalid in ({'entries':[]},{'stride':1},{'entries':[report['entries'][0]]}):
                 with self.assertRaises(ValueError):
                     tool.build(report|invalid,masks,'Test')

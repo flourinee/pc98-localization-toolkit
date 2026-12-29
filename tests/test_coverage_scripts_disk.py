@@ -159,7 +159,7 @@ class DiskBoundaries(unittest.TestCase):
         with patch.object(fs,'cluster_count',fs.reserved_value),self.assertRaisesRegex(DiskError,'reserved cluster'):
             growth.grow_to_fit(image,fs,req,2**40)
         with self.assertRaisesRegex(DiskError,'CHS'):
-            growth.grow_to_fit(replace(image,heads=300),fs,req,2**40)
+            growth.grow_to_fit(replace(self.image,format='hdi',heads=300),self.fs,req,2**40)
         # This geometry exceeds the container field but not CHS. No oversized allocation is allowed.
         huge = replace(self.image,format='hdi',cylinders=200,heads=256,sectors=256)
         with patch.object(growth,'bytearray',create=True,side_effect=AssertionError('unexpected allocation')), \

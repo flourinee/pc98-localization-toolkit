@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: GPL-2.0-only
+"""QNT RGB and optional alpha planes. The v0 writer preserves native block order."""
+import struct
+import zlib
+from collections.abc import Iterator
+
+from ..errors import ToolkitError
+from .raster import Raster, dimensions
+
+
+def inflate(data: bytes, bound: int) -> bytes:
+    reader = zlib.decompressobj()
+    try:
+        result = reader.decompress(data, bound + 1)
+    except zlib.error as error:
+        raise ToolkitError("invalid DEFLATE stream") from error
+    if not reader.eof or reader.unused_data or len(result) > bound:
+        raise ToolkitError("truncated, concatenated or oversized DEFLATE stream")
+    return result
+
+
+def _predict(data: bytes, width: int, channels: int, encode: bool) -> bytes:
+    out = bytearray(data)
+    base = data if encode else out
+    pitch = width * channels
+    for i in range(channels, len(data)):
+        if i < pitch:
+            predictor = base[i - channels]
+        elif i % pitch < channels:
+            predictor = base[i - pitch]
+        else:
+            predictor = (base[i - channels] + base[i - pitch]) // 2
+        out[i] = (predictor - data[i]) & 255
+    return bytes(out)
+
+
+def _indices(width: int, height: int) -> Iterator[int]:
+    # B, G, R planes, 2x2 blocks, column-major within each block.
+    for channel in (2, 1, 0):
+        for y in range(0, height, 2):
+            for x in range(0, width, 2):
+                for dx, dy in ((0, 0), (0, 1), (1, 0), (1, 1)):
+                    if x + dx >= width or y + dy >= height:
+                        yield -1
+                    else:
+                        yield ((y + dy) * width + x + dx) * 3 + channel
+
+
+def decode_qnt(raw: bytes) -> Raster:
+    if len(raw) < 48 or raw[:4] != b"QNT\0":
+        raise ToolkitError("expected QNT")
+    version, size = struct.unpack_from("<II", raw, 4)
+    if version == 0:
+        size = 48
+    x, y, w, h, depth, _, colors, alpha = struct.unpack_from("<8I", raw, 12 if version else 8)
+    dimensions(w, h)
+    if version > 2 or size < 44 or size + colors + alpha > len(raw) or depth != 24:
+        raise ToolkitError("unsupported or truncated QNT")
+    limit = ((w + 1) & ~1) * ((h + 1) & ~1) * 3
+    end = size + colors
+    source = inflate(raw[size:end], limit)
+    if len(source) != limit:
+        raise ToolkitError("invalid QNT color length")
+    pixels = bytearray(w * h * 3)
+    for i, index in enumerate(_indices(w, h)):
+        if index >= 0:
+            pixels[index] = source[i]
+    mask = inflate(raw[end:end + alpha], w * h) if alpha else b""
+    if alpha and len(mask) != w * h:
+        raise ToolkitError("invalid QNT alpha length")
+    return Raster(w, h, 24, _predict(bytes(pixels), w, 3, False), x, y, alpha=_predict(mask, w, 1, False))
+
+
+def encode_qnt(image: Raster, *, template: bytes | None = None) -> bytes:
+    if image.depth != 24:
+        raise ToolkitError("QNT requires RGB24")
+    if template is not None and decode_qnt(template) == image:
+        return template
+    pixels = _predict(image.pixels, image.width, 3, True)
+    colors = zlib.compress(bytes(pixels[i] if i >= 0 else 0 for i in _indices(image.width, image.height)), 9)
+    mask = zlib.compress(_predict(image.alpha, image.width, 1, True), 9) if image.alpha else b""
+    header = struct.pack("<4s9I8x", b"QNT\0", 0, image.x, image.y, image.width, image.height,
+                         24, 1, len(colors), len(mask))
+    return header + colors + mask

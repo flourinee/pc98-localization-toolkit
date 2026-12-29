@@ -2,6 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from typing import Any
 from test_relocation import DATA, SPEC, digest
 from pc98_toolkit.io import atomic_json, read_json
 from pc98_toolkit.targets import build_targets
@@ -12,7 +13,7 @@ class Targets(unittest.TestCase):
         with TemporaryDirectory() as d:
             root = Path(d)
             plan = root/"config.json"
-            config = dict(translations="edits.json",targets={k:dict(stream="script",source=str(SPEC.with_name("SCENE.BIN")),
+            config: dict[str, Any] = dict(translations="edits.json",targets={k:dict(stream="script",source=str(SPEC.with_name("SCENE.BIN")),
                           spec=str(SPEC),sha256=digest(DATA),capacity=28) for k in ["DOS","WIN"]})
             atomic_json(root/"edits.json",{"script:message:0":"LONG"})
             config["targets"]["DOS"]["capacity"] = 27
