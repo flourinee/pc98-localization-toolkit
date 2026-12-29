@@ -22,7 +22,14 @@ python scripts/install.py install --native-manifest .artifacts/native/package/na
 python scripts/install.py verify --target .artifacts/accelerated
 ```
 
-Only install trusted local binaries. The manifest pins the source revision, ABI, file hash and capabilities. The installer runs a staged self-test before replacing the runtime. Run the deployed scripts to use the extension. The default `PC98_BACKEND=auto` uses four kernels. LZSS decompression and bitmap verification use Python in auto mode. Installation and verification check the extension hash and capability list. Startup checks platform, filename and API compatibility. Force `native` to exercise all eight or `python` to bypass loading. Start a new process after changing deployments. Reinstall the same selection without `--native-manifest` to return to Python-only operation.
+Use binaries from a trusted local build. The manifest pins the source revision, ABI, file hash and capabilities. Installation and verification check the extension hash and capability list. The installer runs a staged self-test before replacing the runtime. Startup checks platform, filename and API compatibility. Run the deployed scripts to use the extension.
+
+| Function | Default `PC98_BACKEND=auto` with a compatible extension |
+| --- | --- |
+| `lzss_compress`, `decode_planar`, `compare_indexed`, `pcm_stats` | Native |
+| `lzss_decompress`, `verify_bitmap`, `relocate_fields`, `difference_runs` | Python |
+
+With no compatible extension, auto mode uses Python. Set `PC98_BACKEND=native` to require native implementations of all eight functions, or `PC98_BACKEND=python` to skip loading the extension. Start a new process after changing deployments. Reinstall the same selection without `--native-manifest` to return to a Python-only deployment.
 
 ## Targets and selection
 
@@ -71,6 +78,19 @@ python scripts/install.py install
 python scripts/install.py verify
 ```
 
+## Optional editor and CPU probe
+
+Run `python scripts/doctor.py` in the Python environment that runs the toolkit. The `optional_capabilities` report covers Tk imports and Unicorn x86 support. Missing optional features leave the default check usable. Add `--require-tk`, `--require-unicorn` or both to make them mandatory for that run.
+
+- The [layout editor](../skills/build-pc98-text-toolchain/references/layout-editor.md) uses the Tk bindings supplied by your Python distribution. The check opens no windows. A graphical session is still needed for interactive editing. `--export` works without Tk.
+- The [offline CPU probe](../skills/debug-pc98-dosbox-x/references/x86-probe.md) uses Unicorn for execution. The development dependencies pin version 2.1.4. Its static `--check` mode works without Unicorn.
+
+## Project options after installation
+
+- In a `voices` plan, punctuation-only dialogue remains in the review queue with `reason: no-lexical-text`. To distinguish a new visit to the same location from repeated polling, set a new `visit_id` on entry and pass the same ID on `position` and `finished` events for that visit.
+- The `guide` report groups observations by decisions, conditions, route status, step and return stack. Expand an entry to see each input and its observed state. In `roles` plans, `match` defaults to `substring`. Use `exact` for a whole line, or `boundary` to prevent a source term like 君 from matching 暴君. This checks adjacent characters without segmenting Japanese prose.
+- The [Win16 font builder](../skills/build-pc98-fonts/references/options.md) checks Shift-JIS slot structure. Use `--code-format jis` for a JIS map, `--advance-mode cell` for a fixed-width consumer, or `win16_advance` for measured per-glyph spacing. Verify glyph selection and spacing on the target system.
+
 ## Native tool configuration
 
 Copy [config.example.json](../config.example.json) to `config.local.json`. Configure the IDA and Python executables, `ida.cli` for `idamcp-hub`, the DOSBox-X executable and font, and optional FFmpeg. Relative paths resolve beside the config file. Bare executable names also resolve through PATH. Configure the MCP client separately for stdio.
@@ -81,4 +101,4 @@ Each project still supplies its hash-verified inputs, recovered layout and engin
 
 ## Run-option resource
 
-Version 0.4.0 includes pc98-runtime for all ten PC-98 skills and the shared canvas, translation and address tools. Tests stay in the repository. It has no SKILL.md and is not an extra entrypoint. The receipt tracks its hashes alongside the skills. Updating a managed 0.1.0 selection adds this resource without changing the selected skills. Keep project configs outside installed directories; see [run options](run-options.md).
+The toolkit includes `pc98-runtime` for all ten PC-98 skills and the shared canvas, translation and address tools. Tests stay in the repository. It has no SKILL.md and is not an extra entrypoint. The receipt tracks its hashes alongside the skills. Updating a managed 0.1.0 selection adds this resource without changing the selected skills. Keep project configs outside installed directories; see [run options](run-options.md).
