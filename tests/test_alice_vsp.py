@@ -30,7 +30,7 @@ class VSP(unittest.TestCase):
         frame = decode_vsp(data + bytes((1, 1, 255, 6, 7, 0, 3, 0, 3, 1, 4, 1)))
         self.assertEqual(frame.pixels, bytes([5] * 8 + [15] * 8))
         rng = random.Random(7)
-        for pixels in (bytes(16 * 480), bytes(rng.randrange(16) for _ in range(320))):
+        for pixels in (bytes(16 * 480), bytes([7]) * (16 * 480), bytes(rng.randrange(16) for _ in range(320))):
             image = Raster(16, len(pixels) // 16, 4, pixels, palette=bytes(48))
             self.assertEqual(decode_vsp(encode_vsp(image)), image)
 
@@ -52,6 +52,12 @@ class VSP(unittest.TestCase):
                 decode_vsp(bad)
         with self.assertRaises(ToolkitError):
             encode_vsp(image, template=blank)
+
+    def test_copy_and_alternating_compression(self):
+        image = Raster(16, 100, 4, (b"\x0f" * 16 + bytes(16)) * 50, palette=bytes(48))
+        raw = encode_vsp(image)
+        self.assertEqual(raw[58:], bytes([2, 49, 255, 0] + [3, 99] * 3 + [0, 99] * 4))
+        self.assertEqual(decode_vsp(raw), image)
 
     def test_invalid(self):
         header = struct.pack("<4HBB", 0, 0, 1, 1, 0, 0) + bytes(48)

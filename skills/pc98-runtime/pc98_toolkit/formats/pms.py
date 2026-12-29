@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """PMS v1/v2 indexed/RGB565 images. Keep native RGB565 words and optional 8-bit alpha."""
 import struct
-from itertools import groupby
 
 from ..errors import ToolkitError
 from .raster import Raster, Stream, dimensions
@@ -76,17 +75,42 @@ def decode_pms(raw: bytes) -> Raster:
 
 def _encode(data: bytes, w: int, stride: int) -> bytes:
     out = bytearray()
-    bias = 5 - stride
-    for row in range(0, len(data), w * stride):
-        words = (data[i:i + stride] for i in range(row, row + w * stride, stride))
-        for word, group in groupby(words):
-            count = sum(1 for _ in group)
-            while count >= bias:
-                n = min(255 + bias, count)
-                out.extend((253, n - bias))
-                out += word
-                count -= n
-            out += (b"\xf8" + word if word[0] >= 248 else word) * count
+    line = w * stride
+    for row in range(0, len(data), line):
+        end = row + line
+        pos = row
+        while pos < end:
+            # Copy matching spans before emitting literals or one/two-word runs.
+            for prior in range(1, min(2, row // line) + 1):
+                bias = 4 - stride
+                start = pos - prior * line
+                n = 0
+                limit = min((end - pos) // stride, bias + 255)
+                while n < limit and data.startswith(data[pos + n * stride:pos + (n + 1) * stride], start + n * stride):
+                    n += 1
+                if n >= bias:
+                    out.extend((256 - prior, n - bias))
+                    pos += n * stride
+                    break
+            else:
+                for words in (1, 2):
+                    size = words * stride
+                    unit = data[pos:pos + size]
+                    bias = 6 - words - stride
+                    n = 1
+                    limit = min((end - pos) // size, bias + 255)
+                    while n < limit and data.startswith(unit, pos + n * size):
+                        n += 1
+                    if n >= bias:
+                        out.extend((254 - words, n - bias))
+                        out += unit
+                        pos += n * size
+                        break
+                else:
+                    if data[pos] >= 248:
+                        out.append(248)
+                    out += data[pos:pos + stride]
+                    pos += stride
     return bytes(out)
 
 

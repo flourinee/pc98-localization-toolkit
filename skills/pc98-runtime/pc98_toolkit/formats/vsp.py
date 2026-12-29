@@ -85,10 +85,22 @@ def encode_vsp(image: Raster, *, template: bytes | None = None) -> bytes:
                                 image.y + image.height, 0, image.bank))
     for r, g, b in struct.iter_unpack("BBB", image.palette):
         out.extend((b // 17, r // 17, g // 17))
+    prior = [bytes(image.height)] * 4
     for x in range(0, image.width, 8):
+        current: list[bytes] = []
         for plane in range(4):
-            column = (sum(((image.pixels[p + bit] >> plane) & 1) << (7 - bit) for bit in range(8))
+            column = bytes(sum(((image.pixels[p + bit] >> plane) & 1) << (7 - bit) for bit in range(8))
                       for p in range(x, len(image.pixels), image.width))
+            copies = [prior[plane], *current]
+            current.append(column)
+            if len(column) >= 2 and column in copies:
+                op = (0, 3, 4, 5)[copies.index(column)]
+                for pos in range(0, len(column), 256):
+                    out.extend((op, min(256, len(column) - pos) - 1))
+                continue
+            if len(column) >= 6 and column[0] != column[1] and column == column[:2] * (len(column) // 2):
+                out.extend((2, len(column) // 2 - 1, *column[:2]))
+                continue
             for value, group in groupby(column):
                 left = sum(1 for _ in group)
                 while left:
@@ -98,4 +110,5 @@ def encode_vsp(image: Raster, *, template: bytes | None = None) -> bytes:
                     else:
                         out += (bytes((7, value)) if value < 8 else bytes((value,))) * length
                     left -= length
+        prior = current
     return bytes(out)

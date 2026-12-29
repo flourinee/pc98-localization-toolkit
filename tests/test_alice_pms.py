@@ -32,6 +32,17 @@ class PMS(unittest.TestCase):
         mono = Raster(4, 1, 16, bytes((255, 0, 1, 0)) * 2)
         self.assertEqual(decode_pms(encode_pms(mono)), mono)
 
+    def test_compressed_rows(self):
+        image = Raster(16, 4, 8, b"ab" * 8 + b"cd" * 8 + b"ab" * 16, palette=bytes(768))
+        raw = encode_pms(image)
+        self.assertEqual(raw[816:], bytes.fromhex("fc056162fc056364fe0dff0d"))
+        self.assertEqual(decode_pms(raw), image)
+        for depth in (8, 16):
+            mixed = Raster(256, 2, depth, bytes(range(256)) * (depth // 4), palette=bytes(768) if depth == 8 else b"")
+            self.assertEqual(decode_pms(encode_pms(mixed)), mixed)
+            image = Raster(259, 2, depth, b"\xff" * (518 * (depth // 8)), palette=bytes(768) if depth == 8 else b"")
+            self.assertEqual(decode_pms(encode_pms(image)), image)
+
     def test_template_fields(self):
         image = Raster(4, 1, 16, b"ab" * 4)
         for version, size in ((1, 48), (2, 64)):
