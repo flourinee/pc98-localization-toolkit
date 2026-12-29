@@ -3,28 +3,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from pathlib import Path
 import re
-from tempfile import TemporaryDirectory
 from typing import Any
 
-from .io import digest, json_bytes, protect_inputs, publish_directory, read_json
+from .io import digest, json_bytes, protect_inputs, publish as publish, read_json
 from .relocation import relocate
 from .static_adapter import SpecAdapter
-from .static_op_spec import load_spec, require
-
-
-def publish(output: Path, artifacts: Mapping[str, bytes], *, expected: Mapping[str, str] | None = None) -> None:
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=output.parent) as folder:
-        stage = Path(folder) / "result"
-        for name, payload in artifacts.items():
-            path = stage / name
-            require(path.resolve().is_relative_to(stage.resolve()) and not Path(name).is_absolute(), "unsafe artifact")
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(payload)
-        publish_directory(stage, output, replace=expected is not None, expected=expected)
+from .static_op_spec import load_spec
+from .errors import require
 
 
 def build_targets(plan: Path, output: Path) -> dict[str, Any]:

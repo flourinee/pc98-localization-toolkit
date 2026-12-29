@@ -10,13 +10,14 @@ import filecmp
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+import re
 import shutil
 import sys
 import tempfile
 from typing import Any
 
-from .errors import ToolkitError
+from .errors import ToolkitError, require
 
 PathLike = str | os.PathLike[str]
 CLI_ERRORS = (ToolkitError, ValueError, OSError)
@@ -178,3 +179,32 @@ def publish_directory(staged: Path, destination: Path, *, replace: bool = False,
 def atomic_json(path: PathLike, value: Any, *, expected: str | None = None, backup: bool = False,
                 overwrite: bool = True, before_replace: Callable[[], None] | None = None) -> None:
     atomic_write(path, json_bytes(value), expected=expected, backup=backup, overwrite=overwrite, before_replace=before_replace)
+
+
+def publish(output: Path, artifacts: Mapping[str, bytes], *, expected: Mapping[str, str] | None = None) -> None:
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as folder:
+        stage = Path(folder) / "result"
+        for name, payload in artifacts.items():
+            path = stage / name
+            require(path.resolve().is_relative_to(stage.resolve()) and not Path(name).is_absolute(), "unsafe artifact")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(payload)
+        publish_directory(stage, output, replace=expected is not None, expected=expected)
+
+
+def source_path(root: Path, name: str) -> Path:
+    windows = PureWindowsPath(name)
+    require(
+        bool(windows.parts)
+        and windows.as_posix() == name
+        and not windows.anchor
+        and ":" not in name
+        and ".." not in windows.parts
+        and not any(re.fullmatch(r"(?i)(?:con|prn|aux|nul|com[1-9]|lpt[1-9])", p.split(".")[0]) for p in windows.parts)
+        and all(part == part.rstrip(" .") for part in windows.parts),
+        "invalid package path",
+    )
+    source = root.resolve() / name
+    require(source.resolve() == source and source.is_file(), "missing or linked input")
+    return source

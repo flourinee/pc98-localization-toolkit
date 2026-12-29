@@ -4,14 +4,13 @@
 from __future__ import annotations
 
 from base64 import b64encode, b64decode
-from pathlib import Path, PureWindowsPath
-import re
+from pathlib import Path
 from typing import Any
 import zlib
 
 from .io import atomic_json, digest, fingerprint, read_json, protect_inputs
-from .static_op_spec import require
-from .targets import publish
+from .errors import require
+from .io import publish as publish, source_path as source_path
 
 BLOCK = 16384
 
@@ -53,23 +52,6 @@ def apply(original: bytes, patch: dict[str, Any], *, capacity: int = 512 << 20) 
         result.extend(chunk)
     require(digest(result) == patch["result"], "rebuilt checksum mismatch")
     return bytes(result)
-
-
-def source_path(root: Path, name: str) -> Path:
-    windows = PureWindowsPath(name)
-    require(
-        bool(windows.parts)
-        and windows.as_posix() == name
-        and not windows.anchor
-        and ":" not in name
-        and ".." not in windows.parts
-        and not any(re.fullmatch(r"(?i)(?:con|prn|aux|nul|com[1-9]|lpt[1-9])", p.split(".")[0]) for p in windows.parts)
-        and all(part == part.rstrip(" .") for part in windows.parts),
-        "invalid package path",
-    )
-    source = root.resolve() / name
-    require(source.resolve() == source and source.is_file(), "missing or linked input")
-    return source
 
 
 def pack(original: Path, target: Path, names: list[str], output: Path) -> None:
