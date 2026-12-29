@@ -149,4 +149,3 @@ class AuditRules(unittest.TestCase):
             with self.assertRaises(Error):
                 audit.audit_patch(image,image,raw)
         self.assertEqual(audit._difference_ranges(bytes(204),b'\1\0'*102)['ranges_omitted'],2)
-

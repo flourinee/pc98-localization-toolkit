@@ -56,12 +56,11 @@ class ScriptCommands(unittest.TestCase):
             self.assertEqual(runner.call_count, 2)
             self.assertEqual(runner.call_args.args[0][0], 'uv-on-path')
             self.assertIn('--upgrade', runner.call_args.args[0])
-        if (ROOT / 'components/pc98-native').is_dir():
-            with patch('subprocess.run') as runner, patch.object(lock_dependencies.importlib.util, 'find_spec'), \
-                    patch.object(sys, 'argv', ['lock', '--component', 'native']):
-                self.assertEqual(lock_dependencies.main(), 0)
-                self.assertEqual(runner.call_count, 1)
-                self.assertEqual(runner.call_args.args[0][:3], [sys.executable, '-m', 'uv'])
+        with patch('subprocess.run') as runner, patch.object(lock_dependencies.importlib.util, 'find_spec'), \
+                patch.object(sys, 'argv', ['lock', '--component', 'native']):
+            self.assertEqual(lock_dependencies.main(), 0)
+            self.assertEqual(runner.call_count, 1)
+            self.assertEqual(runner.call_args.args[0][:3], [sys.executable, '-m', 'uv'])
 
     def test_doctor_config_shape_missing_modules_and_path_resolution(self):
         cfg = self.tmp / 'cfg.json'
@@ -141,4 +140,3 @@ class ScriptCommands(unittest.TestCase):
             run.side_effect = invalid_stats
             result = check.run_command('invalid', ['dummy'], self.tmp, unittest_report=report)
             self.assertIn('invalid unittest result', result['result_error'])
-
