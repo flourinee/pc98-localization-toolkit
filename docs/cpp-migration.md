@@ -1,5 +1,7 @@
 # Python 工作流与可选 C++20 计算核心
 
+本分支默认使用纯 Python 实现。本文的原生构建命令和性能数据适用于 [cpp20 分支](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20)，请在对应检出目录中复测。
+
 Python 负责命令行、配置、文件和项目适配器。可选扩展提供八个内核，自动模式选择 LZSS 压缩、平面解码、索引图比较及 PCM 统计。LZSS 解压、位图校验、批量重定位与差异区间比较可在 `native` 模式使用。
 
 ## API 2 的二进制处理

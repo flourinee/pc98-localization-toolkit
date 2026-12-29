@@ -10,26 +10,9 @@ The repository is the canonical source. Installing creates deployment copies rat
 
 The [IDA-MCP integration](ida-mcp.md) uses an optional Git submodule. The default installation works with the submodule uninitialized. To check out its pinned source, run `git submodule update --init -- components/ida-mcp` from the repository root. The upstream server and optional IDA GUI bridge are installed separately.
 
-## Optional native kernels
+## Python backend
 
-Use a clean checkout with CMake 3.25+, Ninja, a C++20 compiler and CPython development headers. The C++ compiler is needed only to build the extension. The [migration notes](cpp-migration.md) cover measured workloads and backend selection.
-
-```sh
-python -m pip install -r components/pc98-native/requirements-build.txt
-python scripts/build_native.py
-python scripts/check_native.py
-python scripts/install.py install --native-manifest .artifacts/native/package/native-manifest.json --target .artifacts/accelerated
-python scripts/install.py verify --target .artifacts/accelerated
-```
-
-Use binaries from a trusted local build. The manifest pins the source revision, ABI, file hash and capabilities. Installation and verification check the extension hash and capability list. The installer runs a staged self-test before replacing the runtime. Startup checks platform, filename and API compatibility. Run the deployed scripts to use the extension.
-
-| Function | Default `PC98_BACKEND=auto` with a compatible extension |
-| --- | --- |
-| `lzss_compress`, `decode_planar`, `compare_indexed`, `pcm_stats` | Native |
-| `lzss_decompress`, `verify_bitmap`, `relocate_fields`, `difference_runs` | Python |
-
-With no compatible extension, auto mode uses Python. Set `PC98_BACKEND=native` to require native implementations of all eight functions, or `PC98_BACKEND=python` to skip loading the extension. Start a new process after changing deployments. Reinstall the same selection without `--native-manifest` to return to a Python-only deployment.
+This branch uses `PC98_BACKEND=python` by default and includes no native build target. All eight operations run with the Python implementations. For an optional extension, follow the [C++20 branch installation instructions](https://github.com/flourinee/pc98-localization-toolkit/blob/cpp20/docs/installation.md). The branch-specific build files and native manifests belong to that checkout.
 
 ## Targets and selection
 
