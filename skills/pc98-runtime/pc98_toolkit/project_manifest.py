@@ -3,7 +3,7 @@
 from __future__ import annotations
 from typing import Any, cast
 from collections.abc import Mapping
-from .contracts import GateResult, RunOptions, ProjectInfo, StageStatus
+from .contracts import GateResult, RunOptions, ProjectInfo, StageStatus, check_fields
 
 import argparse
 from collections.abc import Sequence
@@ -19,7 +19,10 @@ from . import text_manifest
 from .contracts import Artifact, ProjectManifest, ProjectReport
 from .errors import ManifestError as ManifestError, ToolkitError
 from .io import CLI_ERRORS, atomic_json, digest, read_json, sha256_file
-from .options import RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS, configured_args, validate_review_options, validate_run_options
+from .options import (
+    RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS, configured_args, validate_project_options,
+    validate_review_options, validate_run_options,
+)
 from .project_vcs import ensure as ensure_project_vcs
 
 FORMAT = 'pc98-localization-project-v2'
@@ -84,6 +87,12 @@ def validate_shape(data: object) -> None:
     project = data.get('project')
     if not isinstance(project, dict) or not isinstance(project.get('name'), str) or not project['name']:
         raise ManifestError('project.name is required')
+    if data['format'] == FORMAT:
+        check_fields(project, ProjectInfo, 'project')
+        try:
+            validate_project_options(project.get('run_options', {}), project.get('translation_options', {}))
+        except ToolkitError as error:
+            raise ManifestError(str(error)) from error
     workflow = project.get('workflow', 'localization')
     if not isinstance(workflow, str) or workflow not in WORKFLOWS:
         raise ManifestError('unknown project workflow')

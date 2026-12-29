@@ -21,6 +21,55 @@ class SchemaContractTests(unittest.TestCase):
         Draft202012Validator.check_schema(schema)
         return Draft202012Validator(schema)
 
+    def assert_rejected(self, schema, loader, data):
+        self.assertFalse(schema.is_valid(data))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "manifest.json"
+            raw = json.dumps(data).encode()
+            path.write_bytes(raw)
+            with self.assertRaises(ValueError):
+                loader(path)
+            self.assertEqual(path.read_bytes(), raw)
+
+    def test_project_option_typos_types_and_enums_fail_load_and_verify(self):
+        schema = self.schema("build-pc98-release", "project-manifest.schema.json")
+        for change in (
+            {"workfow": "font"},
+            {"run_options": {"allow_runtime_checks": "false"}},
+            {"run_options": {"allow_runtime_check": False}},
+            {"run_options": {"font_deployment": "rom"}},
+            {"translation_options": {"local_retries": True}},
+            {"translation_options": {"local_retries": 4}},
+            {"translation_options": {"local_context_mode": "paragraph"}},
+            {"translation_options": {"target_langauge": "zh"}},
+            {"translation_options": []},
+        ):
+            with self.subTest(change=change):
+                data: Any = project.create("test", "font")
+                data["project"].update(change)
+                self.assert_rejected(schema, project.load, data)
+                with self.assertRaises(project.ManifestError):
+                    project.verify(data, "unused.json")
+
+    def static_master(self):
+        from pc98_toolkit.static_adapter import SpecAdapter
+        from pc98_toolkit.static_interpreter import decode
+        from pc98_toolkit.static_op_spec import load_spec
+
+        root = ROOT / "examples/static-interpreter"
+        adapter = SpecAdapter(load_spec(root / "op-spec.json"), "SCENE.BIN")
+        return text.create(decode(adapter, (root / "SCENE.BIN").read_bytes(), "SCENE.BIN"), root)
+
+    def test_record_typos_on_text_and_controls_are_not_extension_fields(self):
+        schema = self.schema("build-pc98-text-toolchain", "text-manifest.schema.json")
+        valid = self.static_master()
+        for is_text in (True, False):
+            with self.subTest(is_text=is_text):
+                data: Any = copy.deepcopy(valid)
+                record = next(r for r in data["files"][0]["records"] if (r["kind"] == "text") == is_text)
+                record["translation_fianl"] = "typo"
+                self.assert_rejected(schema, text.load, data)
+
     def test_project_shapes_match_and_legacy_workflow_default_survives(self):
         schema = self.schema('build-pc98-release', 'project-manifest.schema.json')
         valid: Any = project.create('fixture', 'font')
@@ -48,14 +97,7 @@ class SchemaContractTests(unittest.TestCase):
         self.assertTrue(schema.is_valid(valid))
 
     def test_static_interpreter_records_are_valid_manifest_inputs(self):
-        from pc98_toolkit.static_adapter import SpecAdapter
-        from pc98_toolkit.static_interpreter import decode
-        from pc98_toolkit.static_op_spec import load_spec
-
-        root = ROOT / "examples/static-interpreter"
-        adapter = SpecAdapter(load_spec(root / "op-spec.json"), "SCENE.BIN")
-        decoded = decode(adapter, (root / "SCENE.BIN").read_bytes(), "SCENE.BIN")
-        master = text.create(decoded, root)
+        master = self.static_master()
         schema = self.schema("build-pc98-text-toolchain", "text-manifest.schema.json")
         schema.validate(master)
         self.assertTrue(any(row.get("parameters") for row in master["files"][0]["records"]))

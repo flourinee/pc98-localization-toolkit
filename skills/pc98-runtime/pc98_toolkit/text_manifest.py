@@ -13,7 +13,7 @@ from .binary import check_int, safe_relative_posix as safe_relative
 from .io import atomic_csv, publish_directory
 from typing import Any, cast
 
-from .contracts import CsvLayout, EffectiveRecord, TextFile, TextManifest, TextRecord
+from .contracts import CsvLayout, EffectiveRecord, TextFile, TextManifest, TextRecord, check_fields
 from .errors import ToolkitError
 from .io import CLI_ERRORS, atomic_json as _atomic_json, digest as digest, fingerprint as fingerprint, read_json as read_json
 from .options import configured_args, project_vcs_enabled
@@ -96,6 +96,7 @@ def validate(data: Any, source_root: str | Path | None = None) -> TextManifest:
             identifier = record['id']
             if not isinstance(identifier, str) or not identifier or identifier in ids:
                 raise ToolkitError(f'missing/duplicate record id: {identifier}')
+            check_fields(record, TextRecord, identifier)
             ids.add(identifier)
             if type(record['length']) is not int or not isinstance(record['raw_hex'], str) or len(record['raw_hex']) != 2 * record['length']:
                 raise ToolkitError(f'{identifier}: invalid raw_hex')
