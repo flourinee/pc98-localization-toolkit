@@ -70,7 +70,8 @@ def main():
     parser.add_argument("--worker", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.worker:
-        sys.path[:0] = [str(args.worker / "pc98-runtime"), str(ROOT / "tests"),
+        sys.path[:0] = [str(args.worker / "pc98-runtime"), str(args.worker / "build-pc98-fonts/assets"),
+                        str(ROOT / "tests"),
                         *(str(p) for p in args.worker.glob("*/scripts"))]
         modes = ["python", "native"] if args.manifest else ["python"]
         result = {}
