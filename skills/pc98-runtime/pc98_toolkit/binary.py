@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import PurePosixPath
 import struct
 
@@ -33,14 +34,18 @@ def difference_runs(left: bytes, right: bytes, base: int = 0) -> list[dict[str, 
     kernel = native.resolve("difference_runs", native.PACKAGE.parents[1])
     if kernel is not None:
         return [make_run(left, right, start, end, base) for start, end in kernel(bytes(left), bytes(right))]
+    return [make_run(left, right, start, end, base) for start, end in difference_bounds(left, right)]
+
+
+def difference_bounds(left: bytes | bytearray, right: bytes) -> Iterator[tuple[int, int]]:
+    """Yield contiguous changes once. Bounded consumers need not allocate hex dumps."""
     common = min(len(left), len(right))
-    runs: list[dict[str, object]] = []
     start: int | None = None
     for page in range(0, common, 4096):
         end = min(page + 4096, common)
         if left[page:end] == right[page:end]:
             if start is not None:
-                runs.append(make_run(left, right, start, page, base))
+                yield start, page
                 start = None
             continue
         for i in range(page, end):
@@ -48,11 +53,10 @@ def difference_runs(left: bytes, right: bytes, base: int = 0) -> list[dict[str, 
                 if start is None:
                     start = i
             elif start is not None:
-                runs.append(make_run(left, right, start, i, base))
+                yield start, i
                 start = None
     if start is not None or len(left) != len(right):
-        runs.append(make_run(left, right, common if start is None else start, max(len(left), len(right)), base))
-    return runs
+        yield common if start is None else start, max(len(left), len(right))
 
 
 def make_run(left: bytes, right: bytes, start: int, end: int, base: int) -> dict[str, object]:
