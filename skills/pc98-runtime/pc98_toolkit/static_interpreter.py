@@ -14,6 +14,7 @@ from . import report_logs
 from .io import protect_inputs, publish_directory, atomic_json, digest, json_bytes, read_json, sha256_file
 from .options import configured_args
 from .font_codec import load_map
+from .page_graph import read_pages
 from .static_adapter import SpecAdapter
 from .static_op_spec import FORMAT, load_spec, require
 from .static_vm import control_flow, execute, token_record
@@ -77,15 +78,20 @@ def build(spec_path: str | Path, output: Path, *, expected_sha256: str | None = 
     return receipt
 
 
-def decode(adapter: SpecAdapter, data: bytes, file_name: str) -> dict[str, Any]:
-    tokens = adapter.parse_output(data)
-    unknown = [t.offset for t in tokens if t.kind == "unknown"]
+def decode(adapter: SpecAdapter, data: bytes, file_name: str, *, pages: dict[str, bytes] | None = None,
+           links: dict[str,str] | None = None) -> dict[str, Any]:
+    """Export all records together so an external entry cannot be joined to its predecessor."""
+    require(file_name not in (pages or {}), "duplicate stream")
+    sources = {file_name: data, **(pages or {})}
+    _, records, _ = read_pages(adapter, sources, links or {}, output=True)
+    unknown = {name: [t.offset for t in tokens if t.kind == "unknown"] for name, tokens in records.items()}
+    complete = not any(unknown.values())
     return {"format": "pc98-stream-manifest-v1", "adapter_id": adapter.adapter_id,
-            "ok": not unknown, "decode_complete": not unknown, "unknown_offsets": unknown,
+            "ok": complete, "decode_complete": complete, "unknown_offsets": unknown if pages else unknown[file_name],
             "semantics_complete": adapter.spec.semantics_complete,
-            "lossless_decode": b"".join(t.raw for t in tokens) == data,
-            "files": [{"file": file_name, "size": len(data), "sha256": digest(data),
-                       "records": [token_record(token) for token in tokens]}]}
+            "lossless_decode": all(b"".join(t.raw for t in records[k]) == raw for k,raw in sources.items()),
+            "files": [{"file": k, "size": len(raw), "sha256": digest(raw),
+                       "records": [token_record(token) for token in records[k]]} for k,raw in sources.items()]}
 
 
 def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
@@ -106,7 +112,7 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
         if command in ("run", "explore"):
             child.add_argument("--text-mode", choices=TEXT_MODES,
                                help="Render text after execution, leaving checks on original bytes")
-        if command in ("explore", "cfg", "run"):
+        if command in ("explore", "cfg", "run", "decode"):
             child.add_argument("--plan", type=Path, required=command == "explore")
         if command == "relocate":
             child.add_argument("--edits", type=Path, required=True, help="Hash-bound JSON edits by record ID")
@@ -159,7 +165,7 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
                     inputs.append({"role":"page", "path":str(page), "sha256":digest(pages[name])})
                 protect_inputs(args.output, [i["path"] for i in inputs])
                 if args.command != "explore":
-                    require(plan.keys() <= {"links"}, "cfg/run plans accept pages and links only")
+                    require(plan.keys() <= {"links"}, "decode/cfg/run plans accept pages and links only")
             if args.command == "explore":
                 from .routes import explore
                 require(plan.keys() <= {"domains","entry","links","max_paths","max_steps","layout","text_mode"}, "invalid plan")
@@ -170,7 +176,7 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
                 from .relocation import rebuild_directory
                 result = rebuild_directory(adapter, data, args.edits, args.output, inputs)
             elif args.command == "decode":
-                result = decode(adapter, data, file_name)
+                result = decode(adapter, data, file_name, pages=pages, **plan)
             elif args.command == "cfg":
                 result = control_flow(adapter, data, args.entry, pages=pages, **plan)
             else:
