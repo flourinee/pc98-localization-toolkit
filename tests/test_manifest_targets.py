@@ -2,9 +2,12 @@
 """Exercise actual mapped consumer streams, including an entry inside a text run."""
 
 from pathlib import Path
+import json
+import struct
 import tempfile
 import unittest
 from unittest.mock import patch
+from jsonschema import Draft202012Validator
 from plan_tools import process
 from typing import Any
 from test_spec_text import glyphs, make_spec
@@ -217,3 +220,59 @@ class ManifestBuild(unittest.TestCase):
             SpecAdapter(load_spec(self.root / "spec.json"), "A", external_links={"A:call:0": "disk/B"}).references(
                 self.sources["A"]
             )
+
+    def test_documented_plan_and_schema(self):
+        release = Path(__file__).resolve().parents[1] / "skills/build-pc98-release"
+        schema = read_json(release / "assets/manifest-build.schema.json")
+        Draft202012Validator.check_schema(schema)
+        validator = Draft202012Validator(schema)
+        documented = (
+            (release / "references/production.md").read_text(encoding="utf8").split("```json")[1].split("```")[0]
+        )
+        validator.validate(json.loads(documented))
+        validator.validate(self.config)
+        self.assertFalse(validator.is_valid({**self.config, "translations": "file"}))
+        self.config["targets"]["dos"]["capacities"]["A"] = -1
+        self.assertFalse(validator.is_valid(self.config))
+
+    def test_mapped_streams_and_dri_images_after_track_two_readback(self):
+        from test_disc_v4 import mode_one
+        from pc98_toolkit.cd_image import build_iso
+        from pc98_toolkit.disc import inspect_raw, extract_iso
+        from pc98_toolkit.font_codec import load_map
+        from pc98_toolkit.static_vm import execute
+        from pc98_toolkit.formats.archives import read_dri
+        from pc98_toolkit.formats.zl import encode_zl, decode_zl
+        from pc98_toolkit.formats.raster import Raster
+        from pc98_toolkit.formats.vsp import encode_vsp, decode_vsp
+        from pc98_toolkit.formats.pms import encode_pms, decode_pms
+
+        targets.build_targets(self.plan, self.out)
+        folder = self.out / "dos/streams"
+        vsp = Raster(16, 16, 4, bytes(range(16)) * 16, palette=bytes(48))
+        pms = Raster(16, 16, 8, bytes(range(256)), palette=bytes(768))
+        bmp = struct.pack("<2sI4xIIiiHHI20x", b"BM", 1082, 1078, 40, 2, -1, 1, 8, 0) + bytes(1028)
+        template = struct.pack("<4H", 2, 3, 4, 5).ljust(1024, bytes(1))
+        archive = read_dri(template).rebuild({0: encode_zl(bmp), 1: encode_vsp(vsp), 2: encode_pms(pms)})
+        files = {
+            "A.BIN": (folder / "A").read_bytes(),
+            "DISK/B.BIN": (folder / "disk/B").read_bytes(),
+            "UI.BIN": (folder / "UI").read_bytes(),
+            "CG.DAT": archive,
+        }
+        iso = build_iso(files, lbn_base=10)
+        raw = bytes(2352 * 10) + b"".join(mode_one(10 + i // 2048, iso[i : i + 2048]) for i in range(0, len(iso), 2048))
+        sheet = 'FILE "A.BIN" BINARY\n TRACK 01 AUDIO\n INDEX 01 00:00:00\n TRACK 02 MODE1/2352\n INDEX 01 00:00:10'
+        track = inspect_raw(raw, sheet, lbn_origin="disc")["tracks"][1]
+        self.assertEqual(track["files"], {k: digest(v) for k, v in files.items()})
+        sectors = b"".join(raw[i + 16 : i + 2064] for i in range(23520, len(raw), 2352))
+        data = extract_iso(sectors, lbn_base=10)
+        dri = read_dri(data["CG.DAT"])
+        self.assertEqual(decode_zl(dri.resource(0)), bmp)
+        self.assertEqual(decode_vsp(dri.resource(1)), vsp)
+        self.assertEqual(decode_pms(dri.resource(2)), pms)
+        interp = SpecAdapter(load_spec(self.root / "spec.json"), "A", font_map=load_map(self.root / "map.json"))
+        run = execute(interp, data["A.BIN"], pages={"disk/B": data["DISK/B.BIN"]}, links={"A:call:0": "disk/B"})
+        self.assertTrue(run["complete"])
+        self.assertFalse(run["call_stack"])
+        self.assertEqual([e["text"] for e in run["events"] if e["kind"] == "text"], ["汉", "汉"])
