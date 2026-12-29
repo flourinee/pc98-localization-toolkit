@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 from typing import Any
 
-from .io import atomic_json, digest, json_bytes, protect_inputs, publish as publish, read_json, sha256_file, source_path
+from .io import atomic_json, digest, fingerprint, json_bytes, protect_inputs, publish as publish, read_json, sha256_file, source_path
 from .relocation import inspect_baseline, relocate_by_id
 from .static_adapter import SpecAdapter
 from .static_op_spec import load_spec
@@ -23,6 +23,7 @@ class _Target:
     translations: dict[str, str]
     capacity: int
     dependencies: dict[str, str]
+    records_sha256: str | None
     inputs: list[Path]
     known: bool
 
@@ -75,7 +76,8 @@ def _load(plan: Path) -> tuple[dict[str, Any], dict[str, str], list[_Target]]:
             "dependencies",
         }
         require(type(target["capacity"]) is int and target["capacity"] >= 0, "invalid capacity")
-        targets.append(_Target(key, adapter, raw, edits, target["capacity"], fingerprints, paths, known))
+        mapping_hash = fingerprint(names) if "records" in target else None
+        targets.append(_Target(key, adapter, raw, edits, target["capacity"], fingerprints, mapping_hash, paths, known))
     return config, translations, targets
 
 
@@ -102,6 +104,8 @@ def _assess(
     blocked = {"action": "rebuild", "scope": "full-target", "checks": ["all"]}
     if not t.known or not isinstance(item, dict):
         return {**blocked, "reason": "missing-baseline-or-unknown-inputs"}, None
+    if item.get("records_sha256") != t.records_sha256:
+        return {**blocked, "reason": "record-mapping-change"}, None
     if item.get("dependencies", {}) != t.dependencies:
         return {**blocked, "reason": "dependency-change"}, None
     if item.get("source_sha256") != digest(t.source) or item.get("adapter") != t.adapter.adapter_id:
@@ -182,6 +186,8 @@ def build_targets(plan: Path, output: Path, *, baseline: Path | None = None) -> 
             "source_sha256": digest(t.source),
             "map_sha256": digest(artifacts[key + "/relocation.json"]),
         }
+        if t.records_sha256 is not None:
+            reports[key]["records_sha256"] = t.records_sha256
         if t.dependencies:
             reports[key]["dependencies"] = t.dependencies
     summary = {

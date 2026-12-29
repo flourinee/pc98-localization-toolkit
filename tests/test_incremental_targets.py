@@ -58,6 +58,50 @@ class TargetImpact(unittest.TestCase):
             with self.assertRaises(ValueError):
                 targets.build_targets(self.plan, output, baseline=self.previous)
 
+    def test_mapped_identity_change_rebuilds_even_when_target_text_matches(self):
+        a, b = "s:message:0", "s:message:1"
+        approved = {"line-1": "SAME", "line-2": "SAME"}
+        atomic_json(self.edits, approved)
+        for row in self.entries.values():
+            row["records"] = {"line-1": a, "line-2": b}
+        self.write_plan()
+        self.previous = self.root / "mapped"
+        targets.build_targets(self.plan, self.previous)
+        self.assertEqual(targets.preview_impact(self.plan, self.previous)["rebuild"], [])
+        self.entries["WIN"]["records"] = {"line-2": b, "line-1": a}
+        self.entries["DOS"]["records"] = {"line-2": a, "line-1": b}
+        self.write_plan()
+        report = targets.preview_impact(self.plan, self.previous)
+        self.assertEqual(report["targets"]["DOS"]["reason"], "record-mapping-change")
+        self.assertEqual(report["reuse"], ["WIN"])
+        self.baseline_compare(1)
+        self.assertEqual(
+            (self.previous / "DOS/stream.bin").read_bytes(), (self.root / "inc/DOS/stream.bin").read_bytes()
+        )
+
+    def test_op_evidence_drift_and_invalid_spec_never_reuse(self):
+        spec = read_json(SPEC)
+        path = self.root / "custom.json"
+        proof = self.root / spec["evidence"][0]["path"]
+        proof.write_bytes(b"new opcode evidence")
+        spec["evidence"][0]["sha256"] = sha256_file(proof)
+        atomic_json(path, spec)
+        self.entries["WIN"]["spec"] = str(path)
+        self.write_plan()
+        snapshot = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+        impact = targets.preview_impact(self.plan, self.previous)
+        self.assertEqual(impact["rebuild"], ["WIN"])
+        self.assertEqual(impact["reuse"], ["DOS"])
+        self.assertEqual(snapshot, {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()})
+        self.baseline_compare(1)
+        proof.write_bytes(b"altered evidence")
+        with self.assertRaisesRegex(ValueError, "evidence"):
+            targets.preview_impact(self.plan, self.previous)
+        failed = self.root / "failure"
+        with self.assertRaisesRegex(ValueError, "evidence"):
+            targets.build_targets(self.plan, failed, baseline=self.previous)
+        self.assertFalse(failed.exists())
+
     def test_one_dependency_changed(self):
         atomic_json(self.dep, {"speaker": "B"})
         preview = targets.preview_impact(self.plan, self.previous)
