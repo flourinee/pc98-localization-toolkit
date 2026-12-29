@@ -8,16 +8,53 @@
 
 ```sh
 python skills/build-pc98-release/scripts/production.py build --plan examples/production/plan.json --out .artifacts/v04-targets
-python skills/build-pc98-text-toolchain/scripts/static_interpreter.py explore --spec examples/static-interpreter/op-spec.json --input examples/static-interpreter/SCENE.BIN --plan examples/production/routes.json --output .artifacts/v04-routes.json
+python skills/build-pc98-text-toolchain/scripts/static_interpreter.py explore --spec examples/static-interpreter/op-spec.json --input .artifacts/v04-targets/dos/stream.bin --file-name SCENE.BIN --plan examples/production/routes.json --output .artifacts/v04-routes.json
 ```
 
 构建计划（plan.json）中的两个目标共享合成脚本。目标名仅用于演示。把二字节的 NO 改为四字节的 LONG，分支目标从 12 移到 14，调用目标从 23 移到 25。原始文件、每份规格的证据、容量及重建后的控制语义都须通过校验。输出包含每个目标的 stream.bin、relocation.json 和一份总表 targets.json。任一目标失败，整批不发布。
 
-- 路径相对计划文件。translations 指向稳定文本 ID 到非空终稿的 JSON 对象。目标 ID 不同时，目标的 records 对象把译表 ID 映射到该目标的记录 ID，要求完整、一对一。每个目标独立提供 spec、stream、source、sha256 和 capacity（字节）。
+- 路径相对计划文件。translations 指向稳定文本 ID 到非空终稿的 JSON 对象。目标 ID 不同时，目标的 records 对象把译表 ID 映射到该目标的记录 ID，已选记录要求一对一。独占行可在另一目标用 `omit` 列明 ID 和排除原因，所有 ID 都必须有去向。每个目标独立提供 spec、stream、source、sha256 和 capacity（字节）。
 - 可用 [图形编辑器](../../build-pc98-text-toolchain/references/layout-editor.md) 的 reviewed.json 作为输入。窗口配置、姓名及数字样本由项目提供。单段预览后再检查真实整屏轨迹。
 - 单流也可用 static_interpreter.py relocate --spec SPEC --input ORIGINAL --edits EDITS --output DIRECTORY。EDITS 为含 source_sha256 和 translations 的对象，前者来自原始流。输出表给出每条记录的原起止位置和新起止位置，区间为左闭右开。
 - 独立运行 audit_ops 时，把报告的 relocation 和 fixups 值写入生成的 op-profile.json 对应字段。多文件按文件名合并 fixups。保留生成器、规格和证据的路径及哈希。原有手工适配器仍然可以独立定义规则。
-- 自动重定位只处理规格明确声明的直接整数引用，支持大小端、有符号、相对基址和 addend。分割或合并记录、混合文本和地址、间接控制流、无证据的字内引用交由项目适配器处理。用 Pointer 和 migrate_table 可单独迁移带单位的外部表，缺失边界、重复写入、溢出均失败。
+- 自动重定位只处理规格明确声明的直接整数引用，支持大小端、有符号、相对基址和 addend。同一记录可包含可变长文本和直接地址，按译后操作数位置回填。间接控制流、无证据的字内引用及未声明的记录拆并仍交由项目适配器处理。用 Pointer 和 migrate_table 可单独迁移带单位的外部表，缺失边界、重复写入、溢出均失败。
+
+## 从主清单联合构建多页
+
+For a single stream, run the two commands above. For linked scripts, keep the source filenames and the call graph consistent through decode, build and playback. Register the master, every rebuilt stream and the resulting `op-audit.json` with the project. Each target has its own evidence.
+
+以下为 [JSON Schema](../assets/manifest-build.schema.json) 对应的项目计划示例。路径相对计划文件，页名相对原件目录。每个目标共用一份已验证的 OP 规格，允许各自指定字库码表和按顺序生效的覆盖层。
+
+```json
+{
+  "manifest": "text.json",
+  "source_root": "src",
+  "overrides": ["review.json"],
+  "targets": {
+    "dos": {
+      "spec": "op-spec.json",
+      "font_map": "glyphs.json",
+      "links": {"A:call:0": "disk/B"},
+      "capacities": {"A": 8192, "disk/B": 16384, "UI": 1024}
+    },
+    "win": {
+      "spec": "op-spec.json",
+      "font_map": "glyphs.json",
+      "overrides": ["win-review.json"],
+      "links": {"A:call:0": "disk/B"},
+      "capacities": {"A": 8192, "disk/B": 16384},
+      "omit_files": {"UI": "DOS 独占菜单"}
+    }
+  }
+}
+```
+
+1. 给 `decode --input src/A --plan pages.json` 提供额外页面和跨页转移。例如 `{"pages":{"disk/B":"src/disk/B","UI":"src/UI"},"links":{"A:call:0":"disk/B"}}`。使用 `export_stream_records.py` 将解码结果导出为 v2 主清单和 CSV。入口落在连续文本中时，必须在解码前提供链接，避免丢失入口边界。
+2. 用 `plan_tools.py build --plan plan.json --out build-01` 联合回填。每页要么给出字节上限，要么说明排除原因。外部地址只按目标页的记录身份重算。缺页、地址落入字节中间、映射冲突、容量溢出或任一 OP 审计失败都会阻止发布。单页模式无法从数字地址推断外链。
+3. 在每个目标目录中读取 `streams/<原文件名>`、`maps/<原文件名>.json`、`interpreter/linked-profile.json` 和 `op-audit.json`。完整目标登记原始主清单和覆盖层。裁剪目标使用目录内的 `text.json`，只证明所选页面。项目还要登记全部已重建流。报告绑定实际路径，移动项目后要重跑审计。
+4. 在 `run`、`cfg`、`explore` 中把所有流换为构建产物，保留页名与链接，指定同一 `--font-map`。用 `impact --baseline build-01` 查看变化页。联合目标每次完整重审，旧目录保持只读。修改后指定新目录，重复执行相同内容可复用同名文件。
+
+`roles` 和 `voices` 可用 `manifest`、`overrides` 代替 `lines`，只读取可编辑记录。语音候选采用实际生效文本，空终稿回退原文。配置了发布技能时可用 `--config` 绑定 `context.production_plan`，显式 `--plan` 优先。
 
 ## 排版、事件和攻略
 

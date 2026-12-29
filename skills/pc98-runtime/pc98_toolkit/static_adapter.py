@@ -280,6 +280,9 @@ class SpecAdapter(EngineAdapter):
                 if "target" in operand:
                     target = self.target(token, operand["name"])
                     binding = self.bindings.get((token.metadata["id"], operand["name"]))
+                    flow = (self.rules[token.name]["semantics"] or {}).get("flow", {})
+                    require(binding is not None or token.metadata["id"] not in self.external_links
+                            or flow.get("target") != operand["name"], "unbound cross-page reference")
                     destinations: Mapping[int, Token] = by_offset
                     if binding is not None:
                         destinations = binding.after if rebuilt else binding.before

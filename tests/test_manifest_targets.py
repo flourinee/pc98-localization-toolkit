@@ -190,3 +190,30 @@ class ManifestBuild(unittest.TestCase):
         self.plan.write_bytes(json_bytes(plan))
         result = process("voices", self.plan, self.root / "candidates")
         self.assertTrue(result["review"][1]["candidates"])
+
+    def test_decode_plan_preserves_external_entry_in_csv_master(self):
+        (self.root / "decode-plan").write_bytes(
+            json_bytes({"pages": {"disk/B": "src/disk/B", "UI": "src/UI"}, "links": {"A:call:0": "disk/B"}})
+        )
+        args = [
+            "decode",
+            "--spec",
+            str(self.root / "spec.json"),
+            "--input",
+            str(self.root / "src/A"),
+            "--plan",
+            str(self.root / "decode-plan"),
+            "--output",
+            str(self.root / "decoded"),
+        ]
+        self.assertEqual(main(args), 0)
+        master = tm.create(read_json(self.root / "decoded"), self.root / "src")
+        self.assertEqual([row["original_text"] for _, row in tm.text_records(master)], ["始", "東京", "日本", "絵"])
+        self.assertEqual(
+            [row["id"] for _, row in tm.text_records(master)],
+            [row["id"] for _, row in tm.text_records(tm.validate(self.master))],
+        )
+        with self.assertRaisesRegex(ValueError, "unbound cross-page"):
+            SpecAdapter(load_spec(self.root / "spec.json"), "A", external_links={"A:call:0": "disk/B"}).references(
+                self.sources["A"]
+            )
