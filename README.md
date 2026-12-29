@@ -1,11 +1,11 @@
 # PC-98 Localization Toolkit
 
-[![CI](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml/badge.svg?branch=cpp20)](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml)
+[![CI](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml/badge.svg?branch=python)](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/flourinee/pc98-localization-toolkit)](https://github.com/flourinee/pc98-localization-toolkit/releases)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](requirements.txt)
 [![License: GPL-2.0-only](https://img.shields.io/badge/license-GPL--2.0--only-blue)](LICENSE)
 
-面向 PC-98（DOS 与 Windows 3.x／Win16）汉化工程的 Agent 技能与 Python 工具链，通过 10 个专用技能和 4 个共享技能覆盖逆向分析、脚本提取、双遍译校、点阵字库、图像／音频回插与发行验收。翻译阶段将纯文本与内联控制码分离，回导后对最终字节执行指针重定位与 OP 静态审计，避免变长译文破坏控制流、字槽边界或磁盘布局。仅需 Python 即可离线跑通自带的[合成项目](#快速开始)（`python scripts/run_example.py --out .artifacts/example`），热点计算可按需编译本地 C++ 扩展加速。
+面向 PC-98（DOS 与 Windows 3.x／Win16）汉化工程的 Agent 技能与 Python 工具链，通过 10 个专用技能和 4 个共享技能覆盖逆向分析、脚本提取、双遍译校、点阵字库、图像／音频回插与发行验收。翻译阶段将纯文本与内联控制码分离，回导后对最终字节执行指针重定位与 OP 静态审计，避免变长译文破坏控制流、字槽边界或磁盘布局。仅需 Python 即可离线跑通自带的[合成项目](#快速开始)（`python scripts/run_example.py --out .artifacts/example`），可选 C++ 扩展请切换到 cpp20 分支。
 
 [English overview](README.en.md) · [安装与卸载](docs/installation.md) · [模块与数据流](docs/architecture.md) · [运行选项](docs/run-options.md) · [开发与校验](docs/development.md) · [版本迁移](docs/migration.md) · [发行流程](docs/releasing.md) · [更新日志](CHANGELOG.md)
 
@@ -30,14 +30,14 @@ flowchart LR
 | [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | **C++26 试验分支**。同步 0.4.0，在支持 `<meta>` 的工具链上用静态反射生成参数字段和元组解码。 |
 | [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | **纯 Python 分支**。共享 0.4.0 工具、规格和测试，默认只使用 Python，不包含 C++ 组件与其构建任务。 |
 
-以下命令适用于默认分支 `cpp20`。首次使用可从[快速开始](#快速开始)运行示例，已有安装可直接查看[技能更新步骤](#安装与更新技能)。只想暂时关闭加速时，在新进程中设置 `PC98_BACKEND=python` 即可。
+以下命令适用于纯 Python 分支。首次使用可从[快速开始](#快速开始)运行示例，已有安装可直接查看[技能更新步骤](#安装与更新技能)。只想暂时关闭加速时，在新进程中设置 `PC98_BACKEND=python` 即可。
 
 ## 快速开始
 
 准备 Python 3.11 或更高版本。CI 覆盖 Windows x64 和 Linux x64 上的 CPython 3.11、3.13。首次使用可克隆仓库，也可从 [GitHub Releases](https://github.com/flourinee/pc98-localization-toolkit/releases) 获取对应版本的源码。
 
 ```sh
-git clone https://github.com/flourinee/pc98-localization-toolkit.git
+git clone -b python https://github.com/flourinee/pc98-localization-toolkit.git
 cd pc98-localization-toolkit
 ```
 
@@ -73,38 +73,13 @@ python scripts/run_example.py --out .artifacts/example
 
 默认安装 14 个技能和共享运行库 `pc98-runtime`，目标为 `$CODEX_HOME/skills`，未设置 `CODEX_HOME` 时使用 `~/.codex/skills`。每次安装只更新一个目录。如果还使用 `~/.agents/skills`，请为该目录单独执行安装和验证，在每条 `scripts/install.py` 命令后加上 `--target "$HOME/.agents/skills"`。
 
-### 纯 Python 安装
-
-以下命令适用于首次安装或移除原生扩展。**要保留加速，请按[原生扩展更新步骤](#安装或更新-c20-扩展)操作。** 预览中的 `remove_native` 表示本次安装是否会移除现有扩展。
+本分支默认使用纯 Python。安装前检查预览中的 remove_native，确认目标目录是否已有其他分支的加速组件。
 
 ```sh
 python scripts/install.py install --dry-run
 python scripts/install.py install
 python scripts/install.py verify
 ```
-
-### 安装或更新 C++20 扩展
-
-使用已提交且工作区干净的 Git 检出，准备 CMake 3.25+、Ninja、支持 C++20 的编译器和匹配当前 CPython 的开发头文件（CI 当前验证平台为 Linux x64 GCC 与 Windows x64 MSYS2 UCRT64 MinGW-w64，CPython 3.11／3.13）。Windows 上使用 MinGW-w64 时，请把对应编译器的 `bin` 目录放在当前终端的 `PATH` 前端，让 CTest 加载同一套运行库。
-
-```sh
-python -m pip install -r components/pc98-native/requirements-build.txt
-python scripts/build_native.py
-python scripts/check_native.py
-python scripts/install.py install --native-manifest .artifacts/native/package/native-manifest.json --dry-run
-python scripts/install.py install --native-manifest .artifacts/native/package/native-manifest.json
-python scripts/install.py verify
-```
-
-原生清单绑定源码提交、平台和 Python ABI。更新源码后重新运行构建命令，再用生成的清单安装。切换编译器或解释器时，可按[构建与性能说明](docs/cpp-migration.md)选择新的构建目录。
-
-在新进程中运行安装目录里的脚本，用 `PC98_BACKEND` 选择后端。
-
-| 值 | 行为 |
-|---|---|
-| `auto`（默认） | 有兼容扩展时加速 LZSS 压缩、四平面显存解码、索引图比较和 PCM 统计。LZSS 解压与位图校验使用 Python。 |
-| `python` | 全部使用 Python，跳过扩展加载。 |
-| `native` | 强制使用原生实现，覆盖八项能力（另含二进制差异区间与批量重定位）。缺少所需能力时报告错误。 |
 
 ### 确认安装结果
 

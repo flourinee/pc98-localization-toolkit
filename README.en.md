@@ -1,11 +1,11 @@
 # PC-98 Localization Toolkit
 
-[![CI](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml/badge.svg?branch=cpp20)](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml)
+[![CI](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml/badge.svg?branch=python)](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/flourinee/pc98-localization-toolkit)](https://github.com/flourinee/pc98-localization-toolkit/releases)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](requirements.txt)
 [![License: GPL-2.0-only](https://img.shields.io/badge/license-GPL--2.0--only-blue)](LICENSE)
 
-Agent skills and a Python runtime for PC-98 (DOS and Windows 3.x/Win16) game localization: ten PC-98 workflow skills and four shared skills cover reverse engineering, script extraction, two-pass translation and review, bitmap fonts, image/audio repacking and release verification. Prose is separated from inline control codes before translation, and rebuilt streams undergo pointer-relocation and static OP byte audits so variable-length text never corrupts control flow, glyph slots or FAT disk layouts. The offline [synthetic project](#quick-start) (`python scripts/run_example.py --out .artifacts/example`) runs on Python alone, with an optional local C++ extension for compute-heavy kernels.
+Agent skills and a Python runtime for PC-98 (DOS and Windows 3.x/Win16) game localization: ten PC-98 workflow skills and four shared skills cover reverse engineering, script extraction, two-pass translation and review, bitmap fonts, image/audio repacking and release verification. Prose is separated from inline control codes before translation, and rebuilt streams undergo pointer-relocation and static OP byte audits so variable-length text never corrupts control flow, glyph slots or FAT disk layouts. The offline [synthetic project](#quick-start) (`python scripts/run_example.py --out .artifacts/example`) runs on Python alone, with optional compiled kernels available on the cpp20 branch.
 
 [中文文档](README.md) · [Installation](docs/installation.md) · [Architecture](docs/architecture.md) · [Run options](docs/run-options.md) · [Development](docs/development.md) · [Migration](docs/migration.md) · [Releases](docs/releasing.md) · [Changelog](CHANGELOG.md)
 
@@ -28,14 +28,14 @@ Start with the [multi-target and path examples](docs/production.md). Compile rev
 | [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | **C++26 experimental branch**. Uses static reflection for field metadata and tuple conversion on compilers with `<meta>`. Shares 0.4.0 features. |
 | [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | **Python-only branch**. Shares the 0.4.0 tools, contracts and tests, with the Python backend and no C++ source component or compiler jobs. |
 
-The commands below target the default `cpp20` branch. Start with the [example](#quick-start) or go straight to [updating an installation](#install-or-update-skills). To disable acceleration temporarily, set `PC98_BACKEND=python` in a fresh process.
+The commands below target the Python-only branch. Start with the [example](#quick-start) or go straight to [updating an installation](#install-or-update-skills). To disable acceleration temporarily, set `PC98_BACKEND=python` in a fresh process.
 
 ## Quick start
 
 Use Python 3.11 or later. CI covers Windows x64 and Linux x64 with CPython 3.11 and 3.13. Clone the repository or extract a source archive from [GitHub Releases](https://github.com/flourinee/pc98-localization-toolkit/releases).
 
 ```sh
-git clone https://github.com/flourinee/pc98-localization-toolkit.git
+git clone -b python https://github.com/flourinee/pc98-localization-toolkit.git
 cd pc98-localization-toolkit
 ```
 
@@ -71,38 +71,13 @@ The [static interpreter example](examples/static-interpreter/README.md) shows ho
 
 The installer deploys all fourteen skills and the shared `pc98-runtime` directory to `$CODEX_HOME/skills`, defaulting to `~/.codex/skills` when `CODEX_HOME` is unset. Each invocation targets one directory. If you also maintain `~/.agents/skills`, repeat the install and verify commands with `--target "$HOME/.agents/skills"` on each invocation.
 
-### Python-only installation
-
-Use these commands for a fresh Python installation or to remove the extension. **To keep C++20 acceleration, follow the [native update instructions](#install-or-update-the-c20-extension).** The preview field `remove_native` tells you whether the installer will remove an existing extension.
+This branch defaults to pure Python. Inspect remove_native in the preview before replacing a deployment of a different branch.
 
 ```sh
 python scripts/install.py install --dry-run
 python scripts/install.py install
 python scripts/install.py verify
 ```
-
-### Install or update the C++20 extension
-
-Start from a clean Git checkout with CMake 3.25+, Ninja, a C++20 compiler and matching CPython development headers (CI verifies Linux x64 GCC and Windows x64 MSYS2 UCRT64 MinGW-w64 on CPython 3.11 and 3.13). On Windows with MinGW-w64, put the selected compiler's `bin` directory first on the current shell's `PATH` so CTest loads the matching runtime libraries.
-
-```sh
-python -m pip install -r components/pc98-native/requirements-build.txt
-python scripts/build_native.py
-python scripts/check_native.py
-python scripts/install.py install --native-manifest .artifacts/native/package/native-manifest.json --dry-run
-python scripts/install.py install --native-manifest .artifacts/native/package/native-manifest.json
-python scripts/install.py verify
-```
-
-The native manifest binds the extension to a source commit, platform and Python ABI. After updating the checkout, rebuild and install with the regenerated manifest. See [build options and benchmarks](docs/cpp-migration.md) for using a separate build directory when changing compilers or interpreters.
-
-Run the deployed scripts in a fresh process. Set `PC98_BACKEND` to choose the implementation.
-
-| Value | Behavior |
-|---|---|
-| `auto` (default) | A compatible extension accelerates LZSS compression, planar VRAM decoding, indexed image comparison and PCM statistics. LZSS decompression and bitmap checks use Python. |
-| `python` | Use Python for all operations and skip extension loading. |
-| `native` | Require native implementations for all eight supported operations. A missing capability raises an error. |
 
 ### Verify an installation
 
