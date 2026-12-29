@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Exercise actual mapped consumer streams, including an entry inside a text run."""
 
-import json
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 from plan_tools import process
-from test_spec_text import glyphs, make_spec, rule
+from typing import Any
+from test_spec_text import glyphs, make_spec
+from test_static_interpreter import rule
+from pc98_toolkit.engine_adapter import DemoAdapter
 from test_relocation import SPEC, SpecAdapter, digest, load_spec, main
 from pc98_toolkit import audit_ops, project_manifest, targets, text_manifest as tm
 from pc98_toolkit.io import json_bytes, read_json, sha256_file
@@ -67,7 +69,7 @@ class ManifestBuild(unittest.TestCase):
         dos = dict(spec="spec.json", font_map="map.json", links=links, capacities={"A": 6, "disk/B": 9, "UI": 3})
         win = dict(**dos)
         win.update(capacities={"A": 6, "disk/B": 9}, omit_files={"UI": "DOS-only menu"})
-        self.config = dict(
+        self.config: dict[str, Any] = dict(
             manifest="text.json", source_root="src", overrides=["override.json"], targets={"dos": dos, "win": win}
         )
         self.plan.write_bytes(json_bytes(self.config))
@@ -85,13 +87,18 @@ class ManifestBuild(unittest.TestCase):
         self.assertEqual(report, targets.build_targets(self.plan, self.out))
         self.assertFalse(any(self.out.rglob("*.pyc")))
         self.assertTrue(targets.preview_impact(self.plan, self.out)["ok"])
-        project = {"project": {}, "artifacts": {}}
+        project = project_manifest.create("linked")
         for key, path in {
             "text_manifest": self.root / "text.json",
             "op_static_report": dos / "op-audit.json",
             **{name: dos / "streams" / name for name in self.sources},
         }.items():
-            project["artifacts"][key] = {"path": str(path.relative_to(self.root)), "sha256": sha256_file(path)}
+            project["artifacts"][key] = {
+                "path": str(path.relative_to(self.root)),
+                "sha256": sha256_file(path),
+                "bytes": path.stat().st_size,
+                "sources": [],
+            }
         result = project_manifest.op_gate(project, self.root / "project.json")
         self.assertTrue(result["ok"], result)
         (self.root / "pages").write_bytes(
@@ -141,7 +148,7 @@ class ManifestBuild(unittest.TestCase):
         self.config["targets"] = {
             "extra": dict(spec="spec.json", capacities={"UI": 3}, omit_files={"A": "other", "disk/B": "other"})
         }
-        self.master["files"][-1]["records"][0]["translation_final"] = "絵"
+        self.master["files"][-1]["records"][0].update(scope="out_of_scope", scope_reason="untouched")
         (self.root / "text.json").write_bytes(json_bytes(self.master))
         self.plan.write_bytes(json_bytes(self.config))
         targets.build_targets(self.plan, self.out)
@@ -157,7 +164,7 @@ class ManifestBuild(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "page link"):
             audit_ops.audit(folder / "text.json", self.root / "src", folder / "streams", profile)
         with self.assertRaisesRegex(ValueError, "generated"):
-            audit_ops._linked_adapters(lambda *_: object(), {}, self.master, {}, {})
+            audit_ops._linked_adapters(lambda profile, file_entry: DemoAdapter(), {}, tm.validate(self.master), {}, {})
 
     def test_unknown_options_and_wrong_master(self):
         self.config["translations"] = "ignored"

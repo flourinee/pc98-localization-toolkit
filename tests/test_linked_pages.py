@@ -107,3 +107,21 @@ class LinkedPages(unittest.TestCase):
             (root / "plan").write_text('{"domains":{}}')
             with self.assertRaises(SystemExit):
                 main(["run", *args])
+
+    def test_indirect_call_can_execute_but_cannot_be_statically_patched(self):
+        self.adapter.rules["call"]["semantics"]["flow"]["target"] = {"param": "address"}
+        self.assertTrue(
+            execute(self.adapter, DATA, pages={"sub": SUB}, links=LINK, initial_state={"choice": True})["ok"]
+        )
+        with self.assertRaisesRegex(ValueError, "indirect"):
+            relocate_pages(self.adapter, {"stream": DATA, "sub": SUB}, {}, LINK)
+
+    def test_mixed_readback_refuses_an_unexpected_span(self):
+        from test_spec_text import make_spec, message
+
+        label = message()
+        label["operands"].insert(0, {"name": "dest", "type": "u8", "target": {"base": "file"}})
+        adapter = SpecAdapter(make_spec(label), direct_relocation=True)
+        original = bytes.fromhex("3000415c")
+        audit = adapter.audit_rebuild(original, original, {0: "AB"})
+        self.assertFalse(audit["checks"]["encoded_text"])
