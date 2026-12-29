@@ -20,7 +20,7 @@ MANIFEST = 'native-manifest.json'
 MODULE = '_pc98_native'
 PACKAGE = Path(__file__).resolve().parent
 FILENAME = MODULE + importlib.machinery.EXTENSION_SUFFIXES[0]
-# LZSS decode and bitmap verification remain opt-in under the per-kernel performance gates.
+# LZSS decode, bitmap verification, field writes and binary comparison remain opt-in.
 ENABLED = frozenset({'lzss_compress', 'decode_planar', 'compare_indexed', 'pcm_stats'})
 _used: set[str] = set()
 
@@ -118,18 +118,29 @@ def _relocate_python(data: bytes, fields: Sequence[Field]) -> bytes:
 def relocate_fields(data: bytes, fields: Sequence[Field]) -> bytes:
     """Apply a sorted, non-overlapping batch. Neither the fields nor input are mutated."""
     records = tuple(fields)
+    kernel = resolve("relocate_fields", PACKAGE.parents[1])
+    if kernel is not None and getattr(_extension(), "STRICT_FIELDS", False) is True:
+        try:
+            return cast(bytes, kernel(bytes(data), records))
+        except (ValueError, TypeError, RuntimeError):
+            # Revalidate rejected input in Python to retain error priority, types and messages.
+            _validate_fields(len(data), records)
+            raise
+    _validate_fields(len(data), records)
+    if kernel is not None:
+        return cast(bytes, kernel(bytes(data), records))
+    return _relocate_python(data, records)
+
+
+def _validate_fields(size: int, records: Sequence[Field]) -> None:
     end = 0
     for offset, width, value, signed, big in records:
         if (type(offset) is not int or type(width) is not int or type(value) is not int
                 or type(signed) is not bool or type(big) is not bool):
             raise ToolkitError("invalid relocation field types")
-        if width not in (1, 2, 4) or offset < end or offset + width > len(data):
+        if width not in (1, 2, 4) or offset < end or offset + width > size:
             raise ToolkitError("invalid or overlapping relocation field")
         limit = 1 << (8 * width - signed)
         if not (-limit if signed else 0) <= value < limit:
             raise ToolkitError("relocation value out of range")
         end = offset + width
-    kernel = resolve("relocate_fields", PACKAGE.parents[1])
-    if kernel is not None:
-        return cast(bytes, kernel(bytes(data), records))
-    return _relocate_python(data, records)

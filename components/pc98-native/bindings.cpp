@@ -28,13 +28,27 @@ static Lzss params(const py::tuple& p) {
             p[6].cast<Byte>(), p[7].cast<bool>(), p[8].cast<bool>()};
 }
 
+static int64_t field_integer(py::handle value) {
+    if (!PyLong_CheckExact(value.ptr())) throw py::value_error("invalid relocation field types");
+    int overflow = 0;
+    const auto n = PyLong_AsLongLongAndOverflow(value.ptr(), &overflow);
+    if (overflow) throw py::value_error("relocation integer overflow");
+    return n;
+}
+
+static bool field_flag(py::handle value) {
+    if (!PyBool_Check(value.ptr())) throw py::value_error("invalid relocation field types");
+    return value.ptr() == Py_True;
+}
+
 static Field field(const py::tuple& row) {
     if (row.size() != 5) throw py::value_error("invalid field count");
-    return {row[0].cast<int64_t>(), row[1].cast<int64_t>(), row[2].cast<int64_t>(),
-            row[3].cast<bool>(), row[4].cast<bool>()};
+    return {field_integer(row[0]), field_integer(row[1]), field_integer(row[2]),
+            field_flag(row[3]), field_flag(row[4])};
 }
 
 PYBIND11_MODULE(_pc98_native, m) {
+    m.attr("STRICT_FIELDS") = true;
     m.def("difference_runs", [](py::bytes left, py::bytes right) {
         auto a = view(left), b = view(right);
         return compute([&] { return difference_runs(a, b); });
