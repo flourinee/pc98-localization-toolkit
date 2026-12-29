@@ -69,10 +69,7 @@ def process(args: argparse.Namespace) -> dict[str, Any]:
         else:
             result = edits["payload.bin"]
         if args.archive:
-            rebuilt = source.rebuild({args.index: result})
-            stored = archive(rebuilt).payload(args.index)
-            require(stored == (result if source.ald else result + bytes(-len(result) % 256)), "entry verification failed")
-            result = rebuilt
+            result = source.rebuild_checked([(args.index, result)], archive)
         atomic_write(args.out, result, overwrite=False)
         summary["result_sha256"] = digest(result)
     return summary
