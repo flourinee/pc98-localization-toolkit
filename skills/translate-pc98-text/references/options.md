@@ -24,8 +24,11 @@
 | `local_max_tokens` | `4096` | 1..不限 | 单次输出上限；遇到截断拒绝结果，不回写。 | local_model.py → --max-tokens |
 | `local_timeout_seconds` | `120` | 0.1..600 | 单次本地请求超时秒数。 | local_model.py → --timeout |
 | `local_retries` | `1` | 0..3 | 连接或临时 HTTP 错误的额外重试次数；不切换端点/模型。 | local_model.py → --retries |
-| `local_batch_items` | `16` | 1..不限 | 每次生成的目标行数上限；每次仍提供全文和完整术语表。 | local_model.py → --batch-items |
-| `local_max_input_chars` | `120000` | 1..不限 | 全文和术语输入字符上限；超过即停止，不截断；不是 token 估计。 | local_model.py → --max-input-chars |
+| `local_batch_items` | `16` | 1..不限 | 每次请求的最大目标数。场景和窗口模式保留语义组。 | local_model.py → --batch-items |
+| `local_context_mode` | `"full"` | full / scene / window | 完整快照、同路径场景或滑动窗口。按窗口生成不能视为全文阅读。 | local_model.py / csv_context.py → --context-mode |
+| `local_window_before` | `8` | 0..不限 | 窗口中每个目标前的同路径邻句数上限。完整语义组和分支证据单独保留。 | local_model.py / csv_context.py → --window-before |
+| `local_window_after` | `8` | 0..不限 | 窗口中每个目标后的同路径邻句数上限。超预算会先减少可选邻句。 | local_model.py / csv_context.py → --window-after |
+| `local_max_input_chars` | `120000` | 1..不限 | 单次请求系统提示和用户正文的字符预算，按序列化文本计数。 | local_model.py → --max-input-chars |
 | `local_max_response_bytes` | `4194304` | 1..不限 | 单次 HTTP 响应字节上限。 | local_model.py → --max-response-bytes |
 | `local_json_mode` | `true` | boolean | 请求服务返回 JSON 对象；即使关闭此请求参数，也严格检查返回结构。 | local_model.py → --json-mode |
 | `gap_include_suspects` | `false` | boolean | 补译导出是否包含同原文/残留假名等疑似项；默认只导出缺少终稿的可编辑项。 | translation_gaps.py export → --include-suspects |
@@ -61,7 +64,8 @@
 - `translation_gaps.py:import`：`--overrides` ← `overrides`, `--placeholder-regex` ← `placeholder_regex`
 - `translation_gaps.py:review-context`：`--overrides` ← `overrides`
 - `prepare_full_context.py`：`--overrides` ← `overrides`
-- `local_model.py`：`--backend` ← `translation_backend`, `--base` ← `local_api_base`, `--model` ← `local_model`, `--api-key-env` ← `local_api_key_env`, `--target-language` ← `target_language`, `--temperature` ← `local_temperature`, `--max-tokens` ← `local_max_tokens`, `--timeout` ← `local_timeout_seconds`, `--retries` ← `local_retries`, `--batch-items` ← `local_batch_items`, `--max-input-chars` ← `local_max_input_chars`, `--max-response-bytes` ← `local_max_response_bytes`, `--json-mode` ← `local_json_mode`, `--placeholder-regex` ← `placeholder_regex`, `--allow-localized-adaptation` ← `allow_localized_adaptation`
+- `local_model.py`：`--backend` ← `translation_backend`, `--base` ← `local_api_base`, `--model` ← `local_model`, `--api-key-env` ← `local_api_key_env`, `--target-language` ← `target_language`, `--temperature` ← `local_temperature`, `--max-tokens` ← `local_max_tokens`, `--timeout` ← `local_timeout_seconds`, `--retries` ← `local_retries`, `--batch-items` ← `local_batch_items`, `--max-input-chars` ← `local_max_input_chars`, `--max-response-bytes` ← `local_max_response_bytes`, `--json-mode` ← `local_json_mode`, `--placeholder-regex` ← `placeholder_regex`, `--allow-localized-adaptation` ← `allow_localized_adaptation`, `--context-mode` ← `local_context_mode`, `--window-before` ← `local_window_before`, `--window-after` ← `local_window_after`
+- `csv_context.py` 支持 `--context-mode` ← `local_context_mode`, `--window-before` ← `local_window_before`, `--window-after` ← `local_window_after`
 
 ## 核心不变量
 

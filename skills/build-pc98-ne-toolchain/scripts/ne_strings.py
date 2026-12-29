@@ -2,11 +2,10 @@
 """Windows NE RT_STRING source views and rebuilds."""
 from __future__ import annotations
 from typing import Any
-from ne_format import NEImage
 import codecs
 import json
 import struct
-from ne_format import NEError, span, sha
+from ne_image import NEError, NEImage, span, sha
 
 
 def string_block(payload: bytes) -> tuple[list[bytes], int]:

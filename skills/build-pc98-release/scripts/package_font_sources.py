@@ -4,7 +4,6 @@
 import copy
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 
@@ -12,21 +11,17 @@ import sys
 def stage(profile_path, skill_root, root, map_path=None, interchange_dir=None, *, profile=None):
     font_scripts = Path(skill_root) / 'scripts'
     from pc98_toolkit.font_sources import load_profile, file_item, sha
+    from pc98_toolkit.font_package import copy_options_runtime, copy_file
     profile_path = Path(profile_path)
     if profile is None:
         profile = load_profile(profile_path, distribution=True)
     root = Path(root)
     common = Path(skill_root) / 'assets' / 'common'
 
-    def copy_file(source, target):
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, target)
-
     for module in common.glob('*.py'):
         copy_file(module, root / 'source' / 'assets' / 'common' / module.name)
     for name in ('font_sources.py', 'build_font_interchange.py', 'build_wqy_interchange.py', 'font_container_adapter.py'):
         copy_file(font_scripts / name, root / 'source' / 'scripts' / name)
-    from package_gpl_release import copy_options_runtime
     copy_options_runtime(root / 'source', Path(skill_root))
     copy_file(common / 'FONT_SOURCE_AND_LICENSES' / 'GPL-2.0.txt', root / 'LICENSES' / 'tools-GPL-2.0.txt')
     portable = copy.deepcopy(profile)

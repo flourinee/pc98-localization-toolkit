@@ -195,14 +195,39 @@
     "local_batch_items": {
       "type": "integer",
       "default": 16,
-      "description": "每次生成的目标行数上限；每次仍提供全文和完整术语表。",
+      "description": "每次请求的最大目标数。场景和窗口模式保留语义组。",
       "used_by": "local_model.py → --batch-items",
       "minimum": 1
+    },
+    "local_context_mode": {
+      "type": "string",
+      "default": "full",
+      "choices": [
+        "full",
+        "scene",
+        "window"
+      ],
+      "description": "完整快照、同路径场景或滑动窗口。按窗口生成不能视为全文阅读。",
+      "used_by": "local_model.py / csv_context.py → --context-mode"
+    },
+    "local_window_before": {
+      "type": "integer",
+      "default": 8,
+      "minimum": 0,
+      "description": "窗口中每个目标前的同路径邻句数上限。完整语义组和分支证据单独保留。",
+      "used_by": "local_model.py / csv_context.py → --window-before"
+    },
+    "local_window_after": {
+      "type": "integer",
+      "default": 8,
+      "minimum": 0,
+      "description": "窗口中每个目标后的同路径邻句数上限。超预算会先减少可选邻句。",
+      "used_by": "local_model.py / csv_context.py → --window-after"
     },
     "local_max_input_chars": {
       "type": "integer",
       "default": 120000,
-      "description": "全文和术语输入字符上限；超过即停止，不截断；不是 token 估计。",
+      "description": "单次请求系统提示和用户正文的字符预算，按序列化文本计数。",
       "used_by": "local_model.py → --max-input-chars",
       "minimum": 1
     },

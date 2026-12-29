@@ -7,7 +7,7 @@ description: "恢复和回插 PC-98 索引图像，保留调色板、透明色�
 
 ## 执行契约
 
-依据[执行契约与配置](../pc98-runtime/USAGE.md)，复用用户任务、项目配置及有效上游交接。开工前集中询问主要关键契约项，当前会话已确认的项直接沿用；常规实现参数自主决定。参数说明见[本技能选项](references/options.md)，通过 `--config` 提供默认配置，命令行显式参数优先覆盖。
+按[首读范围](../pc98-runtime/USAGE.md#agent-首读范围)复用已确认项，按需查[选项](references/options.md)。先定位受影响的资源编号和调色板，再核对对应格式。
 
 依据实际加载器恢复索引图片、压缩流和绘制元数据。新逆向使用 [PC-98 IDA 逆向](../reverse-pc98-ida/SKILL.md)；已验证的编解码继续由项目适配器实现。
 
@@ -37,6 +37,6 @@ python scripts/indexed_compare.py original.png rebuilt.png --out-dir work/image-
 
 原始资源和驱动保持只读；重建结果写入新文件，并保留输入哈希。压缩层按需使用 [通用压缩技能](../game-compression-codecs/SKILL.md) 的真实解码语义、原生验证与容量规则。
 
-## 0.4.0
+## 相关工具
 
 DRI、ALD、VSP、PMS、QNT 和索引 ZL 的读写接口与限制见[原生格式](references/alicesoft-formats.md)。

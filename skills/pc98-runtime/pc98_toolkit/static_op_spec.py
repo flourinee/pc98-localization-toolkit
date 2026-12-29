@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 from typing import Any, Literal, cast
 
-from .errors import AdapterError
+from .errors import AdapterError, require as require
 from .io import digest, sha256_file
 
 FORMAT = "pc98-static-op-spec-v1"
@@ -21,11 +21,6 @@ OPERATIONS = {name: 2 for name in (
     "add", "sub", "mul", "div", "mod", "bit_and", "bit_or", "bit_xor", "shl", "shr",
     "eq", "ne", "lt", "le", "gt", "ge", "and", "or")}
 OPERATIONS.update(neg=1, bit_not=1, **{"not": 1})
-
-
-def require(condition: bool, message: str) -> None:
-    if not condition:
-        raise AdapterError(message)
 
 
 def fields(value: Any, required: set[str], optional: set[str], where: str) -> None:

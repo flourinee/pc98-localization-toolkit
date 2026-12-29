@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 
 from . import audit_ops as op_static
+from . import report_logs
 from . import text_manifest
 from .contracts import Artifact, ProjectManifest, ProjectReport
 from .errors import ManifestError as ManifestError, ToolkitError
@@ -113,7 +114,12 @@ def graph(data: ProjectManifest) -> dict[str, list[str]]:
 
 
 def validate_graph(nodes: dict[str, list[str]]) -> None:
+    _dependency_order(nodes)
+
+
+def _dependency_order(nodes: dict[str, list[str]]) -> list[str]:
     visiting, done = set(), set()
+    order: list[str] = []
 
     def visit(key: str) -> None:
         if key in visiting:
@@ -130,9 +136,11 @@ def validate_graph(nodes: dict[str, list[str]]) -> None:
             visit(dep)
         visiting.remove(key)
         done.add(key)
+        order.append(key)
 
     for key in nodes:
         visit(key)
+    return order
 
 
 def selected_dependencies(
@@ -331,7 +339,10 @@ def _inspect_artifacts(data: ProjectManifest, manifest: str | Path,
         try:
             path = resolve_artifact(manifest, entry['path'])
             checked = verified.get(path.resolve()) if verified else None
-            actual[role] = checked or sha256(path)
+            measured = checked or sha256(path)
+            if verified is not None:
+                verified[path.resolve()] = measured
+            actual[role] = measured
             if actual[role] != entry['sha256'].upper() or path.stat().st_size != entry['bytes']:
                 problem(role, 'file hash/size differs')
         except OSError as error:
@@ -374,10 +385,10 @@ def verify(data: ProjectManifest, manifest: str | Path) -> ProjectReport:
 
 
 def _project_evidence(
-    data: ProjectManifest, manifest: str | Path, *, registered: tuple[Path, str] | None = None
+    data: ProjectManifest, manifest: str | Path, *, registered: Mapping[Path, str] | None = None
 ) -> tuple[dict[str, str | None], list[str], set[str], GateResult]:
     ops = op_gate(data, manifest)
-    verified = dict([registered]) if registered else {}
+    verified = dict(registered or {})
     if ops['required'] and ops['ok']:
         # Only reuse bytes actually checked in this call. The master allows draft-only edits.
         verified[Path(ops['path'])] = ops['sha256'].upper()
@@ -458,37 +469,107 @@ def _mark_stale(data: ProjectManifest, stale: dict[str, str]) -> None:
         stage.update({'status': 'stale', 'invalidated_reason': reason, 'updated_utc': now()})
 
 
+_FileStamp = tuple[Path, int, int, int, int, int]
+
+
+def _file_stamp(path: Path) -> _FileStamp:
+    info = path.stat()
+    return (path.resolve(), info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _unchanged(stamps: Mapping[Path, _FileStamp]) -> None:
+    for path, prior in stamps.items():
+        if prior != _file_stamp(path):
+            raise ManifestError(f'artifact changed during registration: {path}')
+
+
+def _batch_candidate(
+    data: ProjectManifest, manifest: Path, records: Sequence[Mapping[str, Any]], base: Path,
+) -> tuple[ProjectManifest, dict[Path, _FileStamp]]:
+    """Apply edits to an isolated candidate. Reuse hashes only for this transaction."""
+    if not isinstance(records, (list, tuple)) or not records:
+        raise ManifestError("expected a non-empty artifact array")
+    edits: dict[str, Path] = {}
+    dependencies = {k: v['sources'] for k, v in data['artifacts'].items()}
+    for row in records:
+        if not isinstance(row, Mapping) or set(row) - {'role', 'path', 'sources'}:
+            raise ManifestError("invalid artifact fields")
+        role, name, sources = row.get('role'), row.get('path'), row.get('sources', [])
+        if not isinstance(role, str) or not role.strip() or role in edits:
+            raise ManifestError("empty or duplicate artifact role")
+        if not isinstance(name, (str, Path)) or not name or not _strings(sources):
+            raise ManifestError("expected an artifact path and distinct source roles")
+        edits[role] = base / name
+        dependencies[role] = list(sources)
+    order = _dependency_order(dependencies)
+    candidate = copy.deepcopy(data)
+    artifacts = candidate['artifacts']
+    stamps: dict[Path, _FileStamp] = {}
+    hashes: dict[Path, str] = {}
+    updated = now()
+    for role in order:
+        if role not in edits:
+            continue
+        path = edits[role]
+        if not path.is_file() or path.resolve() == manifest.resolve():
+            raise ManifestError(f'artifact does not exist or is the manifest: {path}')
+        stamp = _file_stamp(path)
+        source = stamp[0]
+        if source not in hashes:
+            hashes[source] = sha256(source)
+        stamps.setdefault(path, stamp)
+        try:
+            stored = source.relative_to(manifest.parent.resolve()).as_posix()
+        except ValueError:
+            stored = str(source)
+        prior = artifacts.get(role)
+        entry: Artifact = {
+            'path': stored, 'bytes': stamp[3], 'sha256': hashes[source], 'sources': dependencies[role],
+            'source_hashes': {r: artifacts[r]['sha256'].upper() for r in dependencies[role]},
+            'registered_utc': updated,
+        }
+        if prior:
+            if {**prior, "registered_utc": updated} == entry:
+                continue
+            candidate.setdefault('artifact_history', []).append({'role': role, 'entry': prior})
+        artifacts[role] = entry
+
+    # Guard existing parents as well. An unrelated missing artifact should mark
+    # its own stages stale without preventing independent work.
+    for role, entry in artifacts.items():
+        if role not in edits:
+            path = resolve_artifact(manifest, entry['path'])
+            if path.is_file():
+                stamps.setdefault(path, _file_stamp(path))
+    actual, _, invalid, ops = _project_evidence(candidate, manifest, registered=hashes)
+    for role in order:
+        for parent in dependencies[role]:
+            if parent in invalid:
+                invalid.add(role)
+                if role in edits:
+                    raise ManifestError(f'source {parent} is stale')
+        if role in edits and role in invalid:
+            raise ManifestError(f'artifact {role} changed during registration')
+    stale = _stale_stages(candidate, graph(candidate), actual, invalid, op_failed=not ops['ok'])
+    _mark_stale(candidate, stale)
+    return candidate, stamps
+
+
+def add_artifacts(
+    data: ProjectManifest, manifest: str | Path, records: Sequence[Mapping[str, Any]]
+) -> None:
+    """Register a batch atomically in memory, with paths relative to the process directory."""
+    candidate, stamps = _batch_candidate(data, Path(manifest), records, Path.cwd())
+    _unchanged(stamps)
+    data.update(candidate)
+
+
 def add_artifact(
     data: ProjectManifest, manifest: str | Path, role: str, path: str | Path, sources: Sequence[str] = ()
 ) -> None:
-    path = Path(path).resolve()
-    if not path.is_file():
-        raise ManifestError('artifact does not exist')
     if len(set(sources)) != len(sources) or any(x not in data['artifacts'] for x in sources):
         raise ManifestError('duplicate/unknown source role')
-    dependencies = {k: v['sources'] for k, v in data['artifacts'].items()}
-    dependencies[role] = list(sources)
-    validate_graph(dependencies)
-    try:
-        stored = path.relative_to(Path(manifest).parent.resolve()).as_posix()
-    except ValueError:
-        stored = str(path)
-    entry: Artifact = {
-        'path': stored, 'bytes': path.stat().st_size, 'sha256': sha256(path), 'sources': list(sources),
-        'source_hashes': {r: data['artifacts'][r]['sha256'].upper() for r in sources}, 'registered_utc': now(),
-    }
-    candidate: ProjectManifest = data.copy()
-    candidate['artifacts'] = {**data['artifacts'], role: entry}
-    actual, _, invalid, ops = _project_evidence(candidate, manifest, registered=(path, entry["sha256"]))
-    for source in sources:
-        if source in invalid:
-            raise ManifestError(f'source {source} is stale')
-    stale = _stale_stages(candidate, graph(data), actual, invalid, op_failed=not ops['ok'])
-    previous = data['artifacts'].get(role)
-    data['artifacts'][role] = entry
-    if previous and previous != entry:
-        data.setdefault('artifact_history', []).append({'role': role, 'entry': previous})
-    _mark_stale(data, stale)
+    add_artifacts(data, manifest, [{'role': role, 'path': path, 'sources': list(sources)}])
 
 
 def set_stage(
@@ -543,8 +624,13 @@ def main() -> int:
     q = sub.add_parser('init'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--name', required=True); q.add_argument('--workflow', choices=WORKFLOWS, default='localization'); q.add_argument('--stages-file', type=Path); q.add_argument('--force', action='store_true')
     q.add_argument('--project-root', type=Path); q.add_argument('--svn-repository', type=Path)
     q = sub.add_parser('add-artifact'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--role', required=True); q.add_argument('--path', type=Path, required=True); q.add_argument('--source', action='append', default=[])
+    q = sub.add_parser('add-artifacts', help='Register a batch of files and dependencies in one transaction')
+    q.add_argument('--manifest', type=Path, required=True)
+    q.add_argument('--batch', type=Path, required=True, help='JSON with artifacts; paths relative to its directory')
     q = sub.add_parser('set-stage'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--stage', required=True); q.add_argument('--status', choices=sorted(STATUSES), required=True); q.add_argument('--evidence', action='append', default=[])
     q = sub.add_parser('verify'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--require-complete', action=argparse.BooleanOptionalAction)
+    q.add_argument('--report', type=Path, help='Write verification results to a new, separate file')
+    report_logs.add_log_options(q)
     q = sub.add_parser('migrate'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--out', type=Path, required=True)
     a = configured_args(p, "build-pc98-release", "project_manifest.py")
     try:
@@ -557,8 +643,17 @@ def main() -> int:
         else:
             data, revision = _read_revision(a.manifest)
             if a.command == 'verify':
+                report_logs.preflight(a,*([a.report] if a.report else []))
                 result = _verify_current(data, a.manifest)
-                print(json.dumps(result, ensure_ascii=False, indent=2))
+                if a.report:
+                    inputs = [a.manifest, *(resolve_artifact(a.manifest, e['path']) for e in data['artifacts'].values())]
+                    if any(a.report.resolve() == path.resolve() for path in inputs):
+                        raise ManifestError("report overlaps manifest or artifact")
+                    atomic_json(a.report, result, overwrite=False)
+                if a.log_dir or a.summary:
+                    report_logs.emit(result,a,a.report)
+                else:
+                    print(json.dumps(result, ensure_ascii=False, indent=2))
                 return 0 if result['ok'] and (not a.require_complete or result['ready']) else 1
             if a.command == 'migrate':
                 if a.out.resolve() == a.manifest.resolve():
@@ -567,6 +662,16 @@ def main() -> int:
                 return 0
             if data['format'] != FORMAT:
                 raise ManifestError('migrate v1 before modifying it')
+            if a.command == 'add-artifacts':
+                batch_stamp = _file_stamp(a.batch)
+                batch = read_json(a.batch)
+                if not isinstance(batch, dict) or set(batch) != {"artifacts"}:
+                    raise ManifestError("expected a batch object with artifacts")
+                candidate, stamps = _batch_candidate(data, a.manifest, batch["artifacts"], a.batch.parent)
+                stamps[a.batch] = batch_stamp
+                atomic_json(a.manifest, candidate, expected=revision, before_replace=lambda: _unchanged(stamps))
+                print('project manifest updated')
+                return 0
             if a.command == 'add-artifact':
                 add_artifact(data, a.manifest, a.role, a.path, a.source)
             else:

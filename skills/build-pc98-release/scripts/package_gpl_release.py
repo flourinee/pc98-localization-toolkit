@@ -7,7 +7,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import shutil
 import tempfile
 import zipfile
 from pathlib import Path
@@ -15,7 +14,8 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import configured_args
-from pc98_toolkit import options as runtime_options
+from pc98_toolkit import options as runtime_options  # noqa: F401 - legacy import
+from pc98_toolkit.font_package import ReleaseError, copy_file, copy_options_runtime as _copy_runtime
 from pc98_toolkit.io import CLI_ERRORS, publish_file
 
 
@@ -44,10 +44,6 @@ REQUIRED = (
     "FONT_SOURCE_AND_LICENSES/WenQuanYi Bitmap Song 15px.ttf",
     "FONT_SOURCE_AND_LICENSES/wenquanyi_11pt.pcf",
 )
-
-
-class ReleaseError(RuntimeError):
-    pass
 
 
 def sha256(path: Path) -> str:
@@ -91,28 +87,9 @@ def verify_assets(skill_root: Path) -> dict[str, object]:
     }
 
 
-def copy_file(source: Path, target: Path) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source, target)
-
-
 def copy_options_runtime(target: Path, skill_root: Path) -> None:
-    """Include the options facade and its complete namespace dependency closure."""
-    package = Path(runtime_options.__file__).resolve().parent
-    copy_file(package.parent / 'pc98_options.py', target / 'pc98_options.py')
-    for name in ('__init__.py', 'options.py', 'io.py', 'errors.py', 'project_options.json',
-                 'font_codec.py', 'font_sources.py', 'graphics.py', 'native.py'):
-        copy_file(package / name, target / 'pc98_toolkit' / name)
-    for filename in ("options.json", "defaults.json"):
-        copy_file(skill_root / "config" / filename, target / "build-pc98-fonts/config" / filename)
-    dependencies = package.parents[2] / "requirements.in"
-    if not dependencies.is_file():
-        dependencies = package / "font-requirements.in"
-    pins = [line for line in dependencies.read_text("ascii").splitlines()
-            if line.lower().startswith(("pillow==", "fonttools=="))]
-    if len(pins) != 2:
-        raise ReleaseError("missing font dependency pins")
-    (target / "requirements.lock").write_text("\n".join(pins) + "\n", encoding="ascii", newline="\n")
+    """Retain the historical import and copy callback."""
+    _copy_runtime(target, skill_root, copy=copy_file)
 
 
 def stage_release(skill_root: Path, root: Path, interchange_dir: Path | None) -> None:

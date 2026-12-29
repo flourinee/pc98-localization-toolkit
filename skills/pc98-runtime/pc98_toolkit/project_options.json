@@ -93,6 +93,25 @@
     "default": 16,
     "minimum": 1
   },
+  "local_context_mode": {
+    "type": "string",
+    "default": "full",
+    "choices": [
+      "full",
+      "scene",
+      "window"
+    ]
+  },
+  "local_window_before": {
+    "type": "integer",
+    "default": 8,
+    "minimum": 0
+  },
+  "local_window_after": {
+    "type": "integer",
+    "default": 8,
+    "minimum": 0
+  },
   "local_max_input_chars": {
     "type": "integer",
     "default": 120000,

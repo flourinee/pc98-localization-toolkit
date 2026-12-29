@@ -8,7 +8,7 @@ from typing import Literal
 import re
 
 from .disc import extract_iso
-from .static_op_spec import require
+from .errors import require
 
 SECTOR = 2048
 

@@ -42,6 +42,14 @@ python scripts/install.py uninstall --target .artifacts/installed-skills
 
 The launcher and synthetic source data stay in the checkout; `--skills-dir` selects the deployed tool implementations.
 
+### Understand a preview
+
+`install --dry-run` reports `selection.components`, keyed by skill or resource. The `kind` field distinguishes an explicit request, a dependency, a default selection, the shared runtime and the runtime needed by the native extension. `required_by` lists direct selected consumers. Follow these names to see which skill brought in a transitive dependency.
+
+`selection.installed_bytes` is the combined payload size for the selection, including the extension and its manifest if supplied. `selection.staged_bytes` counts only incoming files in components that will be replaced. Neither value includes receipts, existing rollback copies, caches, filesystem allocation units, external programs or Python dependencies. Check the component-level `files`, `bytes` and `updated` values before installing. If `remove_native` is true, read `selection.warnings` and supply a current native manifest to retain acceleration.
+
+Any deployment with `pc98-runtime` can run the [standalone plan tools](skill-selection.md#仅使用共享运行库中的命令). A release-coordinator installation is unnecessary for single actions such as wrapping, screen checks, save conversion and file patches.
+
 ## Git history and deployment
 
 Develop and commit changes in this repository. Recover a source version using Git, then run the installer from the selected checkout. Routine installation and removal do not create persistent archives.

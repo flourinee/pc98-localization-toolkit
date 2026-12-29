@@ -8,7 +8,7 @@ description: "针对 PC-98 引擎进行 IDA 逆向、脱壳、解释器及消费
 
 ## 执行契约
 
-依据[执行契约与配置](../pc98-runtime/USAGE.md)，复用用户任务、项目配置及有效上游交接。开工前集中询问主要关键契约项，当前会话已确认的项直接沿用；常规实现参数自主决定。参数说明见[本技能选项](references/options.md)，通过 `--config` 提供默认配置，命令行显式参数优先覆盖。
+按[首读范围](../pc98-runtime/USAGE.md#agent-首读范围)复用已确认项，按需查[选项](references/options.md)。先看输入身份、现有处理器证据和未知指令清单。
 
 Recover an executable specification of the engine, not merely a list of strings or guessed opcodes.
 

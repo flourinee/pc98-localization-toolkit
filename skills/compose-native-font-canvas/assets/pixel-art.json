@@ -1,0 +1,39 @@
+{
+  "format": "native-font-canvas-recipe-v2",
+  "entries": [
+    {
+      "id": "robot",
+      "width": 13,
+      "height": 11,
+      "tile_width": 8,
+      "tile_height": 8,
+      "layers": [
+        {
+          "x": 1,
+          "palette": {
+            ".": "#00000000",
+            "X": "#163642",
+            "+": "#3BACA2",
+            "o": "#FFF3C2",
+            "*": "#FF8D48",
+            "-": "#18324040"
+          },
+          "rows": [
+            ".....*.....",
+            ".....X.....",
+            "..XXXXXXX..",
+            ".X+++++++X.",
+            "XXoXXoXXoXX",
+            "*XoooooooX*",
+            ".X++XXX++X.",
+            "..XXXXXXX..",
+            "...+...+...",
+            "..XX...XX..",
+            ".---------."
+          ]
+        }
+      ],
+      "mono": { "threshold": 127, "min_alpha": 128 }
+    }
+  ]
+}

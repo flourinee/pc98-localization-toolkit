@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import operator
+from dataclasses import dataclass, replace
+from types import MappingProxyType
 from collections.abc import Callable, Mapping
 from typing import Any
 
 from .engine_adapter import Token
 from .errors import AdapterError
+from .trace_view import project_trace
 from .static_adapter import SpecAdapter
 from .static_op_spec import integer, require, state_value
 
@@ -171,10 +174,53 @@ class _ObservedState(dict[str, Any]):
         super().__setitem__(key, value)
 
 
+@dataclass(frozen=True)
+class _Program:
+    """Execution-scoped decoded streams. No mutable VM or event state is shared."""
+    adapter: SpecAdapter
+    streams: Mapping[str, Mapping[int, Token]]
+    destinations: Mapping[str, str]
+    record_ids: frozenset[str]
+    complete: bool
+
+
+def _parse_page(adapter: SpecAdapter, data: bytes) -> Mapping[int, Token]:
+    records = {}
+    for token in adapter.parse(data):
+        metadata = {key: MappingProxyType(value) if isinstance(value, dict) else value
+                    for key, value in token.metadata.items()}
+        records[token.offset] = replace(token, metadata=MappingProxyType(metadata))
+    return MappingProxyType(records)
+
+
+def _prepare(adapter: SpecAdapter, data: bytes, pages: Mapping[str, bytes] | None,
+             links: Mapping[str, str] | None) -> _Program:
+    scene = adapter.stream_id
+    streams = {scene: _parse_page(adapter, data)}
+    for name, page in (pages or {}).items():
+        require(name not in streams, "duplicate stream")
+        streams[name] = _parse_page(SpecAdapter(adapter.spec, name), page)
+    destinations = links or {}
+    linkable = {t.metadata["id"] for page_tokens in streams.values() for t in page_tokens.values()
+                if t.kind != "unknown" and (adapter.rules[t.name]["semantics"] or {}).get("flow", {}).get("type")
+                in ("call", "jump", "branch")}
+    require(destinations.keys() <= linkable and set(destinations.values()) <= streams.keys(), "unknown page link")
+    record_ids = frozenset(t.metadata["id"] for page_tokens in streams.values() for t in page_tokens.values())
+    complete = adapter.spec.semantics_complete and all(t.kind != "unknown" for page in streams.values() for t in page.values())
+    return _Program(adapter, MappingProxyType(streams), MappingProxyType(dict(destinations)), record_ids, complete)
+
+
 def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state: dict[str, Any] | None = None,
             max_steps: int = 10000, max_call_depth: int = 128,
             pages: Mapping[str, bytes] | None = None, links: Mapping[str, str] | None = None,
-            observe_access: bool = False) -> dict[str, Any]:
+            observe_access: bool = False, text_mode: str = "original") -> dict[str, Any]:
+    program = _prepare(adapter, data, pages, links)
+    return project_trace(_execute(program, entry, initial_state, max_steps, max_call_depth, observe_access), text_mode)
+
+
+def _execute(program: _Program, entry: int, initial_state: dict[str, Any] | None, max_steps: int,
+             max_call_depth: int, observe_access: bool) -> dict[str, Any]:
+    adapter = program.adapter
     integer(max_steps, 1, 1000000, "max_steps")
     integer(max_call_depth, 1, 4096, "max_call_depth")
     integer(entry, 0, (1 << 63) - 1, "entry")
@@ -188,15 +234,7 @@ def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state:
     if observe_access:
         state = _ObservedState(state)
     scene = adapter.stream_id
-    streams = {scene: {t.offset: t for t in adapter.parse(data)}}
-    for name, page in (pages or {}).items():
-        require(name not in streams, "duplicate stream")
-        streams[name] = {t.offset: t for t in SpecAdapter(adapter.spec, name).parse(page)}
-    destinations = links or {}
-    linkable = {t.metadata["id"] for page_tokens in streams.values() for t in page_tokens.values()
-                if t.kind != "unknown" and (adapter.rules[t.name]["semantics"] or {}).get("flow", {}).get("type")
-                in ("call", "jump", "branch")}
-    require(destinations.keys() <= linkable and set(destinations.values()) <= streams.keys(), "unknown page link")
+    streams, destinations = program.streams, program.destinations
     by_offset = streams[scene]
     return_pages: list[str] = []
     events: list[dict[str, Any]] = []
@@ -227,7 +265,7 @@ def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state:
         event: dict[str, Any] = {"index": len(events), "step": steps, "kind": "text" if token.kind == "text" else
                  ("branch" if kind in ("jump", "branch") else kind if kind in ("call", "return") else token.kind),
                  "name": token.name, "record_id": token.metadata["id"], "file_offset": pc,
-                 "opcode_hex": token.metadata["opcode"], "parameters": parameters,
+                 "opcode_hex": token.metadata["opcode"], "parameters": dict(parameters),
                  "state_before": snapshot(state)}
         if token.kind == "text":
             event["text"] = token.text
@@ -313,4 +351,4 @@ def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state:
             "max_call_depth": max_call_depth, "initial_state": starting, "state": snapshot(state),
             "unknown_state": [name for name, value in state.items() if value is UNKNOWN],
             "call_stack": stack, "return_streams": return_pages, "stream": scene, "events": events, "problems": problems,
-            "model_complete": adapter.spec.semantics_complete and all(t.kind != "unknown" for page in streams.values() for t in page.values())}
+            "model_complete": program.complete}

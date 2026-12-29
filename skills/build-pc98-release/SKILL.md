@@ -7,7 +7,7 @@ description: "协调 PC-98 汉化或资源重建项目，管理依赖清单、�
 
 ## 执行契约
 
-依据[执行契约与配置](../pc98-runtime/USAGE.md)，复用用户任务、项目配置及有效上游交接。开工前集中询问主要关键契约项，当前会话已确认的项直接沿用；常规实现参数自主决定。参数说明见[本技能选项](references/options.md)，通过 `--config` 提供默认配置，命令行显式参数优先覆盖。
+按[首读范围](../pc98-runtime/USAGE.md#agent-首读范围)复用已确认项，按需查[选项](references/options.md)。先看目标、基线与未决检查。用 `impact` 预览影响，不能用预览代替构建和终检。
 
 使用一份项目清单连接各阶段。续做时先核对已有输入哈希、项目配置、构建脚本、主清单、覆盖层与发行记录，沿用仍适用的成果。
 
@@ -32,7 +32,7 @@ PC-98 上的 Windows 3.x／Win16 游戏属于本工具链的 NE 分支。识别 
 1. 在现有工程中确认基线、交付形式和受影响范围。新工程使用下文的清单命令初始化依赖图。
 2. 需要补充二进制分析时由 `$ida-mcp-reverse` 核对文件和数据库，再由 `$reverse-pc98-ida` 恢复解释器规格和事件模型。
 3. 由 `$build-pc98-text-toolchain` 建立源清单，提取所有原文、内嵌文本和动态姓名路径，记录控制参数、未知跨度和可见输出。
-4. 由 `$translate-pc98-text` 准备全文与术语，完成正文翻译、所选校对及结构回插。审校记录绑定最终采用文本。
+4. 由 `$translate-pc98-text` 保存完整来源与术语，按选定模式获取语境，完成正文翻译、所选校对及结构回插。审校记录绑定最终采用文本。
 5. 由 `$build-pc98-fonts` 核对取字方式，增量扩展稳定码表，完成字形、容器及实际消费者验证。
 6. 重建目标资源目录、覆盖补丁或磁盘映像。重新解析成品，登记产物、报告和依赖哈希，在依赖满足时更新阶段状态。
 
@@ -76,6 +76,8 @@ PC-98 上的 Windows 3.x／Win16 游戏属于本工具链的 NE 分支。识别 
 
 需要自动分配并按需扩大 HDI 时，复用磁盘模块的 allocation_policy=resize-chain、capacity_policy=grow-hdi 和 max_image_bytes。hdi_build 接收[动态扩容](../build-pc98-disk-toolchain/references/hdi-growth.md)的容量／布局报告，hdi_verify 按实际输出分区模式与新几何复核，不能套用模板的旧容量。原 FAT 类型上限或非末尾卷阻止直接扩容时，使用项目已验证模板迁移，不能默默转换格式。
 
-## 0.4.0
+## 相关工具
 
 跨目标构建、存档迁移、光盘、差分、语音和攻略工具通过 `scripts/production.py TASK --plan PLAN --out OUTPUT` 调用。[计划与验证说明](references/production.md) 列出参数和输入边界。
+
+[批量登记](references/batch-registration.md)按同一候选图核对依赖，发布前再独立复核。[改稿影响预览](references/build-impact.md)只标出需要重建或复查的目标，旧流须通过当前输入的独立字节审计才能复用。预览、批量登记和日志摘要都不能代替最终 OP 报告。

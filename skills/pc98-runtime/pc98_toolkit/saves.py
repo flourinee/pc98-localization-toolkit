@@ -10,8 +10,8 @@ from zlib import crc32
 from .io import digest, json_bytes, protect_inputs, read_json
 from .native import relocate_fields
 from .relocation import Pointer
-from .static_op_spec import require
-from .targets import publish
+from .errors import require
+from .io import publish as publish
 
 
 def convert_save(data: bytes, profile: dict[str, Any], report: dict[str, Any]) -> bytes:

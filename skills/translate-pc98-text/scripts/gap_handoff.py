@@ -16,6 +16,11 @@ HANDOFF_FORMAT = "pc98-project-gap-handoff-v1"
 SETTING_KEYS = (
     "target_language",
     "translation_backend",
+    "local_context_mode",
+    "local_batch_items",
+    "local_max_input_chars",
+    "local_window_before",
+    "local_window_after",
     "translation_subagents",
     "skip_second_pass_and_review",
     "require_two_pass",
@@ -71,10 +76,18 @@ def render(info, meta, context, report):
     reasons = Counter(row["fixed"]["reason"] for row in rows)
     scenes = len({(row["fixed"]["file"], row["fixed"]["scene"]) for row in rows})
     blocked = [r for r in report["missing"] + report["suspects"] if r["blocked"]]
+    mode = settings.get("local_context_mode", "full")
+    before = settings.get("local_window_before", 8)
+    after = settings.get("local_window_after", 8)
     lines = [
         "# 本项目未翻译项交接说明",
         "",
         f"项目：{name}",
+        "",
+        f"本批 {len(rows)} 个目标，分布在 {scenes} 个文件／场景组合。先查 [translations.csv](translations.csv) 和 [scan.json](scan.json)。",
+        f"生成上下文采用 {code(mode)}。滑动窗口前后各自上限为 {before} 和 {after} 条。"
+        "按 ID 查看可用 csv_context.py。运行本地模型前先用同一配置加 --preflight 检查全部请求。",
+        "完整证据见 [full-context.json](full-context.json)。局部读取和预算预检均不能代替指定的全文审阅。",
         "",
         "## 来源与本批范围",
         "",
@@ -103,10 +116,9 @@ def render(info, meta, context, report):
         "## 正文、控制符与本地化策略",
         "",
         "项目适配器在提取时已分离正文与控制符，仅将正文纳入本批翻译；构建时依据映射合并控制符。上游提取未覆盖全游戏原文时保持 blocked / full-source-extraction-incomplete。",
-        "向开发者询问：" + contract["developer_question"],
     ]
     if contract["developer_choice_required"]:
-        lines += ["", "当前 allow_localized_adaptation 为 null／未提供，开始生成或润色译文前需先确认该选项。"]
+        lines += ["", contract["developer_question"], "当前 allow_localized_adaptation 为 null／未提供，开始生成或润色译文前需先确认该选项。"]
     elif contract["allow_localized_adaptation"]:
         lines += ["", "当前策略：允许本地化调整（可按语境调整语序、拆分合并文本或附注说明，跨条目与控制变更通过项目适配器交付）。"]
     else:

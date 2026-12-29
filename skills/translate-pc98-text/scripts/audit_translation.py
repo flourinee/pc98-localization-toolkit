@@ -17,6 +17,7 @@ from pc98_toolkit.audit_ops import validate_report as validate_op_report
 
 from pc98_options import configured_args, validate_review_options
 from pc98_toolkit.io import CLI_ERRORS
+from pc98_toolkit import report_logs
 
 from pc98_toolkit.audit_localization import AuditError, DEFAULT_PLACEHOLDERS, audit_rows, load_map, visible_controls_from_data
 from pc98_toolkit.audit_review_ledger import audit as audit_ledger, load_ledger
@@ -160,8 +161,10 @@ def main():
     p.add_argument('--skip-second-pass-and-review', action=argparse.BooleanOptionalAction, default=False)
     for method in ('two-pass', 'independent-review', 'full-read'):
         p.add_argument('--require-' + method, action=argparse.BooleanOptionalAction, default=False)
+    report_logs.add_log_options(p)
     a = configured_args(p, "translate-pc98-text", "audit_translation.py")
     try:
+        report_logs.preflight(a,a.report)
         inputs = [a.manifest, a.terminology, *a.overrides] + ([a.ledger] if a.ledger else []) + ([a.map] if a.map else []) + ([a.op_report] if a.op_report else [])
         if a.report.resolve() in {x.resolve() for x in inputs}:
             raise ValueError('report must differ from inputs')
@@ -184,7 +187,10 @@ def main():
         if a.report.resolve() in {Path(item['path']).resolve() for item in report['inputs'] if 'path' in item}:
             raise ValueError('report must differ from inputs, including full-read context files')
         atomic_json(a.report, report)
-        print(json.dumps(report, ensure_ascii=False))
+        if a.log_dir or a.summary:
+            report_logs.emit(report,a,a.report)
+        else:
+            print(json.dumps(report, ensure_ascii=False))
         return 0 if report['ok'] else 1
     except CLI_ERRORS as e:
         p.error(str(e))

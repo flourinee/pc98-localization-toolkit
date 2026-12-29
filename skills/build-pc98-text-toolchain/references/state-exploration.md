@@ -25,3 +25,30 @@ python scripts/static_interpreter.py explore --spec work/op-spec.json --input or
 ## 有界表查询
 
 OP 的表达式可以用只读常量表按索引取值，例如 `{"table":[2,5,11],"index":{"var":"rank"}}`。常量表长度 1 至 4096，元素必须同为整数、字符串或布尔值。索引复用已验证的表达式与嵌套深度限制。只允许从零开始的整数索引，负值、布尔索引及越界访问均报错。未知索引返回未知值。表内不能嵌套表达式，也不能读文件、访问原生内存或执行代码。
+
+## 选择轨迹正文
+
+`run` 和 `explore` 都接受 `--text-mode original|placeholder|address`。探索计划也可填写
+`text_mode`，显式 CLI 优先。默认 `original` 保留原有结构，可用于后续的整屏排版与审读。
+`placeholder` 将文本事件的正文替换成 `display_text: "<text>"`。`address` 的
+`display_text` 为流名与十六进制字节偏移，如 `SCENE.BIN@0xC`。两种精简视图都保留
+记录 ID、偏移、状态变化和分支结果，字符串参数、变量值及条件公式以占位符代替，省略
+可复原文字的字形列表和单字节文本操作码。输出顶部有明确的 `text_mode` 标记。
+
+```sh
+python scripts/static_interpreter.py explore --spec work/op-spec.json --input original/SCENE.BIN --plan work/plan.json --text-mode address --output work/route-addresses.json
+```
+
+运行时和探索计划中的布局检查始终使用真实正文。精简视图只作为定位线索，不能交给
+独立的屏幕检查或据此宣称已完成审读。需要布局细节时，用原规格、原输入、同一初态
+重新生成 `original` 轨迹。路径、流名、指令名和记录 ID 仍可见。精简视图不用于匿名化。
+
+## 单次探索复用
+
+`explore` 在本次运行内对每个流各解析一次。两个不同的流即使字节相同，仍按各自的
+流名解析，以保留不同的记录 ID。每个初态均独立执行，状态、返回栈、变量访问和
+事件按初态隔离。进程中下一次调用会重新解析输入，修改规格、页面或链接无需手动清缓存。
+
+合成例中设置 `{"domains":{"choice":[true,false],"counter":[0,1]}}` 可运行 4 组状态。
+测试中的 256 组输入仍执行了全部 1,792 次指令访问，合并图不影响路径探索。
+可用 `python -m unittest discover -s tests -p test_vm_reuse.py` 检查解码次数与旧版报告摘要。
