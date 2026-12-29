@@ -277,3 +277,28 @@ class FontCommands(unittest.TestCase):
                 collector.collect(manifest,extras=[dump(extra, malformed)])
         cli(DIR / 'scripts/collect_effective_chars.py', '--manifest', manifest, '--out', self.out)
         cli(DIR / 'scripts/collect_effective_chars.py', '--manifest', manifest, '--out', manifest, expected=2)
+
+    def test_standalone_demo_adapter_and_flat_profile_exports(self):
+        from helpers import skill
+        facade = skill("build-pc98-fonts", "font_sources")
+        profile = facade.load_profile(self.root / "sources.json", distribution=True)
+        self.assertEqual(facade.sha(WQY), profile["sources"][0]["sha256"])
+        module = skill("build-pc98-fonts", "font_container_adapter")
+        adapter = module.DemoRowMajor1BppAdapter()
+        spec = module.NativeFontSpec(3, 1, 1, "msb", "top-down", "explicit-map")
+        mask = [[True, False, True]]
+        self.assertEqual(adapter.encode_glyph(mask, spec), b"\xa0")
+        self.assertEqual(adapter.decode_glyph(b"\xa0", spec), mask)
+        for args in [(mask, replace(spec, bpp=2)), ([[]], spec)]:
+            with self.assertRaises(module.FontAdapterError):
+                adapter.encode_glyph(*args)
+        with self.assertRaises(module.FontAdapterError):
+            adapter.decode_glyph(b"", spec)
+        with self.assertRaises(module.FontAdapterError):
+            adapter.inject(b"", {})
+        with patch.object(adapter, "decode_glyph", return_value=[[False] * 3]), self.assertRaisesRegex(
+            module.FontAdapterError, "changed pixels"
+        ):
+            adapter.verify_glyph_roundtrip(mask, spec)
+        self.assertIn("self_test=ok", cli(module.__file__, "self-test").stdout)
+        cli(module.__file__, "unknown", expected=2)
