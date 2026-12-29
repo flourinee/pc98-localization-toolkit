@@ -230,6 +230,20 @@ def _resolve_one(
     return {**result, "fingerprint": fingerprint(result)}
 
 
+def validate_project_options(run_options: Any, translation_options: Any) -> dict[str, Any]:
+    """Validate the two persisted option groups with the same rules as project configs."""
+    validate_run_options(run_options)
+    if not isinstance(translation_options, dict) or set(translation_options) - set(TRANSLATION_OPTION_KEYS):
+        raise ToolkitError("translation_options contains unknown settings")
+    if translation_options:
+        definitions = project_catalog()
+        for key, value in translation_options.items():
+            validate_value(key, value, definitions[key])
+    project_options = {**run_options, **translation_options}
+    validate_review_options(project_options)
+    return project_options
+
+
 def resolve(
     path: str | Path, skills_root: Path = SKILLS, selected: Sequence[str] | None = None
 ) -> dict[str, dict[str, Any]]:
@@ -244,16 +258,7 @@ def resolve(
         return {one["skill"]: one}
     if raw.get("format") != PROJECT_FORMAT or not isinstance(raw.get("skills"), dict) or not raw["skills"]:
         raise ToolkitError(f"expected {CONFIG_FORMAT} or nonempty {PROJECT_FORMAT}")
-    run_options = raw.get("run_options", {})
-    validate_run_options(run_options)
-    translation_options = raw.get("translation_options", {})
-    if not isinstance(translation_options, dict) or set(translation_options) - set(TRANSLATION_OPTION_KEYS):
-        raise ToolkitError("translation_options contains unknown settings")
-    project_options = {**run_options, **translation_options}
-    definitions = project_catalog()
-    for key, value in translation_options.items():
-        validate_value(key, value, definitions[key])
-    validate_review_options(project_options)
+    project_options = validate_project_options(raw.get("run_options", {}), raw.get("translation_options", {}))
     if selected and not set(selected) <= set(raw["skills"]):
         raise ToolkitError("skill is absent from project config")
     entries = {}

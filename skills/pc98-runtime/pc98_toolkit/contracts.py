@@ -8,12 +8,22 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Literal, NotRequired, Protocol, Required, TypedDict
 
+from .errors import ManifestError
+
 if TYPE_CHECKING:
     from .engine_adapter import EngineAdapter
 
 StageStatus = Literal['pending', 'in_progress', 'complete', 'blocked', 'stale']
 TextScope = Literal['editable', 'structural', 'resource_key', 'empty', 'out_of_scope']
 CsvLayout = Literal['full', 'minimal']
+
+
+def check_fields(data: dict[str, Any], contract: type, location: str) -> None:
+    """Close a manifest object over its TypedDict fields, including inherited and optional names."""
+    allowed = contract.__annotations__.keys()
+    if not data.keys() <= allowed:
+        unknown = ', '.join(sorted(map(str, data.keys() - allowed)))
+        raise ManifestError(f"{location}: unknown fields: {unknown}")
 
 
 class Record(TypedDict):
