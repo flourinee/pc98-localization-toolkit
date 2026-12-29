@@ -1,10 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Synthetic bytecode fixtures for source decoding and localized text readback."""
 from dataclasses import replace
+from pathlib import Path
+import tempfile
 import unittest
 
-from test_static_interpreter import EXAMPLE, AdapterError, SpecAdapter, load_spec, rule, validate_spec
+from test_static_interpreter import EXAMPLE, rule
+from pc98_toolkit.errors import AdapterError
+from pc98_toolkit.static_op_spec import load_spec, validate_spec
 from pc98_toolkit.address_fields import PageBinding
+from pc98_toolkit.font_codec import LoadedFontMap
+from pc98_toolkit.static_adapter import SpecAdapter, create_adapter
 
 
 def make_spec(*rules, encoding="cp932"):
@@ -108,3 +114,55 @@ class OperandReferences(unittest.TestCase):
         self.assertTrue(adapter.audit_rebuild(source, result, {0: "AB"})["ok"])
         self.assertFalse(adapter.audit_rebuild(source, result, {0: "AC"})["ok"])
         self.assertFalse(adapter.audit_rebuild(source, b"0AB\\\0\0", {0: "AB"})["ok"])
+
+
+class LocalizedReadback(unittest.TestCase):
+    def test_native_source_and_custom_output_can_share_byte_values(self):
+        # The custom slot contains a byte that also terminates a string.
+        record = message()
+        record["operands"].insert(0, {"name": "tag", "type": "string", "length": 2})
+        mapping = LoadedFontMap.from_mapping({"简": b"\x81\x5c"})
+        adapter = SpecAdapter(make_spec(record), font_map=mapping)
+        original = b"0\x81\x5c\x81\x5c\\"
+        self.assertEqual(adapter.parse(original)[0].text, "―")
+        self.assertEqual(adapter.rebuild(original, {0: "简"}), original)
+        localized, = adapter.parse_output(original)
+        self.assertEqual(localized.text, "简")
+        self.assertEqual(localized.metadata["parameters"], {"body": "简", "tag": "―"})
+        self.assertEqual(adapter.parse(original)[0].text, "―")
+        accepted = adapter.audit_rebuild(original, original, {0: "简"})
+        self.assertTrue(accepted["ok"], accepted)
+        self.assertTrue(accepted["checks"]["no_edit_roundtrip"])
+        # Leaving this source glyph untranslated would display a different character.
+        self.assertFalse(adapter.audit_rebuild(original, original, {})["ok"])
+        with self.assertRaisesRegex(AdapterError, "belongs to"):
+            adapter.rebuild(original, {0: "―"})
+        with self.assertRaisesRegex(AdapterError, "not in font map"):
+            adapter.rebuild(original, {0: "译"})
+
+    def test_map_from_generated_profile_and_ascii_fallback(self):
+        spec = load_spec(EXAMPLE / "op-spec.json")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "font.json"
+            path.write_text('{"简":"f040"}', encoding="utf8")
+            profile = {"encoding": spec.data["encoding"], "adapter_id": spec.data["adapter_id"],
+                       "_paths": {"op_spec": spec.path, "font_map": str(path)}}
+            adapter = create_adapter(profile, {"file": "s", "size": 3, "sha256": "", "records": []})
+        output = adapter.rebuild(b"0\x01A", {0: "A简"})
+        self.assertEqual(output, b"0\x03A\xf0\x40")
+        self.assertEqual(adapter.parse_output(output)[0].text, "A简")
+        with self.assertRaises(AdapterError):
+            adapter.parse(output)
+        with self.assertRaisesRegex(AdapterError, "cannot decode"):
+            adapter.parse_output(b"0\x01\x81")
+
+    def test_invalid_slot_or_codec_is_not_silently_accepted(self):
+        for slot in (b"X", b"AB", b"\x81\x7f"):
+            with self.assertRaisesRegex(AdapterError, "Shift-JIS font slot"):
+                SpecAdapter(make_spec(message()), font_map=LoadedFontMap.from_mapping({"简": slot}))
+        adapter = SpecAdapter(make_spec(message(), encoding="utf8"),
+                              font_map=LoadedFontMap.from_mapping({"简": b"\xf0\x40"}))
+        with self.assertRaisesRegex(AdapterError, "fallback codec"):
+            adapter.parse_output(b"0X\\")
+        with self.assertRaisesRegex(AdapterError, "fallback codec"):
+            adapter.rebuild(b"0X\\", {0: "简"})

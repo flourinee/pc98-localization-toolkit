@@ -5,13 +5,15 @@ from __future__ import annotations
 import codecs
 from collections.abc import Mapping, Sequence
 from copy import copy
+from pathlib import Path
 from typing import Any
 
 from .address_fields import PageBinding, checked_text_bytes, verify_fields
 from .contracts import TextFile
 from .engine_adapter import EngineAdapter, Reference, StructuralFixup, Token
 from .errors import AdapterError
-from .font_codec import is_sjis_lead, is_sjis_trail
+from .font_codec import (LoadedFontMap, MappingError, decode_mapped_text, encode_mapped_text, is_sjis_lead,
+                         is_sjis_trail, load_map, sjis_codec)
 from .static_op_spec import INTEGER_TYPES, LoadedSpec, load_spec, require
 
 
@@ -34,7 +36,14 @@ def _string_end(data: bytes, start: int, terminator: bytes, encoding: str) -> in
 
 class SpecAdapter(EngineAdapter):
     def __init__(self, spec: LoadedSpec, stream_id: str = "stream", *, direct_relocation: bool = False,
-                 protected_offsets: Sequence[int] = (), external_links: Mapping[str, str] | None = None) -> None:
+                 protected_offsets: Sequence[int] = (), external_links: Mapping[str, str] | None = None,
+                 font_map: LoadedFontMap | None = None) -> None:
+        if font_map is not None:
+            for code in font_map.bytes_to_char:
+                require(len(code) == 2 and is_sjis_lead(code[0]) and is_sjis_trail(code[1]),
+                        f"expected a two-byte Shift-JIS font slot, got {code.hex()}")
+        self.font_map = font_map
+        self._read_map: LoadedFontMap | None = None
         self.protected_offsets: Sequence[int] = tuple(protected_offsets)
         self.output_offsets: Sequence[int] = ()
         self.external_links = dict(external_links or {})
@@ -72,13 +81,26 @@ class SpecAdapter(EngineAdapter):
             result.bindings = bindings
         return result
 
+    def parse_output(self, data: bytes, *, protected_offsets: Sequence[int] | None = None) -> list[Token]:
+        """Read the localized stream without changing how source and no-edit bytes are parsed."""
+        if self.font_map is None and not self.output_offsets and protected_offsets is None:
+            return self.parse(data)
+        decoder = self.derive(protected_offsets=self.output_offsets if protected_offsets is None else protected_offsets)
+        decoder._read_map = self.font_map
+        return decoder.parse(data)
+
+    def _decode_text(self, value: bytes, codec: str) -> str:
+        if self._read_map is None:
+            return value.decode(codec, errors="strict")
+        return decode_mapped_text(value, self._read_map, fallback_encoding=sjis_codec(codec))
+
     def decode_next(self, data: bytes, offset: int, state: dict[str, Any]) -> Token:
         for rule, prefix in self.matchers:
             if (prefix is not None and data.startswith(prefix, offset)) or (
                     prefix is None and in_ranges(data[offset], rule["match"]["ranges"])):
                 try:
                     return self._decode(rule, len(prefix) if prefix is not None else 1, data, offset, state)
-                except (UnicodeError, OverflowError) as error:
+                except (UnicodeError, OverflowError, MappingError) as error:
                     raise AdapterError(f"{rule['name']} at 0x{offset:X}: {error}") from error
         return Token("unknown", offset, 1, data[offset:offset + 1], name="unknown",
                      metadata={"id": self._identity("unknown", state)})
@@ -106,7 +128,7 @@ class SpecAdapter(EngineAdapter):
                 require(all(in_ranges(byte, unit["trail_ranges"]) for byte in raw[1:]),
                         f"invalid text trail byte at 0x{offset:X}")
             codec = unit.get("encoding", self.encoding)
-            text = raw.decode(codec, errors="strict")
+            text = self._decode_text(raw, codec)
         for operand in rule["operands"]:
             key, kind = operand["name"], operand["type"]
             if "target" in operand:
@@ -130,19 +152,27 @@ class SpecAdapter(EngineAdapter):
                     require(0 <= size <= len(data) - cursor, f"invalid/truncated {key} length at 0x{offset:X}")
                     end = stop = cursor + size
                 value = data[cursor:end]
-                parameters[key] = value.hex() if kind == "bytes" else value.decode(
-                    operand.get("encoding", self.encoding), errors="strict")
                 if unit.get("operand") == key:
-                    text, codec = parameters[key], operand.get("encoding", self.encoding)
+                    codec = operand.get("encoding", self.encoding)
+                    text = parameters[key] = self._decode_text(value, codec)
                     metadata["text_span"] = (cursor - offset, end - offset)
                     if isinstance(operand.get("length"), dict):
                         metadata["length_offset"] = integer_offsets[operand["length"]["param"]]
+                else:
+                    parameters[key] = value.hex() if kind == "bytes" else value.decode(
+                        operand.get("encoding", self.encoding), errors="strict")
                 cursor = stop
         return Token(rule["kind"], offset, cursor - offset, data[offset:cursor], name=rule["name"],
                      text=text, codec=codec, metadata=metadata)
 
     def encode_text(self, text: str, token: Token) -> bytes:
-        value = text.encode(token.codec, errors="strict")
+        if self.font_map is None:
+            value = text.encode(token.codec, errors="strict")
+        else:
+            try:
+                value = encode_mapped_text(text, self.font_map, fallback_encoding=sjis_codec(token.codec))
+            except MappingError as error:
+                raise AdapterError(f"{token.name} at 0x{token.offset:X}: {error}") from error
         if "text_span" not in token.metadata:
             return value
         # Splice only the translated field. Other strings may contain CP932 aliases
@@ -244,4 +274,6 @@ def create_adapter(profile: dict[str, Any], file_entry: TextFile) -> SpecAdapter
     spec = load_spec(profile["_paths"]["op_spec"])
     require(spec.data["adapter_id"] == profile["adapter_id"], "generated adapter revision differs from profile")
     require(spec.data["encoding"] == profile["encoding"], "generated adapter encoding differs from profile")
-    return SpecAdapter(spec, file_entry["file"], direct_relocation=profile.get("relocation") == "direct-v1")
+    path = profile["_paths"].get("font_map")
+    return SpecAdapter(spec, file_entry["file"], direct_relocation=profile.get("relocation") == "direct-v1",
+                       font_map=load_map(Path(path)) if path is not None else None)
