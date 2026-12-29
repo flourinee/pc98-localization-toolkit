@@ -7,6 +7,7 @@ from html import escape
 import json
 from typing import Any
 
+from .font_codec import is_cjk
 from .relocation import Pointer
 from .errors import require
 
@@ -32,34 +33,63 @@ def guide(routes: dict[str, Any], goals: list[dict[str, Any]], save: bytes | Non
             require(bool(requirements), "empty progress conditions")
             passed = [Pointer(**p["field"]).address(save) == p["equals"] for p in requirements]
             parts.append("<p>" + ("存档符合" if all(passed) else "存档未满足") + "</p>")
-        found = False
+        groups: dict[str, list[dict[str, Any]]] = {}
         for r in routes["routes"]:
             decisions: list[tuple[str, bool | None]] = []
             for event in r["events"]:
                 if event.get("record_id") == g["id"]:
-                    found = True
-                    info = {
-                        "initial": r["initial"],
+                    # Group only equal decisions and conditions leading to this
+                    # visit. Keep each observed input paired with its own state.
+                    summary = {
                         "decisions": decisions,
-                        "state": event["state_before"],
+                        "conditions": [c["condition"] for c in r.get("constraints", []) if c["step"] < event["step"]],
                         "status": r["status"],
                         "step": event["step"],
+                        "return_stack": event.get("return_stack", []),
                     }
-                    parts.append(
-                        "<details><summary>已观察到的入口条件</summary><code>"
-                        + escape(json.dumps(info, ensure_ascii=False))
-                        + "</code></details>"
-                    )
+                    key = json.dumps(summary, ensure_ascii=False, sort_keys=True)
+                    groups.setdefault(key, []).append({"initial": r["initial"], "state": event["state_before"]})
                     break
                 if "taken" in event:
                     decisions.append((event["record_id"], event["taken"]))
-        if not found:
+        for conditions, witnesses in groups.items():
+            observations = json.dumps(witnesses, ensure_ascii=False, separators=(",", ":"))
+            parts.append(
+                f"<details><summary>已观察到的入口条件（{len(witnesses)} 组输入）</summary><code>"
+                + escape(conditions) + "</code><p>初态与到达状态</p><code>" + escape(observations)
+                + "</code></details>"
+            )
+        if not groups:
             parts.append("<p>尚未观察到</p>")
         for key in g.get("related", []):
             j = ids.index(key)
             parts.append(f'<a href="#g{j}">{escape(goals[j]["title"])}</a>')
         parts.append("</article>")
     return "".join(parts) + "</html>"
+
+
+def _source_matches(text: str, rule: dict[str, Any]) -> bool:
+    term: str = rule["source"]
+    mode = rule.get("match", "substring")
+    require(isinstance(term, str) and bool(term) and mode in ("substring", "exact", "boundary"),
+            "invalid speaker source or match mode")
+    if mode == "substring":
+        return term in text
+    if mode == "exact":
+        return term == text
+
+    def adjacent(edge: str, char: str) -> bool:
+        # Japanese particles can follow kanji directly. Only guard against
+        # compounds, not against all Unicode letters as a regex word break would.
+        return is_cjk(char) if is_cjk(edge) else char.isalnum() or char == "_"
+
+    start = text.find(term)
+    while start >= 0:
+        end = start + len(term)
+        if not (start and adjacent(term[0], text[start - 1]) or end < len(text) and adjacent(term[-1], text[end])):
+            return True
+        start = text.find(term, start + 1)
+    return False
 
 
 def speakers(rows: list[dict[str, Any]], rules: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -69,7 +99,7 @@ def speakers(rows: list[dict[str, Any]], rules: list[dict[str, Any]]) -> list[di
         for rule in rules:
             if any(row.get(k) != v for k, v in rule["when"].items()):
                 continue
-            if rule["source"] not in row["original_text"]:
+            if not _source_matches(row["original_text"], rule):
                 continue
             final = row["translation_final"]
             if not any(s in final for s in rule["allow"]) or any(s in final for s in rule.get("avoid", [])):
