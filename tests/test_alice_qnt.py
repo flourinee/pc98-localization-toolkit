@@ -35,6 +35,20 @@ class Images(unittest.TestCase):
                 image = Raster(w, h, 24, rng.randbytes(w * h * 3), 2, 3, alpha=alpha)
                 self.assertEqual(decode_qnt(encode_qnt(image, template=example())), image)
 
+    def test_alpha_only(self):
+        frame = Raster(3, 3, 24, b"", alpha=bytes(range(9)))
+        raw = encode_qnt(frame)
+        self.assertEqual(struct.unpack_from("<I", raw, 32)[0], 0)
+        self.assertEqual(len(zlib.decompress(raw[48:])), 16)
+        self.assertEqual(decode_qnt(raw), frame)
+        self.assertEqual(encode_qnt(frame, template=raw), raw)
+        for layout in (bytes(9), bytes(12), bytes(16)):
+            mask = zlib.compress(layout)
+            blob = raw[:36] + struct.pack("<I8x", len(mask)) + mask
+            self.assertEqual(decode_qnt(blob).alpha, bytes(9))
+        with self.assertRaises(ToolkitError):
+            decode_qnt(raw[:36] + bytes(12))
+
     def test_qnt_boundaries(self):
         for raw in (b"", bytes(48), example(version=3), example(size=40), example(depth=8), example()[:-1],
                     example(colors=b""), example(mask=b""), example(mask=bytes(5))):

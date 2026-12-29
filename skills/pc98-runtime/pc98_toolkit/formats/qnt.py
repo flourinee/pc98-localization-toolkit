@@ -58,16 +58,26 @@ def decode_qnt(raw: bytes) -> Raster:
         raise ToolkitError("unsupported or truncated QNT")
     limit = ((w + 1) & ~1) * ((h + 1) & ~1) * 3
     end = size + colors
-    source = inflate(raw[size:end], limit)
-    if len(source) != limit:
-        raise ToolkitError("invalid QNT color length")
-    pixels = bytearray(w * h * 3)
-    for i, index in enumerate(_indices(w, h)):
-        if index >= 0:
-            pixels[index] = source[i]
-    mask = inflate(raw[end:end + alpha], w * h) if alpha else b""
-    if alpha and len(mask) != w * h:
-        raise ToolkitError("invalid QNT alpha length")
+    mask = b""
+    if alpha:
+        pitch = (w + 1) & ~1
+        mask = inflate(raw[end:end + alpha], limit // 3)
+        if len(mask) in (pitch * h, limit // 3):
+            rows = bytearray(mask[:pitch * h])
+            if pitch != w:
+                del rows[w::pitch]
+            mask = bytes(rows)
+        elif len(mask) != w * h:  # older toolkit files used compact rows
+            raise ToolkitError("invalid QNT alpha length")
+    pixels = bytearray()
+    if colors:
+        source = inflate(raw[size:end], limit)
+        if len(source) != limit:
+            raise ToolkitError("invalid QNT color length")
+        pixels = bytearray(w * h * 3)
+        for i, index in enumerate(_indices(w, h)):
+            if index >= 0:
+                pixels[index] = source[i]
     return Raster(w, h, 24, _predict(bytes(pixels), w, 3, False), x, y, alpha=_predict(mask, w, 1, False))
 
 
@@ -77,8 +87,17 @@ def encode_qnt(image: Raster, *, template: bytes | None = None) -> bytes:
     if template is not None and decode_qnt(template) == image:
         return template
     pixels = _predict(image.pixels, image.width, 3, True)
-    colors = zlib.compress(bytes(pixels[i] if i >= 0 else 0 for i in _indices(image.width, image.height)), 9)
-    mask = zlib.compress(_predict(image.alpha, image.width, 1, True), 9) if image.alpha else b""
+    colors = mask = b""
+    w, h = image.width, image.height
+    if pixels:
+        colors = zlib.compress(bytes(pixels[i] if i >= 0 else 0 for i in _indices(w, h)), 9)
+    if image.alpha:
+        data = _predict(image.alpha, w, 1, True)
+        pitch = (w + 1) & ~1
+        padded = bytearray(pitch * ((h + 1) & ~1))
+        for row in range(h):
+            padded[row * pitch:row * pitch + w] = data[row * w:row * w + w]
+        mask = zlib.compress(padded, 9)
     header = struct.pack("<4s9I8x", b"QNT\0", 0, image.x, image.y, image.width, image.height,
                          24, 1, len(colors), len(mask))
     return header + colors + mask

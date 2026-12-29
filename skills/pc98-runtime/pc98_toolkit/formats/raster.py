@@ -28,7 +28,8 @@ class Raster:
         dimensions(self.width, self.height)
         count = self.width * self.height
         stride = {4: 1, 8: 1, 16: 2, 24: 3}.get(self.depth)
-        if not stride or len(self.pixels) != count * stride:
+        mask_only = self.depth == 24 and not self.pixels and bool(self.alpha)
+        if not stride or (not mask_only and len(self.pixels) != count * stride):
             raise ToolkitError("inconsistent pixel depth or length")
         if len(self.palette) != {4: 48, 8: 768}.get(self.depth, 0):
             raise ToolkitError("inconsistent palette")
