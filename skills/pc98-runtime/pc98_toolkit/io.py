@@ -2,7 +2,7 @@
 """Deterministic JSON, streaming hashes and atomic file replacement."""
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 import csv
 import io
 from contextlib import contextmanager
@@ -66,7 +66,7 @@ def _write_lock(target: Path) -> Iterator[None]:
 
 
 def atomic_write(path: PathLike, payload: bytes, *, expected: str | None = None, backup: bool = False,
-                 overwrite: bool = True) -> None:
+                 overwrite: bool = True, before_replace: Callable[[], None] | None = None) -> None:
     """Atomically replace target on the same filesystem."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -75,7 +75,7 @@ def atomic_write(path: PathLike, payload: bytes, *, expected: str | None = None,
     try:
         with os.fdopen(fd, 'wb') as stream:
             stream.write(payload)
-        publish_file(temporary, target, overwrite=overwrite, expected=expected, backup=backup)
+        publish_file(temporary, target, overwrite=overwrite, expected=expected, backup=backup, before_replace=before_replace)
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -99,7 +99,8 @@ def protect_inputs(destination: Path, inputs: Iterable[PathLike]) -> None:
 
 
 def publish_file(staged: Path, target: Path, *, overwrite: bool = True,
-                 expected: str | None = None, backup: bool = False) -> None:
+                 expected: str | None = None, backup: bool = False,
+                 before_replace: Callable[[], None] | None = None) -> None:
     """Commit one complete file under the destination's write contract."""
     with _write_lock(target):
         if not overwrite and target.exists():
@@ -107,6 +108,8 @@ def publish_file(staged: Path, target: Path, *, overwrite: bool = True,
         prior = target.read_bytes() if (expected is not None or backup) and target.exists() else None
         if expected is not None and (prior is None or digest(prior) != expected):
             raise ToolkitError('manifest changed before write')
+        if before_replace is not None:
+            before_replace()
         if backup and prior is not None:
             atomic_write(target.with_name(target.name + '.bak'), prior)
         os.replace(staged, target)
@@ -173,5 +176,5 @@ def publish_directory(staged: Path, destination: Path, *, replace: bool = False,
 
 
 def atomic_json(path: PathLike, value: Any, *, expected: str | None = None, backup: bool = False,
-                overwrite: bool = True) -> None:
-    atomic_write(path, json_bytes(value), expected=expected, backup=backup, overwrite=overwrite)
+                overwrite: bool = True, before_replace: Callable[[], None] | None = None) -> None:
+    atomic_write(path, json_bytes(value), expected=expected, backup=backup, overwrite=overwrite, before_replace=before_replace)
