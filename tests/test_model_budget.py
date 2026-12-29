@@ -6,7 +6,7 @@ from typing import Any
 import json
 from unittest.mock import patch
 
-from helpers import ExchangeFixture, gaps, cli_run, local_model as lm
+from helpers import ExchangeFixture, gaps, cli_run, local_model as lm, edit_csv, dump
 from pc98_toolkit.text_structure import validate_structure, DEFAULT_PLACEHOLDERS
 
 
@@ -81,3 +81,52 @@ class ModelBudget(ExchangeFixture):
             actual = p.payload("fixture-model", 0, 42, True)["messages"][1]["content"]
             self.assertEqual(actual, json.dumps(expected,ensure_ascii=False))
             self.assertEqual(p.chars, len(actual)+1)
+
+    def test_resume_uses_ids_not_positions_and_rechecks_method_and_payload(self):
+        self.generate()
+        edit_csv(self.csv, lambda rows: rows.reverse())
+        self.generate()
+        latest = gaps.read_json(self.out/"run.json")
+        self.assertEqual([r["slot"] for r in latest["batches"]], [2,1])
+        self.assertTrue(all(b["reused"] for b in latest["batches"]))
+        self.assertEqual(len(self.requests),2)
+        (self.out/"request-0001.json").write_bytes(b"corrupt")
+        self.generate()
+        self.assertEqual(len(self.requests),3)
+        self.generate(temperature=0.5)
+        self.assertEqual(len(self.requests),5)
+        self.generate(temperature=0.5,structural_symbols=["@"])
+        self.assertEqual(len(self.requests),7)
+
+    def test_recover_after_failure_preserves_success(self):
+        def interrupt(*args, **kwargs):
+            if self.requests:
+                raise OSError("network error")
+            return self.reply(*args, **kwargs)
+        with patch.object(lm,"call_local",side_effect=interrupt),self.assertRaises(OSError):
+            self.generate()
+        self.assertFalse((self.out/"translations.csv").exists())
+        self.generate()
+        self.assertEqual(len(self.requests),2)
+        saved = gaps.read_json(self.out/"run.json")["batches"]
+        self.assertEqual([r["reused"] for r in saved],[True,False])
+        self.assertTrue(all(r["remaining_chars"]+r["input_chars"]==120000 for r in saved))
+
+    def test_legacy_cache_requires_valid_context_and_exact_request(self):
+        self.generate()
+        run = gaps.read_json(self.out/"run.json")
+        del run["cache_version"]
+        for batch in run["batches"]:
+            del batch["format"]
+            del batch["slot"]
+        for receipt in self.out.glob("cache-*.json"):
+            receipt.unlink()
+        dump(self.out/"run.json",run)
+        self.generate()
+        self.assertEqual(len(self.requests),2)
+        self.assertTrue((self.out/"cache-0001.json").is_file())
+        (self.out/"cache-extra.json").write_bytes(b"not a receipt")
+        (self.out/"cache-0001.json").write_bytes(b"bad")
+        (self.out/"cache-0002.json").write_bytes(b"{}")
+        self.generate()
+        self.assertEqual(len(self.requests),4)
