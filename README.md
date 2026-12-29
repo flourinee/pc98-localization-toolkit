@@ -11,6 +11,12 @@
 
 **[v0.4.0 发布页](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.4.0)** · [下载源码 ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.4.0/pc98-localization-toolkit-0.4.0.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.4.0/SHA256SUMS) · [从旧版迁移](docs/migration.md)
 
+## 0.5.0 开发版
+
+当前源码提供[九条离线示例命令](docs/workflows-0.5.md)。在原 CSV 上滑动读取上下文、预检模型预算、按类型查看日志，或先预览改稿影响再构建。虚拟机可按需显示原句、地址或占位符。核听默认由人完成。上方发布链接仍指向已发布的 0.4.0，试用新功能请使用当前分支源码。
+
+[分类日志](skills/pc98-runtime/report-views.md) · [CSV 窗口](skills/translate-pc98-text/references/csv-window.md) · [批量登记](skills/build-pc98-release/references/batch-registration.md) · [增量构建](skills/build-pc98-release/references/build-impact.md) · [人工核听](skills/rebuild-pc98-music/references/human-listening.md)
+
 ## 快速开始
 
 准备 Python 3.11 或更高版本。下面的合成示例使用仓库自带的脚本、译文和字体。装好依赖后可离线运行，无需游戏原盘、IDA、模拟器或 C++ 编译器。
@@ -54,7 +60,7 @@ python scripts/run_example.py --out .artifacts/example
 | `no_edit_identity` | 不改译文时，重建文件与输入逐字节一致 |
 | `semantic_reference_preserved` | 文字长度改变后，引用仍指向原来的逻辑目标 |
 
-## 试用 0.4.0
+## 构建与排版示例
 
 ```mermaid
 flowchart LR

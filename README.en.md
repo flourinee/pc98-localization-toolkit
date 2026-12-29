@@ -11,6 +11,12 @@ Localize **PC-98 DOS and Windows 3.x (Win16) games** with 14 agent skills and a 
 
 **[v0.4.0 release](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.4.0)** · [Source ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.4.0/pc98-localization-toolkit-0.4.0.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.4.0/SHA256SUMS) · [Upgrade guide](docs/migration.md)
 
+## 0.5.0 development version
+
+The [offline walkthrough](docs/workflows-0.5.md) covers sliding windows on existing CSVs, grouped logs, original text or compact VM traces and incremental builds. Listening assignments go to people by default. The release download above is still 0.4.0. Use the current branch for the development tools.
+
+[Report views](skills/pc98-runtime/report-views.md) · [CSV windows](skills/translate-pc98-text/references/csv-window.md) · [Batch registration](skills/build-pc98-release/references/batch-registration.md) · [Target impact](skills/build-pc98-release/references/build-impact.md) · [Human listening](skills/rebuild-pc98-music/references/human-listening.md)
+
 ## Quick start
 
 Use Python 3.11 or later. The synthetic examples include scripts, translations and fonts. After dependency installation they run offline without a game disc, IDA, an emulator or a C++ compiler.
@@ -54,7 +60,7 @@ Open `.artifacts/example/example-report.json`. All three fields should be `true`
 | `no_edit_identity` | Rebuilding without edits produces exactly the original bytes. |
 | `semantic_reference_preserved` | References still reach the same logical targets after the text changes length. |
 
-## Try 0.4.0
+## Build and layout examples
 
 ```mermaid
 flowchart LR
