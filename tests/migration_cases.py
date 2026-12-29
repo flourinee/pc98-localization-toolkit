@@ -19,10 +19,8 @@ def workload(case: str):
         data = raw[10*2352:]
         size = int(parts[2])
         def payloads():
-            if hasattr(disc, "mode1_payloads"):
-                return b"".join(disc.mode1_payloads(data[i:i+size*2352], 10+i//2352)
-                                for i in range(0, len(data), size*2352))
-            return b"".join(disc.raw_payload(data[i:i+2352], 10+i//2352) for i in range(0, len(data), 2352))
+            return b"".join(disc.mode1_payloads(data[i:i+size*2352], 10+i//2352)
+                            for i in range(0, len(data), size*2352))
         return raw, payloads
     if kind in ("qnt", "vsp", "pms8", "pms16"):
         from pc98_toolkit.formats import qnt, vsp, pms

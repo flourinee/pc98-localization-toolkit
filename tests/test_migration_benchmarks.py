@@ -52,6 +52,36 @@ class Benchmarks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing"):
             workflows.invoke(self.folder, ROOT / "skills", ["missing.py"], 0, "python")
 
+    def test_repeated_publication(self):
+        # Clear only the previous output within the case directory.
+        row = workflows.measure(self.folder, ROOT / "skills", "qnt-16-random-export", ["python", "auto"], True)
+        self.assertIn("pixels.bin", row["output"]["files"])
+        with tempfile.TemporaryDirectory() as tmp:
+            row = workflows.measure(Path(tmp), ROOT / "skills", "disc-24-0-track", ["python", "auto"], True)
+            self.assertEqual(row["code"], 0)
+
+    def test_instrumented_installer_protocol(self):
+        def stage(source, target, native_manifest):
+            where = target / "pc98-runtime/pc98_toolkit"
+            where.mkdir(parents=True)
+            (where / "native-manifest.json").write_bytes(native_manifest.read_bytes())
+
+        manifest = self.folder / "native"
+        manifest.write_text('{"api": 2}')
+        with patch.object(install, "install", stage), patch.object(install, "verify", return_value={"ok": True}):
+            cli = ["bench", "--manifest", str(manifest), "--out", str(self.out)]
+            with patch.object(workflows, "measure", return_value={"results": {}}), \
+                    patch.object(sys, "argv", [*cli, "disc-22-0-track"]):
+                workflows.main()
+            self.assertEqual(json.loads(self.out.read_bytes())["extension"], {"api": 2})
+            def child(args, check):
+                Path(args[-1]).write_text("{}")
+
+            with patch.object(entries.subprocess, "run", child), patch("bundle.source_git", return_value=None), \
+                    patch.object(sys, "argv", [*cli, "--quick", "guide-1-2-1"]):
+                entries.main()
+            self.assertEqual(json.loads(self.out.read_bytes())["extension"], {"api": 2})
+
     def test_small_entries(self):
         self.launch(entries, "fields-16")
         self.assertIn("fields-16", json.loads(self.out.read_bytes())["cases"])
