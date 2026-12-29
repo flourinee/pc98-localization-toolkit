@@ -31,6 +31,16 @@ class Archive:
         entry = self.entries[index]
         return self.raw[entry.offset:entry.offset + entry.size]
 
+    def resource(self, index: int) -> bytes:
+        """Strip only a declared DRI ZL payload's verified sector padding."""
+        data = self.payload(index)
+        if self.ald or not data.startswith((b"ZL4\0", b"ZL8\0")):
+            return data
+        end = 16 + struct.unpack_from("<I", data, 4)[0]
+        if (end + 255) & ~255 != len(data) or any(data[end:]):
+            raise ToolkitError("invalid DRI ZL length or sector padding")
+        return data[:end]
+
     def rebuild(self, replacements: Mapping[int, bytes]) -> bytes:
         """Keep untouched records, header extensions, mapping tables and footer opaque."""
         for i, data in replacements.items():
@@ -47,6 +57,8 @@ class Archive:
                 header = bytearray(self.raw[entry.start:entry.offset])
                 struct.pack_into("<I", header, 4, len(data))
                 out += header
+            elif not entry.size:
+                raise ToolkitError("cannot replace an absent DRI link table")
             elif not data:
                 raise ToolkitError("empty DRI entries cannot be represented")
             out += data
@@ -64,7 +76,7 @@ class Archive:
         out[slot:slot + width] = sector.to_bytes(width, "little")
 
 
-def _pointers(raw: bytes, width: int) -> list[int]:
+def _pointers(raw: bytes, width: int, allow_empty_table: bool) -> list[int]:
     def read(pos: int) -> int:
         value = int.from_bytes(raw[pos:pos + width], "little")
         return (value - int(width == 2)) * 256
@@ -79,24 +91,25 @@ def _pointers(raw: bytes, width: int) -> list[int]:
             if any(raw[cursor:cursor + width]):
                 raise ToolkitError("invalid one-based sector")
             break
-        if not pointers[-1] < word <= len(raw):
+        empty_table = allow_empty_table and cursor == width and word == last
+        if not empty_table and not pointers[-1] < word <= len(raw):
             raise ToolkitError("unordered or out-of-file sector")
         pointers.append(word)
     return pointers
 
 
-def read_dri(raw: bytes) -> Archive:
+def read_dri(raw: bytes, *, allow_empty_table: bool = False) -> Archive:
     """Entry zero is typically the resource table, not a script."""
-    positions = _pointers(raw, 2)
+    positions = _pointers(raw, 2, allow_empty_table)
     if positions[-1] != len(raw):
         raise ToolkitError("DRI directory must end at physical EOF")
     entries = tuple(Entry(a, a, b - a, b) for a, b in pairwise(positions))
     return Archive(raw, entries, False)
 
 
-def read_ald(raw: bytes, *, disk: int = 1) -> Archive:
+def read_ald(raw: bytes, *, disk: int = 1, allow_empty_table: bool = False) -> Archive:
     """Resolve one disk's 1-based logical aliases without guessing from filenames."""
-    positions = _pointers(raw, 3)
+    positions = _pointers(raw, 3, allow_empty_table)
     if len(positions) < 3 or type(disk) is not int or not 1 <= disk <= 255:
         raise ToolkitError("invalid ALD disk or empty directory")
     aliases: dict[int, list[int]] = {}

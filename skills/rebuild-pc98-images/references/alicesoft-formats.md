@@ -30,6 +30,13 @@ ALD 的 `payload()` 只返回声明的有效载荷，回封会更新载荷长度
 映射表、未编辑条目及尾部数据。两种格式均用 `archive.rebuild({}) == data` 验证无编辑往返。
 仅支持原位替换条目内容及其必要的扇区重排，不增删条目。引擎另行持有的引用由项目适配器校验。
 
+DRI 内嵌 ZL 使用 `decode_zl(archive.resource(index))`。仅当识别出 ZL4/ZL8、
+声明长度恰好占用当前扇区数且尾部全零时才切除填充，独立文件和 ALD 仍按原长校验。
+已确认链接表由其他卷提供时可显式传 `allow_empty_table=True`。仅允许前两指针相等，
+DRI 保留不可写的空第 0 项，ALD 不推测逻辑编号。物理条目仍须正序且有独立空间。
+索引依据见 [DRI](https://github.com/kichikuou/system3-sdl2/blob/7c107ac24f489fd2d3e8c125a731270aec64a610/src/sys/dri.cpp)
+及 [ALD](https://github.com/kichikuou/xsys35c/blob/9a1cc2f09d4afdf7616bd884e36dba8342f4fa1b/common/ald.c) 的读取逻辑。
+
 ## 图像
 
 `Raster(width, height, depth, pixels, x=0, y=0, palette=b"", alpha=b"", bank=0)`
