@@ -11,12 +11,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tempfile
 
 from translation_gaps import load_batch, read_csv, write_csv, guard_text, json_bytes, tm
-from pc98_toolkit.text_structure import restore_validated, ensure_plain
+from pc98_toolkit.text_structure import restore_text, ensure_plain
 from pc98_toolkit.options import configured_args
 from pc98_toolkit.io import CLI_ERRORS, protect_inputs, publish_directory
 
 
-def restore_batch(batch, reviewed_csv, structure_path, out_dir, anchors_path=None):
+def restore_batch(batch, reviewed_csv, structure_path, out_dir, anchors_path=None, *, strict_anchors=False):
     meta, _ = load_batch(batch)
     rows = read_csv(reviewed_csv, meta)
     pack_bytes = Path(structure_path).read_bytes()
@@ -46,7 +46,7 @@ def restore_batch(batch, reviewed_csv, structure_path, out_dir, anchors_path=Non
         ensure_plain(plain, pack["placeholder_regex"], pack["structural_symbols"])
         if structure["plain_text"].strip() and not plain.strip():
             raise ValueError("nonempty source prose lacks a reviewed translation")
-        restored = restore_validated(structure, plain, anchors=rules.get(row["id"]))
+        restored = restore_text(structure, plain, anchors=rules.get(row["id"]), strict_anchors=strict_anchors)
         guard_text(row["original_text"], restored["text"], pack["placeholder_regex"])
         row["translation"] = restored["text"]
         if "_phases" in row:
@@ -75,9 +75,11 @@ def main():
     parser.add_argument("--structure", type=Path, required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--anchors", type=Path, help="Per-record inline placement rules")
+    parser.add_argument("--strict-anchors", action=argparse.BooleanOptionalAction, default=False)
     args = configured_args(parser, "translate-pc98-text", "restore_text_structure.py")
     try:
-        result = restore_batch(args.batch, args.reviewed_csv, args.structure, args.out_dir, args.anchors)
+        result = restore_batch(args.batch, args.reviewed_csv, args.structure, args.out_dir, args.anchors,
+                               strict_anchors=args.strict_anchors)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except CLI_ERRORS as exc:

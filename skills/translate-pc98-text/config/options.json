@@ -257,6 +257,12 @@
       "default": null,
       "description": "翻译前询问开发者是否允许在准确反映原意的基础上重排文本／语序、增补俚语或短注释并相应调整控制符，允许原文与译文不逐条对应。null 表示尚未询问；true/false 为开发者明确选择。结构调整由项目适配器实现。",
       "used_by": "翻译前开发者契约 / 执行计划 / 共享交接 / 项目适配器构建"
+    },
+    "strict_anchors": {
+      "type": "boolean",
+      "default": false,
+      "description": "回插时对有风险的默认落点要求显式锚点。",
+      "used_by": "restore_text_structure.py → --strict-anchors"
     }
   },
   "tools": {
@@ -349,7 +355,9 @@
       "context": {}
     },
     "restore_text_structure.py": {
-      "arguments": {},
+      "arguments": {
+        "strict_anchors": "strict_anchors"
+      },
       "context": {
         "batch": "batch",
         "reviewed_csv": "reviewed_csv",

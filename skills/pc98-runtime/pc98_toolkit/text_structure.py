@@ -8,6 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import unicodedata
 
 from .io import atomic_text as write_new, protect_inputs
 from .audit_localization import DEFAULT_PLACEHOLDERS as DEFAULT_PLACEHOLDERS
@@ -136,12 +137,41 @@ def _anchored_offsets(structure: dict[str, Any], text: str, anchors: dict[str, A
     return offsets
 
 
+def _anchor_risks(structure: dict[str, Any], text: str, rules: dict[str, Any]) -> list[dict[str, Any]]:
+    """Flag unconfirmed offsets. A character position alone does not establish meaning."""
+    source: str = structure["plain_text"]
+    if source == text:
+        return []
+
+    def punctuation(value: str, index: int) -> bool:
+        return 0 <= index < len(value) and unicodedata.category(value[index]).startswith("P")
+
+    risks = []
+    for item in structure["items"]:
+        if str(item["order"]) in rules:
+            continue
+        pos = item["text_offset"]
+        if pos > len(text):
+            reason = "offset-overflow"
+        elif pos == len(source) and pos != len(text):
+            reason = "shifted-end"
+        elif any(punctuation(source, i) != punctuation(text, i) for i in (pos - 1, pos)):
+            reason = "punctuation-boundary"
+        elif 0 < pos < len(source) or item["raw"].strip():
+            reason = "translated-context"
+        else:
+            continue
+        risks.append({"order": item["order"], "reason": reason})
+    return risks
+
+
 def restore_text(structure: dict[str, Any], reviewed_text: str, *,
-                 anchors: dict[str, Any] | None = None) -> dict[str, Any]:
-    return restore_validated(validate_structure(structure), reviewed_text, anchors=anchors)
+                 anchors: dict[str, Any] | None = None, strict_anchors: bool = False) -> dict[str, Any]:
+    return restore_validated(validate_structure(structure), reviewed_text, anchors=anchors, strict_anchors=strict_anchors)
 
 
-def restore_validated(structure: dict[str, Any], reviewed_text: str, *, anchors: dict[str, Any] | None = None) -> dict[str, Any]:
+def restore_validated(structure: dict[str, Any], reviewed_text: str, *,
+                      anchors: dict[str, Any] | None = None, strict_anchors: bool = False) -> dict[str, Any]:
     if not isinstance(reviewed_text, str):
         raise ValueError("reviewed_text must be text")
     reviewed_text.encode("utf-8")
@@ -149,7 +179,11 @@ def restore_validated(structure: dict[str, Any], reviewed_text: str, *, anchors:
     chunks: list[str] = []
     placements: list[dict[str, int | bool]] = []
     cursor = 0
-    offsets = _anchored_offsets(structure, reviewed_text, {} if anchors is None else anchors)
+    rules = {} if anchors is None else anchors
+    offsets = _anchored_offsets(structure, reviewed_text, rules)
+    risks = _anchor_risks(structure, reviewed_text, rules)
+    if strict_anchors and risks:
+        raise ValueError(f"{structure['record_id']}: explicit anchors required for {risks}")
     for item, offset in zip(structure["items"], offsets, strict=True):
         chunks.extend((reviewed_text[cursor:offset], item["raw"]))
         cursor = offset
@@ -158,7 +192,7 @@ def restore_validated(structure: dict[str, Any], reviewed_text: str, *, anchors:
     chunks.append(reviewed_text[cursor:])
     return {"record_id": structure["record_id"], "text": "".join(chunks),
             "structure_sha256": structure["structure_sha256"], "plain_translation_sha256": digest(reviewed_text),
-            "plain_length": length, "placements": placements}
+            "plain_length": length, "placements": placements, **({"anchor_risks": risks} if risks else {})}
 
 
 def main() -> int:
@@ -176,6 +210,7 @@ def main() -> int:
     restore.add_argument("--out", type=Path, required=True)
     restore.add_argument("--report", type=Path)
     restore.add_argument("--anchors", type=Path, help="Explicit inline rules by item order")
+    restore.add_argument("--strict-anchors", action="store_true", help="Require confirmation of risky inline offsets")
     args = parser.parse_args()
     try:
         outputs = [args.out] + ([args.plain_out] if args.command == "split" and args.plain_out else []) + ([args.report] if args.command == "restore" and args.report else [])
@@ -198,7 +233,7 @@ def main() -> int:
             rules = json.loads(args.anchors.read_bytes()) if args.anchors else None
             if args.anchors and not isinstance(rules, dict):
                 raise ValueError("anchor rules must be an object")
-            result = restore_validated(structure, reviewed, anchors=rules)
+            result = restore_validated(structure, reviewed, anchors=rules, strict_anchors=args.strict_anchors)
             write_new(args.out, result["text"])
             if args.report:
                 write_new(args.report, json.dumps(result, ensure_ascii=False, indent=2) + "\n")
