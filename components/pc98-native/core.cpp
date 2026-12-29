@@ -2,5 +2,5 @@
 #include "core.hpp"
 
 namespace pc98 {
-int api_version() noexcept { return 1; }
+int api_version() noexcept { return 2; }
 } // namespace pc98

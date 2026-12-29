@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-only
+import importlib
 import os
 from pathlib import Path
 import sys
 import sysconfig
 import tempfile
 from types import ModuleType
+from typing import Any, cast
 import unittest
 from unittest.mock import patch
 
@@ -43,7 +45,7 @@ class BinaryBatch(unittest.TestCase):
                     (-1, 1, 0, False, False), (0, 3, 0, False, True), (1, 2, 0, False, True),
                     (0, 1, 128, True, False), (0, 1, -1, False, False), (0, 2, -32769, True, False)):
             with self.assertRaises(ToolkitError):
-                native.relocate_fields(bytes(2), [bad])
+                native.relocate_fields(bytes(2), [cast(Any, bad)])
         with self.assertRaises(ToolkitError):
             native.relocate_fields(bytes(3), [(0, 2, 0, True, False), (1, 1, 5, False, True)])
 
@@ -79,9 +81,9 @@ class Loader(unittest.TestCase):
             pcm_stats=lambda *args: (4, 4, 4, 1 << 31, 1, 0),
             relocate_fields=native._relocate_python, difference_runs=lambda *args: [[0, 2], [3, 4]],
             verify_bitmap=lambda *args: ([0], 0, 0))
-        self.info = dict(format="pc98-native-v1", api=native.API, filename=native.FILENAME,
+        self.info: dict[str, Any] = dict(format="pc98-native-v1", api=native.API, filename=native.FILENAME,
                          platform=sysconfig.get_platform(), sha256='ok', capabilities=native.capabilities(self.lib))
-        self.enterContext(patch.object(native.importlib, "import_module", return_value=self.lib))
+        self.enterContext(patch.object(importlib, "import_module", return_value=self.lib))
         self.enterContext(patch.object(native, 'read_json', return_value=self.info))
         self.enterContext(patch.object(native, 'sha256_file', return_value='ok'))
 

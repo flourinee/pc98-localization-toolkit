@@ -4,6 +4,8 @@ from pathlib import Path
 import os
 import random
 import sys
+from types import ModuleType
+from typing import cast
 import unittest
 from unittest.mock import patch
 
@@ -34,7 +36,7 @@ class Differential(unittest.TestCase):
         self.assertIn("difference_runs", native.used_capabilities())
 
     def test_fields(self):
-        module = native._extension()
+        module = cast(ModuleType, native._extension())
         self.assertIsNotNone(module)
         with self.assertRaises(ValueError):
             module.relocate_fields(b'', ((0, 1),))
