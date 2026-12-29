@@ -3,13 +3,15 @@
 
 from __future__ import annotations
 
+import hashlib
 from configparser import ConfigParser
 from dataclasses import dataclass
 import re
 from typing import Any
 
 from .io import digest
-from .errors import require
+from .errors import AdapterError, require
+from . import native
 
 
 def lba(msf: str) -> int:
@@ -88,7 +90,22 @@ def raw_payload(sector: bytes, index: int) -> bytes:
     return sector[16:2064]
 
 
-def both(data: bytes, at: int, width: int) -> int:
+def mode1_payloads(block: bytes, first_sector: int) -> bytes:
+    """Extract one bounded group in file LBA order, checking the first bad sector first."""
+    require(len(block) % 2352 == 0 and first_sector >= 0, "bad Mode 1 sector")
+    kernel = native.resolve("mode1_payloads", native.PACKAGE.parents[1])
+    if kernel is not None:
+        try:
+            return bytes(kernel(bytes(block), first_sector))
+        except ValueError as error:
+            if str(error) in ("bad Mode 1 sector", "bad EDC"):
+                raise AdapterError(str(error)) from error
+            raise
+    return b"".join(raw_payload(block[i:i + 2352], first_sector + i // 2352)
+                    for i in range(0, len(block), 2352))
+
+
+def both(data: bytes | bytearray, at: int, width: int) -> int:
     value = int.from_bytes(data[at : at + width], "little")
     require(
         at + 2 * width <= len(data) and value == int.from_bytes(data[at + width : at + 2 * width], "big"),
@@ -98,7 +115,7 @@ def both(data: bytes, at: int, width: int) -> int:
 
 
 def extract_iso(
-    data: bytes, *, encoding: str = "ascii", max_bytes: int = 1 << 30, lbn_base: int = 0
+    data: bytes | bytearray, *, encoding: str = "ascii", max_bytes: int = 1 << 30, lbn_base: int = 0
 ) -> dict[str, bytes]:
     """Read a data track whose first 2048 bytes correspond to logical block lbn_base."""
     require(type(lbn_base) is int and 0 <= lbn_base < 2**32, "invalid ISO LBN base")
@@ -151,7 +168,7 @@ def extract_iso(
             else:
                 max_bytes -= amount
                 require(max_bytes >= 0, "extraction budget exceeded")
-                files[path] = data[addr * 2048 : addr * 2048 + amount]
+                files[path] = bytes(memoryview(data)[addr * 2048 : addr * 2048 + amount])
     return files
 
 
@@ -163,11 +180,15 @@ def inspect_raw(
         len(raw) % 2352 == 0 and (sub is None or len(sub) == len(raw) // 2352 * 96), "track/subchannel length mismatch"
     )
     result = []
+    view = memoryview(raw)
     for track in tracks(sheet, len(raw) // 2352):
-        part = raw[track.start * 2352 : track.stop * 2352]
-        record: dict[str, Any] = {**vars(track), "sha256": digest(part)}
+        part = view[track.start * 2352 : track.stop * 2352]
+        record: dict[str, Any] = {**vars(track), "sha256": hashlib.sha256(part).hexdigest()}
         if track.mode == "MODE1/2352":
-            iso = b"".join(raw_payload(raw[i * 2352 : i * 2352 + 2352], i) for i in range(track.start, track.stop))
+            iso = bytearray((track.stop - track.start) * 2048)
+            for offset in range(0, track.stop - track.start, 256):
+                block = part[offset * 2352 : (offset + 256) * 2352]
+                iso[offset * 2048 : (offset + 256) * 2048] = mode1_payloads(bytes(block), track.start + offset)
             base = track.start if lbn_origin == "disc" else 0
             files = extract_iso(iso, encoding="cp932", lbn_base=base)
             record["files"] = {n: digest(d) for n, d in files.items()}
