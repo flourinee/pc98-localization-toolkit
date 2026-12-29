@@ -12,3 +12,8 @@ class ManifestError(ToolkitError):
 
 class AdapterError(ToolkitError, RuntimeError):
     """A parser/rebuilder violated the engine adapter contract."""
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise AdapterError(message)

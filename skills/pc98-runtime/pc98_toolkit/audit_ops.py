@@ -23,6 +23,7 @@ from . import text_manifest as tm
 from .contracts import AdapterFactory, AuditReport, TextManifest
 from .errors import ToolkitError
 from .io import CLI_ERRORS, sha256_file
+from . import report_logs
 from .options import configured_args
 from .static_interpreter import relative
 
@@ -375,8 +376,10 @@ def main() -> int:
     for key in ("manifest", "source-root", "rebuilt-root", "profile", "report"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--overrides", type=Path, action="append", default=[])
+    report_logs.add_log_options(parser)
     args = configured_args(parser, "build-pc98-text-toolchain", "audit_ops.py")
     try:
+        report_logs.preflight(args,args.report)
         with redirect_stdout(sys.stderr):
             result = audit(args.manifest, args.source_root, args.rebuilt_root, args.profile, args.overrides)
         if args.report.resolve() in {Path(item["path"]).resolve() for item in result["inputs"]}:
@@ -384,7 +387,10 @@ def main() -> int:
         for item in result["inputs"]:
             item["path"] = relative(item["path"], args.report.resolve().parent)
         tm.atomic_json(args.report, result, backup=False)
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        if args.log_dir or args.summary:
+            report_logs.emit(result,args,args.report)
+        else:
+            print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result["ok"] else 1
     except CLI_ERRORS as error:
         parser.error(str(error))

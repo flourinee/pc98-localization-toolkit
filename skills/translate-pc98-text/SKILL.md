@@ -19,7 +19,7 @@ description: "PC-98 文本一遍翻译与质量校对，逐项验收忠实、角
 
 ## 执行契约
 
-依据[执行契约与配置](../pc98-runtime/USAGE.md)，复用用户任务、项目配置及有效上游交接。开工前集中询问主要关键契约项，当前会话已确认的项直接沿用；常规实现参数自主决定。参数说明见[本技能选项](references/options.md)，通过 `--config` 提供默认配置，命令行显式参数优先覆盖。
+按[首读范围](../pc98-runtime/USAGE.md#agent-首读范围)复用已确认项，按需查[选项](references/options.md)。先用 `scripts/csv_context.py --csv FILE --id ID --context-mode window` 读取[滑动窗口](references/csv-window.md)，遇到歧义按完整场景补证。五列视图需带 `--manifest` 或 `--batch`。
 
 按[共享翻译方法](../localize-game-text-two-pass/SKILL.md)交接校对结果与当前文本指纹。
 
@@ -52,7 +52,7 @@ description: "PC-98 文本一遍翻译与质量校对，逐项验收忠实、角
 
 将回插输出交给主清单导入和最终 OP 审计。保留对应的纯文本校对记录与回插报告。
 
-1. 确认开发者的本地化调整选择，理解全文和术语后按完整场景翻译一次纯文本，在该次译文中完成四项质量要求和本地化处理，保留独立的纯文本初稿及结构映射。`translation_subagents=true` 时可按需委派，false 时由主执行者处理。agent 后端使用共用分离工具／项目适配器；local-openai 后端由 `local_model.py` 准备纯文本视图，保存 `structures.json`、`plain-review.json` 及待校对 CSV。不要把自然表达或文风留给另一轮翻译。
+1. 确认开发者的本地化调整选择，依据确认的语境和术语翻译一次纯文本。选用全文阅读时另行核验完整证据。在该次译文中完成四项质量要求和本地化处理，保留独立的纯文本初稿及结构映射。`translation_subagents=true` 时可按需委派，false 时由主执行者处理。agent 后端使用共用分离工具／项目适配器；local-openai 后端由 `local_model.py` 准备纯文本视图，保存 `structures.json`、`plain-review.json` 及待校对 CSV。不要把自然表达或文风留给另一轮翻译。
 2. 校对对照纯文本原文和上下文，逐项检查四项要求及严格退让依据，按第 3 项处理语序、被动式和连贯性问题。只作必要修正并重查受影响上下文。校对后使用 `scripts/restore_text_structure.py` 或项目适配器回插，再将采用文本写入主清单 `translation_final` 并绑定最终指纹，关联纯文本校对和回插报告；无问题时正文可与初稿相同。主清单中的译文字段使用恢复结构后的文本，`translation_second` 保留历史兼容，仅在另行翻译时写入。
 3. 仅当用户另行选择跳过校对时，`skip_second_pass_and_review=true` 才生效；译者仍需在一次翻译中完成四项要求，并回插结构及执行技术检查。若本次任务包含直接构建，可将用户选择采用且已回插的译文写入 `translation_final`，但必须标注 `draft-only/unreviewed`，审计以实际终稿和审校证据为准。
 4. 主执行者记录采纳、未采纳依据和未决事项。按实际分工填写 `translation_agent` 与 `review_agent`。自校时两者可相同。审校记录绑定最终文本，历史记录保留原覆盖范围。

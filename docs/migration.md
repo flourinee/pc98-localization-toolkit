@@ -20,6 +20,14 @@ The public repository normalizes shared dependencies into one skills directory. 
 
 Machine-specific IDA settings and absolute personal paths have been replaced by local configuration. Historical CINEMA references remain optional project evidence with their original version and coverage limits.
 
+## Updating to 0.5.0
+
+Keep your existing files and manifest formats. Read CSV views with the exact manifest
+they were exported from. For local generation, full context remains the default.
+Select scene or window deliberately. New logs and budget preflight are opt-in for
+CLI workflows. Old native deployments require a new build manifest for the updated
+commit, even though native API 2 is unchanged. See [the 0.5.0 walkthrough](workflows-0.5.md).
+
 ## Updating to 0.4.0
 
 Use the same text and project manifests. Keep earlier automatic placement by omitting

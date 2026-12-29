@@ -9,9 +9,8 @@ from typing import Any
 from collections.abc import Sequence
 import wave
 
-from .io import sha256_file
-from .patches import source_path
-from .static_op_spec import require
+from .io import sha256_file, source_path as source_path
+from .errors import require
 
 
 def interval_score(left: Sequence[int], right: Sequence[int]) -> float:

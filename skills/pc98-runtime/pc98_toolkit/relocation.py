@@ -3,8 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping
 from typing import Any
 import json
 from pathlib import Path
@@ -13,103 +12,88 @@ from tempfile import TemporaryDirectory
 from .engine_adapter import StructuralFixup, Token
 from .io import digest, json_bytes, protect_inputs, publish_directory
 from .native import relocate_fields
-from .static_op_spec import INTEGER_TYPES, require
+from .errors import require
+from .address_fields import (
+    Pointer as Pointer,
+    direct_fields,
+    migrate_table as migrate_table,
+    verify_fields as verify_fields,
+)
 
 from .static_adapter import SpecAdapter
 
 
-@dataclass(frozen=True)
-class Pointer:
-    offset: int
-    width: int
-    base: int = 0
-    unit: int = 1
-    signed: bool = False
-    big: bool = False
-    addend: int = 0
-
-    def address(self, data: bytes) -> int:
-        require(self.width in (1, 2, 4) and 0 <= self.offset <= len(data) - self.width, "pointer outside file")
-        raw = data[self.offset : self.offset + self.width]
-        return (
-            self.base
-            + self.addend
-            + self.unit * int.from_bytes(raw, "big" if self.big else "little", signed=self.signed)
-        )
-
-    def field(self, target: int) -> tuple[int, int, int, bool, bool]:
-        require(self.unit > 0, "invalid address unit")
-        value, remainder = divmod(target - self.base - self.addend, self.unit)
-        require(not remainder, "unaligned address")
-        return self.offset, self.width, value, self.signed, self.big
-
-
-def migrate_table(data: bytes, pointers: Sequence[Pointer], mapping: Mapping[int, int]) -> bytes:
-    """For external consumers (including save slots) whose fields themselves do not move."""
-    fields = []
-    for pointer in pointers:
-        old = pointer.address(data)
-        require(old in mapping, f"unresolved external address: {old}")
-        fields.append(pointer.field(mapping[old]))
-    return relocate_fields(data, fields)
-
-
-def _shape(tokens: Sequence[Token]) -> list[tuple[str, str]]:
-    return [(t.metadata["id"], t.kind) for t in tokens]
-
-
-def _fields(
-    adapter: SpecAdapter, before: Sequence[Token], after: Sequence[Token]
-) -> list[tuple[int, int, int, bool, bool]]:
-    require(_shape(before) == _shape(after), "ambiguous record split, merge or variant change")
-    offsets = {a.offset: b.offset for a, b in zip(before, after, strict=True)}
-    fields = []
-    for old, new in zip(before, after, strict=True):
-        require(old.kind != "unknown", "cannot relocate unknown records")
-        rule = adapter.rules[old.name]
-        flow = rule["semantics"]["flow"]
-        require(isinstance(flow.get("target", ""), str), "indirect control flow needs project relocation")
-        for parameter in rule["operands"]:
-            if "target" not in parameter:
-                continue
-            require(old.kind != "text", "mixed text/address record needs project relocation")
-            key = parameter["name"]
-            destination = adapter.target(old, key)
-            require(destination in offsets, "target is not a known record boundary")
-            base = {"file": 0, "instruction": new.offset, "next": new.offset + new.length}[parameter["target"]["base"]]
-            size, order, signed = INTEGER_TYPES[parameter["type"]]
-            location = new.offset + old.metadata["address_offsets"][key]
-            pointer = Pointer(
-                location, size, base, signed=signed, big=order == "big", addend=parameter["target"].get("addend", 0)
-            )
-            fields.append(pointer.field(offsets[destination]))
-    return fields
-
-
-def verify_fields(adapter: SpecAdapter, before: Sequence[Token], after: Sequence[Token]) -> None:
-    """Derive allowed changes from the original instructions, never from a proposed fixup."""
-    template = b"".join(a.raw if a.kind != "text" else b.raw for a, b in zip(before, after, strict=False))
-    fields = _fields(adapter, before, after)
-    require(relocate_fields(template, fields) == b"".join(t.raw for t in after), "non-address change or wrong address")
-
-
 def relocate(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str]) -> tuple[bytes, dict[str, Any]]:
+    direct = _direct(adapter)
+    return _relocate(direct, data, edits, direct.parse(data))
+
+
+def _direct(adapter: SpecAdapter) -> SpecAdapter:
     require(adapter.spec.semantics_complete, "incomplete semantics")
-    adapter = SpecAdapter(adapter.spec, adapter.stream_id, direct_relocation=True)
-    before = adapter.parse(data)
+    return SpecAdapter(adapter.spec, adapter.stream_id, direct_relocation=True)
+
+
+def relocate_by_id(adapter: SpecAdapter, data: bytes, translations: Mapping[str, str]) -> tuple[bytes, dict[str, Any]]:
+    """Resolve text IDs against the exact records subsequently used by the rebuilder and OP audit."""
+    direct, before, edits = _prepare(adapter, data, translations)
+    return _relocate(direct, data, edits, before)
+
+
+def _prepare(adapter: SpecAdapter, data: bytes, translations: Mapping[str, str]
+             ) -> tuple[SpecAdapter, list[Token], dict[int, str]]:
+    direct = _direct(adapter)
+    before = direct.parse(data)
+    ids = {token.metadata["id"]: token.offset for token in before if token.kind == "text"}
+    require(translations.keys() <= ids.keys() and all(isinstance(s, str) and s for s in translations.values()),
+            "invalid translations or record IDs in target mapping")
+    return direct, before, {ids[name]: value for name, value in translations.items()}
+
+
+def inspect_baseline(adapter: SpecAdapter, data: bytes, translations: Mapping[str, str], output: bytes
+                     ) -> tuple[dict[str, Any], list[str], list[str], int]:
+    """Verify prior bytes and predict edits by encoded record boundaries, never by total size alone."""
+    direct, before, edits = _prepare(adapter, data, translations)
+    after = direct.parse(output)
+    verify_fields(direct, before, after)
+    changed, moved = [], []
+    end = 0
+    prior: dict[int, str] = {}
+    for original, old in zip(before, after, strict=True):
+        start = end
+        end += old.length
+        if original.kind == "text":
+            if old.raw != original.raw:
+                prior[original.offset] = old.text
+            expected = direct.encode_text(edits[original.offset], original) if original.offset in edits else original.raw
+            if old.raw != expected or old.text != edits.get(original.offset, original.text):
+                changed.append(original.metadata["id"])
+                end += len(expected) - old.length
+        if start != old.offset or end != old.offset + old.length:
+            moved.append(original.metadata["id"])
+    report = _report(direct, data, prior if changed else edits, before, output, after)
+    return report, changed, moved, end
+
+
+def _relocate(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str],
+              before: list[Token]) -> tuple[bytes, dict[str, Any]]:
     candidate = adapter.rebuild(data, edits, tokens=before)
     preliminary = adapter.parse(candidate)
-    output = relocate_fields(candidate, _fields(adapter, before, preliminary))
+    output = relocate_fields(candidate, direct_fields(adapter, before, preliminary))
     after = adapter.parse(output)
+    return output, _report(adapter, data, edits, before, output, after)
+
+
+def _report(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str], before: list[Token],
+            output: bytes, after: list[Token]) -> dict[str, Any]:
     pairs = list(zip(before, after, strict=True))
     changes = tuple(
         StructuralFixup(a.metadata["id"], a.raw, b.raw, "direct-address")
         for a, b in pairs
         if a.kind != "text" and a.raw != b.raw
     )
-    audit = adapter.audit_rebuild(data, output, edits, fixups=changes)
+    audit = adapter.audit_rebuild(data, output, edits, fixups=changes, source_tokens=before)
     require(audit["ok"], f"invalid rebuilt stream: {audit['problems']}")
-    return output, {
+    return {
         "format": "pc98-relocation-v1",
         "source_sha256": digest(data),
         "output_sha256": digest(output),
@@ -145,14 +129,8 @@ def rebuild_directory(
     request = json.loads(raw)
     require(isinstance(request, dict) and request.get("source_sha256") == digest(data), "stale source")
     changes = request.get("translations")
-    ids = {t.metadata["id"]: t.offset for t in adapter.parse(data) if t.kind == "text"}
-    require(
-        isinstance(changes, dict)
-        and changes.keys() <= ids.keys()
-        and all(isinstance(s, str) and s for s in changes.values()),
-        "invalid translations or record IDs",
-    )
-    result, report = relocate(adapter, data, {ids[k]: v for k, v in changes.items()})
+    require(isinstance(changes, dict), "invalid translations or record IDs")
+    result, report = relocate_by_id(adapter, data, changes)
     report.update(ok=True, edits_sha256=digest(raw), inputs=inputs)
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output.parent) as folder:

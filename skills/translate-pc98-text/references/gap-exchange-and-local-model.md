@@ -59,6 +59,9 @@ python scripts/translation_gaps.py import --manifest work/text-manifest.json --b
   "local_timeout_seconds": 120,
   "local_retries": 1,
   "local_batch_items": 16,
+  "local_context_mode": "full",
+  "local_window_before": 8,
+  "local_window_after": 8,
   "local_max_input_chars": 120000,
   "local_max_response_bytes": 4194304,
   "local_json_mode": true,
@@ -73,9 +76,9 @@ LM Studio 常见基址为 `http://127.0.0.1:1234/v1`，Ollama 兼容接口可用
 python scripts/local_model.py --batch work/gaps --csv work/gaps/translations.csv --out-dir work/local-draft --config work/options/project.json
 ```
 
-每次请求提供全文与当前译文的纯文本视图、完整术语表及场景／分支上下文，只限制本次目标 ID 数量，不截断正文或术语。调用前按 --placeholder-regex（默认复用既有规则）及可重复的 --structural-symbol 分离内联结构；先核对项目规则覆盖，普通标点保留。原始全文、独立控制记录与源身份仍在原批次，结构项另存 structures.json。输入超过 local_max_input_chars 时停止，需选择能承载全文的模型／服务配置。该参数是字符门限，不是 tokenizer；服务端也必须配置足够上下文并关闭自动截断。服务拒绝、输出截断、ID 缺失／重复、占位符丢失或错误响应都会失败，不回写主线。
+默认 full 模式每次请求提供全文与当前译文的纯文本视图、完整术语表及场景／分支上下文，只限制本次目标 ID 数量，不截断正文或术语。需要按场景或 CSV 滑动窗口提供上下文时，查看[窗口读取、预算预检及缓存规则](csv-window.md)。调用前按 --placeholder-regex（默认复用既有规则）及可重复的 --structural-symbol 分离内联结构；先核对项目规则覆盖，普通标点保留。原始全文、独立控制记录与源身份仍在原批次，结构项另存 structures.json。默认模式下输入超过 local_max_input_chars 时停止，需选择能承载全文的模型／服务配置。该参数是字符门限，不是 tokenizer；服务端也必须配置足够上下文并关闭自动截断。服务拒绝、输出截断、ID 缺失／重复、占位符丢失或错误响应都会失败，不回写主线。
 
-成功后发布 `translations.csv`、`structures.json`、`plain-review.json`，新候选保持 `pending`。纯结构条目由回插工具恢复。每批保存请求和响应哈希。用原命令重跑时，批次、端点、请求和响应指纹均匹配的已完成项可复用。失败原因见 `run.json`。重复导出可替换同名派生文件，人工修改先保存在项目版本库或单独的工作目录。
+成功后发布 `translations.csv`、`structures.json`、`plain-review.json`，新候选保持 `pending`。纯结构条目由回插工具恢复。每批保存请求和响应哈希。用原命令重跑时，按目标组及生效依赖指纹识别可复用的已完成项。失败原因见 `run.json`。重复导出可替换同名派生文件，人工修改先保存在项目版本库或单独的工作目录。
 
 Bearer 密钥通过指定环境变量读取。远端使用 HTTPS，明文 HTTP 携带密钥仅限 `127.0.0.1`、`::1` 和 `localhost`。网络中断、响应不完整或可重试的 HTTP 状态按 `local_retries` 重试。错误摘要截取响应前 512 字节。
 

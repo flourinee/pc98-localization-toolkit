@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Compose native glyph masks before slicing engine-neutral 1bpp tiles."""
+"""Compose native glyphs and pixel art, then slice lossless RGBA or 1bpp tiles."""
 from __future__ import annotations
 
 import argparse
+import base64
 from typing import Any
 import copy
 from pathlib import Path
 import sys
 import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_toolkit.io import digest, read_json, publish_directory
+from pc98_toolkit.io import digest, json_bytes, read_json, publish_directory
 from pc98_toolkit.graphics import pack_rows, png_bytes as render_png
+import pixel_art
 import io
 import json
 import math
@@ -19,13 +21,14 @@ import unicodedata
 
 RECIPE = "native-font-canvas-recipe-v1"
 COMPONENT = "native-font-canvas-component-v1"
+ART_RECIPE = "native-font-canvas-recipe-v2"
+ART_COMPONENT = "native-font-canvas-component-v2"
+MONO_FORMAT = "1bpp-row-major-msb-ink1-tile-major"
+ART_FORMAT = "rgba8-row-major-tile-major"
 ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
 
 
-def integer(value, name, low, high):
-    if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
-        raise ValueError(f"{name}: expected integer {low}..{high}")
-    return value
+integer = pixel_art.integer
 
 
 def check_rows(rows, width=None, height=None):
@@ -120,24 +123,25 @@ def validate_glyph(glyph):
         raise ValueError("source glyph mask hash mismatch")
 
 
-def compose(entry, glyphs, font_size):
+def compose(entry, glyphs, font_size, *, layer=False):
     if not isinstance(entry.get("id"), str) or not ID.fullmatch(entry["id"]):
         raise ValueError("canvas id must be a safe ASCII identifier")
     text = entry.get("text")
     if not isinstance(text, str) or not text or any(ch != "\n" and unicodedata.category(ch).startswith("C") for ch in text):
         raise ValueError("text must be nonempty with no controls other than LF")
-    width = integer(entry.get("width"), "width", 1, 2048)
-    height = integer(entry.get("height"), "height", 1, 512)
+    width = integer(entry.get("width"), "width", 1, pixel_art.MAX_SIDE if layer else 2048)
+    height = integer(entry.get("height"), "height", 1, pixel_art.MAX_SIDE if layer else 512)
     tw = integer(entry.get("tile_width"), "tile_width", 1, 64)
     th = integer(entry.get("tile_height"), "tile_height", 1, 64)
-    if width % tw or height % th:
+    if not layer and (width % tw or height % th):
         raise ValueError("canvas must divide into complete tiles")
     line_height = integer(entry.get("line_height", font_size), "line_height", 1, 512)
     advance = entry.get("advance")
     if advance is not None:
         integer(advance, "advance", 1, 256)
+    limit = pixel_art.MAX_SIDE if layer else 2048
     offsets = {
-        key: integer(entry.get(key, 0), key, -2048, 2048)
+        key: integer(entry.get(key, 0), key, -limit, limit)
         for key in ("offset_x", "offset_y", "glyph_offset_x", "glyph_offset_y")
     }
     align, valign = entry.get("align", "center"), entry.get("valign", "center")
@@ -199,8 +203,9 @@ def compose(entry, glyphs, font_size):
             })
             cursor += step
     result = ["".join(row) for row in rows]
-    black = [(x, y) for y, row in enumerate(result) for x, bit in enumerate(row) if bit == "1"]
-    bounds = [min(x for x, y in black), min(y for x, y in black), max(x for x, y in black) + 1, max(y for x, y in black) + 1] if black else None
+    ink_lines = [y for y, row in enumerate(result) if "1" in row]
+    bounds = [min(result[y].index("1") for y in ink_lines), ink_lines[0],
+              max(result[y].rindex("1") for y in ink_lines) + 1, ink_lines[-1] + 1] if ink_lines else None
     return result, {"lines": line_layouts, "placements": placements, "ink_bounds": bounds, "overlap_pixels": overlaps}
 
 
@@ -239,22 +244,105 @@ def load_font(source, recipe_dir, characters):
     return {**source, "path": str(path), "sha256": source_hash, "raster_mode": mode, "glyphs": glyphs}
 
 
+def validate_entries(entries, art):
+    if not isinstance(entries, list) or not entries:
+        raise ValueError("expected canvas entries")
+    names = set()
+    area = 0
+    characters: dict[str, set[str]] = {}
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("id"), str) or not ID.fullmatch(entry["id"]):
+            raise ValueError("canvas id must be a safe ASCII identifier")
+        name = entry["id"].lower()
+        if name in names:
+            raise ValueError("duplicate canvas id")
+        names.add(name)
+        area += (integer(entry.get("width"), "width", 1, pixel_art.MAX_PIXELS)
+                 * integer(entry.get("height"), "height", 1, pixel_art.MAX_PIXELS))
+        if area > pixel_art.MAX_PIXELS:
+            raise ValueError("total canvas pixel budget exceeded")
+        if art:
+            pixel_art.dimensions(entry)
+            for key in ("tile_width", "tile_height"):
+                integer(entry.get(key), key, 1, 64)
+        elif "layers" in entry or "mono" in entry:
+            raise ValueError("pixel layers and mono options require a v2 recipe")
+        for layer in pixel_art.layers(entry) if art else [entry]:
+            if art and "text" not in layer:
+                continue
+            if not isinstance(layer.get("font"), str) or not isinstance(layer.get("text"), str):
+                raise ValueError("text requires a font and a string")
+            characters.setdefault(layer["font"], set()).update(layer["text"].replace("\n", ""))
+    return area, characters
+
+
+def art_tiles(entry, canvas, layout):
+    raw = pixel_art.tile_stream(canvas, entry)
+    size = entry["tile_width"] * entry["tile_height"] * 4
+    item = {
+        "recipe": entry,
+        "layout": layout,
+        "canvas_sha256": digest(canvas.tobytes()),
+        "tiles_sha256": digest(raw),
+        "tile_sha256": [digest(raw[i:i + size]) for i in range(0, len(raw), size)],
+    }
+    streams = {f"tiles/{entry['id']}.bin": raw}
+    rows = None
+    if "mono" in entry:
+        rows = pixel_art.mono_rows(canvas, entry)
+        tiles = split_tiles(rows, entry["tile_width"], entry["tile_height"])
+        mono = b"".join(tiles)
+        streams[f"tiles/{entry['id']}.1bpp.bin"] = mono
+        item["mono"] = {"pixel_format": MONO_FORMAT, "tiles_sha256": digest(mono),
+                        "tile_sha256": [digest(tile) for tile in tiles]}
+    return item, streams, rows
+
+
+def verify_art(folder, data, item):
+    entry = item["recipe"]
+    name = entry["id"]
+    canvas, layout = pixel_art.render(entry, data["fonts"], data["images"], compose)
+    expected, streams, rows = art_tiles(entry, canvas, layout)
+    image = (folder / "canvases" / (name + ".png")).read_bytes()
+    expected["png_sha256"] = digest(image)
+    if expected != item:
+        raise ValueError(f"{name}: layer placement or hash mismatch")
+    with pixel_art.open_image(image, png_only=True) as restored:
+        if restored.size != canvas.size or restored.tobytes() != canvas.tobytes():
+            raise ValueError(f"{name}: RGBA PNG readback mismatch")
+    for relative, expected_raw in streams.items():
+        raw = (folder / relative).read_bytes()
+        if relative.endswith(".1bpp.bin"):
+            if join_tiles(raw, len(rows[0]), len(rows), entry["tile_width"], entry["tile_height"]) != rows:
+                raise ValueError(f"{name}: mono tile round trip failed")
+        elif pixel_art.read_tiles(raw, entry) != canvas.tobytes():
+            raise ValueError(f"{name}: RGBA tile round trip failed")
+        if raw != expected_raw:
+            raise ValueError(f"{relative}: nonzero tile padding")
+
+
 def verify(component_path):
     path = Path(component_path)
     data = read_json(path)
-    if data.get("format") != COMPONENT or not data.get("entries"):
+    if not isinstance(data, dict) or not isinstance(data.get("fonts"), dict):
+        raise ValueError("invalid component")
+    art = data.get("format") == ART_COMPONENT
+    if data.get("format") not in (COMPONENT, ART_COMPONENT) or not data.get("entries"):
         raise ValueError("invalid component")
     for font in data["fonts"].values():
         for glyph in font["glyphs"].values():
             validate_glyph(glyph)
-    names = set()
-    pixels = 0
+    if data.get("pixel_format") != (ART_FORMAT if art else MONO_FORMAT):
+        raise ValueError("invalid pixel format")
+    pixels, characters = validate_entries([item["recipe"] for item in data["entries"]], art)
+    if not characters.keys() <= data["fonts"].keys():
+        raise ValueError("entry references an unknown font")
     for item in data["entries"]:
+        if art:
+            verify_art(path.parent, data, item)
+            continue
         entry = item["recipe"]
         name = entry["id"]
-        if name.lower() in names:
-            raise ValueError("duplicate canvas id")
-        names.add(name.lower())
         font = data["fonts"][entry["font"]]
         rows, layout = compose(entry, font["glyphs"], font["size_px"])
         if rows != item["rows"] or layout != item["layout"]:
@@ -271,12 +359,18 @@ def verify(component_path):
         image = (path.parent / "canvases" / (name + ".png")).read_bytes()
         if digest(image) != item["png_sha256"] or read_png(image, entry["width"], entry["height"]) != rows:
             raise ValueError(f"{name}: PNG readback mismatch")
-        pixels += entry["width"] * entry["height"]
+    checks = ["tile_reconstruction", "PNG_readback", "hashes"]
+    if characters:
+        checks[:0] = ["saved_native_masks", "bearing_and_advance"]
+    if art:
+        checks.append("RGBA_layers")
+        if any("mono" in item for item in data["entries"]):
+            checks.append("1bpp_conversion")
     return {
         "ok": True,
-        "canvases": len(names),
+        "canvases": len(data["entries"]),
         "pixels": pixels,
-        "checks": ["saved_native_masks", "bearing_and_advance", "tile_reconstruction", "PNG_readback", "hashes"],
+        "checks": checks,
     }
 
 
@@ -286,38 +380,52 @@ def build(recipe_path, output):
     if output == recipe_path or recipe_path.is_relative_to(output):
         raise ValueError("output must not overwrite recipe")
     recipe = read_json(recipe_path)
-    if recipe.get("format") != RECIPE or not isinstance(recipe.get("fonts"), dict) or not recipe.get("entries"):
+    if (not isinstance(recipe, dict) or recipe.get("format") not in (RECIPE, ART_RECIPE)
+            or not isinstance(recipe.get("fonts", {}), dict)):
         raise ValueError("invalid font-canvas recipe")
+    art = recipe["format"] == ART_RECIPE
+    area, characters = validate_entries(recipe.get("entries"), art)
     fonts = {}
-    for name, source in recipe["fonts"].items():
-        characters = {ch for entry in recipe["entries"] if entry["font"] == name for ch in entry["text"] if ch != "\n"}
-        if characters:
-            fonts[name] = load_font(source, recipe_path.parent, characters)
-            for glyph in fonts[name]["glyphs"].values():
-                validate_glyph(glyph)
+    for name, chars in characters.items():
+        if name not in recipe.get("fonts", {}):
+            raise ValueError("entry references an unknown font")
+        fonts[name] = load_font(recipe["fonts"][name], recipe_path.parent, chars)
+        for glyph in fonts[name]["glyphs"].values():
+            validate_glyph(glyph)
     component: dict[str, Any] = {
-        "format": COMPONENT,
-        "pixel_format": "1bpp-row-major-msb-ink1-tile-major",
+        "format": ART_COMPONENT if art else COMPONENT,
+        "pixel_format": ART_FORMAT if art else MONO_FORMAT,
         "pillow_version": pillow_version,
         "recipe_sha256": digest(recipe_path.read_bytes()),
         "fonts": fonts,
         "entries": [],
     }
-    files = {}
-    names = set()
-    area = 0
+    files: dict[str, bytes] = {}
+    board = []
+    sources = {recipe_path, *(Path(font["path"]) for font in fonts.values())}
+    if art:
+        component["images"], paths = pixel_art.pin_images(recipe["entries"], recipe_path.parent)
+        sources.update(paths)
     for entry in recipe["entries"]:
-        if entry["font"] not in fonts:
-            raise ValueError("entry references an unknown font")
+        name = entry["id"]
+        if art:
+            canvas, layout = pixel_art.render(entry, fonts, component["images"], compose)
+            item, streams, _ = art_tiles(entry, canvas, layout)
+            buffer = io.BytesIO()
+            canvas.save(buffer, format="PNG")
+            image = buffer.getvalue()
+            item["png_sha256"] = digest(image)
+            component["entries"].append(item)
+            files.update(streams)
+            files[f"canvases/{name}.png"] = image
+            board.append({**{k: entry[k] for k in pixel_art.GEOMETRY}, "layout": layout,
+                          "rgba_base64": base64.b64encode(canvas.tobytes()).decode("ascii"),
+                          "mono": entry.get("mono")})
+            continue
         font = fonts[entry["font"]]
         rows, layout = compose(entry, font["glyphs"], font["size_px"])
-        name = entry["id"]
-        if name.lower() in names:
-            raise ValueError("duplicate canvas id")
-        names.add(name.lower())
-        area += entry["width"] * entry["height"]
-        if area > 16777216:
-            raise ValueError("total canvas pixel budget exceeded")
+        board.append({**entry, "rows": rows, "layout": layout, "size_px": font["size_px"],
+                      "license": font["license"], "native_size_evidence": font["native_size_evidence"]})
         tiles = split_tiles(rows, entry["tile_width"], entry["tile_height"])
         raw, image = b"".join(tiles), png_bytes(rows)
         files[f"canvases/{name}.png"], files[f"tiles/{name}.bin"] = image, raw
@@ -333,14 +441,13 @@ def build(recipe_path, output):
     template = (Path(__file__).resolve().parents[1] / "assets/canvas-board.html").read_text(encoding="utf-8")
     if template.count("__CANVAS_DATA__") != 1:
         raise ValueError("invalid board template")
-    embedded = json.dumps(component, ensure_ascii=True).replace("<", "\\u003c")
+    embedded = json.dumps(board, ensure_ascii=True).replace("<", "\\u003c")
     files["board.html"] = template.replace("__CANVAS_DATA__", embedded).encode("utf-8")
-    files["component.json"] = (json.dumps(component, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    files["component.json"] = json_bytes(component)
     frozen = copy.deepcopy(recipe)
     for name, font in fonts.items():
         frozen["fonts"][name]["path"] = font["path"]
-    files["recipe.json"] = (json.dumps(frozen, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    sources = {recipe_path, *(Path(font['path']) for font in fonts.values())}
+    files["recipe.json"] = json_bytes(frozen)
     if any((output / name).resolve() in sources for name in files):
         raise ValueError('canvas output overlaps a source file')
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -351,7 +458,7 @@ def build(recipe_path, output):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(content)
         publish_directory(stage, output, replace=True)
-    return {"ok": True, "canvases": len(names), "pixels": area}
+    return {"ok": True, "canvases": len(board), "pixels": area}
 
 
 def main():
@@ -367,7 +474,7 @@ def main():
         result = build(args.recipe, args.out) if args.command == "build" else verify(args.component)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, KeyError, TypeError) as exc:
         parser.error(str(exc))
 
 

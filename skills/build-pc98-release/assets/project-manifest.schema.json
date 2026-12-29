@@ -135,6 +135,22 @@
               "minimum": 1,
               "type": "integer"
             },
+            "local_context_mode": {
+              "type": "string",
+              "enum": [
+                "full",
+                "scene",
+                "window"
+              ]
+            },
+            "local_window_before": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "local_window_after": {
+              "type": "integer",
+              "minimum": 0
+            },
             "local_max_input_chars": {
               "minimum": 1,
               "type": "integer"

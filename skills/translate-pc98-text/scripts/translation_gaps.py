@@ -112,10 +112,11 @@ def export_batch(
         rows.append({**fixed, "translation": record.get(target_field, "") or record["translation_draft"], "decision": "pending", "comment": "",
                      "_offset": view["offset"], "_phases": {key: record.get(key, "") for key in tm.TRANSLATION_FIELDS}})
     context = make_context(data, terms, overrides)
+    context_bytes = json_bytes(context)
     meta = {"format": FORMAT, "csv_layout": csv_layout, "source_fingerprint": tm.fingerprint(source_projection(data)),
             "manifest_sha256_at_export": tm.digest(raw_manifest), "target_field": target_field,
             "terminology_fingerprint": tm.fingerprint(terms), "override_layers": layers(overrides),
-            "full_context_sha256": tm.digest(json_bytes(context)), "records": snapshots}
+            "full_context_sha256": tm.digest(context_bytes), "records": snapshots}
     documents["scan.json"] = json_bytes(report)
     documents["HANDOFF.md"] = gap_handoff.render(handoff, meta, context, report)
     handoff["documents"] = {name: tm.digest(content) for name, content in documents.items()}
@@ -129,7 +130,7 @@ def export_batch(
     with tempfile.TemporaryDirectory(prefix=".pc98-gaps-", dir=out_dir.parent) as temp:
         staged = Path(temp) / "batch"; staged.mkdir()
         (staged / "batch.json").write_bytes(json_bytes(meta))
-        (staged / "full-context.json").write_bytes(json_bytes(context))
+        (staged / "full-context.json").write_bytes(context_bytes)
         for name, content in documents.items():
             (staged / name).write_bytes(content)
         write_csv(staged / "translations.csv", rows, meta)
@@ -147,9 +148,10 @@ def load_batch(folder: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     if meta.get("target_field") not in tm.TRANSLATION_FIELDS or meta.get("csv_layout", "full") not in ("full", "minimal"):
         raise ValueError("unsupported writeback field")
     context_path = folder / "full-context.json"
-    if tm.digest(context_path.read_bytes()) != meta["full_context_sha256"]:
+    raw = context_path.read_bytes()
+    if tm.digest(raw) != meta["full_context_sha256"]:
         raise ValueError("full-text context changed after export")
-    context = validate_context(read_json(context_path))
+    context = validate_context(json.loads(raw.decode("utf-8-sig")))
     if context["source_fingerprint"] != meta["source_fingerprint"] or context["terminology_fingerprint"] != meta["terminology_fingerprint"]:
         raise ValueError("batch and full context disagree")
     ids = [r["fixed"]["id"] for r in meta["records"]]

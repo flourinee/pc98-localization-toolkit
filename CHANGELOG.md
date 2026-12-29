@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 — Unreleased
+
+- Separate issue, event, change, evidence and review logs. Add compact summaries, stable pagination, per-record filters and comparisons while preserving existing output defaults.
+- Read existing CSV views by window or scene. Preflight local requests before contacting a service, reuse verified responses by content and keep full-context generation as the default.
+- Keep listening decisions with a human reviewer. Resume local work orders, track media budgets and verify ordered PCM and scene identity separately.
+- Register artifact batches in one transaction, reuse a decoded program across independent VM executions and project text as original, placeholder or address after execution.
+- Preview target impact, recheck prior bytes before reuse and keep full rebuilds available. Expose lightweight plans through the runtime.
+- Isolate shared IO, validation, NE, font packaging and address helpers. Check shared settings for drift. Explain installation dependencies and sizes before deployment.
+
 ## 0.4.0 — 2026-12-29
 
 - Compile direct references with explicit fixups and independently reparse each target. Export address maps for external tables, playback windows and validated save migrations.
