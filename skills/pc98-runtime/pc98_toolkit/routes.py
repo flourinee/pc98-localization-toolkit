@@ -12,6 +12,7 @@ from .layout import audit_screen
 from .static_adapter import SpecAdapter
 from .static_op_spec import OPERATIONS, expression, integer, require
 from .static_vm import execute
+from .trace_view import project_routes
 
 
 def rpn(items: Sequence[Any], params: set[str], variables: set[str]) -> Any:
@@ -34,7 +35,7 @@ def rpn(items: Sequence[Any], params: set[str], variables: set[str]) -> Any:
 def explore(adapter: SpecAdapter, data: bytes, domains: Mapping[str, list[Any]], *,
             pages: Mapping[str, bytes] | None = None, links: Mapping[str, str] | None = None,
             entry: int = 0, max_paths: int = 256, max_steps: int = 10000,
-            layout: dict[str, Any] | None = None) -> dict[str, Any]:
+            layout: dict[str, Any] | None = None, text_mode: str = "original") -> dict[str, Any]:
     integer(max_paths, 1, 65536, "max_paths")
     samples = dict(domains)
     for var, declaration in adapter.spec.data["state"].items():
@@ -91,7 +92,7 @@ def explore(adapter: SpecAdapter, data: bytes, domains: Mapping[str, list[Any]],
                            constraints=constraints, events=trace["events"]))
     streams = {adapter.stream_id: data, **(pages or {})}
     all_ids = {t.metadata["id"] for name, payload in streams.items() for t in SpecAdapter(adapter.spec, name).parse(payload)}
-    return {"format": "pc98-routes-v1", "ok": all(r["ok"] for r in routes), "cases": total,
+    result = {"format": "pc98-routes-v1", "ok": all(r["ok"] for r in routes), "cases": total,
             "streams": {name: digest(payload) for name,payload in streams.items()},
             "paths": [{"records": list(path), "routes": group} for path, group in paths.items()],
             "observed_order": sorted(witnesses, key=lambda k: (witnesses[k]["steps"], witnesses[k]["route"], k)),
@@ -100,3 +101,4 @@ def explore(adapter: SpecAdapter, data: bytes, domains: Mapping[str, list[Any]],
                                                         for (a,b),i in edges.items()],
                                "visits": observed, "merged_visits": observed - len(nodes)},
             "domains": samples, "witnesses": witnesses, "unobserved": sorted(all_ids - witnesses.keys()), "routes": routes}
+    return project_routes(result, text_mode)

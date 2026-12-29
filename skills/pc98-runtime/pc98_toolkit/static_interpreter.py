@@ -15,6 +15,7 @@ from .options import configured_args
 from .static_adapter import SpecAdapter
 from .static_op_spec import FORMAT, load_spec, require
 from .static_vm import control_flow, execute, token_record
+from .trace_view import TEXT_MODES
 
 def relative(path: str | Path, directory: Path) -> str:
     try:
@@ -98,6 +99,9 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
         child.add_argument("--input", type=Path, required=True)
         child.add_argument("--output", type=Path, required=True)
         child.add_argument("--file-name", help="Source-relative stream name used in stable record IDs")
+        if command in ("run", "explore"):
+            child.add_argument("--text-mode", choices=TEXT_MODES,
+                               help="Render text after execution, leaving checks on original bytes")
         if command == "explore":
             child.add_argument("--plan", type=Path, required=True)
         if command == "relocate":
@@ -145,7 +149,9 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
                     pages[name] = page.read_bytes()
                     inputs.append({"role":"page", "path":str(page), "sha256":digest(pages[name])})
                 protect_inputs(args.output, [i["path"] for i in inputs])
-                require(plan.keys() <= {"domains","entry","links","max_paths","max_steps","layout"}, "invalid plan")
+                require(plan.keys() <= {"domains","entry","links","max_paths","max_steps","layout","text_mode"}, "invalid plan")
+                if args.text_mode:
+                    plan["text_mode"] = args.text_mode
                 result = explore(adapter, data, pages=pages, **{"domains": {}, **plan})
             elif args.command == "relocate":
                 from .relocation import rebuild_directory
@@ -156,7 +162,8 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
                 result = control_flow(adapter, data, args.entry)
             else:
                 result = execute(adapter, data, entry=args.entry, initial_state=initial,
-                                 max_steps=args.max_steps, max_call_depth=args.max_call_depth)
+                                 max_steps=args.max_steps, max_call_depth=args.max_call_depth,
+                                 text_mode=args.text_mode or "original")
             if args.command != "relocate":
                 result.update(adapter_id=adapter.adapter_id, inputs=inputs)
                 atomic_json(args.output, result)

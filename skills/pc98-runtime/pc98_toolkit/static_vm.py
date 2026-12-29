@@ -8,6 +8,7 @@ from typing import Any
 
 from .engine_adapter import Token
 from .errors import AdapterError
+from .trace_view import project_trace
 from .static_adapter import SpecAdapter
 from .static_op_spec import integer, require, state_value
 
@@ -174,7 +175,7 @@ class _ObservedState(dict[str, Any]):
 def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state: dict[str, Any] | None = None,
             max_steps: int = 10000, max_call_depth: int = 128,
             pages: Mapping[str, bytes] | None = None, links: Mapping[str, str] | None = None,
-            observe_access: bool = False) -> dict[str, Any]:
+            observe_access: bool = False, text_mode: str = "original") -> dict[str, Any]:
     integer(max_steps, 1, 1000000, "max_steps")
     integer(max_call_depth, 1, 4096, "max_call_depth")
     integer(entry, 0, (1 << 63) - 1, "entry")
@@ -307,10 +308,11 @@ def execute(adapter: SpecAdapter, data: bytes, *, entry: int = 0, initial_state:
             break
     if status != "halted":
         problems.append({"offset": pc, "kind": status})
-    return {"format": "pc98-engine-event-trace-v1", "scene": adapter.stream_id,
+    trace = {"format": "pc98-engine-event-trace-v1", "scene": adapter.stream_id,
             "execution": "offline-static-model", "ok": status == "halted", "complete": status == "halted",
             "status": status, "entry": entry, "pc": pc, "steps": steps, "max_steps": max_steps,
             "max_call_depth": max_call_depth, "initial_state": starting, "state": snapshot(state),
             "unknown_state": [name for name, value in state.items() if value is UNKNOWN],
             "call_stack": stack, "return_streams": return_pages, "stream": scene, "events": events, "problems": problems,
             "model_complete": adapter.spec.semantics_complete and all(t.kind != "unknown" for page in streams.values() for t in page.values())}
+    return project_trace(trace, text_mode)
