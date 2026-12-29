@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from plan_tools import process
 from test_spec_text import glyphs, make_spec, rule
 from test_relocation import SPEC, SpecAdapter, digest, load_spec, main
 from pc98_toolkit import audit_ops, project_manifest, targets, text_manifest as tm
@@ -170,3 +171,15 @@ class ManifestBuild(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "OP readback"):
             targets.build_targets(self.plan, self.out)
         self.assertFalse(self.out.exists())
+
+    def test_voice_and_speaker_views_follow_overrides(self):
+        plan = dict(
+            manifest="text.json", overrides=["override.json"], rules=[dict(when={}, source="東京", allow=["简"])]
+        )
+        self.plan.write_bytes(json_bytes(plan))
+        self.assertTrue(process("roles", self.plan, self.out)["ok"])
+        plan["clips"] = "clips.json"
+        (self.root / "clips.json").write_bytes(json_bytes([dict(id="voice", scene="", text="简汉简")]))
+        self.plan.write_bytes(json_bytes(plan))
+        result = process("voices", self.plan, self.root / "candidates")
+        self.assertTrue(result["review"][1]["candidates"])

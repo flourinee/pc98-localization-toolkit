@@ -76,3 +76,14 @@ class Plans(unittest.TestCase):
         atomic_json(config, dict(text="前后", window=dict(width=16, height=48)))
         cli_run(dest / "pc98-runtime/plan_tools.py", "wrap", "--plan", config, "--out", self.p / "preview", "--summary")
         self.assertEqual(read_json(self.p / "preview")["text"], "前\n后")
+
+    def test_task_name_plan_config_and_inline_control(self):
+        with self.assertRaisesRegex(ValueError, "unknown production task"):
+            process("cue", self.p / "missing", self.new)
+        plan = self.p / "wrap.json"
+        atomic_json(plan, dict(text="前<w>后", inline_controls=["<w>"], window=dict(width=32, height=16)))
+        config = read_json(SKILLS / "build-pc98-release/config/defaults.json")
+        config["context"]["production_plan"] = "wrap.json"
+        atomic_json(self.p / "config", config)
+        cli_run(SKILLS / "pc98-runtime/plan_tools.py", "wrap", "--config", self.p / "config", "--out", self.new)
+        self.assertEqual(read_json(self.new)["text"], "前<w>后")
