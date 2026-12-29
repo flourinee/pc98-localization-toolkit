@@ -17,6 +17,8 @@
 
 ## 工具参数绑定
 
+- `ne_extend.py` 使用 `--max-file-bytes` 限制原文件与扩展计划。
+
 - `ne_tool.py:inspect`：`--max-file-bytes` ← `max_file_bytes`
 - `ne_tool.py:extract-resources`：`--max-file-bytes` ← `max_file_bytes`
 - `ne_tool.py:export-strings`：`--max-file-bytes` ← `max_file_bytes`, `--encoding` ← `source_encoding`

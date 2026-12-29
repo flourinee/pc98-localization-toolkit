@@ -63,6 +63,10 @@
     }
   },
   "tools": {
+    "ne_extend.py": {
+      "arguments": {"max_file_bytes": "max_file_bytes"},
+      "context": {}
+    },
     "ne_tool.py:inspect": {
       "arguments": {
         "max_file_bytes": "max_file_bytes"
