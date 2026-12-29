@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include "core.hpp"
+#ifdef PC98_REFLECTION
+#include "reflected.hpp"
+#endif
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -21,6 +24,10 @@ static py::bytes as_bytes(const Bytes& b) {
     return py::bytes(reinterpret_cast<const char*>(b.data()), b.size());
 }
 
+#ifdef PC98_REFLECTION
+static Lzss params(const py::tuple& p) { return from_tuple<Lzss>(p); }
+static Field field(const py::tuple& row) { return from_tuple<Field>(row); }
+#else
 static Lzss params(const py::tuple& p) {
     if (p.size() != 9) throw py::value_error("invalid parameter count");
     return {p[0].cast<size_t>(), p[1].cast<size_t>(), p[2].cast<size_t>(),
@@ -34,7 +41,13 @@ static Field field(const py::tuple& row) {
             row[3].cast<bool>(), row[4].cast<bool>()};
 }
 
+#endif
+
 PYBIND11_MODULE(_pc98_native, m) {
+#ifdef PC98_REFLECTION
+    m.attr("LZSS_FIELDS") = py::tuple(py::cast(field_names<Lzss>()));
+    m.attr("RELOCATION_FIELDS") = py::tuple(py::cast(field_names<Field>()));
+#endif
     m.def("difference_runs", [](py::bytes left, py::bytes right) {
         auto a = view(left), b = view(right);
         return compute([&] { return difference_runs(a, b); });

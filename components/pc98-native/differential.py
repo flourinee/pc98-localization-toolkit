@@ -36,6 +36,9 @@ class Differential(unittest.TestCase):
     def test_fields(self):
         module = native._extension()
         self.assertIsNotNone(module)
+        if hasattr(module, "LZSS_FIELDS"):
+            self.assertEqual(module.LZSS_FIELDS, ("n", "max", "min", "r0", "bias", "mode", "fill", "msb", "high"))
+            self.assertEqual(module.RELOCATION_FIELDS, ("offset", "width", "value", "is_signed", "big_endian"))
         with self.assertRaises(ValueError):
             module.relocate_fields(b'', ((0, 1),))
         with self.assertRaises(ValueError):
