@@ -228,12 +228,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--profile", type=Path, required=True)
-    parser.add_argument("--csv", type=Path, help="Optional full fingerprinted CSV")
+    parser.add_argument("--csv", type=Path, help="Optional fingerprinted CSV")
+    parser.add_argument("--csv-layout", choices=("full", "minimal"), default="full")
     parser.add_argument("--out", type=Path, required=True, help="Separate edition directory")
     parser.add_argument("--export", action="store_true", help="Validate and export without the GUI")
     args = configured_args(parser, "build-pc98-text-toolchain", "layout_editor.py")
     try:
-        project = LayoutProject(args.manifest, args.profile, args.csv)
+        project = LayoutProject(args.manifest, args.profile, args.csv, csv_layout=args.csv_layout)
         if args.export:
             print(project.export(args.out))
             return

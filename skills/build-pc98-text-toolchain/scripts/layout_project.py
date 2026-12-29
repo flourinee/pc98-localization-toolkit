@@ -15,17 +15,22 @@ from pc98_toolkit.io import json_bytes, publish_directory, protect_inputs, read_
 
 
 class LayoutProject:
-    def __init__(self, manifest: Path, profile: Path, view: Path | None = None):
+    def __init__(self, manifest: Path, profile: Path, view: Path | None = None,
+                 *, csv_layout: tm.CsvLayout = "full"):
+        self.csv_layout = csv_layout
         paths = [manifest, profile]
         if view is not None:
             paths.append(view)
+            if csv_layout == "minimal":
+                paths.append(tm.minimal_identity_path(view))
         self.inputs = {p.resolve(): sha256_file(p) for p in paths}
         self.profile = read_json(profile)
-        self.tokens = re.compile(r"(?:%s)|[\x00-\x1f\x7f]" %
-                                 self.profile.get("placeholder_regex", DEFAULT_PLACEHOLDERS))
+        inline = layout.inline_pattern(self.profile.get("inline_controls", ()))
+        placeholders = self.profile.get("placeholder_regex", DEFAULT_PLACEHOLDERS)
+        self.tokens = re.compile(rf"(?:{inline})|(?:{placeholders})|[\x00-\x1f\x7f]")
         self.data = tm.load(manifest)
         if view is not None:
-            self.data = tm.import_view(self.data, view)
+            self.data = tm.import_view(self.data, view, layout=csv_layout)
         self.records = {r["id"]: (e["file"], r) for e, r in tm.text_records(self.data)}
         if not self.records:
             raise ToolkitError("no text records")
@@ -92,7 +97,7 @@ class LayoutProject:
         output.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=output.parent) as temp:
             stage = Path(temp) / "edition"
-            tm.export_views(self.data, stage / "text.csv", stage / "controls.json")
+            tm.export_views(self.data, stage / "text.csv", stage / "controls.json", layout=self.csv_layout)
             (stage / "text-manifest.json").write_bytes(json_bytes(self.data))
             (stage / "reviewed.json").write_bytes(json_bytes(reviewed))
             if any(sha256_file(p) != expected for p, expected in self.inputs.items()):
