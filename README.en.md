@@ -9,11 +9,11 @@
 
 Localize **PC-98 DOS and Windows 3.x (Win16) games** with 14 agent skills and a Python CLI. Extract scripts, review translations, preview text layout and build separate DOS and Win16 resources from one reviewed translation table. The toolkit parses the output again to check commands, jump targets and size limits.
 
-**[v0.4.0 release](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.4.0)** · [Source ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.4.0/pc98-localization-toolkit-0.4.0.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.4.0/SHA256SUMS) · [Upgrade guide](docs/migration.md)
+**[v0.5.0 release](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.0)** · [Source ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.0/pc98-localization-toolkit-0.5.0.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.0/SHA256SUMS) · [Upgrade guide](docs/migration.md)
 
-## 0.5.0 development version
+## New in 0.5.0
 
-The [offline walkthrough](docs/workflows-0.5.md) covers sliding windows on existing CSVs, grouped logs, original text or compact VM traces and incremental builds. Listening assignments go to people by default. The release download above is still 0.4.0. Use the current branch for the development tools.
+The [offline walkthrough](docs/workflows-0.5.md) covers sliding windows on existing CSVs, grouped logs, original text or compact VM traces and incremental builds. Listening assignments go to people by default.
 
 [Report views](skills/pc98-runtime/report-views.md) · [CSV windows](skills/translate-pc98-text/references/csv-window.md) · [Batch registration](skills/build-pc98-release/references/batch-registration.md) · [Target impact](skills/build-pc98-release/references/build-impact.md) · [Human listening](skills/rebuild-pc98-music/references/human-listening.md)
 
@@ -107,7 +107,7 @@ The editor uses Tk. Press `Ctrl+Enter` to confirm a row and `Ctrl+S` to export t
 
 | Branch | Use |
 |---|---|
-| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | Default for everyday use and the source of the v0.4.0 ZIP. The C++20 extension is optional. |
+| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | Default for everyday use and the source of the v0.5.0 ZIP. The C++20 extension is optional. |
 | [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | Python-only distribution of the shared workflows, with no C++ build jobs. |
 | [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | C++26 experiments. Compilers with `<meta>` use static reflection for field names and tuple conversion. |
 
@@ -142,7 +142,7 @@ python scripts/install.py verify
 
 The native manifest binds the extension to a source commit, platform and Python ABI. See [build options and benchmarks](docs/cpp-migration.md) for using a separate build directory when changing compilers or interpreters.
 
-Version 0.4.0 uses native API 2. Rebuild the extension after upgrading and run the **installed** tools in a fresh process. Select a backend with `PC98_BACKEND`.
+Version 0.5.0 retains native API 2. Rebuild the extension after upgrading and run the **installed** tools in a fresh process. Select a backend with `PC98_BACKEND`.
 
 | Value | Behavior |
 |---|---|
@@ -226,11 +226,11 @@ python scripts/check.py --coverage --report .artifacts/checks/report.json
 
 `check_quality.py` runs Ruff and mypy. `check.py` validates the bundle, runs tests and self-checks, then exercises installation, the example and removal in a temporary directory. The test suite must run at least one test with zero failures and skips. Coverage reports go to `.artifacts/checks/coverage/`.
 
-The [v0.4.0 CI run](https://github.com/flourinee/pc98-localization-toolkit/actions/runs/52479364905) covers Windows and Linux with Python 3.11 and 3.13. For release checks, `--require-full` fails on any missed executable Python line or branch. Use `--merge-coverage` to combine SVN and native differential data from separate environments. See [development and coverage](docs/development.md).
+The [cpp20 CI workflow](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml?query=branch%3Acpp20) covers Windows and Linux with Python 3.11 and 3.13. For release checks, `--require-full` fails on any missed executable Python line or branch. Use `--merge-coverage` to combine SVN and native differential data from separate environments. See [development and coverage](docs/development.md).
 
 ## Versions and releases
 
-[v0.4.0](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.4.0) points to [`fc8dee1`](https://github.com/flourinee/pc98-localization-toolkit/commit/fc8dee1f685e223adeb9260a9b124cab7be4f712) on `cpp20`. Put the attached ZIP and `SHA256SUMS` together in a directory such as `dist/`. From the source root, run the following check.
+[v0.5.0](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.0) was tagged on `cpp20`. The release notes and `SOURCE_MANIFEST.json` identify the source commit. Put the attached ZIP and `SHA256SUMS` together in a directory such as `dist/`. From the source root, run the following check.
 
 ```sh
 python scripts/build_release.py --verify-dir dist
