@@ -76,13 +76,10 @@ def workload(case: str):
         def rebuild():
             data = raw
             if parts[2] == "batch":
-                data = read_dri(data).rebuild(edits)
-                rebuilt = read_dri(data)
-                assert all(rebuilt.payload(i) == b.ljust(512, b"\0") for i, b in edits.items())
+                data = read_dri(data).rebuild_checked(edits.items(), read_dri)
             else:
                 for i, b in edits.items():
-                    data = read_dri(data).rebuild({i: b})
-                    assert read_dri(data).payload(i) == b.ljust(512, b"\0")
+                    data = read_dri(data).rebuild_checked([(i, b)], read_dri)
             return data
         return (raw, edits), rebuild
     if kind == "glyph":
