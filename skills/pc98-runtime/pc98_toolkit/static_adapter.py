@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+from .address_fields import verify_fields
 from .contracts import TextFile
 from .engine_adapter import EngineAdapter, Reference, StructuralFixup, Token
 from .errors import AdapterError
@@ -174,7 +175,6 @@ class SpecAdapter(EngineAdapter):
             def layout(tokens: Sequence[Token]) -> list[tuple[str, str, int, int]]:
                 return [(t.metadata["id"], t.kind, t.offset, t.length) for t in tokens]
             if self.direct_relocation or fixups:
-                from .relocation import verify_fields
                 verify_fields(self, before, after)
             else:
                 require(layout(before) == layout(after), "address-bearing stream layout changed; project relocation is required")
