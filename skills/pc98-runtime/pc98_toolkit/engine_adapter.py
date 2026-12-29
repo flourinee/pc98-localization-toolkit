@@ -188,13 +188,14 @@ class EngineAdapter(ABC):
         return tuple(char for char in text if ord(char) < 32 or ord(char) == 127)
 
     def audit_rebuild(self, original: bytes, rebuilt: bytes, translations: Mapping[int, str], *,
-                      fixups: tuple[StructuralFixup, ...] = (), source_tokens: list[Token] | None = None) -> dict[str, Any]:
+                      fixups: tuple[StructuralFixup, ...] = (), source_tokens: list[Token] | None = None,
+                      target_tokens: list[Token] | None = None) -> dict[str, Any]:
         """Verify actual text consumption and the complete original control sequence."""
         errors: list[dict[str, Any]] = []
         checks = {"encoded_text": False, "controls": False, "no_edit_roundtrip": False}
         try:
             source_tokens = self.parse(original) if source_tokens is None else source_tokens
-            target_tokens = self.parse_output(rebuilt)
+            target_tokens = self.parse_output(rebuilt) if target_tokens is None else target_tokens
         except (AdapterError, UnicodeError) as error:
             return {"ok": False, "checks": checks, "problems": [{"check": "parse", "error": str(error)}]}
         def verify(stream: bytes, tokens: Sequence[Token], *, no_edit: bool = False,

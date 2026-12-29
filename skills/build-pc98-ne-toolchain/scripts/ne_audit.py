@@ -3,6 +3,7 @@
 from __future__ import annotations
 import json
 from ne_format import NEError, span, u16, sha
+from pc98_toolkit.binary import difference_bounds
 
 
 SOURCE_TYPES = {0: ('low-byte', 1), 2: ('selector', 2), 3: ('pointer16:16', 4),
@@ -229,18 +230,11 @@ def _semantic(value):
 
 def _difference_ranges(a, b):
     ranges: list[dict[str, int]] = []
-    count, start = 0, None
-    size = max(len(a), len(b))
-    for i in range(size):
-        different = i >= len(a) or i >= len(b) or a[i] != b[i]
-        if different and start is None:
-            start = i
-        if start is not None and (not different or i == size - 1):
-            end = i + 1 if different else i
-            count += 1
-            if len(ranges) < 100:
-                ranges.append({'offset': start, 'bytes': end - start})
-            start = None
+    count = 0
+    for start, end in difference_bounds(a, b):
+        count += 1
+        if count <= 100:
+            ranges.append({'offset': start, 'bytes': end - start})
     return {'ranges': ranges, 'range_count': count, 'ranges_omitted': max(0, count - len(ranges))}
 
 
@@ -275,7 +269,7 @@ def audit_patch(original, patched, manifest):
                 raise NEError('length change is only supported as a final EOF append/removal')
         rebuilt[start:start + len(before)] = after
         previous_end, previous_start = start + max(len(before), len(after)), start
-    byte_match = bytes(rebuilt) == patched.data
+    byte_match = rebuilt == patched.data
     before_audit, after_audit = audit_relocations(original), audit_relocations(patched)
     before_sites = {(s['segment'], s['source_offset']): relocation_semantic(s) for s in before_audit['sites']}
     after_sites = {(s['segment'], s['source_offset']): relocation_semantic(s) for s in after_audit['sites']}
@@ -307,7 +301,8 @@ def audit_patch(original, patched, manifest):
                                                separators=(',', ':')).encode('utf-8')),
             'no_edit_identity': original.data == patched.data,
             'declared_byte_changes': len(manifest['byte_changes']), 'all_byte_changes_declared': byte_match,
-            'undeclared_bytes': _difference_ranges(rebuilt, patched.data),
+            'undeclared_bytes': ({'ranges': [], 'range_count': 0, 'ranges_omitted': 0} if byte_match
+                                 else _difference_ranges(rebuilt, patched.data)),
             'relocation_change_count': len(actual), 'relocation_mismatches': mismatches,
             'relocations_outside_declared_changes_preserved': not mismatches and before_audit['ok'] and after_audit['ok'],
             'before_relocations': before_audit, 'after_relocations': after_audit, 'errors': errors}

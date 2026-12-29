@@ -294,7 +294,13 @@ class SpecAdapter(EngineAdapter):
 
     def reference_target_ids(self, data: bytes, *, tokens: Sequence[Token] | None = None) -> set[str]:
         identities = super().reference_target_ids(data, tokens=tokens)
+        # Each incoming field shares the destination's binding. Keep the set local
+        # so a later rebind cannot retain IDs from an earlier audit.
+        visited: set[int] = set()
         for binding in self.bindings.values():
+            if id(binding) in visited:
+                continue
+            visited.add(id(binding))
             for page in (binding.before, binding.after):
                 identities.update(item.metadata["id"] for item in page.values())
         return identities
