@@ -194,6 +194,18 @@
         "filename_encoding": "filename_encoding"
       },
       "context": {}
+    },
+    "disk_saves.py": {
+      "arguments": {
+        "image_format": "image_format",
+        "max_image_bytes": "max_image_bytes",
+        "partition_index": "partition_index",
+        "partition_end_mode": "partition_end_mode",
+        "volume_offset": "volume_offset",
+        "volume_size": "volume_size",
+        "filename_encoding": "filename_encoding"
+      },
+      "context": {}
     }
   },
   "context": {

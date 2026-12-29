@@ -78,3 +78,35 @@ split 保存 header.bin、disk.bin、trailer.bin 及身份清单。join 需要�
 项目索引中设置 `run_options.build_hdi_image=true`，或在发行技能配置中设置同名选项。总控使用目标 **HDI 模板**提取工作区，将构建文件按项目映射替换或通过 changes.json 新增，再调用 pack 和 verify。来自 FDI 的文件可以作为 add 的输入；清单身份仍属于目标 HDI 模板，不能直接拿 FDI 的清单回插另一张 HDI。
 
 未提供模板或目标卷时先明确输入，不自动格式化磁盘或分发 DOS 系统文件。扩容须选择 grow-hdi 模式并复用已确认的容量上限；HDI 开关默认 false，关闭时不额外构建 HDI。allow_runtime_checks 决定是否对最终镜像启动模拟器，静态 FAT／文件读回检查始终执行。
+
+## 只读提取存档及按剧本映射迁移
+
+`disk_saves.py` 支持上文的 HDI、FDI、卷选择、`--image-format`、`--max-image-bytes`、`--filename-encoding` 和 `--config`。先退出模拟器，选出实际 DOS 短文件名。用重复的 `--save` 只读提取明确指定的档位。
+
+```sh
+python scripts/disk_saves.py --image game.hdi --save GAME/SLOT1.SAV --save GAME/SLOT2.SAV --out-dir work/extracted
+python scripts/disk_saves.py --image game.hdi --plan work/disk-plan.json --out-dir work/migrated
+```
+
+提取后查看 `disk-saves.json` 的 `image_sha256`、卷位置、原路径、文件摘要及导出文件名。工具用 FAT 目录项 ID 构成宿主文件名。迁移时使用同一镜像和卷，传入带有以下字段的计划。示例的槽位长度、文件头和地址偏移只适用于假设的存档，须根据实际读取存档的代码确定。
+
+```json
+{
+  "image_sha256": "<原镜像 SHA-256>",
+  "saves": ["GAME/SLOT1.SAV", "GAME/SLOT2.SAV"],
+  "relocation": "build/relocation.json",
+  "map_sha256": "<重定位报告 SHA-256>",
+  "profile": {
+    "header": "41",
+    "size": 8,
+    "fields": [{"pointer": {"offset": 2, "width": 2}}],
+    "source_sha256": "<旧剧本 SHA-256>",
+    "output_sha256": "<新剧本 SHA-256>"
+  }
+}
+```
+
+`relocation` 使用相对计划目录的文件路径。报告须为通过审计的 `pc98-relocation-v1`，摘要使用小写十六进制。迁移复用共享运行库的 `convert_save`，按已确认的字段和脚本记录边界处理。输入镜像应已含目标剧本和待转换的旧存档，或由后续构建步骤安装匹配的新剧本。工具不替换剧本，运行前应核对实际消费的剧本哈希。
+
+输出目录必须全新。工具只写入所选存档的现有数据范围，保留文件长度、FAT 簇链、最后一簇的未用字节和其他文件。生成的 `migrated.hdi` 或 `migrated.fdi` 会重新读取并核验完整容器及各存档字节，任一档位失败则整批不发布。成功后 `saves/` 内保存转换后的文件，输出清单记录转换前后哈希。最终还应在正确版本中逐档读档复核。
+
