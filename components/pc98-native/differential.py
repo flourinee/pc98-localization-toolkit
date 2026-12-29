@@ -28,6 +28,7 @@ class Differential(unittest.TestCase):
         rng = random.Random(1995)
         for a, b in [(b"", b""), (b"", b"x"), (b"abc", b"abcx"), (b"xz", b"yzq"),
                      (b"x", b"yz"), (b"x" * 4400, b"y" * 4400), (b"x" * 4400, b"y" * 4096 + b"x" * 304),
+                     (bytes(12289), bytes(8191) + b"!!" + bytes(4095) + b"xx"),
                      (rng.randbytes(17000), rng.randbytes(18000))]:
             for left, right in ((a, b), (b, a)):
                 with patch.object(os, "environ", dict(os.environ, PC98_BACKEND="python")):
@@ -63,6 +64,8 @@ class Differential(unittest.TestCase):
                 self.assertIsNotNone(native.resolve(name, SKILLS))
             self.assertIsNone(native.resolve('lzss_decompress', SKILLS))
             self.assertIsNone(native.resolve('verify_bitmap', SKILLS))
+            self.assertIsNone(native.resolve('difference_runs', SKILLS))
+            self.assertIsNone(native.resolve('relocate_fields', SKILLS))
             self.assertEqual(z.decompress(z.compress(b'123' * 100, z.Params()), 300, z.Params()), b'123' * 100)
 
     def test_images(self):
