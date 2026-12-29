@@ -195,7 +195,10 @@ def main() -> int:
             reviewed = args.reviewed_text.read_bytes().decode("utf-8-sig")
             if structure.get("plain_text", "").strip() and not reviewed.strip():
                 raise ValueError("nonempty source prose cannot have an empty reviewed translation")
-            result = restore_validated(structure, reviewed, anchors=json.loads(args.anchors.read_bytes()) if args.anchors else None)
+            rules = json.loads(args.anchors.read_bytes()) if args.anchors else None
+            if args.anchors and not isinstance(rules, dict):
+                raise ValueError("anchor rules must be an object")
+            result = restore_validated(structure, reviewed, anchors=rules)
             write_new(args.out, result["text"])
             if args.report:
                 write_new(args.report, json.dumps(result, ensure_ascii=False, indent=2) + "\n")
