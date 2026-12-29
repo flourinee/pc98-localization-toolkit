@@ -38,7 +38,7 @@ Win16 loading. Only driver tests need Unicorn, pinned in requirements-dev.lock.
 
 The optional native extension now has API 2. Rebuild it against the chosen branch
 and interpreter. New kernels support relocation fields and changed byte runs.
-Forced native mode exercises all eight kernels. The Python branch ships no C++
+Forced native mode requires the requested kernel. The Python branch ships no C++
 component. See [production](production.md) for the new plans.
 
 ## Updating to 0.3.0
