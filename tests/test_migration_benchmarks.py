@@ -27,7 +27,7 @@ class Benchmarks(unittest.TestCase):
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.out = self.folder / "report"
         self.enterContext(patch.object(sys, "path", sys.path.copy()))
-        self.enterContext(patch.dict(os.environ, PC98_BACKEND="python"))
+        self.enterContext(patch.object(os, "environ", dict(os.environ, PC98_BACKEND="python")))
         self.enterContext(patch.object(native, "_used", set()))
         self.enterContext(contextlib.redirect_stdout(io.StringIO()))
         sys.path.extend(str(p) for p in (ROOT / "skills").glob("*/scripts"))
