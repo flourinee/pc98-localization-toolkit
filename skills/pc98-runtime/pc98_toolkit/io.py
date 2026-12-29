@@ -112,7 +112,8 @@ def publish_file(staged: Path, target: Path, *, overwrite: bool = True,
         os.replace(staged, target)
 
 
-def publish_directory(staged: Path, destination: Path, *, replace: bool = False) -> None:
+def publish_directory(staged: Path, destination: Path, *, replace: bool = False,
+                      expected: Mapping[str, str] | None = None) -> None:
     """Publish staged files together. Existing editable outputs may only be reused verbatim."""
     destination = destination.resolve()
     with _write_lock(destination):
@@ -134,6 +135,8 @@ def publish_directory(staged: Path, destination: Path, *, replace: bool = False)
             if target.exists():
                 if not target.is_file():
                     raise FileExistsError(target)
+                if expected is not None and sha256_file(target) not in (expected[source.relative_to(staged).as_posix()], sha256_file(source)):
+                    raise ToolkitError(f"modified deployment file: {target}")
                 if not replace:
                     if filecmp.cmp(source, target, shallow=False):
                         continue
