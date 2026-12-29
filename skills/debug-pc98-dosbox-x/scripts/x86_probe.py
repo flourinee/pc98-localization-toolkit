@@ -14,10 +14,10 @@ import sys
 SKILLS = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SKILLS / "pc98-runtime"))
 sys.path.insert(0, str(SKILLS / "build-pc98-ne-toolchain/scripts"))
-from ne_format import NEImage, identify, span, u16
+from ne_format import NEImage, identify, span
 from ne_audit import audit_relocations
 from pc98_toolkit.io import atomic_json, digest, protect_inputs
-from pc98_toolkit.binary import check_int
+from pc98_toolkit.binary import check_int, u16le
 from pc98_toolkit.options import configured_args
 from pc98_toolkit.music import check_volume, volume_update
 
@@ -56,7 +56,8 @@ def dos_load(data, kind):
         for n in range(count):
             offset, segment = struct.unpack_from("<HH", data, table + 4*n)
             pos = offset + segment * 16
-            struct.pack_into("<H", body, pos, (u16(body, pos) + base) & 65535)
+            require(pos + 2 <= len(body), "MZ relocation exceeds module")
+            struct.pack_into("<H", body, pos, (u16le(body, pos) + base) & 65535)
         require(len(body) + extra * 16 <= 0xa0000 - base * 16, "MZ exceeds conventional memory")
         require(cs * 16 + ip < len(body) and (base + ss) * 16 + (sp or BLOCK) <= 0xa0000,
                 "MZ entry or stack out of bounds")

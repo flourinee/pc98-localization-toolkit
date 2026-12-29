@@ -2,12 +2,13 @@
 import unittest
 
 from helpers import dump
-from test_coverage_runtime_routes import CapturePairs, bind, routes
+import test_coverage_runtime_routes as route_tests
+from test_coverage_runtime_routes import bind, routes
 
 
 class RouteLayers(unittest.TestCase):
     def test_screenshot_tolerance_and_text_layer(self):
-        fixture = CapturePairs()
+        fixture = route_tests.CapturePairs()
         self.addCleanup(fixture.doCleanups)
         fixture.setUp()
         a = routes.capture(fixture.png_manifest, [])
