@@ -64,12 +64,19 @@ def tracks(sheet: str, sectors: int) -> list[Track]:
     return result
 
 
+def _edc_entry(value: int) -> int:
+    for _ in range(8):
+        value = (value >> 1) ^ (0xD8018001 if value & 1 else 0)
+    return value
+
+
+_EDC = tuple(map(_edc_entry, range(256)))
+
+
 def edc(data: bytes) -> int:
     check = 0
     for value in data:
-        check ^= value
-        for _ in range(8):
-            check = (check >> 1) ^ (0xD8018001 if check & 1 else 0)
+        check = (check >> 8) ^ _EDC[(check ^ value) & 255]
     return check
 
 

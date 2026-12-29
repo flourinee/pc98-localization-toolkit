@@ -16,6 +16,17 @@ def mode_one(index, payload):
 
 
 class Discs(unittest.TestCase):
+    def test_edc(self):
+        self.assertEqual(edc(b"123456789"), 0x6EC2EDC4)
+        self.assertEqual(edc(b""), 0)
+        expected = 0
+        data = bytes(range(256)) * 8 + bytes(16)
+        for value in data:
+            expected ^= value
+            for _ in range(8):
+                expected = (expected >> 1) ^ (0xD8018001 if expected & 1 else 0)
+        self.assertEqual(edc(data), expected)
+
     def test_iso(self):
         files = {"A/B/C.DAT": b"abcd" * 1700, "Z.DAT": b""}
         files.update({f"A/{n}.BIN": bytes(n) for n in range(120)})
