@@ -4,6 +4,8 @@ Use Git commits for each completed change and the existing installer for deploym
 
 ## Local checks
 
+For a quick edit cycle, run `python scripts/check.py --tier fast`. One test interpreter runs the modules and classes selected in [fast_suite.py](../tests/fast_suite.py). These cover parsers, the VM, data contracts, text and binary transformations, and small local fixtures. Keep child processes, listening sockets and deployment checks out of this selection. Its report goes to `.artifacts/checks/fast/report.json`. The normal suite still discovers every `test_*.py` once. A regression test checks that the fast selection stays a nonempty subset without duplicate IDs.
+
 Install `requirements-dev.txt` in an isolated Python 3.11+ environment, then run:
 
 ```sh

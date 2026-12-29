@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 
 from bundle import ROOT, write_json
 from validate import validate
@@ -16,10 +17,13 @@ from validate import validate
 def run_command(label, command, logs, *, unittest_report=None):
     if unittest_report is not None:
         unittest_report.unlink(missing_ok=True)
+    started = time.perf_counter()
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    elapsed = time.perf_counter() - started
     content = result.stdout + result.stderr
     (logs / (label + ".txt")).write_text(content, encoding="utf-8")
-    entry = {"name": label, "exit_code": result.returncode, "skipped_tests": False, "ok": result.returncode == 0}
+    entry = {"name": label, "exit_code": result.returncode, "skipped_tests": False,
+             "elapsed_seconds": round(elapsed, 3), "ok": result.returncode == 0}
     if unittest_report is not None:
         try:
             stats = json.loads(unittest_report.read_text(encoding='utf-8'))
@@ -39,15 +43,30 @@ def run_command(label, command, logs, *, unittest_report=None):
         print(content[-6000:], flush=True)
     return entry
 
-def check(report, coverage=False, *, require_full=False, merge_coverage=()):
+def run_tests(runner, logs, pattern):
+    stats = logs / 'unittests.json'
+    command = runner + ['scripts/run_unittests.py', '--start', 'tests', '--pattern', pattern, '--report', str(stats)]
+    return run_command("unittests", command, logs, unittest_report=stats)
+
+
+def check(report, coverage=False, *, require_full=False, merge_coverage=(), tier=None):
+    started = time.perf_counter()
+    if tier == "fast" and (coverage or require_full or merge_coverage):
+        raise ValueError("fast tests cannot supply whole-repository coverage")
     report = Path(report).resolve()
     logs = report.parent / "logs"
     logs.mkdir(parents=True, exist_ok=True)
+    python = [sys.executable, "-X", "utf8", "-B"]
+    if tier == "fast":
+        tests = run_tests(python, logs, "fast_suite.py")
+        write_json(report, {"tier": tier, "ok": tests["ok"], "checks": [tests],
+                            "python": sys.version.split()[0], "platform": sys.platform,
+                            "elapsed_seconds": round(time.perf_counter() - started, 3)})
+        return tests["ok"]
     structure = validate(ROOT)
     if not structure["ok"]:
         write_json(report, {"ok": False, "structure": structure})
         return False
-    python = [sys.executable, "-X", "utf8", "-B"]
     runner = python
     coverage_file = report.parent / 'coverage' / '.coverage'
     if coverage:
@@ -57,9 +76,7 @@ def check(report, coverage=False, *, require_full=False, merge_coverage=()):
                 previous.unlink()
         runner = python + ['-m', 'coverage', 'run', '--parallel-mode', '--data-file', str(coverage_file),
                            '--rcfile', str(ROOT / 'pyproject.toml')]
-    stats = logs / 'unittests.json'
-    command = runner + ['scripts/run_unittests.py', '--start', 'tests', '--pattern', 'test_*.py', '--report', str(stats)]
-    results = [run_command("unittests", command, logs, unittest_report=stats)]
+    results = [run_tests(runner, logs, "test_*.py")]
     tests = [
         ("compression", ["skills/game-compression-codecs/scripts/lzss_toolkit.py", "selftest"]),
         ("font-adapter", ["skills/build-pc98-fonts/scripts/font_container_adapter.py", "self-test"]),
@@ -110,13 +127,18 @@ def check(report, coverage=False, *, require_full=False, merge_coverage=()):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--report", type=Path, default=ROOT / ".artifacts" / "checks" / "report.json")
+    parser.add_argument("--tier", choices=["fast"], help="Run the selected in-process regression suite")
+    parser.add_argument("--report", type=Path, help="JSON report path (defaults to a separate directory per tier)")
     parser.add_argument('--coverage', action='store_true', help='Write repository Python line and branch coverage JSON/XML (development dependencies required)')
     parser.add_argument('--require-full', action='store_true', help='Fail for any uncovered Python line or branch')
     parser.add_argument('--merge-coverage', type=Path, action='append', default=[],
                         help='Also combine an independent platform or native differential coverage.py database')
     args = parser.parse_args()
-    return 0 if check(args.report, coverage=args.coverage or args.require_full or bool(args.merge_coverage),
+    coverage = args.coverage or args.require_full or bool(args.merge_coverage)
+    if args.tier == "fast" and coverage:
+        parser.error("fast tests cannot supply whole-repository coverage")
+    report = args.report or ROOT / ".artifacts" / "checks" / (args.tier or "") / "report.json"
+    return 0 if check(report, tier=args.tier, coverage=coverage,
                       require_full=args.require_full, merge_coverage=args.merge_coverage) else 1
 
 if __name__ == "__main__":
