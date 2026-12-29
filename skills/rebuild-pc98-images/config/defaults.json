@@ -7,7 +7,8 @@
     "compression": "preserve",
     "previews": true,
     "png_compress_level": 6,
-    "enable_project_vcs": false
+    "enable_project_vcs": false,
+    "allow_empty_table": false
   },
   "context": {}
 }

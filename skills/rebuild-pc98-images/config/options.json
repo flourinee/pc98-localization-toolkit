@@ -43,6 +43,12 @@
       "default": false,
       "description": "为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。",
       "used_by": "project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py"
+    },
+    "allow_empty_table": {
+      "type": "boolean",
+      "default": false,
+      "description": "仅对已确认由其他分卷提供链接表的档案启用。",
+      "used_by": "alicesoft_tool.py → --allow-empty-table"
     }
   },
   "tools": {
@@ -50,6 +56,12 @@
       "arguments": {
         "previews": "previews",
         "png_compress_level": "png_compress_level"
+      },
+      "context": {}
+    },
+    "alicesoft_tool.py": {
+      "arguments": {
+        "allow_empty_table": "allow_empty_table"
       },
       "context": {}
     }

@@ -4,6 +4,22 @@
 安装后的应用可将 `<安装位置>/pc98-runtime` 加入模块搜索路径。工具直接接收
 `bytes`，调用者负责确定游戏版本、文件用途和输出路径。不会按资源内部文件名写盘。
 
+## 单条资源命令行
+
+在技能目录执行。省略导出和替换参数时只报告摘要，归档省略索引时只报告条目数。
+
+~~~powershell
+python scripts/alicesoft_tool.py ACG.DAT --archive dri
+python scripts/alicesoft_tool.py ACG.DAT --archive dri --index 1 --format vsp --export work
+python scripts/alicesoft_tool.py ACG.DAT --archive dri --index 1 --format vsp --replace work --out changed.dat
+~~~
+
+物理编号从 0 开始，ALD 使用 --archive ald 和 --disk 指定逻辑映射盘号。
+独立图像省略 --archive 与 --index。raw 原样导出 payload.bin，zl 导出 image.bmp，
+vsp、pms、qnt 按下文 Raster 的布局导出非空的 pixels.bin、palette.bin 和 alpha.bin。
+保持 info.json 与各平面的尺寸不变，编辑后使用同一源文件重建。输出必须为新路径。
+支持 --config 和 --show-options。--allow-empty-table 默认关闭。
+
 ## 组合使用
 
 ```python

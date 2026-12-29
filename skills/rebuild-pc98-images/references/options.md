@@ -12,6 +12,7 @@
 | `previews` | `true` | boolean | 是否写出前后 RGBA 预览；所有比较维度始终报告。 | indexed_compare.py → --previews/--no-previews |
 | `png_compress_level` | `6` | 0..9 | PNG 预览压缩等级，仅影响文件大小，不改像素。 | indexed_compare.py → PNG writer |
 | `enable_project_vcs` | `false` | boolean | 为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。 | project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py |
+| `allow_empty_table` | `false` | boolean | 仅对已确认由其他分卷提供链接表的档案启用。 | alicesoft_tool.py → --allow-empty-table |
 
 ## 上下文文件 (`context`)
 
