@@ -180,13 +180,23 @@ def encode_mapped_text(
     if not font_map.char_to_bytes and encoding == "utf-8" and mapping_policy == "cjk":
         mapping_policy = "unencodable"
     output = bytearray()
+    # Only reuse successful conversions within this call and its exact map/policy.
+    encoded: dict[str, bytes] = {}
     for ch in text:
+        cached = encoded.get(ch)
+        if cached is not None:
+            output.extend(cached)
+            if units is not None:
+                units.append(cached)
+            continue
         validate_scalar(ch, allowed_controls="\r\n\t")
         mapped = font_map.char_to_bytes.get(ch)
         if mapped is not None:
             if units is not None:
                 units.append(mapped)
             output.extend(mapped)
+            if len(encoded) < 256:
+                encoded[ch] = mapped
             continue
         if requires_mapping(ch, encoding, mapping_policy):
             raise MappingError(f"character is not in font map: {ch} U+{ord(ch):04X}")
@@ -199,6 +209,8 @@ def encode_mapped_text(
         if units is not None:
             units.append(native)
         output.extend(native)
+        if len(encoded) < 256:
+            encoded[ch] = native
     return bytes(output)
 
 
