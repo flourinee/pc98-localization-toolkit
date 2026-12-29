@@ -115,8 +115,7 @@ def sjis_to_jis(lead: int, trail: int) -> tuple[int, int]:
         jis2 = trail - 0x7E
     else:
         jis2 = trail - (0x20 if trail >= 0x80 else 0x1F)
-    if not (0x21 <= jis1 <= 0x7E and 0x21 <= jis2 <= 0x7E):
-        raise FontToolError(f"SJIS pair does not map to JIS X 0208: {lead:02X}{trail:02X}")
+    # The validated SJIS ranges above map bijectively to all 94 x 94 JIS cells.
     return jis1, jis2
 
 

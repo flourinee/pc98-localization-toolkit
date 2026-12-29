@@ -18,7 +18,7 @@ from typing import Any
 import wave
 
 ROOT = Path(__file__).resolve().parents[1]
-CASES = ("compress", "decompress", "vram", "indexed", "pcm", "bitmap")
+CASES = ("compress", "decompress", "vram", "indexed", "pcm", "bitmap", "relocate", "diff")
 
 
 def prepare(path, case, quick):
@@ -53,6 +53,18 @@ def workload(skills, case, path, quick):
         if case == 'compress':
             return lambda: z.compress(data, p)
         return lambda: z.decompress(data, 131072, p)
+    if case == 'diff':
+        from pc98_toolkit.binary import difference_runs
+        left = data * (1 if quick else 8)
+        right = bytearray(left)
+        for pos in range(0, len(left), 4096):
+            right[pos] ^= 1
+        target = bytes(right)
+        return lambda: difference_runs(left, target)
+    if case == 'relocate':
+        from pc98_toolkit.native import relocate_fields
+        fields = [(4 * i, 2, i, False, i % 2 == 0) for i in range(128 if quick else 32768)]
+        return lambda: relocate_fields(data, fields)
     if case == 'bitmap':
         from common.pc98_font import FontLayout, FontMap, Bmp1Image, verify_bmp
         layout = FontLayout('bench', 1024, 1024, 16, 16, 16, 16, 0, 0, 0, 0, 33, 96, 33, 96, 'cp932')

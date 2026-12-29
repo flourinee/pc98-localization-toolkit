@@ -28,7 +28,24 @@ static Lzss params(const py::tuple& p) {
             p[6].cast<Byte>(), p[7].cast<bool>(), p[8].cast<bool>()};
 }
 
+static Field field(const py::tuple& row) {
+    if (row.size() != 5) throw py::value_error("invalid field count");
+    return {row[0].cast<int64_t>(), row[1].cast<int64_t>(), row[2].cast<int64_t>(),
+            row[3].cast<bool>(), row[4].cast<bool>()};
+}
+
 PYBIND11_MODULE(_pc98_native, m) {
+    m.def("difference_runs", [](py::bytes left, py::bytes right) {
+        auto a = view(left), b = view(right);
+        return compute([&] { return difference_runs(a, b); });
+    });
+    m.def("relocate_fields", [](py::bytes data, const py::tuple& fields) {
+        auto input = view(data);
+        std::vector<Field> decoded;
+        decoded.reserve(fields.size());
+        for (const auto& row : fields) decoded.push_back(field(row.cast<py::tuple>()));
+        return as_bytes(compute([&] { return relocate_fields(input, decoded); }));
+    });
     m.def("lzss_decompress", [](py::bytes src, size_t size, py::tuple values) {
         auto input = view(src);
         auto p = params(values);

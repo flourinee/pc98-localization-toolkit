@@ -16,7 +16,7 @@ from pc98_toolkit.options import configured_args
 from pc98_toolkit.io import CLI_ERRORS, protect_inputs, publish_directory
 
 
-def restore_batch(batch, reviewed_csv, structure_path, out_dir):
+def restore_batch(batch, reviewed_csv, structure_path, out_dir, anchors_path=None):
     meta, _ = load_batch(batch)
     rows = read_csv(reviewed_csv, meta)
     pack_bytes = Path(structure_path).read_bytes()
@@ -30,6 +30,9 @@ def restore_batch(batch, reviewed_csv, structure_path, out_dir):
     structures = pack.get("structures")
     if not isinstance(structures, dict) or set(structures) - {row["id"] for row in rows}:
         raise ValueError("structure pack has invalid or unknown IDs")
+    rules = json.loads(Path(anchors_path).read_bytes()) if anchors_path else {}
+    if not isinstance(rules, dict) or rules.keys() - structures.keys():
+        raise ValueError("unknown record in anchors")
     output, report_rows = rows, []
     for row in output:
         if row["id"] not in structures or row["decision"] == "skip":
@@ -43,14 +46,14 @@ def restore_batch(batch, reviewed_csv, structure_path, out_dir):
         ensure_plain(plain, pack["placeholder_regex"], pack["structural_symbols"])
         if structure["plain_text"].strip() and not plain.strip():
             raise ValueError("nonempty source prose lacks a reviewed translation")
-        restored = restore_validated(structure, plain)
+        restored = restore_validated(structure, plain, anchors=rules.get(row["id"]))
         guard_text(row["original_text"], restored["text"], pack["placeholder_regex"])
         row["translation"] = restored["text"]
         if "_phases" in row:
             row["_phases"][meta["target_field"]] = restored["text"]
         report_rows.append(restored)
     out_dir = Path(out_dir).resolve()
-    protect_inputs(out_dir, [batch, reviewed_csv, structure_path])
+    protect_inputs(out_dir, [batch, reviewed_csv, structure_path] + ([anchors_path] if anchors_path else []))
     out_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".pc98-restore-", dir=out_dir.parent) as temp:
         staged = Path(temp) / "restored"
@@ -71,9 +74,10 @@ def main():
     parser.add_argument("--reviewed-csv", type=Path, required=True)
     parser.add_argument("--structure", type=Path, required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
+    parser.add_argument("--anchors", type=Path, help="Per-record inline placement rules")
     args = configured_args(parser, "translate-pc98-text", "restore_text_structure.py")
     try:
-        result = restore_batch(args.batch, args.reviewed_csv, args.structure, args.out_dir)
+        result = restore_batch(args.batch, args.reviewed_csv, args.structure, args.out_dir, args.anchors)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except CLI_ERRORS as exc:

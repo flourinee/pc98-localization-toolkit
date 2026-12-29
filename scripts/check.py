@@ -39,7 +39,7 @@ def run_command(label, command, logs, *, unittest_report=None):
         print(content[-6000:], flush=True)
     return entry
 
-def check(report, coverage=False):
+def check(report, coverage=False, *, require_full=False):
     report = Path(report).resolve()
     logs = report.parent / "logs"
     logs.mkdir(parents=True, exist_ok=True)
@@ -94,15 +94,23 @@ def check(report, coverage=False):
     result = {"ok": all(r["ok"] for r in results), "python": sys.version.split()[0], "platform": sys.platform, "structure": structure, "checks": results}
     if coverage and (coverage_file.parent / 'coverage.json').is_file():
         result['coverage'] = {'totals': json.loads((coverage_file.parent / 'coverage.json').read_text(encoding='utf-8'))['totals']}
+    if require_full:
+        totals = result.get("coverage", {}).get("totals", {})
+        result["full_python_coverage"] = (totals.get("num_statements", 0) > 0
+                                           and totals.get("num_branches", 0) > 0
+                                           and totals.get("missing_lines") == 0
+                                           and totals.get("missing_branches") == 0)
+        result["ok"] = result["ok"] and result["full_python_coverage"]
     write_json(report, result)
     return result["ok"]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path, default=ROOT / ".artifacts" / "checks" / "report.json")
-    parser.add_argument('--coverage', action='store_true', help='Write shared-runtime branch coverage JSON/XML (development dependencies required)')
+    parser.add_argument('--coverage', action='store_true', help='Write repository Python line and branch coverage JSON/XML (development dependencies required)')
+    parser.add_argument('--require-full', action='store_true', help='Fail for any uncovered Python line or branch')
     args = parser.parse_args()
-    return 0 if check(args.report, coverage=args.coverage) else 1
+    return 0 if check(args.report, coverage=args.coverage or args.require_full, require_full=args.require_full) else 1
 
 if __name__ == "__main__":
     raise SystemExit(main())

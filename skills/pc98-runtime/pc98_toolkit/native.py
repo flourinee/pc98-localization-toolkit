@@ -10,7 +10,7 @@ from pathlib import Path
 import sysconfig
 from types import ModuleType
 from typing import Any, cast
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from .errors import ToolkitError
 from .io import read_json, sha256_file
@@ -91,6 +91,10 @@ def selftest() -> None:
         raise ToolkitError("native palette self-test failed")
     if module.pcm_stats(b'\0\0\0\x80' * 4, 4) != (4, 4, 4, 1 << 31, 1, 0):
         raise ToolkitError("native PCM self-test failed")
+    if module.relocate_fields(bytes(3), ((1, 2, -2, True, True),)) != b'\0\xff\xfe':
+        raise ToolkitError("native relocation self-test failed")
+    if module.difference_runs(b"abc", b"xxcy") != [[0, 2], [3, 4]]:
+        raise ToolkitError("native binary comparison self-test failed")
     sample = (bytes(4), 4, True, True)
     if module.verify_bitmap(sample, None, 8, 1, 1, 1, [(0, 0)]) != ([0], 0, 0):
         raise ToolkitError("native bitmap self-test failed")
@@ -98,3 +102,34 @@ def selftest() -> None:
 
 def used_capabilities() -> frozenset[str]:
     return frozenset(_used)
+
+
+# offset, byte width, final integer value, signed, big endian.
+Field = tuple[int, int, int, bool, bool]
+
+
+def _relocate_python(data: bytes, fields: Sequence[Field]) -> bytes:
+    out = bytearray(data)
+    for offset, width, value, signed, big in fields:
+        out[offset:offset + width] = value.to_bytes(width, "big" if big else "little", signed=signed)
+    return bytes(out)
+
+
+def relocate_fields(data: bytes, fields: Sequence[Field]) -> bytes:
+    """Apply a sorted, non-overlapping batch. Neither the fields nor input are mutated."""
+    records = tuple(fields)
+    end = 0
+    for offset, width, value, signed, big in records:
+        if (type(offset) is not int or type(width) is not int or type(value) is not int
+                or type(signed) is not bool or type(big) is not bool):
+            raise ToolkitError("invalid relocation field types")
+        if width not in (1, 2, 4) or offset < end or offset + width > len(data):
+            raise ToolkitError("invalid or overlapping relocation field")
+        limit = 1 << (8 * width - signed)
+        if not (-limit if signed else 0) <= value < limit:
+            raise ToolkitError("relocation value out of range")
+        end = offset + width
+    kernel = resolve("relocate_fields", PACKAGE.parents[1])
+    if kernel is not None:
+        return cast(bytes, kernel(bytes(data), records))
+    return _relocate_python(data, records)
