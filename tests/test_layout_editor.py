@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: GPL-2.0-only
+import csv
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "skills/build-pc98-text-toolchain/scripts"))
+import layout_project
+from pc98_toolkit import text_manifest as tm
+from pc98_toolkit.io import atomic_json, digest, read_json
+from pc98_toolkit.static_adapter import SpecAdapter
+from pc98_toolkit.static_interpreter import decode
+from pc98_toolkit.static_op_spec import load_spec
+from pc98_toolkit.targets import build_targets
+
+
+class Fixture(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
+        self.manifest = self.root / "master.json"
+        self.out = self.root / "output"
+        self.profile = self.root / "view.json"
+        self.cfg = dict(initial="large", windows=dict(large=dict(width=160, height=32),
+                                                      narrow=dict(width=48, height=16)),
+                        samples={"name": ["甲", "甲乙丙"]}, record_windows={"b": "narrow"})
+        atomic_json(self.profile, self.cfg)
+        raw = self.root / "test.bin"
+        raw.write_bytes(b"A\x02B!")
+        self.data = tm.create(dict(adapter_id="sample", files=[{
+            "file": raw.name, "records": [
+                dict(id="a", kind="text", offset=0, length=1, raw_hex="41", original_text="Hi {name}", speaker="ANA"),
+                dict(id="ctl", kind="control", offset=1, length=1, raw_hex="02"),
+                dict(id="b", kind="text", offset=2, length=1, raw_hex="42", original_text="B", translation_draft="副本"),
+                dict(id="locked", kind="text", offset=3, length=1, raw_hex="21", original_text="!", locked=True)
+            ]}]), self.root)
+        atomic_json(self.manifest, self.data)
+        self.project = layout_project.LayoutProject(self.manifest, self.profile)
+
+
+class Project(Fixture):
+    def test_edit_full_csv_and_export(self):
+        p = self.project
+        self.assertEqual(p.search("ana"), ["a"])
+        self.assertEqual(p.search("副本"), ["b"])
+        self.assertEqual(p.window("b").width, 48)
+        self.assertEqual(p.preview("a", "{name}")["samples"], 2)
+        self.assertFalse(p.writable("locked"))
+        for key, text in (("locked", "阻止"), ("a", "   "), ("a", "你好"), ("b", "abcd\n"),
+                          ("b", "甲乙丙丁"), ("a", "Hi {name}{name}")):
+            with self.assertRaises(ValueError):
+                p.approve(key, text)
+        p.approve("a", "欢迎，{name}")
+        self.assertTrue(p.dirty)
+        p.approve("a", "欢迎，{name}")
+        with self.assertRaisesRegex(ValueError, "overlaps"):
+            p.export(self.root)
+        self.assertEqual(p.export(self.out), 1)
+        self.assertFalse(p.dirty)
+        view = self.out / "text.csv"
+        data = tm.load(self.out / "text-manifest.json")
+        self.assertEqual(tm.import_view(data, view), data)
+        with view.open(encoding="utf-8-sig", newline="") as src:
+            rows = list(csv.DictReader(src))
+        rows[1]["translation_final"] = "更新"
+        with view.open("w", encoding="utf-8-sig", newline="") as dest:
+            writer = csv.DictWriter(dest, fieldnames=rows[0])
+            writer.writeheader()
+            writer.writerows(rows)
+        updated = layout_project.LayoutProject(self.out / "text-manifest.json", self.profile, view)
+        next_dir = self.root / "更新"
+        self.assertEqual(updated.export(next_dir), 2)
+        self.assertEqual(read_json(next_dir / "reviewed.json"), {"a": "欢迎，{name}", "b": "更新"})
+        p.approve("b", "新稿")
+        with self.assertRaisesRegex(ValueError, "modified"):
+            p.export(self.out)
+        self.assertEqual(read_json(self.manifest), self.data)
+        self.profile.write_text("{}", encoding="utf8")
+        with self.assertRaisesRegex(ValueError, "外部修改"):
+            p.export(self.root / "fresh")
+
+    def test_target_consumer(self):
+        folder = ROOT / "examples/static-interpreter"
+        source, spec = folder / "SCENE.BIN", folder / "op-spec.json"
+        raw = source.read_bytes()
+        decoded = decode(SpecAdapter(load_spec(spec), "SCENE.BIN"), raw, source.name)
+        master = tm.create(decoded, folder)
+        atomic_json(self.manifest, master)
+        self.cfg["record_windows"] = {}
+        atomic_json(self.profile, self.cfg)
+        project = layout_project.LayoutProject(self.manifest, self.profile)
+        project.approve("SCENE.BIN:message:0", "LONG")
+        project.export(self.out)
+        plan = dict(translations="output/reviewed.json", targets={"dos": dict(
+            source=str(source), spec=str(spec), stream="SCENE.BIN", sha256=digest(raw), capacity=28)})
+        atomic_json(self.root / "plan.json", plan)
+        self.assertTrue(build_targets(self.root / "plan.json", self.root / "compiled")["ok"])
+        self.assertIn(b"LONG", (self.root / "compiled/dos/stream.bin").read_bytes())
+
+    def test_empty_or_invalid_descriptor(self):
+        for obj in (dict(initial="unknown"), dict(record_windows={"absent": "large"}),
+                    dict(record_windows={"a": "missing"})):
+            self.profile.write_text(json.dumps(self.cfg | obj))
+            with self.assertRaisesRegex(ValueError, "unknown"):
+                layout_project.LayoutProject(self.manifest, self.profile)
+        file = self.data["files"][0]
+        file["records"] = []
+        file["sha256"] = digest(b"")
+        file["size"] = 0
+        atomic_json(self.manifest, self.data)
+        with self.assertRaisesRegex(ValueError, "no text"):
+            layout_project.LayoutProject(self.manifest, self.profile)
