@@ -2,6 +2,7 @@
 """Generate an EngineAdapter from ordered, recovered opcode rules."""
 from __future__ import annotations
 
+import codecs
 from collections.abc import Sequence
 from typing import Any
 
@@ -9,11 +10,25 @@ from .address_fields import verify_fields
 from .contracts import TextFile
 from .engine_adapter import EngineAdapter, Reference, StructuralFixup, Token
 from .errors import AdapterError
+from .font_codec import is_sjis_lead, is_sjis_trail
 from .static_op_spec import INTEGER_TYPES, LoadedSpec, load_spec, require
 
 
 def in_ranges(value: int, ranges: list[list[int]]) -> bool:
     return any(first <= value <= last for first, last in ranges)
+
+
+def _string_end(data: bytes, start: int, terminator: bytes, encoding: str) -> int:
+    """A trail byte (e.g. the 5C in CP932 815C) cannot start a delimiter."""
+    if not is_sjis_trail(terminator[0]) or codecs.lookup(encoding).name not in {
+            "cp932", "shift_jis", "shift_jis_2004", "shift_jisx0213", "ascii"}:
+        return data.find(terminator, start)
+    cursor = start
+    while cursor < len(data):
+        if data.startswith(terminator, cursor):
+            return cursor
+        cursor += 2 if is_sjis_lead(data[cursor]) else 1
+    return -1
 
 
 class SpecAdapter(EngineAdapter):
@@ -74,7 +89,7 @@ class SpecAdapter(EngineAdapter):
             else:
                 if kind == "cstring":
                     terminator = bytes.fromhex(operand["terminator_hex"])
-                    end = data.find(terminator, cursor)
+                    end = _string_end(data, cursor, terminator, operand.get("encoding", self.encoding))
                     require(end >= 0, f"unterminated {key} at 0x{offset:X}")
                     stop = end + len(terminator)
                 else:
@@ -129,7 +144,8 @@ class SpecAdapter(EngineAdapter):
                     field.get("encoding", self.encoding), errors="strict")
                 if kind == "cstring":
                     terminator = bytes.fromhex(field["terminator_hex"])
-                    require(terminator not in raw, "encoded text collides with string terminator")
+                    require(_string_end(raw + terminator, 0, terminator, field.get("encoding", self.encoding)) == len(raw),
+                            "encoded text collides with string terminator")
                     raw += terminator
                 output.extend(raw)
         return bytes(output)
