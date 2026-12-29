@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import tempfile
@@ -13,7 +12,7 @@ from pathlib import Path
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit import options as runtime_options  # noqa: F401 - legacy import
 from pc98_toolkit.font_package import ReleaseError, copy_file, copy_options_runtime as _copy_runtime
 from pc98_toolkit.io import CLI_ERRORS, publish_file
@@ -193,7 +192,7 @@ def _write_zip(root: Path, output: Path) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument("command", choices=("verify", "package"))
     parser.add_argument("--skill-root", type=Path, default=Path(__file__).resolve().parents[2] / "build-pc98-fonts")
     parser.add_argument("--out", type=Path)

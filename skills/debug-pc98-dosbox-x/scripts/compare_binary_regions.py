@@ -10,7 +10,7 @@ from pathlib import Path
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS
 
 
@@ -30,7 +30,7 @@ def read_region(path: Path, start: int, length: int | None) -> bytes:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument("original", type=Path)
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--start", type=integer, default=0)

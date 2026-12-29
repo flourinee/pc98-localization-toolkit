@@ -8,7 +8,7 @@ import sys
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.errors import require
 from pc98_toolkit.formats.archives import Archive, read_ald, read_dri
 from pc98_toolkit.formats.pms import decode_pms, _encode_template as encode_pms
@@ -76,7 +76,7 @@ def process(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("--archive", choices=("dri", "ald"))
     parser.add_argument("--index", type=int)

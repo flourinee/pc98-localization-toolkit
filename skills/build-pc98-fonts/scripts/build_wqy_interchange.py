@@ -4,13 +4,12 @@
 
 from __future__ import annotations
 
-import argparse
 import json
 from pathlib import Path
 import sys
 _base = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_base if (_base / "pc98_toolkit").is_dir() else _base.parent / "pc98-runtime"))
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS, protect_inputs, sha256_file, digest
 
 
@@ -19,7 +18,7 @@ EXPECTED_FONT_HASH = "F6CEE919184896FBCB2DD9CA3F9EC51E697665C56215D13941D5837C4C
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument("--map", type=Path, required=True)
     parser.add_argument("--font", type=Path)
     parser.add_argument("--common-root", type=Path)

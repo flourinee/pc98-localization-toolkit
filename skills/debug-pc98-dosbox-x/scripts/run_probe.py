@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Run an explicit, hash-pinned PC-98 probe in a fresh DOSBox-X directory."""
 from __future__ import annotations
-import argparse
 import hashlib
 import json
 from pathlib import Path, PureWindowsPath
@@ -12,7 +11,7 @@ import time
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 
 
 def digest(path):
@@ -252,7 +251,7 @@ def run(job):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     for option in ['plan', 'game-dir', 'out-dir', 'emulator']:
         parser.add_argument('--' + option, type=Path, required=True)
     parser.add_argument('--check', action='store_true', help='Validate all paths/hashes without writing or launching')

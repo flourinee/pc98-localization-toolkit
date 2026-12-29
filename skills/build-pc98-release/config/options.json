@@ -357,13 +357,7 @@
       },
       "context": {}
     },
-    "package_gpl_release.py:verify": {
-      "arguments": {},
-      "context": {
-        "profile": "font_profile"
-      }
-    },
-    "package_gpl_release.py:package": {
+    "package_gpl_release.py": {
       "arguments": {},
       "context": {
         "profile": "font_profile"

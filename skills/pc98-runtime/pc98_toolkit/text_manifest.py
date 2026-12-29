@@ -3,7 +3,6 @@
 from __future__ import annotations
 from collections.abc import Mapping
 
-import argparse
 from collections.abc import Iterator, Sequence
 import copy
 import csv
@@ -16,7 +15,7 @@ from typing import Any, cast
 from .contracts import CsvLayout, EffectiveRecord, TextFile, TextManifest, TextRecord, check_fields
 from .errors import ToolkitError
 from .io import CLI_ERRORS, atomic_json as _atomic_json, digest as digest, fingerprint as fingerprint, read_json as read_json
-from .options import configured_args, project_vcs_enabled
+from .options import ConfiguredParser, configured_args, project_vcs_enabled
 
 FORMAT = 'pc98-text-manifest-v2'
 TRANSLATION_FIELDS = ('translation_draft', 'translation_second', 'translation_final')
@@ -370,7 +369,7 @@ def migrate(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
     p = sub.add_parser('create'); p.add_argument('--input', type=Path, required=True); p.add_argument('--source-root', type=Path, required=True); p.add_argument('--out', type=Path, required=True)
     p = sub.add_parser('migrate'); p.add_argument('--manifest', type=Path, required=True); p.add_argument('--csv', type=Path, required=True); p.add_argument('--controls', type=Path, required=True); p.add_argument('--source-root', type=Path, required=True); p.add_argument('--first-field', default='translation_draft'); p.add_argument('--final-field', default='translation_final'); p.add_argument('--out', type=Path, required=True)

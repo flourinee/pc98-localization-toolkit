@@ -3,12 +3,11 @@
 """Review PC-98 text, preview window metrics and publish a separate edition."""
 from __future__ import annotations
 
-import argparse
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_toolkit.options import configured_args
+from pc98_toolkit.options import ConfiguredParser, configured_args
 from layout_project import LayoutProject
 
 
@@ -225,7 +224,7 @@ class Editor:
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--profile", type=Path, required=True)
     parser.add_argument("--csv", type=Path, help="Optional fingerprinted CSV")

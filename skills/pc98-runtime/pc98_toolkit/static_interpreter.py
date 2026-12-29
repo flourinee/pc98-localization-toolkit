@@ -2,7 +2,6 @@
 """Build, decode, graph and execute an evidence-bound static opcode interpreter."""
 from __future__ import annotations
 
-import argparse
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -12,7 +11,7 @@ from typing import Any
 
 from . import report_logs
 from .io import protect_inputs, publish_directory, atomic_json, digest, json_bytes, read_json, sha256_file
-from .options import configured_args
+from .options import ConfiguredParser, configured_args
 from .font_codec import load_map
 from .page_graph import read_pages
 from .static_adapter import SpecAdapter
@@ -96,7 +95,7 @@ def decode(adapter: SpecAdapter, data: bytes, file_name: str, *, pages: dict[str
 
 def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
          expected_spec_sha256: str | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
     for command in ("build", "decode", "cfg", "run", "relocate", "explore"):
         child = subparsers.add_parser(command)

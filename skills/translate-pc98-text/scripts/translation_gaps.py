@@ -21,7 +21,7 @@ from pc98_toolkit.contracts import TextManifest, TextRecord, TextFile
 from translation_context import tm as tm, source_projection, make_context, validate_context
 import gap_handoff
 from terminology import validate_terms
-from pc98_options import configured_args, read_json
+from pc98_options import ConfiguredParser, configured_args, read_json
 from pc98_toolkit.io import CLI_ERRORS, publish_directory, atomic_write, json_bytes as json_bytes, sha256_file
 from pc98_toolkit.audit_localization import DEFAULT_PLACEHOLDERS
 
@@ -362,7 +362,7 @@ def review_context(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("scan", "export", "import", "review-context"):
         p = sub.add_parser(name); p.add_argument("--manifest", type=Path, required=True)

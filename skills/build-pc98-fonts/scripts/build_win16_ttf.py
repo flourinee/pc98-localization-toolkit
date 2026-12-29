@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_toolkit.io import atomic_write, digest, protect_inputs, read_json
 from pc98_toolkit.errors import require
 from pc98_toolkit.font_codec import is_sjis_lead, is_sjis_trail, jis_to_sjis
-from pc98_toolkit.options import configured_args
+from pc98_toolkit.options import ConfiguredParser, configured_args
 
 
 def outline(mask, width, height, stride):
@@ -133,7 +133,7 @@ def build(report, payload, family, *, advance_mode="slot", code_format="sjis", m
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     for name in ("manifest", "masks", "out"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--family", required=True)

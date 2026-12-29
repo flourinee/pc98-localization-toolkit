@@ -7,7 +7,7 @@ from pathlib import Path
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS
 from pc98_toolkit.graphics import Frame as Frame, compare_frames as compare_frames, pixel_difference as pixel_difference, prepare_output
 from pc98_toolkit.errors import ToolkitError
@@ -36,7 +36,7 @@ def load_frame(path):
         return Frame(image.width,image.height,image.tobytes(),palette,transparency).validate()
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = ConfiguredParser(description=__doc__)
     p.add_argument('before',type=Path); p.add_argument('after',type=Path)
     p.add_argument('--out-dir',type=Path,required=True)
     p.add_argument('--previews', action=argparse.BooleanOptionalAction, default=True)

@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Offline production commands; paths inside a plan are relative to that plan."""
 
-import argparse
 import json
 from pathlib import Path
 import wave
@@ -178,7 +177,9 @@ def process(task, plan, out, *, baseline=None):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    from pc98_toolkit.options import ConfiguredParser, configured_args
+
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument(
         "task",
         choices=TASKS,
@@ -187,7 +188,6 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, help="Read-only prior target directory for impact or build")
     report_logs.add_log_options(parser)
-    from pc98_toolkit.options import configured_args
 
     args = configured_args(parser, "build-pc98-release", "production.py", argv)
     try:

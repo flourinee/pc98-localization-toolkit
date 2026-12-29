@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
 """Export parser records through the canonical manifest; legacy flag names remain accepted."""
-import argparse
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_toolkit.text_manifest import atomic_json, create, export_views, read_json, minimal_identity_path
 
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     for flag in ('input', 'text-csv', 'controls', 'manifest', 'source-root'):
         parser.add_argument('--' + flag, type=Path, required=True)
     parser.add_argument('--csv-layout', choices=['full','minimal'], default='full')

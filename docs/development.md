@@ -45,6 +45,10 @@ python scripts/check.py --require-full --merge-coverage .artifacts/bridge --merg
 
 On the Python branch, omit the bridge run and its merge argument. A nonzero exit with all unit tests passing still requires inspection of `full_python_coverage` and `coverage/coverage.json`. Report missing lines and missing branches separately. Keep the C++ result separate from Python. Use `scripts/coverage_native.py` with the appropriate Clang/LLVM suffix to check the C++ source units, bindings and tests. On main, validate GCC reflection independently as described in the build guide. Unsupported compiler probes must not count as a successful reflection test.
 
+## Configured CLI entry points
+
+Use `ConfiguredParser` from `pc98_toolkit.options` or `pc98_options` for tools calling `configured_args`. It retains the actions returned by public argument and subparser registration. Bind configurable options directly on the parser or its subparser. The shared resolver lets argparse choose the command, applies temporary defaults, and restores the declarations even on a parse error. Repeated CLI flags replace configured lists. Only existing callers that supply a plain `argparse.ArgumentParser` need the compatibility lookup in `cli_options.py`. Keep execution policy in the tool, after the non-executing `--show-options` path.
+
 ## Dependency locks
 
 The root `requirements.in` and `requirements-dev.in` describe toolkit dependencies. The corresponding lock files include transitive dependencies, environment markers and distribution SHA-256 values. The [upstream IDA-MCP submodule](ida-mcp.md) manages its own dependencies and tests.

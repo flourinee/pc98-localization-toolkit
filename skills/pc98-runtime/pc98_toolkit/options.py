@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Resolve skill/project configurations and bind CLI defaults."""
 from __future__ import annotations
-from collections.abc import Iterator
 
 import argparse
 from collections.abc import Mapping, Sequence
@@ -16,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from .contracts import TranslationContract
 
+from .cli_options import ConfiguredParser as ConfiguredParser, parse_bound
 from .errors import ToolkitError
 from .io import CLI_ERRORS, atomic_json, digest as digest, fingerprint as fingerprint, read_json as read_json
 
@@ -292,41 +292,6 @@ def inherit(
     }
 
 
-def _parsers(parser: argparse.ArgumentParser) -> Iterator[argparse.ArgumentParser]:
-    yield parser
-    for action in parser._actions:
-        if isinstance(action, argparse._SubParsersAction):
-            for sub in action.choices.values():
-                yield from _parsers(sub)
-
-
-def _command(parser: argparse.ArgumentParser, argv: Sequence[str]) -> str | None:
-    choices = next((a.choices for a in parser._actions if isinstance(a, argparse._SubParsersAction)), {})
-    args = iter(argv)
-    for arg in args:
-        if arg in choices:
-            return arg
-        action = parser._option_string_actions.get(arg)
-        if action and action.nargs != 0:
-            for _ in range(action.nargs if isinstance(action.nargs, int) else 1):
-                next(args, None)
-    return None
-
-
-def _parse(parser: argparse.ArgumentParser, args: Sequence[str]) -> argparse.Namespace:
-    defaults = {}
-    for sub in _parsers(parser):
-        for action in sub._actions:
-            if isinstance(action, argparse._AppendAction) and action.default:
-                defaults[action.dest] = action.default
-                action.default = argparse.SUPPRESS
-    result = parser.parse_args(args)
-    for dest, default in defaults.items():
-        if not hasattr(result, dest):
-            setattr(result, dest, default)
-    return result
-
-
 def configured_args(parser: argparse.ArgumentParser, skill: str, script: str,
                     argv: Sequence[str] | None = None, skills_root: Path = SKILLS) -> argparse.Namespace:
     """Resolve a CLI invocation; --config provides defaults, explicit CLI flags win."""
@@ -338,7 +303,7 @@ def configured_args(parser: argparse.ArgumentParser, skill: str, script: str,
     if not config.config:
         if config.show_options:
             parser.error("--show-options requires --config")
-        result = _parse(copy.deepcopy(parser), remaining)
+        result, _ = parse_bound(parser, remaining, script, {}, {})
         result.pc98_options = {}
         result.pc98_context = {}
         return result
@@ -348,26 +313,9 @@ def configured_args(parser: argparse.ArgumentParser, skill: str, script: str,
         entries = resolve(config.config, skills_root, [skill])
         entry = entries[skill]
         spec = catalog(skill, skills_root)
-        command = _command(parser, remaining)
-        tool = spec["tools"].get(f"{script}:{command}", spec["tools"].get(script, {}))
+        result, tool = parse_bound(parser, remaining, script, spec["tools"], entry)
         bindings = tool.get("arguments", {})
         context_bindings = tool.get("context", {})
-        parser = copy.deepcopy(parser)
-        for sub in _parsers(parser):
-            for action in sub._actions:
-                if action.dest in bindings:
-                    value = entry["options"][bindings[action.dest]]
-                elif action.dest in context_bindings and context_bindings[action.dest] in entry["context"]:
-                    value = entry["context"][context_bindings[action.dest]]["path"]
-                else:
-                    continue
-                if value is not None and callable(action.type) and isinstance(value, (str, list)):
-                    value = [action.type(v) for v in value] if isinstance(value, list) else action.type(value)
-                action.default = value
-                if value is not None:
-                    action.required = False
-                sub._defaults.pop(action.dest, None)
-        result = _parse(parser, remaining)
         effective_options = dict(entry["options"])
         for dest, key in bindings.items():
             value = getattr(result, dest)

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Build reproducible multi-source neutral glyphs with exact per-glyph provenance."""
-import argparse
 import tempfile
 from pathlib import Path
 import sys
@@ -10,7 +9,7 @@ sys.path.insert(0, str(_base if (_base / "pc98_toolkit").is_dir() else _base.par
 from pc98_toolkit.font_sources import load_profile, profile_inputs, sha, wqy_profile
 from pc98_toolkit.io import CLI_ERRORS, digest, atomic_json, publish_directory
 from pc98_toolkit.graphics import pack_rows
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 
 sys.path.insert(0, str(_base / 'assets'))
 from common.pc98_font import load_font_map, FontToolError
@@ -140,7 +139,7 @@ def render(profile, base, map_path, columns, *, fixed_columns=False):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = ConfiguredParser(description=__doc__)
     sub = p.add_subparsers(dest='command', required=True)
     q = sub.add_parser('wqy-profile')
     q.add_argument('--out', type=Path, required=True)

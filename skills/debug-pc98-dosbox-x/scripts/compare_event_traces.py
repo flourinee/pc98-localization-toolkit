@@ -11,7 +11,7 @@ from typing import Any
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS
 
 
@@ -57,7 +57,7 @@ def describe(event: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument("original", type=Path)
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--ignore-field", action="append", default=[])

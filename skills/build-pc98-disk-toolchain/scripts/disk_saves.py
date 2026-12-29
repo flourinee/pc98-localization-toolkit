@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import argparse
 from collections.abc import Sequence
 import json
 from pathlib import Path
@@ -12,7 +11,7 @@ from typing import Any
 
 from pc98_disk import SKILL, open_volume, publish, safe_relative, save_json
 from disk_formats import read_image
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS, digest, protect_inputs, read_json
 from pc98_toolkit.saves import SaveMaps, convert_save, load_save_maps
 from pc98_toolkit.static_op_spec import require
@@ -101,7 +100,7 @@ def disk_saves(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument("--image", type=Path, required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group(required=True)

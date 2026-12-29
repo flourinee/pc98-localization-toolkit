@@ -3,7 +3,6 @@
 """Execute bounded, explicitly modelled 16-bit paths without invoking host DOS/Win16 services."""
 from __future__ import annotations
 
-import argparse
 from importlib import import_module
 from typing import Any
 import json
@@ -18,7 +17,7 @@ from ne_format import NEImage, identify, span
 from ne_audit import audit_relocations
 from pc98_toolkit.io import atomic_json, digest, protect_inputs
 from pc98_toolkit.binary import check_int, u16le
-from pc98_toolkit.options import configured_args
+from pc98_toolkit.options import ConfiguredParser, configured_args
 from pc98_toolkit.music import check_volume, volume_update
 
 FORMAT = "pc98-x86-probe-v1"
@@ -346,7 +345,7 @@ def execute(data, plan):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)

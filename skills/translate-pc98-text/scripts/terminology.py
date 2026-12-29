@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Validate scoped terminology and report contextual candidates without editing prose."""
-import argparse
 from collections import deque
 import json
 from pathlib import Path
@@ -9,7 +8,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_toolkit.text_manifest import load, read_json, effective_records, atomic_json
 
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS
 
 
@@ -138,7 +137,7 @@ def audit_terms(data, records):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = ConfiguredParser(description=__doc__)
     p.add_argument('--terminology', type=Path, required=True)
     p.add_argument('--manifest', type=Path, required=True)
     p.add_argument('--overrides', type=Path, action='append', default=[])

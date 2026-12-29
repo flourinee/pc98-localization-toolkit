@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Read complete rendered audio and validate declared ending evidence and sample statistics."""
-import argparse
 from typing import Any
 import json
 import math
@@ -12,7 +11,7 @@ import wave
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.binary import check_int
 from pc98_toolkit.io import CLI_ERRORS, atomic_write, digest, json_bytes, sha256_file
 from pc98_toolkit.music import audit_loop, check_volume
@@ -179,7 +178,7 @@ def audit(
     return {'format':'pc98-audio-report-v1','plan_sha256':digest(raw),'tracks':reports,'ok':all(r['status']=='verified' for r in reports)}
 
 def main() -> int:
-    p = argparse.ArgumentParser(description=__doc__)
+    p = ConfiguredParser(description=__doc__)
     p.add_argument('--plan',type=Path,required=True);p.add_argument('--report',type=Path,required=True);p.add_argument('--ffmpeg',type=Path)
     p.add_argument('--read-frames', type=int, default=65536)
     p.add_argument('--decode-codec', choices=['pcm_u8','pcm_s16le'], default='pcm_s16le')

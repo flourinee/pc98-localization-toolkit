@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Prepare all original/translated text and the complete glossary for reading."""
-import argparse
 import json
 from pathlib import Path
 import sys
@@ -9,12 +8,12 @@ from translation_context import make_context, tm
 from terminology import validate_terms
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args, read_json
+from pc98_options import ConfiguredParser, configured_args, read_json
 from pc98_toolkit.io import CLI_ERRORS
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = ConfiguredParser(description=__doc__)
     p.add_argument("--manifest", type=Path, required=True)
     p.add_argument("--terminology", type=Path, required=True)
     p.add_argument("--overrides", type=Path, action="append", default=[])

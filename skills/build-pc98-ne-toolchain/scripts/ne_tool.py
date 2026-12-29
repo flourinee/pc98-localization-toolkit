@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Inspect Windows NE resources, scan text candidates and audit declared patches offline."""
 from __future__ import annotations
-import argparse
 import json
 from pathlib import Path
 import sys
@@ -14,7 +13,7 @@ from ne_audit import audit_patch, audit_relocations, load_patch_manifest
 from ne_scan import scan_native_strings
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'pc98-runtime'))
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS, publish_directory, atomic_write
 
 
@@ -38,7 +37,7 @@ def bounded_read(path, maximum):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
     for name in ('inspect', 'extract-resources', 'export-strings', 'rebuild-strings',
                  'scan-native-strings', 'audit-relocations', 'audit-patch'):

@@ -3,7 +3,6 @@
 """Read one bounded scene or sliding window from an existing translation CSV."""
 from __future__ import annotations
 
-import argparse
 import csv
 import json
 from pathlib import Path
@@ -12,7 +11,7 @@ from typing import Any, Literal
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS, atomic_json, protect_inputs, sha256_file
 from translation_gaps import load_batch, read_csv, tm
 
@@ -155,7 +154,7 @@ def view(csv_path, ids, mode="window", before=8, after=8, *, batch=None, manifes
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__)
+    parser=ConfiguredParser(description=__doc__)
     parser.add_argument("--csv",type=Path,required=True)
     parser.add_argument("--id",dest="ids",action="append",required=True)
     source=parser.add_mutually_exclusive_group()

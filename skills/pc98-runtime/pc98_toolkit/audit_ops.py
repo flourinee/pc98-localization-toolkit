@@ -5,7 +5,6 @@ from __future__ import annotations
 from .contracts import GateResult, ReportInput, TextFile
 from collections.abc import Iterable
 
-import argparse
 from collections import Counter
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager, redirect_stdout
@@ -24,7 +23,7 @@ from .contracts import AdapterFactory, AuditReport, TextManifest
 from .errors import ToolkitError, require
 from .io import CLI_ERRORS, sha256_file
 from . import report_logs
-from .options import configured_args
+from .options import ConfiguredParser, configured_args
 from .static_interpreter import relative
 
 FORMAT = "pc98-op-audit-v1"
@@ -403,7 +402,7 @@ def validate_project_report(path: str | Path, data: TextManifest) -> GateResult:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     for key in ("manifest", "source-root", "rebuilt-root", "profile", "report"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--overrides", type=Path, action="append", default=[])

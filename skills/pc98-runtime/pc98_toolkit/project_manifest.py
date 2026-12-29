@@ -21,7 +21,7 @@ from .contracts import (
 )
 from .errors import ManifestError as ManifestError, ToolkitError
 from .io import CLI_ERRORS, atomic_json, digest, read_json, sha256_file
-from .options import RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS, configured_args, validate_project_options
+from .options import RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS, ConfiguredParser, configured_args, validate_project_options
 from .project_vcs import ensure as ensure_project_vcs
 
 FORMAT = 'pc98-localization-project-v2'
@@ -676,7 +676,7 @@ def migrate(data: ProjectManifest, manifest: str | Path) -> ProjectManifest:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description=__doc__)
+    p = ConfiguredParser(description=__doc__)
     sub = p.add_subparsers(dest='command', required=True)
     q = sub.add_parser('init'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--name', required=True); q.add_argument('--workflow', choices=WORKFLOWS, default='localization'); q.add_argument('--stages-file', type=Path); q.add_argument('--force', action='store_true')
     q.add_argument('--project-root', type=Path); q.add_argument('--svn-repository', type=Path)

@@ -3,7 +3,6 @@
 """Append one bounded 16-bit segment revision and emit a replayable NE patch manifest."""
 from __future__ import annotations
 
-import argparse
 import json
 from pathlib import Path
 import struct
@@ -13,7 +12,7 @@ from ne_audit import MANIFEST_FORMAT, audit_patch, audit_relocations
 from ne_format import NEError, NEImage, sha, span
 from ne_tool import bounded_read
 from pc98_toolkit.io import json_bytes, protect_inputs, publish_directory
-from pc98_toolkit.options import configured_args
+from pc98_toolkit.options import ConfiguredParser, configured_args
 
 FORMAT = "pc98-ne-extension-v1"
 REGISTERS = ("ax", "cx", "dx", "bx", "sp", "bp", "si", "di")
@@ -148,7 +147,7 @@ def extend(data, plan):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--out-dir", type=Path, required=True)

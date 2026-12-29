@@ -24,7 +24,7 @@ from gap_handoff import QUALITY_CONTRACT
 from model_requests import FullRequests, SelectedRequests, preflight
 from csv_context import settings as context_settings, MODES
 from model_cache import RequestCache
-from pc98_options import configured_args, translation_contract, LOCALIZED_ADAPTATION_QUESTION
+from pc98_options import ConfiguredParser, configured_args, translation_contract, LOCALIZED_ADAPTATION_QUESTION
 from pc98_toolkit.io import CLI_ERRORS, atomic_json, publish_directory, read_json
 from pc98_toolkit.text_structure import DEFAULT_PLACEHOLDERS, split_text, ensure_plain, fingerprint
 
@@ -336,7 +336,7 @@ def generate(
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description=__doc__)
+    p = ConfiguredParser(description=__doc__)
     p.add_argument("--batch", type=Path, required=True)
     p.add_argument("--csv", type=Path, required=True)
     p.add_argument("--out-dir", type=Path, required=True)

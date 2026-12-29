@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Collect final effective text and explicit supplementary UI/name/credit sources."""
 from __future__ import annotations
-import argparse
 from pathlib import Path
 import sys
 
@@ -14,7 +13,7 @@ from common.pc98_font import FontToolError
 from pc98_toolkit.text_manifest import load, effective_records, read_json, digest, atomic_json
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS
 
 
@@ -55,7 +54,7 @@ def collect(manifest, overrides=(), extras=(), encoding='shift_jis', selection='
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = ConfiguredParser(description=__doc__)
     p.add_argument('--manifest', type=Path, required=True)
     p.add_argument('--overrides', type=Path, action='append', default=[])
     p.add_argument('--extras', type=Path, action='append', default=[])

@@ -13,6 +13,7 @@ from pathlib import Path
 from helpers import dump, cli_run, SKILLS
 from test_coverage_runtime_audits import RuntimeCase
 from pc98_toolkit import options as opts
+from pc98_toolkit.cli_options import parse_bound
 
 
 class OptionContracts(RuntimeCase):
@@ -119,6 +120,57 @@ class OptionContracts(RuntimeCase):
         config = self.config(self.skill, options={"font_sources": "none"})
         result = cli_run(script, "verify", "--config", config, "--release-root", self.root, expected=2)
         self.assertIn("--release-root requires", result.stderr)
+
+    def test_packager_positional_commands_share_context_and_respect_explicit_profile(self):
+        script = SKILLS / self.skill / "scripts/package_gpl_release.py"
+        first = dump(self.root / "one.json", {"id": 1})
+        second = dump(self.root / "two.json", {"id": 2})
+        config = self.config(self.skill, options={"font_sources": "profile"}, context={"font_profile": str(first)})
+        for command in ("verify", "package"):
+            failure = cli_run(script, command, "--config", config, expected=2)
+            self.assertIn("expected nonempty pc98-font-sources-v1", failure.stderr)
+            shown = cli_run(script, "--config", config, "--profile", second, command, "--show-options")
+            context = json.loads(shown.stdout)["effective"]["context"]
+            self.assertEqual(context["font_profile"]["settings"], {"id": 2})
+
+    def test_command_selection_typed_lists_and_parser_reuse_after_errors(self):
+        parser = opts.ConfiguredParser()
+        parser.add_argument("--pair", nargs=2)
+        commands = parser.add_subparsers(dest="operation", required=True)
+        build = commands.add_parser("build")
+        verify = commands.add_parser("verify")
+        self.assertIsInstance(build, opts.ConfiguredParser)
+        required = build.add_argument("--profile", type=Path, required=True)
+        repeat = build.add_argument("--item", type=Path, action="append")
+        build.set_defaults(item=[Path("original")])
+        verify.add_argument("--item", action="append", default=[])
+        tools = {
+            "work:build": {"arguments": {"item": "paths"}, "context": {"profile": "profile"}},
+            "work:verify": {"arguments": {"item": "names"}},
+        }
+        entry = {"options": {"paths": ["file"], "names": ["name"]}, "context": {"profile": {"path": "config"}}}
+
+        def parse(*args):
+            return parse_bound(parser, ["--pair", "verify", "x", *args], "work", tools, entry)
+
+        args, tool = parse("build")
+        self.assertEqual(tool, tools["work:build"])
+        self.assertEqual((args.item, args.profile), ([Path("file")], Path("config")))
+        override, _ = parse("build", "--item=a", "--item", "b", "--profile", "explicit")
+        self.assertEqual((override.item, override.profile), ([Path("a"), Path("b")], Path("explicit")))
+        other, _ = parse("verify")
+        self.assertEqual(other.item, ["name"])
+        self.assertFalse(hasattr(other, "profile"))
+        with self.assertRaises(SystemExit), redirect_stderr(StringIO()):
+            parse("build", "--bad-flag")
+        self.assertTrue(required.required)
+        self.assertIsNone(required.default)
+        self.assertEqual(repeat.default, [Path("original")])
+        with self.assertRaises(SystemExit), redirect_stderr(StringIO()):
+            opts.configured_args(parser, "demo", "work", ["build"])
+        plain = opts.configured_args(parser, "demo", "work", ["verify"])
+        plain.item.append("later")
+        self.assertEqual(opts.configured_args(parser, "demo", "work", ["verify"]).item, [])
 
     def test_legacy_options_entrypoint_and_error_reporting(self):
         script = SKILLS / "pc98-runtime/pc98_options.py"

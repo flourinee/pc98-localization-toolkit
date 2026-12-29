@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS
 from pc98_toolkit.graphics import Frame, compare_frames, pixel_difference, prepare_output, decode_planar
 
@@ -92,7 +92,7 @@ def compare(before, after, palette_format, out_dir, vram_name='CGVRAM.BIN', pale
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument('before', type=Path)
     parser.add_argument('after', type=Path)
     parser.add_argument('--palette-format', choices=['brg4-planar', 'rgb8-interleaved'], required=True)

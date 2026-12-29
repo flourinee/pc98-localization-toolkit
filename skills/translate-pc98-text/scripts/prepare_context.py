@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Prepare complete scene batches with only confirmed branch and consumer context."""
-import argparse
 from pathlib import Path
 import sys
 
@@ -8,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_toolkit.contracts import EffectiveRecord
 from pc98_toolkit.text_manifest import load, effective_records, digest, atomic_json
 
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS
 
 
@@ -51,7 +50,7 @@ def prepare(data, overrides=()):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = ConfiguredParser(description=__doc__)
     p.add_argument('--manifest', type=Path, required=True)
     p.add_argument('--overrides', type=Path, action='append', default=[])
     p.add_argument('--out', type=Path, required=True)

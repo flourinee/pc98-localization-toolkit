@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 
 from .io import CLI_ERRORS, atomic_json, read_json
-from .options import PROJECT_VCS_STATE, configured_args
+from .options import PROJECT_VCS_STATE, ConfiguredParser, configured_args
 
 
 def record_state(result: dict[str, Any]) -> dict[str, Any]:
@@ -199,7 +199,7 @@ def checkpoint(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("init", "checkpoint"):
         child = sub.add_parser(name)

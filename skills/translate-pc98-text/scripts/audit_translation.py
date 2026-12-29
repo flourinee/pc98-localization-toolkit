@@ -15,7 +15,7 @@ from terminology import audit_terms
 from translation_context import audit_full_read
 from pc98_toolkit.audit_ops import validate_report as validate_op_report
 
-from pc98_options import configured_args, validate_review_options
+from pc98_options import ConfiguredParser, configured_args, validate_review_options
 from pc98_toolkit.io import CLI_ERRORS
 from pc98_toolkit import report_logs
 
@@ -147,7 +147,7 @@ def audit(
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = ConfiguredParser(description=__doc__)
     for flag in ('manifest', 'terminology', 'report'):
         p.add_argument('--' + flag, type=Path, required=True)
     p.add_argument('--ledger', type=Path)

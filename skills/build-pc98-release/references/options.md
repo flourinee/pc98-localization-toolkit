@@ -67,8 +67,7 @@
 - `project_manifest.py:verify`：`--require-complete` ← `require_complete`
 - `project_manifest.py:migrate`：无额外选项绑定
 - `audit_capacity.py`：`--allocation-unit` ← `allocation_unit`, `--capacity-bytes` ← `capacity_bytes`, `--fixed-overhead` ← `fixed_overhead`, `--max-growth` ← `max_growth`
-- `package_gpl_release.py:verify`：无额外选项绑定；`--profile` ← `context.font_profile`
-- `package_gpl_release.py:package`：无额外选项绑定；`--profile` ← `context.font_profile`
+- `package_gpl_release.py` 的 `verify` 和 `package` 共用 `context.font_profile`，可用 `--profile` 覆盖。
 - `project_vcs.py:init`：`--enabled` ← `enable_project_vcs`, `--backend` ← `project_vcs_backend`
 - `project_vcs.py:checkpoint`：`--backend` ← `project_vcs_backend`
 

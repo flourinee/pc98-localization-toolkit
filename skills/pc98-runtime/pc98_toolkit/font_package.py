@@ -26,6 +26,7 @@ def copy_options_runtime(target: Path, skill_root: Path, *, copy: Callable[[Path
     for name in (
         "__init__.py",
         "options.py",
+        "cli_options.py",
         "io.py",
         "errors.py",
         "project_options.json",

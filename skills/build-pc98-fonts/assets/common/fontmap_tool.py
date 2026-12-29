@@ -24,7 +24,9 @@ from common.font_commands import (
 )
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__)
+    from pc98_toolkit.options import ConfiguredParser
+
+    parser = ConfiguredParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     collect = subparsers.add_parser("collect", help="collect characters from translated assets")

@@ -14,7 +14,7 @@ from compare_event_traces import normalize, DEFAULT_IGNORED
 from pc98_toolkit.binary import check_int, safe_relative_posix
 from pc98_toolkit.graphics import pixel_difference
 from pc98_toolkit.io import atomic_json, digest, protect_inputs
-from pc98_toolkit.options import configured_args
+from pc98_toolkit.options import ConfiguredParser, configured_args
 
 
 def require(condition, message):
@@ -117,7 +117,7 @@ def compare(before, after, *, compare_text=False, compare_addresses=False, ignor
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument("before", type=Path)
     parser.add_argument("after", type=Path)
     parser.add_argument("--report", type=Path, required=True)

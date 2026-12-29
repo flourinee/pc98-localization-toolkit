@@ -12,7 +12,7 @@ import tempfile
 
 from translation_gaps import load_batch, read_csv, write_csv, guard_text, json_bytes, tm
 from pc98_toolkit.text_structure import restore_text, ensure_plain
-from pc98_toolkit.options import configured_args
+from pc98_toolkit.options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS, protect_inputs, publish_directory
 
 
@@ -69,7 +69,7 @@ def restore_batch(batch, reviewed_csv, structure_path, out_dir, anchors_path=Non
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument("--batch", type=Path, required=True)
     parser.add_argument("--reviewed-csv", type=Path, required=True)
     parser.add_argument("--structure", type=Path, required=True)

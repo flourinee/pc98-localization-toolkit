@@ -13,7 +13,7 @@ from fat_volume import FatVolume, components
 from hdi_growth import allocation_requirements, grow_to_fit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args, read_json
+from pc98_options import ConfiguredParser, configured_args, read_json
 from pc98_toolkit.io import CLI_ERRORS, publish_directory
 
 SKILL = "build-pc98-disk-toolchain"
@@ -258,7 +258,7 @@ def pack(image, fs, workspace, out_dir, *, changes=None, allocation_policy="pres
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     for command in ("inspect", "split", "join", "list", "extract", "pack", "verify"):
         p = sub.add_parser(command)
