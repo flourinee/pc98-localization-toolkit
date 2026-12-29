@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: GPL-2.0-only
+"""PMS v1 indexed/RGB565 images. Keep native RGB565 words and optional 8-bit alpha."""
+import struct
+from itertools import groupby
+
+from ..errors import ToolkitError
+from .raster import Raster, Stream, dimensions
+
+
+def _decode(raw: bytes, w: int, h: int, stride: int) -> bytes:
+    src = Stream(raw)
+    out = bytearray()
+    line = w * stride
+    for row in range(h):
+        end = (row + 1) * line
+        while len(out) < end:
+            op = src.byte()
+            if op < 248:
+                run = bytes((op,)) + src.take(stride - 1)
+            elif op >= 254:
+                count = src.byte() + 4 - stride
+                prior = 256 - op
+                if row < prior:
+                    raise ToolkitError("PMS row copy underflow")
+                start = len(out) - line * prior
+                if len(out) + count * stride > end:
+                    raise ToolkitError("PMS row copy overflow")
+                run = bytes(out[start:start + count * stride])
+            elif op in (252, 253):
+                units = 254 - op
+                count = src.byte() + 6 - units - stride
+                run = src.take(units * stride) * count
+            elif stride == 2 and op in (250, 251):
+                index = len(out) - line + (2 if op == 250 else -2)
+                if not 0 <= index < len(out):
+                    raise ToolkitError("PMS diagonal copy underflow")
+                run = bytes(out[index:index + 2])
+            elif stride == 2 and op == 249:
+                count, base = src.byte() + 1, src.byte()
+                shared = ((base & 7) << 2) | ((base & 224) << 8) | ((base & 24) << 6)
+                run = b"".join((shared | (v & 3) | ((v & 192) << 5) | ((v & 60) << 3)).to_bytes(2, "little")
+                               for v in src.take(count))
+            else:
+                run = src.take(stride)
+            if len(out) + len(run) > end:
+                raise ToolkitError("PMS run crosses a row")
+            out += run
+    return bytes(out)
+
+
+def decode_pms(raw: bytes) -> Raster:
+    if len(raw) < 48 or raw[:4] != b"PM\1\0":
+        raise ToolkitError("expected PMS v1")
+    size, depth, alpha_depth = struct.unpack_from("<HBB", raw, 4)
+    x, y, w, h, start, aux = struct.unpack_from("<6I", raw, 16)
+    dimensions(w, h)
+    if not (48 <= size <= start < len(raw)) or depth not in (8, 16):
+        raise ToolkitError("invalid PMS header or pixel depth")
+    if depth == 8:
+        if (alpha_depth or aux < size or aux + 768 > len(raw) or aux <= start < aux + 768):
+            raise ToolkitError("invalid PMS palette or data offset")
+        data = _decode(raw[start:aux] if start < aux else raw[start:], w, h, 1)
+        return Raster(w, h, 8, data, x, y, raw[aux:aux + 768])
+    if alpha_depth != (8 if aux else 0) or (aux and not start < aux < len(raw)):
+        raise ToolkitError("invalid PMS alpha offset or depth")
+    color = _decode(raw[start:aux or None], w, h, 2)
+    alpha = _decode(raw[aux:], w, h, 1) if aux else b""
+    return Raster(w, h, 16, color, x, y, alpha=alpha)
+
+
+def _encode(data: bytes, w: int, stride: int) -> bytes:
+    out = bytearray()
+    bias = 5 - stride
+    for row in range(0, len(data), w * stride):
+        words = (data[i:i + stride] for i in range(row, row + w * stride, stride))
+        for word, group in groupby(words):
+            count = sum(1 for _ in group)
+            while count >= bias:
+                n = min(255 + bias, count)
+                out.extend((253, n - bias))
+                out += word
+                count -= n
+            out += (b"\xf8" + word if word[0] >= 248 else word) * count
+    return bytes(out)
+
+
+def encode_pms(image: Raster, *, template: bytes | None = None) -> bytes:
+    """Use v1 literal and same-color run packets. No palette conversion."""
+    if image.depth not in (8, 16):
+        raise ToolkitError("PMS requires indexed8 or RGB565")
+    if template is not None and decode_pms(template) == image:
+        return template
+    color = _encode(image.pixels, image.width, image.depth // 8)
+    alpha = _encode(image.alpha, image.width, 1)
+    start = 48 + len(image.palette)
+    aux = 48 if image.palette else start + len(color) if alpha else 0
+    header = struct.pack("<2sHHBB2xH4x6I8x", b"PM", 1, 48, image.depth, 8 if alpha else 0,
+                         65535, image.x, image.y, image.width, image.height, start, aux)
+    return header + image.palette + color + alpha
