@@ -18,6 +18,13 @@ void rejects(F fn) {
 
 int main() {
     check(api_version() == 1);
+    const std::array<Field, 3> patches{{{0, 1, -128, true, false}, {1, 2, -2, true, true},
+                                       {4, 4, 0xfefdfcfb, false, false}}};
+    check(relocate_fields(Bytes(8, 1), patches) == Bytes({128, 255, 254, 1, 251, 252, 253, 254}));
+    for (const Field f : std::array<Field, 7>{{{0, 3, 0}, {-1, 1, 0}, {9, 1, 0}, {7, 2, 0},
+                                              {0, 4, -1}, {0, 4, -2147483649LL, true}, {0, 4, 4294967296LL}}})
+        rejects([&] { relocate_fields(Bytes(8), std::array{f}); });
+    rejects([&] { relocate_fields(Bytes(8), std::array{patches[1], patches[1]}); });
     Bytes pixels{0x81, 0xff, 0xff, 0xff}, clear(4);
     auto bmp = verify_bitmap({pixels, 4, false, true}, Bitmap{clear, 4, false, true},
                              9, 1, 1, 1, std::array<Point, 2>{{{0, 0}, {1, 0}}});

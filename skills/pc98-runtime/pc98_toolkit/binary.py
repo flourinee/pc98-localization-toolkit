@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import PurePosixPath
 import struct
 
+from . import native
 from .errors import ToolkitError
 
 
@@ -29,6 +30,9 @@ def safe_relative_posix(value: str) -> str:
 
 
 def difference_runs(left: bytes, right: bytes, base: int = 0) -> list[dict[str, object]]:
+    kernel = native.resolve("difference_runs", native.PACKAGE.parents[1])
+    if kernel is not None:
+        return [make_run(left, right, start, end, base) for start, end in kernel(bytes(left), bytes(right))]
     common = min(len(left), len(right))
     runs: list[dict[str, object]] = []
     start: int | None = None

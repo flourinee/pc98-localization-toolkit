@@ -21,6 +21,40 @@ class Differential(unittest.TestCase):
         usage.start()
         self.addCleanup(usage.stop)
 
+    def test_difference_runs(self):
+        from pc98_toolkit.binary import difference_runs
+        rng = random.Random(1995)
+        for a, b in [(b"", b""), (b"", b"x"), (b"abc", b"abcx"), (b"xz", b"yzq"),
+                     (b"x", b"yz"), (b"x" * 4400, b"y" * 4400), (b"x" * 4400, b"y" * 4096 + b"x" * 304),
+                     (rng.randbytes(17000), rng.randbytes(18000))]:
+            for left, right in ((a, b), (b, a)):
+                with patch.dict(os.environ, PC98_BACKEND="python"):
+                    expected = difference_runs(left, right, 77)
+                self.assertEqual(difference_runs(left, right, 77), expected)
+        self.assertIn("difference_runs", native.used_capabilities())
+
+    def test_fields(self):
+        module = native._extension()
+        self.assertIsNotNone(module)
+        with self.assertRaises(ValueError):
+            module.relocate_fields(b'', ((0, 1),))
+        with self.assertRaises(ValueError):
+            module.lzss_compress(b'', ())
+        rng = random.Random(991)
+        for n in (0, 1, 87, 1024):
+            data = rng.randbytes(5 * n)
+            fields = []
+            for i in range(n):
+                width = rng.choice((1, 2, 4))
+                signed = bool(i % 2)
+                limit = 1 << (width * 8 - signed)
+                value = rng.randrange(-limit if signed else 0, limit)
+                fields.append((i * 5, width, value, signed, bool(i % 3)))
+            with patch.dict(os.environ, PC98_BACKEND="python"):
+                expected = native.relocate_fields(data, fields)
+            self.assertEqual(native.relocate_fields(data, fields), expected)
+        self.assertIn("relocate_fields", native.used_capabilities())
+
     def test_auto_policy(self):
         with patch.object(os, 'environ', dict(os.environ, PC98_BACKEND="auto")):
             for name in native.ENABLED:

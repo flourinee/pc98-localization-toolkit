@@ -13,6 +13,11 @@ using View = std::span<const Byte>;
 using Bytes = std::vector<Byte>;
 
 int api_version() noexcept;
+struct Field {
+    int64_t offset, width, value;
+    bool is_signed, big_endian;
+};
+Bytes relocate_fields(View data, std::span<const Field> fields);
 using std::size_t;
 struct Lzss {
     size_t n, max, min, r0, bias;
@@ -37,6 +42,7 @@ struct Stats {
 };
 Stats pcm_stats(View data, unsigned width);
 using Point = std::array<size_t, 2>;
+std::vector<Point> difference_runs(View, View);
 struct Bitmap {
     View data;
     size_t stride;
