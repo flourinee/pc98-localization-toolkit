@@ -109,11 +109,39 @@ def ensure_plain(text: str, pattern: str = DEFAULT_PLACEHOLDERS, symbols: Sequen
     text.encode("utf-8")
 
 
-def restore_text(structure: dict[str, Any], reviewed_text: str) -> dict[str, Any]:
-    return restore_validated(validate_structure(structure), reviewed_text)
+def _anchored_offsets(structure: dict[str, Any], text: str, anchors: dict[str, Any]) -> list[int]:
+    if not isinstance(anchors, dict) or anchors.keys() - {str(i["order"]) for i in structure["items"]}:
+        raise ValueError("unknown inline item")
+    offsets: list[int] = []
+    for item in structure["items"]:
+        rule = anchors.get(str(item["order"]), "offset")
+        if rule == "offset":
+            position = min(item["text_offset"], len(text))
+        elif rule == "start":
+            position = 0
+        elif rule == "end":
+            position = len(text)
+        elif type(rule) is int and 0 <= rule <= len(text):
+            position = rule
+        elif isinstance(rule, dict) and set(rule) in ({"before"}, {"after"}):
+            key, word = next(iter(rule.items()))
+            if not isinstance(word, str) or not word or text.find(word) < 0 or text.find(word) != text.rfind(word):
+                raise ValueError(f"missing or ambiguous anchor for {item['order']}")
+            position = text.index(word) + (len(word) if key == "after" else 0)
+        else:
+            raise ValueError("invalid or unconfirmed inline placement")
+        if offsets and offsets[-1] > position:
+            raise ValueError("inline anchor order changed")
+        offsets.append(position)
+    return offsets
 
 
-def restore_validated(structure: dict[str, Any], reviewed_text: str) -> dict[str, Any]:
+def restore_text(structure: dict[str, Any], reviewed_text: str, *,
+                 anchors: dict[str, Any] | None = None) -> dict[str, Any]:
+    return restore_validated(validate_structure(structure), reviewed_text, anchors=anchors)
+
+
+def restore_validated(structure: dict[str, Any], reviewed_text: str, *, anchors: dict[str, Any] | None = None) -> dict[str, Any]:
     if not isinstance(reviewed_text, str):
         raise ValueError("reviewed_text must be text")
     reviewed_text.encode("utf-8")
@@ -121,12 +149,12 @@ def restore_validated(structure: dict[str, Any], reviewed_text: str) -> dict[str
     chunks: list[str] = []
     placements: list[dict[str, int | bool]] = []
     cursor = 0
-    for item in structure["items"]:
-        offset = min(item["text_offset"], length)
+    offsets = _anchored_offsets(structure, reviewed_text, {} if anchors is None else anchors)
+    for item, offset in zip(structure["items"], offsets, strict=True):
         chunks.extend((reviewed_text[cursor:offset], item["raw"]))
         cursor = offset
         placements.append({"order": item["order"], "requested_offset": item["text_offset"],
-                           "insert_offset": offset, "appended_for_overflow": item["text_offset"] > length})
+                           "insert_offset": offset, "appended_for_overflow": item["text_offset"] > length and offset == length})
     chunks.append(reviewed_text[cursor:])
     return {"record_id": structure["record_id"], "text": "".join(chunks),
             "structure_sha256": structure["structure_sha256"], "plain_translation_sha256": digest(reviewed_text),
@@ -147,13 +175,14 @@ def main() -> int:
     restore.add_argument("--reviewed-text", type=Path, required=True)
     restore.add_argument("--out", type=Path, required=True)
     restore.add_argument("--report", type=Path)
+    restore.add_argument("--anchors", type=Path, help="Explicit inline rules by item order")
     args = parser.parse_args()
     try:
         outputs = [args.out] + ([args.plain_out] if args.command == "split" and args.plain_out else []) + ([args.report] if args.command == "restore" and args.report else [])
         if len({path.resolve() for path in outputs}) != len(outputs):
             raise ValueError("outputs must be distinct")
         for path in outputs:
-            protect_inputs(path, [args.input] if args.command == "split" else [args.structure, args.reviewed_text])
+            protect_inputs(path, [args.input] if args.command == "split" else [args.structure, args.reviewed_text] + ([args.anchors] if args.anchors else []))
         if args.command == "split":
             data = json.loads(args.input.read_text(encoding="utf-8-sig"))
             result = split_text(data["source_text"], record_id=data.get("id"), spans=data.get("spans"), pattern=args.pattern, symbols=args.symbol)
@@ -166,7 +195,7 @@ def main() -> int:
             reviewed = args.reviewed_text.read_bytes().decode("utf-8-sig")
             if structure.get("plain_text", "").strip() and not reviewed.strip():
                 raise ValueError("nonempty source prose cannot have an empty reviewed translation")
-            result = restore_validated(structure, reviewed)
+            result = restore_validated(structure, reviewed, anchors=json.loads(args.anchors.read_bytes()) if args.anchors else None)
             write_new(args.out, result["text"])
             if args.report:
                 write_new(args.report, json.dumps(result, ensure_ascii=False, indent=2) + "\n")
