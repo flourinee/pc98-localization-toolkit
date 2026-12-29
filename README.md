@@ -18,7 +18,7 @@ flowchart LR
 
 ## 0.4.0 通用构建
 
-从 [双目标与路线示例](docs/production.md) 开始。同一份审定译文可以分别检查容量、重定位和回读。用 [排版编辑器](skills/build-pc98-text-toolchain/references/layout-editor.md) 预览原文字模和动态变量，按轨迹审计整屏，导出新的译表。发行工具还支持存档迁移、差分安装与还原、光盘检查、语音核查和离线攻略。
+从 [双目标与路线示例](docs/production.md) 开始。同一份审定译文可以分别检查容量、重定位和回读。用 [排版编辑器](skills/build-pc98-text-toolchain/references/layout-editor.md) 预览窗口排版和动态变量，按轨迹审计整屏，导出新的译表。发行工具还支持存档迁移、差分安装与还原、光盘检查、语音核查和离线攻略。
 
 [资源编解码](docs/alicesoft-formats.md) · [Win16 段扩展](skills/build-pc98-ne-toolchain/references/extend.md) · [Unicorn 离线执行](skills/debug-pc98-dosbox-x/references/x86-probe.md) · [迁移说明](docs/migration.md)
 
