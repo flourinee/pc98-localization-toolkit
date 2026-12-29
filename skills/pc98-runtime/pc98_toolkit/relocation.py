@@ -79,7 +79,7 @@ def inspect_baseline(adapter: SpecAdapter, data: bytes, translations: Mapping[st
 def _candidate(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str],
                before: list[Token]) -> tuple[bytes, list[Token]]:
     # Until addresses are rewritten, old operands are not trustworthy run boundaries.
-    if any("run" in rule.get("text", {}) for rule in adapter.rules.values()):
+    if adapter.text_runs:
         raw = bytearray()
         starts = []
         for token in before:
@@ -130,6 +130,9 @@ def _relocate(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str],
               before: list[Token]) -> tuple[bytes, dict[str, Any]]:
     candidate, preliminary = _candidate(adapter, data, edits, before)
     output = relocate_fields(candidate, direct_fields(adapter, before, preliminary))
+    if adapter.protected_offsets:
+        moved = {a.offset: b.offset for a, b in zip(before, preliminary, strict=True)}
+        adapter.output_offsets = [moved[offset] for offset in adapter.protected_offsets]
     after = adapter.parse_output(output)
     return output, _report(adapter, data, edits, before, output, after)
 
