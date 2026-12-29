@@ -165,6 +165,8 @@ python scripts/install.py verify
 
 四个共享技能分别是 [`ida-mcp-reverse`](skills/ida-mcp-reverse/SKILL.md)、[`localize-game-text-two-pass`](skills/localize-game-text-two-pass/SKILL.md)、[`game-compression-codecs`](skills/game-compression-codecs/SKILL.md)、[`compose-native-font-canvas`](skills/compose-native-font-canvas/SKILL.md)。公共运行库 `pc98-runtime` 提供 `pc98_toolkit` 包，并保留原有脚本入口。
 
+在本地浏览器打开 [FontCanvas 离线画板](skills/compose-native-font-canvas/assets/canvas-board.html)，可以直接画图、导入图片、调透明度并导出 PNG 或字块。用 [v2 配方](skills/compose-native-font-canvas/references/recipe-and-output.md) 将像素画和点阵文字分层合成，按需另存 1bpp。
+
 ## 运行契约与选项
 
 翻译从文本工具链已验收的[全游戏提取交接](skills/build-pc98-text-toolchain/references/full-extraction-gate.md)开始。

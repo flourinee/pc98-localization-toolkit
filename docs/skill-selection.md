@@ -21,7 +21,7 @@
 | CPU 探针和模拟器对照 / Debugging | [`debug-pc98-dosbox-x`](../skills/debug-pc98-dosbox-x/SKILL.md) | 6 | 659 KiB |
 | 多目标构建、差分、光盘与发布 / Release tools | [`build-pc98-release`](../skills/build-pc98-release/SKILL.md) | 14 | 11.34 MiB |
 | 已有文本的通用译校 / General review | [`localize-game-text-two-pass`](../skills/localize-game-text-two-pass/SKILL.md) | 1 | 440 KiB |
-| 字形画布与切片 / Glyph canvas | [`compose-native-font-canvas`](../skills/compose-native-font-canvas/SKILL.md) | 1 | 393 KiB |
+| 像素画与字形切片 / Pixel art and glyphs | [`compose-native-font-canvas`](../skills/compose-native-font-canvas/SKILL.md) | 1 | 393 KiB |
 | IDA 地址和实例核对 / IDA helpers | [`ida-mcp-reverse`](../skills/ida-mcp-reverse/SKILL.md) | 1 | 374 KiB |
 | 独立 LZSS 编解码 / LZSS only | [`game-compression-codecs`](../skills/game-compression-codecs/SKILL.md) | 1 | 25 KiB |
 

@@ -165,6 +165,8 @@ The installer stages changes in a temporary directory for rollback. Its receipt 
 
 The four shared skills are [`ida-mcp-reverse`](skills/ida-mcp-reverse/SKILL.md), [`localize-game-text-two-pass`](skills/localize-game-text-two-pass/SKILL.md), [`game-compression-codecs`](skills/game-compression-codecs/SKILL.md) and [`compose-native-font-canvas`](skills/compose-native-font-canvas/SKILL.md). The `pc98-runtime` directory supplies the `pc98_toolkit` package and preserves the existing script entry points.
 
+Open the local [FontCanvas editor](skills/compose-native-font-canvas/assets/canvas-board.html) in a browser to paint, import images, adjust alpha and export PNGs or tiles offline. A [v2 recipe](skills/compose-native-font-canvas/references/recipe-and-output.md) combines pixel art with native bitmap text and optionally exports 1bpp tiles alongside RGBA.
+
 ## Contracts and workflow options
 
 - Translation starts from the text toolchain’s accepted [whole-game extraction handoff](skills/build-pc98-text-toolchain/references/full-extraction-gate.md).
