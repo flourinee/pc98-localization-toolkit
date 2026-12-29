@@ -164,7 +164,9 @@ def source_matches(entry: TextFile, tokens: Sequence[engine.Token]) -> None:
 
 
 def _linked_adapters(factory: AdapterFactory, profile: dict[str, Any], data: TextManifest,
-                     sources: dict[str, bytes], outputs: dict[str, bytes]) -> dict[str, engine.EngineAdapter]:
+                     sources: dict[str, bytes], outputs: dict[str, bytes]) -> tuple[
+                         dict[str, engine.EngineAdapter], dict[str, list[engine.Token]], dict[str, list[engine.Token]]
+                     ]:
     """Reconstruct page bindings from the actual bytes. No build-time offsets are trusted."""
     from .page_graph import bind_pages, read_pages
     from .static_adapter import SpecAdapter
@@ -178,7 +180,7 @@ def _linked_adapters(factory: AdapterFactory, profile: dict[str, Any], data: Tex
     require(transfers.keys() == links.keys(), "indirect OP page link")
     _, after, _ = read_pages(adapter, outputs, links, output=True)
     bind_pages(adapters, before, after, transfers)
-    return dict(adapters)
+    return dict(adapters), before, after
 
 
 def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Path,
@@ -202,13 +204,15 @@ def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Pat
         factory = _load_factory(adapter_path)
         files = []
         adapters: dict[str, engine.EngineAdapter] = {}
+        before: dict[str, list[engine.Token]] = {}
+        after: dict[str, list[engine.Token]] = {}
         sources: dict[str, bytes] = {}
         outputs: dict[str, bytes] = {}
         if "links" in profile:
             for name in known_files:
                 sources[name] = tm.source_file(source_root, name).read_bytes()
                 outputs[name] = tm.source_file(rebuilt_root, profile.get("rebuilt_paths", {}).get(name, name)).read_bytes()
-            adapters = _linked_adapters(factory, profile, data, sources, outputs)
+            adapters, before, after = _linked_adapters(factory, profile, data, sources, outputs)
         for entry in data["files"]:
             name = entry["file"]
             original_path = tm.source_file(source_root, name)
@@ -222,14 +226,15 @@ def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Pat
                 adapter = adapters[name] if adapters else factory(profile, copy.deepcopy(entry))
                 if adapter.adapter_id != data["adapter_id"]:
                     raise ToolkitError("loaded adapter_id differs from the master")
-                tokens = adapter.parse(original)
+                tokens = before[name] if adapters else adapter.parse(original)
                 source_matches(entry, tokens)
                 translations = {record["offset"]: by_id[record["id"]]["text"] for record in entry["records"] if record["kind"] == "text"}
                 fixups = tuple(
                     engine.StructuralFixup(item["record_id"], bytes.fromhex(item["before_hex"]), bytes.fromhex(item["after_hex"]), item["reason"])
                     for item in profile.get("fixups", {}).get(name, [])
                 )
-                result = engine.EngineAdapter.audit_rebuild(adapter, original, rebuilt, translations, fixups=fixups, source_tokens=tokens)
+                result = engine.EngineAdapter.audit_rebuild(adapter, original, rebuilt, translations, fixups=fixups,
+                                                              source_tokens=tokens, target_tokens=after.get(name))
             except ToolkitError as error:
                 result = {"ok": False, "checks": {key: False for key in CHECKS}, "problems": [{"check": "adapter", "error": str(error)}]}
             files.append({"file": name, "original_sha256": source_record["sha256"], "rebuilt_sha256": target_record["sha256"], **result})
