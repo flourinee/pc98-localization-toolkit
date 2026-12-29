@@ -1,6 +1,8 @@
 # AliceSoft 资源的离线读写
 
-这些 Python API 位于 `skills/pc98-runtime/pc98_toolkit/formats/`，仅用标准库。
+同包多项修改可调用 `archive.rebuild_checked([(index, payload), ...], reopen)`。DRI 使用 `read_dri`，ALD 用与读取时相同的磁盘号及选项构造 `reopen`。方法拒绝重复物理索引，合并后只回读一次，核对每个条目的元数据和内容，再返回完整归档字节。由调用方保护所有输入并暂存发布。
+
+这些 Python API 位于 `skills/pc98-runtime/pc98_toolkit/formats/`，纯 Python 路径仅用标准库。
 安装后的应用可将 `<安装位置>/pc98-runtime` 加入模块搜索路径。工具直接接收
 `bytes`，调用者负责确定游戏版本、文件用途和输出路径。不会按资源内部文件名写盘。
 
