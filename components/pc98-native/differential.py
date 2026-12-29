@@ -51,7 +51,7 @@ class Differential(unittest.TestCase):
                 for codec, frame in samples:
                     name = codec.__name__.rsplit(".", 1)[1]
                     encode, decode = getattr(codec, "encode_"+name), getattr(codec, "decode_"+name)
-                    with patch.dict(os.environ, PC98_BACKEND="python"):
+                    with patch.object(os, "environ", dict(os.environ, PC98_BACKEND="python")):
                         packed = encode(frame)
                         self.assertEqual(decode(packed), frame)
                     self.assertEqual(encode(frame), packed)
@@ -60,7 +60,7 @@ class Differential(unittest.TestCase):
         for stride in (1, 2):
             for _ in range(300):
                 stream = rng.randbytes(28)
-                with patch.dict(os.environ, PC98_BACKEND="python"):
+                with patch.object(os, "environ", dict(os.environ, PC98_BACKEND="python")):
                     try:
                         result = pms._decode(stream, 4, 2, stride)
                     except ToolkitError as error:

@@ -107,7 +107,7 @@ class Loader(unittest.TestCase):
         self.enterContext(patch.object(native, 'sha256_file', return_value='ok'))
 
     def test_optional_kernels_and_missing_capabilities(self):
-        with patch.dict(os.environ, PC98_BACKEND="auto"):
+        with patch.object(os, "environ", dict(os.environ, PC98_BACKEND="auto")):
             self.assertIsNone(native.resolve("qnt_decode", self.root.parents[1]))
             self.assertIsNone(native.resolve("pms_decode", self.root.parents[1], automatic=False))
         for name in ("qnt_decode", "mode1_payloads"):
