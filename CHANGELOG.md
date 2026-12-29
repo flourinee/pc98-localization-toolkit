@@ -1,17 +1,17 @@
 # Changelog
 
-## 0.5.0 — Unreleased
+## 0.5.0 — 2026-12-29
 
 - Build linked script trees from TextManifest, preserve declared text-run entries and verify each target through the project OP gate. Read mapped translations independently from original CP932 bytes.
 - Migrate checked multi-page save references and support explicit ISO block origins. Validate AliceSoft container lengths, image boundaries and individual resource exports.
 - Improve hard breaks, anchor review, Win16 font and relocation handling, probe addresses, text VRAM comparison and voice re-entry. Detect optional Tk and Unicorn capabilities.
-
 - Separate issue, event, change, evidence and review logs. Add compact summaries, stable pagination, per-record filters and comparisons while preserving existing output defaults.
 - Read existing CSV views by window or scene. Preflight local requests before contacting a service, reuse verified responses by content and keep full-context generation as the default.
 - Keep listening decisions with a human reviewer. Resume local work orders, track media budgets and verify ordered PCM and scene identity separately.
 - Register artifact batches in one transaction, reuse a decoded program across independent VM executions and project text as original, placeholder or address after execution.
 - Preview target impact, recheck prior bytes before reuse and keep full rebuilds available. Expose lightweight plans through the runtime.
 - Isolate shared IO, validation, NE, font packaging and address helpers. Check shared settings for drift. Explain installation dependencies and sizes before deployment.
+- Keep native API 2 and add strict field validation and a fast path for equal blocks. Rebuild optional extensions from the release revision before upgrading installed skills.
 
 ## 0.4.0 — 2026-12-29
 

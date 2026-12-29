@@ -9,11 +9,11 @@
 
 为 **PC-98 DOS 与 Windows 3.x（Win16）游戏汉化**提供 14 个 Agent 技能和一套 Python 命令行工具。你可以提取剧本、校对译文、预览排版，再用同一份终稿分别构建 DOS 和 Win16 资源。工具会重新解析输出，检查控制指令、跳转目标和容量限制。
 
-**[v0.4.0 发布页](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.4.0)** · [下载源码 ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.4.0/pc98-localization-toolkit-0.4.0.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.4.0/SHA256SUMS) · [从旧版迁移](docs/migration.md)
+**[v0.5.0 发布页](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.0)** · [下载源码 ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.0/pc98-localization-toolkit-0.5.0.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.0/SHA256SUMS) · [从旧版迁移](docs/migration.md)
 
-## 0.5.0 开发版
+## 0.5.0 新功能
 
-当前源码提供[九条离线示例命令](docs/workflows-0.5.md)。在原 CSV 上滑动读取上下文、预检模型预算、按类型查看日志，或先预览改稿影响再构建。虚拟机可按需显示原句、地址或占位符。核听默认由人完成。上方发布链接仍指向已发布的 0.4.0，试用新功能请使用当前分支源码。
+当前源码提供[九条离线示例命令](docs/workflows-0.5.md)。在原 CSV 上滑动读取上下文、预检模型预算、按类型查看日志，或先预览改稿影响再构建。虚拟机可按需显示原句、地址或占位符。核听默认由人完成。
 
 [分类日志](skills/pc98-runtime/report-views.md) · [CSV 窗口](skills/translate-pc98-text/references/csv-window.md) · [批量登记](skills/build-pc98-release/references/batch-registration.md) · [增量构建](skills/build-pc98-release/references/build-impact.md) · [人工核听](skills/rebuild-pc98-music/references/human-listening.md)
 
@@ -107,7 +107,7 @@ python skills/build-pc98-text-toolchain/scripts/layout_editor.py --manifest .art
 
 | 分支 | 用途 |
 |---|---|
-| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | 默认分支，适合日常使用。v0.4.0 源码包来自此分支，可选装 C++20 扩展。 |
+| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | 默认分支，适合日常使用。v0.5.0 源码包来自此分支，可选装 C++20 扩展。 |
 | [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | 纯 Python 发行分支，共享相同的汉化工作流，无 C++ 构建任务。 |
 | [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | C++26 试验分支。支持 `<meta>` 时，通过静态反射获取字段名并解码参数元组。 |
 
@@ -206,11 +206,11 @@ python scripts/check.py --coverage --report .artifacts/checks/report.json
 
 `check_quality.py` 执行 Ruff 和 mypy。`check.py` 检查仓库结构、运行测试和工具自检，并在临时目录验证安装、示例和卸载。测试结果须非空、零失败、零跳过。覆盖率报告位于 `.artifacts/checks/coverage/`。
 
-[v0.4.0 的 CI 记录](https://github.com/flourinee/pc98-localization-toolkit/actions/runs/52479364905) 包含 Windows 和 Linux 上的 Python 3.11、3.13 检查。复核发布版本时，可用 `--require-full` 检查 Python 可执行行和分支是否还有缺口。跨环境的 SVN 数据通过 `--merge-coverage` 合并。详见[开发与覆盖率说明](docs/development.md)。
+[python 持续集成工作流](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml?query=branch%3Apython) 包含 Windows 和 Linux 上的 Python 3.11、3.13 检查。复核发布版本时，可用 `--require-full` 检查 Python 可执行行和分支是否还有缺口。跨环境的 SVN 数据通过 `--merge-coverage` 合并。详见[开发与覆盖率说明](docs/development.md)。
 
 ## 版本与发行
 
-[v0.4.0](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.4.0) 对应 `cpp20` 的 [`fc8dee1`](https://github.com/flourinee/pc98-localization-toolkit/commit/fc8dee1f685e223adeb9260a9b124cab7be4f712)。下载发布附件中的 ZIP 和 `SHA256SUMS`，放在同一目录，例如 `dist/`，然后从源码根目录运行以下命令。
+[v0.5.0](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.0) 从 `cpp20` 打标签。发布说明和 `SOURCE_MANIFEST.json` 均注明源码提交。下载发布附件中的 ZIP 和 `SHA256SUMS`，放在同一目录，例如 `dist/`，然后从源码根目录运行以下命令。
 
 ```sh
 python scripts/build_release.py --verify-dir dist

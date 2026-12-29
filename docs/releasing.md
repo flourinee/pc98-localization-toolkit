@@ -30,7 +30,7 @@ Use this workflow for offline delivery, a per-file manifest and separate checksu
 python scripts/build_release.py --out .artifacts/release-a
 python scripts/build_release.py --out .artifacts/release-b
 python scripts/build_release.py --out dist
-python scripts/build_release.py --verify dist/pc98-localization-toolkit-0.3.0.zip
+python scripts/build_release.py --verify-dir dist
 ```
 
 build_release.py accepts only the public source layout, validates skill metadata/links and third-party hashes, excludes development outputs, and creates a SOURCE_MANIFEST.json listing every source member. The external SHA256SUMS identifies the finished ZIP. Stored ZIP members, fixed order, timestamps and permissions make archives independent of zlib version.
