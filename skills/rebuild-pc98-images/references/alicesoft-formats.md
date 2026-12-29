@@ -46,7 +46,7 @@ DRI 保留不可写的空第 0 项，ALD 不推测逻辑编号。物理条目仍
 | 模块 | 函数 | 支持范围 |
 | --- | --- | --- |
 | `vsp` | `decode_vsp`、`encode_vsp` | 四平面、640×480 范围内的独立矩形。每像素一个 0–15 索引，16 色分量为 17 的倍数。左缘和宽度须按 8 像素对齐。跨矩形或未写平面依赖报错。 |
-| `pms` | `decode_pms`、`encode_pms` | v1 索引 8 位或小端 RGB565 原字，16 位可含独立 8 位 alpha。识别行复制、重复对、斜向引用和共享高位包。 |
+| `pms` | `decode_pms`、`encode_pms` | [v1/v2](https://github.com/kichikuou/xsys35c/blob/9a1cc2f09d4afdf7616bd884e36dba8342f4fa1b/tools/pms.c) 索引 8 位或小端 RGB565 原字，16 位可含独立 8 位 alpha。识别行复制、重复对、斜向引用和共享高位包。编辑时按模板保留掩码、透明索引、扩展头与尾部注释。 |
 | `qnt` | `decode_qnt`、`encode_qnt` | RGB24 与可选的连续 8 位 alpha，读取版本 0–2 的长度及头字段，颜色按 2×2 平面排列并处理差分预测。编辑后输出 v0。 |
 | `zl` | `decode_zl`、`encode_zl` | ZL4/ZL8 与未压缩索引 BMP 字节串之间转换。校验声明长度、调色板空间及解压上限，不改变 BMP 内部方向。 |
 
