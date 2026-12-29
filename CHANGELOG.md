@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Enable Mode 1 extraction, QNT, VSP4 and PMS16 on compatible API 2 extensions. Keep PMS8 explicit.
+
 - Reuse audited page layouts, bound NE change details and verify merged physical archive edits. Preserve the optional addressee in strictly validated text manifests.
 - Index literal terminology and first route visits. Reduce FAT scans, duplicate template decoding, per-glyph comparisons and repeated opcode or encoding checks.
 - Add deterministic public API and whole-command benchmarks with synthetic inputs. See [performance and backend decisions](docs/performance-b8-b15.md).

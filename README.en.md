@@ -148,7 +148,7 @@ Version 0.5.0 retains native API 2. Rebuild the extension after upgrading and ru
 
 | Value | Behavior |
 |---|---|
-| `auto` (default) | Use a compatible extension for LZSS compression, planar VRAM decoding, indexed image comparison and PCM statistics. Other operations use Python. |
+| `auto` (default) | Use a compatible extension for LZSS compression, planar VRAM decoding, indexed image comparison, PCM statistics, MODE1/2352, QNT, four-plane VSP and PMS16. PMS8 remains opt-in. |
 | `python` | Skip extension loading and use the Python implementations. |
 | `native` | Require native support for the four operations above plus LZSS decompression, bitmap verification, byte difference runs and batch relocation. Missing capabilities raise an error. |
 

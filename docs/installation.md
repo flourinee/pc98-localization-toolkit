@@ -29,7 +29,7 @@ Use binaries from a trusted local build. The manifest pins the source revision, 
 | `lzss_compress`, `decode_planar`, `compare_indexed`, `pcm_stats` | Native |
 | `lzss_decompress`, `verify_bitmap`, `relocate_fields`, `difference_runs` | Python |
 
-With no compatible extension, auto mode uses Python. Set `PC98_BACKEND=native` to require native implementations of all eight functions, or `PC98_BACKEND=python` to skip loading the extension. Start a new process after changing deployments. Reinstall the same selection without `--native-manifest` to return to a Python-only deployment.
+With no compatible extension, auto mode uses Python. Set `PC98_BACKEND=native` to require native implementations of the requested functions, or `PC98_BACKEND=python` to skip loading the extension. Start a new process after changing deployments. Reinstall the same selection without `--native-manifest` to return to a Python-only deployment.
 
 ## Targets and selection
 
