@@ -25,6 +25,22 @@ int main() {
         assertion_failed = true;
     }
     check(assertion_failed);
+    {
+        Bytes block(2352);
+        for (size_t i = 1; i <= 10; ++i) block[i] = 255;
+        block[13] = 2;
+        block[15] = 1;
+        block[2064] = 0xc5;
+        block[2065] = 0x13;
+        block[2066] = 0x68;
+        block[2067] = 0x2b;
+        check(mode1_payloads(block, 0) == Bytes(2048));
+        rejects([&] { mode1_payloads(View(block).first(1), 0); });
+        rejects([&] { mode1_payloads(block, 449850); });
+        rejects([&] { mode1_payloads(block, 1); });
+        ++block[2067];
+        rejects([&] { mode1_payloads(block, 0); });
+    }
     check(api_version() == 2);
     const std::array<Field, 3> fields{{{0, 1, -1, true, false}, {1, 2, 0x1234, false, true},
                                        {3, 4, 0x12345678, false, false}}};

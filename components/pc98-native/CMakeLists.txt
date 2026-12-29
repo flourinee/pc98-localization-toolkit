@@ -35,7 +35,7 @@ check_cxx_source_compiles("
 if(PC98_REQUIRE_REFLECTION AND (NOT PC98_REFLECTION OR NOT PC98_BINDINGS))
   message(FATAL_ERROR "Reflection validation requires <meta>, template for and CPython bindings")
 endif()
-add_library(pc98_core STATIC core.cpp binary.cpp lzss.cpp graphics.cpp pcm.cpp bitmap.cpp)
+add_library(pc98_core STATIC core.cpp binary.cpp lzss.cpp graphics.cpp pcm.cpp bitmap.cpp disc.cpp)
 set_target_properties(pc98_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_options(pc98_core PUBLIC "${dialect}")
 if(BUILD_TESTING)

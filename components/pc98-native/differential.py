@@ -23,6 +23,27 @@ class Differential(unittest.TestCase):
         usage.start()
         self.addCleanup(usage.stop)
 
+    def test_disc(self):
+        from pc98_toolkit.disc import edc, mode1_payloads
+        from pc98_toolkit.errors import AdapterError
+        rng = random.Random(98)
+        group = bytearray()
+        expected = bytearray()
+        for i in range(4349, 4607):
+            frame = i + 150
+            stamp = bytes(int(str(v), 16) for v in (frame//4500, frame//75%60, frame%75))
+            payload = rng.randbytes(2048)
+            head = b"\0" + b"\xff"*10 + b"\0" + stamp + b"\1" + payload
+            group += head + edc(head).to_bytes(4, "little") + bytes(284)
+            expected += payload
+        self.assertEqual(mode1_payloads(bytes(group), 4349), expected)
+        for pos, message in [(0, "Mode 1"), (255*2352+2067, "EDC"), (256*2352+12, "Mode 1")]:
+            bad = group.copy()
+            bad[pos] ^= 1
+            with self.assertRaisesRegex(AdapterError, message):
+                mode1_payloads(bytes(bad), 4349)
+        self.assertIn("mode1_payloads", native.used_capabilities())
+
     def test_difference_runs(self):
         from pc98_toolkit.binary import difference_runs
         rng = random.Random(1995)

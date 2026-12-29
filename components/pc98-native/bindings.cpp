@@ -70,6 +70,10 @@ PYBIND11_MODULE(_pc98_native, m) {
     m.attr("RELOCATION_FIELDS") = py::tuple(py::cast(field_names<Field>()));
 #endif
     m.attr("STRICT_FIELDS") = true;
+    m.def("mode1_payloads", [](py::bytes data, size_t first) {
+        auto input = view(data);
+        return as_bytes(compute([&] { return mode1_payloads(input, first); }));
+    });
     m.def("difference_runs", [](py::bytes left, py::bytes right) {
         auto a = view(left), b = view(right);
         return compute([&] { return difference_runs(a, b); });

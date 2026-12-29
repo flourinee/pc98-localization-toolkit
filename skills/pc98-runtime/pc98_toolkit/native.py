@@ -95,6 +95,10 @@ def selftest() -> None:
         raise ToolkitError("native relocation self-test failed")
     if module.difference_runs(b"abc", b"xxcy") != [[0, 2], [3, 4]]:
         raise ToolkitError("native binary comparison self-test failed")
+    if hasattr(module, "mode1_payloads"):
+        raw = bytes.fromhex("00 ff ff ff ff ff ff ff ff ff ff 00 00 02 00 01") + bytes(2048)
+        if module.mode1_payloads(raw + bytes.fromhex("c513682b") + bytes(284), 0) != bytes(2048):
+            raise ToolkitError("native Mode 1 self-test failed")
     sample = (bytes(4), 4, True, True)
     if module.verify_bitmap(sample, None, 8, 1, 1, 1, [(0, 0)]) != ([0], 0, 0):
         raise ToolkitError("native bitmap self-test failed")
