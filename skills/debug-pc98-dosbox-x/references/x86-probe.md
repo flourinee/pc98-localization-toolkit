@@ -25,6 +25,8 @@ python scripts/compare_event_traces.py before.json trace.json
 
 ## 地址与装载
 
+事件统一记录触发指令的 `runtime_cs`、`runtime_ip` 和线性地址 `runtime_address`，包括 INT 指令本身。NE 的 CS 是选择子。默认比较忽略这三个字段，`--compare-addresses` 可启用核对。最多 254 个 NE 段，另预留完整的栈段与桩段。
+
 - COM 使用实模式 `1000:0100` 入口。MZ 在 PSP 后的 `1010:0000` 装载，依据 MZ 头应用相对段重定位，恢复 CS:IP 和 SS:SP。PSP 仅含 INT 20h 退出桩。可以用 `entry: [段, 偏移]` 指定已确认的直达入口。
 - NE 使用 16 位保护模式描述符。段 n 的基址为 n × 65536，选择子为 n × 8，`entry` 的第一项是 NE 段号。未声明初始 SS 时使用单独的合成栈。只接收通过重定位审计的普通段和非加性选择子、16 位偏移、16:16 指针。导入桩仅支持远调用的序号导入。以 `"imports":{"USER#37":[12,0]}` 表示该桩将 AX 设为 12，远返回时额外弹出 0 字节。缺少桩时拒绝装载。
 - `registers` 和 `expect` 接收小写的 AX、BX、CX、DX、SI、DI、BP、SP 及无符号 16 位值。`memory` 把线性地址映射到十六进制字节串，只能初始化尚未被装载器占用的区域。`watch` 把线性执行地址映射到项目定义的检查点名称，记录执行该指令前的寄存器。

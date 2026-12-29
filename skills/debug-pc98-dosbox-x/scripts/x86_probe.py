@@ -14,10 +14,10 @@ import sys
 SKILLS = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SKILLS / "pc98-runtime"))
 sys.path.insert(0, str(SKILLS / "build-pc98-ne-toolchain/scripts"))
-from ne_format import NEImage, identify, span, u16
+from ne_format import NEImage, identify, span
 from ne_audit import audit_relocations
 from pc98_toolkit.io import atomic_json, digest, protect_inputs
-from pc98_toolkit.binary import check_int
+from pc98_toolkit.binary import check_int, u16le
 from pc98_toolkit.options import configured_args
 from pc98_toolkit.music import check_volume, volume_update
 
@@ -56,7 +56,8 @@ def dos_load(data, kind):
         for n in range(count):
             offset, segment = struct.unpack_from("<HH", data, table + 4*n)
             pos = offset + segment * 16
-            struct.pack_into("<H", body, pos, (u16(body, pos) + base) & 65535)
+            require(pos + 2 <= len(body), "MZ relocation exceeds module")
+            struct.pack_into("<H", body, pos, (u16le(body, pos) + base) & 65535)
         require(len(body) + extra * 16 <= 0xa0000 - base * 16, "MZ exceeds conventional memory")
         require(cs * 16 + ip < len(body) and (base + ss) * 16 + (sp or BLOCK) <= 0xa0000,
                 "MZ entry or stack out of bounds")
@@ -66,7 +67,8 @@ def dos_load(data, kind):
 
 def descriptor(base, code):
     # Present, ring zero, 16-bit code or writable data, byte-granular 64 KiB.
-    return struct.pack("<HHBBBB", 65535, base & 65535, base >> 16, 0x9b if code else 0x93, 0, 0)
+    check_int(base, "segment base", 0, (1 << 32) - BLOCK)
+    return struct.pack("<HHBBBB", 65535, base & 65535, (base >> 16) & 255, 0x9b if code else 0x93, 0, base >> 24)
 
 
 def ne_load(data, entry, imports):
@@ -224,7 +226,9 @@ def load(data, plan):
         word(value)
     if kind == "ne":
         regs, regions, calls = ne_load(data, entry, plan.get("imports", {}))
-        limit = max(start for start, _ in regions) + BLOCK
+        # The final stub region reserves a full block even if no service was linked.
+        limit = regions[-1][0] + BLOCK
+        require(all(start + len(buf) <= limit for start, buf in regions), "NE loader region exceeds memory")
     else:
         require(not plan.get("imports"), "imports require a Win16 NE image")
         regs, regions, calls = dos_load(data, kind)
@@ -279,7 +283,10 @@ def execute(data, plan):
         return {name: cpu.reg_read(getattr(x86, "UC_X86_REG_" + name.upper())) for name in GENERAL}
 
     def event(kind, name, address, parameters=None):
+        cs = cpu.reg_read(x86.UC_X86_REG_CS)
+        base = (cs >> 3) * BLOCK if protected else cs * 16
         events.append(dict(index=len(events), kind=kind, name=name, runtime_address=address,
+                           runtime_cs=cs, runtime_ip=address - base,
                            parameters=parameters or registers(), tick=bus.tick(count)))
         if len(events) >= 4096:
             stop("event_limit")
@@ -301,7 +308,7 @@ def execute(data, plan):
             stop("halted")
 
     def interrupt(machine, number, opaque):
-        event("interrupt", f"int-{number:02x}", cpu.reg_read(x86.UC_X86_REG_IP))
+        event("interrupt", f"int-{number:02x}", current)
         if not protected and (number == 0x20 or (number == 0x21 and cpu.reg_read(x86.UC_X86_REG_AH) == 0x4c)):
             stop("dos_exit")
         elif str(number) in plan.get("interrupts", {}):

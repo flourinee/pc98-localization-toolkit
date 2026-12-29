@@ -8,6 +8,7 @@ from typing import Any, cast
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/pc98-runtime"))
 from pc98_toolkit.formats.archives import read_dri, read_ald
 from pc98_toolkit.errors import ToolkitError
+from pc98_toolkit.formats.zl import decode_zl, encode_zl
 
 
 def ald():
@@ -35,6 +36,41 @@ class Archives(unittest.TestCase):
         for malformed in (b"", raw[:-1], raw + b"x", b"\2\0\1" + raw[3:], b"\2\0\2" + raw[3:]):
             with self.assertRaises(ToolkitError):
                 read_dri(malformed)
+
+    def test_dri_zl_resource(self):
+        bmp = struct.pack("<2sI4xIIiiHHI20x", b"BM", 1082, 1078, 40, 2, -1, 1, 8, 0) + bytes(1028)
+        data = encode_zl(bmp)
+        raw = struct.pack("<3H", 2, 3, 4).ljust(512, b"\0") + data.ljust(256, b"\0")
+        archive = read_dri(raw)
+        self.assertEqual(archive.resource(0), bytes(256))
+        self.assertEqual(decode_zl(archive.resource(1)), bmp)
+        self.assertEqual(archive.rebuild({1: archive.resource(1)}), raw)
+        with self.assertRaises(ToolkitError):
+            decode_zl(archive.payload(1))
+        for bad in (raw[:-1] + b"!", raw[:516] + b"\xff" + raw[517:],
+                    raw[:4] + b"\x05" + raw[5:] + bytes(256)):
+            with self.assertRaises(ToolkitError):
+                read_dri(bad).resource(1)
+        padded = archive.payload(1)
+        self.assertEqual(read_ald(read_ald(ald()).rebuild({0: padded})).resource(0), padded)
+
+    def test_empty_link_table_opt_in(self):
+        raw = struct.pack("<3H", 2, 2, 3).ljust(256, b"\0") + b"x" * 256
+        dri = read_dri(raw, allow_empty_table=True)
+        self.assertEqual(dri.payload(0), b"")
+        self.assertEqual(dri.payload(1), b"x" * 256)
+        self.assertEqual(dri.rebuild({}), raw)
+        with self.assertRaises(ToolkitError):
+            dri.rebuild({0: b"x"})
+        with self.assertRaises(ToolkitError):
+            read_dri(raw[:4] + b"\2\0\3" + raw[7:], allow_empty_table=True)
+        volume = b"\2" + ald()[1:]
+        with self.assertRaises(ToolkitError):
+            read_ald(volume)
+        archive = read_ald(volume, allow_empty_table=True)
+        self.assertEqual(archive.entries[0].logical_ids, ())
+        self.assertEqual(archive.rebuild({}), volume)
+        self.assertEqual(archive.payload(1), b"xyz")
 
     def test_full_directory(self):
         raw = struct.pack("<128H", *range(2, 130)) + bytes(127 * 256)

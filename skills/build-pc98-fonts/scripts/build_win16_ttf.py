@@ -15,7 +15,9 @@ from fontTools.ttLib.tables._c_m_a_p import CmapSubtable
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_toolkit.io import atomic_write, digest, protect_inputs, read_json
-from pc98_toolkit.static_op_spec import require
+from pc98_toolkit.errors import require
+from pc98_toolkit.font_codec import is_sjis_lead, is_sjis_trail, jis_to_sjis
+from pc98_toolkit.options import configured_args
 
 
 def outline(mask, width, height, stride):
@@ -36,7 +38,21 @@ def outline(mask, width, height, stride):
     return pen.glyph()
 
 
-def build(report, payload, family):
+def legacy_slot(raw, code_format):
+    require(isinstance(raw, str) and re.fullmatch(r"(?:0[xX])?(?:[0-9a-fA-F]{2}){1,2}", raw) is not None,
+            "expected one or two hex bytes")
+    code = int(raw, 16)
+    if 0x20 <= code <= 0x7e or 0xa1 <= code <= 0xdf:
+        return code
+    lead, trail = divmod(code, 256)
+    if code_format == "jis":
+        lead, trail = jis_to_sjis(lead, trail)
+    require(is_sjis_lead(lead) and is_sjis_trail(trail), "invalid Shift-JIS slot")
+    return lead * 256 + trail
+
+
+def build(report, payload, family, *, advance_mode="slot", code_format="sjis", monochrome=False):
+    require(advance_mode in ("slot", "cell") and code_format in ("sjis", "jis"), "unknown Win16 font policy")
     require(
         report["format"] == "pc98-glyph-interchange-v2"
         and report["interchange_sha256"] == digest(payload)
@@ -51,6 +67,7 @@ def build(report, payload, family):
     )
     glyphs = {".notdef": TTGlyphPen(None).glyph()}
     codes, chars = {}, {}
+    advances = {".notdef": width * 64}
     offset = 0
     for entry in report["entries"]:
         n = stride * height
@@ -59,14 +76,19 @@ def build(report, payload, family):
             entry["offset"] == offset and entry["length"] == n == len(bits) and digest(bits) == entry["sha256"],
             "bad glyph extent or fingerprint",
         )
-        uni, code = ord(entry["char"]), int(entry["code"], 16)
+        require(isinstance(entry["char"], str) and len(entry["char"]) == 1, "expected one Unicode character")
+        uni, code = ord(entry["char"]), legacy_slot(entry["code"], code_format)
         require(
-            0 < uni < 65535 and 0 < code < 65535 and uni not in chars and code not in codes,
+            0 < uni < 65535 and not 0xd800 <= uni <= 0xdfff and uni not in chars and code not in codes,
             "duplicate or non-BMP glyph",
         )
         name = f"uni{uni:04X}"
         chars[uni] = codes[code] = name
         glyphs[name] = outline(bits, width, height, stride)
+        default = min(width, max(1, height // 2)) if advance_mode == "slot" and code < 256 else width
+        advance = entry.get("win16_advance", default)
+        require(type(advance) is int and 1 <= advance <= width, "bad Win16 advance")
+        advances[name] = advance * 64
         offset += n
     require(offset == len(payload), "extra mask data")
     fb = FontBuilder(height * 64, isTTF=True)
@@ -76,9 +98,12 @@ def build(report, payload, family):
     legacy.platformID, legacy.platEncID, legacy.language, legacy.cmap = 3, 2, 0, codes
     fb.font["cmap"].tables.append(legacy)
     fb.setupGlyf(glyphs)
-    fb.setupHorizontalMetrics({key: (width * 64, getattr(g, "xMin", 0)) for key, g in glyphs.items()})
+    require(all(getattr(g, "xMax", 0) <= advances[k] for k, g in glyphs.items()), "ink exceeds Win16 advance")
+    fb.setupHorizontalMetrics({key: (advances[key], getattr(g, "xMin", 0)) for key, g in glyphs.items()})
     fb.setupHorizontalHeader(ascent=height * 64, descent=0)
     fb.setupNameTable(dict(familyName=family, styleName="Regular", fullName=family, psName=family))
+    for name_id, text in ((1, family), (2, "Regular"), (4, family), (6, family)):
+        fb.font["name"].setName(text, name_id, 3, 1, 0x411)
     fb.setupOS2(
         sTypoAscender=height * 64, sTypoDescender=0, usWinAscent=height * 64, usWinDescent=0, ulCodePageRange1=1 << 17
     )
@@ -86,6 +111,9 @@ def build(report, payload, family):
     from fontTools.ttLib import newTable
     from fontTools.ttLib.tables.ttProgram import Program
 
+    if monochrome:
+        fb.font["gasp"] = newTable("gasp")
+        fb.font["gasp"].gaspRange = {65535: 1}
     fb.font["prep"] = newTable("prep")
     program = Program()
     program.fromAssembly(["PUSHB[ ] 1 1", "INSTCTRL[ ]"])
@@ -109,9 +137,14 @@ def main():
     for name in ("manifest", "masks", "out"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--family", required=True)
-    args = parser.parse_args()
+    parser.add_argument("--advance-mode", choices=("slot", "cell"), default="slot")
+    parser.add_argument("--code-format", choices=("sjis", "jis"), default="sjis")
+    parser.add_argument("--monochrome", action=argparse.BooleanOptionalAction, default=False)
+    args = configured_args(parser, "build-pc98-fonts", "build_win16_ttf.py")
     protect_inputs(args.out, [args.manifest, args.masks])
-    atomic_write(args.out, build(read_json(args.manifest), args.masks.read_bytes(), args.family), overwrite=False)
+    data = build(read_json(args.manifest), args.masks.read_bytes(), args.family, advance_mode=args.advance_mode,
+                 code_format=args.code_format, monochrome=args.monochrome)
+    atomic_write(args.out, data, overwrite=False)
 
 
 if __name__ == "__main__":

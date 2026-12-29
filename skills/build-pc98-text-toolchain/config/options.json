@@ -68,7 +68,7 @@
         "minimal"
       ],
       "description": "minimal 保留 id、offset、一次译文、兼容的二次译文字段和最终文本五列；未做额外翻译时不新增二次字段值，身份/冲突指纹与采用决定在配套文件。",
-      "used_by": "text_manifest.py export/import / translation_gaps.py export / 交接说明"
+      "used_by": "text_manifest.py export/import / translation_gaps.py export / 交接说明 / layout_editor.py"
     },
     "allow_localized_adaptation": {
       "type": "boolean",
@@ -167,6 +167,14 @@
       "context": {
         "spec": "op_spec"
       }
+    },
+    "layout_editor.py": {
+      "arguments": {
+        "csv_layout": "text_csv_layout"
+      },
+      "context": {
+        "profile": "layout_profile"
+      }
     }
   },
   "context": {
@@ -177,6 +185,10 @@
     "op_spec": {
       "json": true,
       "description": "自动构建静态解释器所用的结构化 OP 规格，包含规则优先级、参数、状态、语义与逆向证据哈希。"
+    },
+    "layout_profile": {
+      "json": true,
+      "description": "排版编辑器窗口尺寸、变量样本、字宽及零宽控制符。"
     }
   },
   "shared": {},

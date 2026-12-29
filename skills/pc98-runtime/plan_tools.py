@@ -12,7 +12,28 @@ from pc98_toolkit.errors import require
 from pc98_toolkit import report_logs
 
 
+TASKS = [
+    "build",
+    "impact",
+    "migrate",
+    "patch",
+    "install",
+    "restore",
+    "iso",
+    "extract",
+    "inspect",
+    "guide",
+    "screen",
+    "wrap",
+    "roles",
+    "voices",
+    "windows",
+    "cues",
+]
+
+
 def process(task, plan, out, *, baseline=None):
+    require(task in TASKS, f"unknown production task: {task}")
     if task not in ("impact", "build") and baseline is not None:
         raise ValueError("baseline applies only to impact or build")
     if task == "impact":
@@ -39,16 +60,31 @@ def process(task, plan, out, *, baseline=None):
     def source(key):
         return read_json(path(key))
 
+    def lines_for_review():
+        if "manifest" not in config:
+            return source("lines")
+        from pc98_toolkit import text_manifest
+
+        require("lines" not in config, "choose either lines or manifest")
+        layers = [plan.parent / item for item in config.get("overrides", [])]
+        inputs.extend(layers)
+        rows = text_manifest.effective_records(text_manifest.load(path("manifest")), layers)
+        return [
+            {**r, "scene": r.get("scene", ""), "text": r["effective_text"]} for r in rows if r["scope"] == "editable"
+        ]
+
     if task == "patch":
         from pc98_toolkit import patches
 
+        original, target = path("original"), path("target")
         protect_inputs(out, inputs)
-        patches.pack(path("original"), path("target"), config["files"], out)
+        patches.pack(original, target, config["files"], out)
     elif task in ("install", "restore"):
         from pc98_toolkit import patches
 
+        original, package = path("original"), path("package")
         protect_inputs(out, inputs)
-        patches.install(path("original"), path("package"), out, restore=task == "restore")
+        patches.install(original, package, out, restore=task == "restore")
     elif task == "iso":
         from pc98_toolkit import cd_image
 
@@ -56,13 +92,19 @@ def process(task, plan, out, *, baseline=None):
         require(not out.resolve().is_relative_to(root.resolve()), "output inside source")
         files = {k: source_path(root, v).read_bytes() for k, v in config["files"].items()}
         protect_inputs(out, inputs)
-        atomic_write(out, cd_image.build_iso(files, config.get("volume", "PC98")), overwrite=False)
+        atomic_write(
+            out,
+            cd_image.build_iso(files, config.get("volume", "PC98"), lbn_base=config.get("lbn_base", 0)),
+            overwrite=False,
+        )
     elif task == "extract":
         from pc98_toolkit import disc
 
         iso = path("image").read_bytes()
         protect_inputs(out, inputs)
-        publish(out, disc.extract_iso(iso, encoding=config.get("encoding", "cp932")))
+        publish(
+            out, disc.extract_iso(iso, encoding=config.get("encoding", "cp932"), lbn_base=config.get("lbn_base", 0))
+        )
     elif task == "guide":
         from pc98_toolkit import guides
 
@@ -79,6 +121,7 @@ def process(task, plan, out, *, baseline=None):
                 path("image").read_bytes(),
                 path("sheet").read_text(encoding="utf-8-sig"),
                 path("sub").read_bytes() if "sub" in config else None,
+                lbn_origin=config.get("lbn_origin", "track"),
             )
         elif task == "screen":
             from pc98_toolkit import layout
@@ -91,16 +134,24 @@ def process(task, plan, out, *, baseline=None):
             from pc98_toolkit import layout
 
             window = layout.Window(**config["window"])
-            result = {"text": layout.reflow(config["text"], window, config.get("widths", {}), config.get("values", {}))}
+            result = {
+                "text": layout.reflow(
+                    config["text"],
+                    window,
+                    config.get("widths", {}),
+                    config.get("values", {}),
+                    inline_controls=config.get("inline_controls", ()),
+                )
+            }
         elif task == "roles":
             from pc98_toolkit import guides
 
-            problems = guides.speakers(source("lines"), config["rules"])
+            problems = guides.speakers(lines_for_review(), config["rules"])
             result = {"ok": not problems, "findings": problems}
         elif task == "voices":
             from pc98_toolkit import voices, multimedia
 
-            clips, lines = source("clips"), source("lines")
+            clips, lines = source("clips"), lines_for_review()
             result = {"review": voices.candidates(lines, clips, config.get("limit", 5))}
             if "bindings" in config:
                 index = voices.review(lines, clips, source("bindings"))
@@ -130,30 +181,15 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "task",
-        choices=[
-            "build",
-            "impact",
-            "migrate",
-            "patch",
-            "install",
-            "restore",
-            "iso",
-            "extract",
-            "inspect",
-            "guide",
-            "screen",
-            "wrap",
-            "roles",
-            "voices",
-            "windows",
-            "cues",
-        ],
+        choices=TASKS,
     )
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, help="Read-only prior target directory for impact or build")
     report_logs.add_log_options(parser)
-    args = parser.parse_args(argv)
+    from pc98_toolkit.options import configured_args
+
+    args = configured_args(parser, "build-pc98-release", "production.py", argv)
     try:
         report_logs.preflight(args, args.out, *([args.baseline] if args.baseline else []))
         result = process(args.task, args.plan, args.out, baseline=args.baseline)

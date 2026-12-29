@@ -24,10 +24,11 @@ python scripts/ne_tool.py audit-patch --input original.ne --patched work/extensi
 
 | 指令 | 参数 |
 |---|---|
-| `hex` | 十六进制字符串。独立数据段仅允许此项 |
+| `hex` | 十六进制字符串。独立数据段仅允许此项和 `ptr_far` |
 | `mov` | 16 位通用寄存器小写名称和 0..65535 的常量 |
 | `ret`、`retf`、`nop`、`pushf`、`popf` | 无 |
 | `call`、`jmp` | 同段目标偏移 |
+| `ptr_far` | 追加指向已有实体段的 16:16 远指针。参数为段号和段内偏移，自动声明非加性重定位，不生成调用指令 |
 | `call_far` | 已有段号和代码偏移 |
 | `call_import` | 已有模块索引和非零导出序号 |
 

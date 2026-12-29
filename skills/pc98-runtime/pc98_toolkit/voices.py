@@ -30,7 +30,8 @@ def cosine(a: Sequence[float], b: Sequence[float]) -> float:
 
 
 def similarity(a: str, b: str) -> float:
-    return SequenceMatcher(None, normalize(a), normalize(b), autojunk=False).ratio()
+    left, right = normalize(a), normalize(b)
+    return SequenceMatcher(None, left, right, autojunk=False).ratio() if left and right else 0.0
 
 
 def candidates(lines: list[dict[str, Any]], clips: list[dict[str, Any]], limit: int = 5) -> list[dict[str, Any]]:
@@ -39,12 +40,16 @@ def candidates(lines: list[dict[str, Any]], clips: list[dict[str, Any]], limit: 
     by_scene = defaultdict(list)
     by_text = defaultdict(list)
     for i, c in enumerate(clips):
-        by_scene[c["scene"]].append(i)
-        by_text[normalize(c["text"])].append(i)
+        text = normalize(c["text"])
+        if text:
+            by_scene[c["scene"]].append(i)
+            by_text[text].append(i)
     results = []
     for row in lines:
         text = normalize(row["text"])
-        require(bool(text), "empty dialogue")
+        if not text:
+            results.append({"id": row["id"], "status": "review", "reason": "no-lexical-text", "candidates": []})
+            continue
         matches = []
         for index in sorted(set(by_scene[row["scene"]]) | set(by_text[text])):
             c = clips[index]
@@ -120,16 +125,21 @@ def playback(index: Mapping[str, Any], events: Iterable[dict[str, Any]]) -> list
     for window in index["windows"]:
         pages[window["page"]].append(window)
     active = None
+    visit: str | int | None = None
     muted = False
     queue: list[str] = []
     actions = []
     for event in events:
         kind = event["kind"]
         require(kind in ("position", "finished", "skip", "mute"), "unknown voice event")
+        if "visit_id" in event:
+            token = event["visit_id"]
+            require(kind in ("position", "finished") and
+                    (type(token) is int or isinstance(token, str) and bool(token.strip())), "invalid voice visit ID")
         if kind == "mute":
             muted = event.get("enabled", True)
         if kind == "finished":
-            if queue and event["clip"] == queue[0]:
+            if queue and event["clip"] == queue[0] and event.get("visit_id", visit) == visit:
                 queue.pop(0)
                 if queue:
                     actions.append(("play", queue[0]))
@@ -140,8 +150,11 @@ def playback(index: Mapping[str, Any], events: Iterable[dict[str, Any]]) -> list
             i = bisect_right(group, event["offset"], key=lambda w: w["start"]) - 1
             if i >= 0 and event["offset"] < group[i]["stop"]:
                 target = group[i]
-        if active is target:
+        # A polling sample alone is not a new entry. Only the producer knows
+        # whether the game has returned to the same window between samples.
+        if active is target and event.get("visit_id", visit) == visit:
             continue
+        visit = event.get("visit_id") if target else None
         if queue:
             actions.append(("stop", queue[0]))
         active = target

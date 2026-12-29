@@ -13,6 +13,7 @@ from .relocation import inspect_baseline, relocate_by_id
 from .static_adapter import SpecAdapter
 from .static_op_spec import load_spec
 from .errors import require
+from .font_codec import load_map
 
 
 @dataclass(frozen=True)
@@ -28,8 +29,7 @@ class _Target:
     known: bool
 
 
-def _load(plan: Path) -> tuple[dict[str, Any], dict[str, str], list[_Target]]:
-    config = read_json(plan)
+def _load(plan: Path, config: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str], list[_Target]]:
     keys = config["targets"]
     require(
         isinstance(keys, dict) and bool(keys) and len({k.casefold() for k in keys}) == len(keys),
@@ -49,16 +49,20 @@ def _load(plan: Path) -> tuple[dict[str, Any], dict[str, str], list[_Target]]:
         paths = [plan, translations_path, source, *(Path(i["path"]) for i in spec.inputs)]
         raw = source.read_bytes()
         require(digest(raw) == target["sha256"], f"{key} source identity mismatch")
-        adapter = SpecAdapter(spec, target["stream"])
-        names = target.get("records", {k: k for k in translations})
+        font = plan.parent / target["font_map"] if "font_map" in target else None
+        adapter = SpecAdapter(spec, target["stream"], font_map=load_map(font) if font else None)
+        omitted = target.get("omit", {})
+        require(isinstance(omitted, dict) and all(isinstance(v, str) and v.strip() for v in omitted.values()),
+                "explicit reason required for every omitted record")
+        names = target.get("records", {k: k for k in translations if k not in omitted})
         require(
             isinstance(names, dict)
-            and names.keys() == translations.keys()
+            and names.keys().isdisjoint(omitted) and names.keys() | omitted.keys() == translations.keys()
             and all(isinstance(name, str) for name in names.values())
             and len(set(names.values())) == len(names),
             "incomplete or duplicate target mapping",
         )
-        edits = {names[k]: s for k, s in translations.items()}
+        edits = {name: translations[k] for k, name in names.items()}
         deps = target.get("dependencies", {})
         require(
             isinstance(deps, dict) and all(k and isinstance(v, str) and v for k, v in deps.items()),
@@ -66,6 +70,10 @@ def _load(plan: Path) -> tuple[dict[str, Any], dict[str, str], list[_Target]]:
         )
         paths.extend(plan.parent / p for p in deps.values())
         fingerprints = {k: sha256_file(plan.parent / p) for k, p in deps.items()}
+        if font:
+            require("font_map" not in deps, "reserved font_map dependency")
+            paths.append(font)
+            fingerprints["font_map"] = sha256_file(font)
         known = config.keys() <= {"targets", "translations"} and target.keys() <= {
             "spec",
             "source",
@@ -73,10 +81,10 @@ def _load(plan: Path) -> tuple[dict[str, Any], dict[str, str], list[_Target]]:
             "sha256",
             "capacity",
             "records",
-            "dependencies",
+            "dependencies", "font_map", "omit",
         }
         require(type(target["capacity"]) is int and target["capacity"] >= 0, "invalid capacity")
-        mapping_hash = fingerprint(names) if "records" in target else None
+        mapping_hash = fingerprint(names) if "records" in target or omitted else None
         targets.append(_Target(key, adapter, raw, edits, target["capacity"], fingerprints, mapping_hash, paths, known))
     return config, translations, targets
 
@@ -142,8 +150,12 @@ def _assess(
 
 def preview_impact(plan: Path, baseline: Path) -> dict[str, Any]:
     """Read-only per-consumer preview. It cannot certify a build or skip required downstream checks."""
-    _, _, targets = _load(plan)
     prior = _summary(baseline)
+    config = read_json(plan)
+    if "manifest" in config:
+        from .manifest_targets import impact
+        return impact(plan, config, baseline, prior)
+    _, _, targets = _load(plan, config)
     decisions = {t.key: _assess(t, baseline, prior)[0] for t in targets}
     return {
         "format": "pc98-target-impact-v1",
@@ -167,7 +179,11 @@ def build_targets(plan: Path, output: Path, *, baseline: Path | None = None) -> 
     if baseline is not None:
         protect_inputs(output, [baseline])
         require(not output.resolve().is_relative_to(baseline.resolve()), "output must be outside baseline")
-    config, translations, targets = _load(plan)
+    config = read_json(plan)
+    if "manifest" in config:
+        from .manifest_targets import build
+        return build(plan, config, output)
+    config, translations, targets = _load(plan, config)
     protect_inputs(output, (path for target in targets for path in target.inputs))
     prior = _summary(baseline) if baseline is not None else {}
     reports: dict[str, Any] = {}

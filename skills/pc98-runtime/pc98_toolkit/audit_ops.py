@@ -21,7 +21,7 @@ from typing import Any, cast
 from . import engine_adapter as engine
 from . import text_manifest as tm
 from .contracts import AdapterFactory, AuditReport, TextManifest
-from .errors import ToolkitError
+from .errors import ToolkitError, require
 from .io import CLI_ERRORS, sha256_file
 from . import report_logs
 from .options import configured_args
@@ -163,6 +163,24 @@ def source_matches(entry: TextFile, tokens: Sequence[engine.Token]) -> None:
             raise ToolkitError("original parsed operands/metadata differ: " + record["id"])
 
 
+def _linked_adapters(factory: AdapterFactory, profile: dict[str, Any], data: TextManifest,
+                     sources: dict[str, bytes], outputs: dict[str, bytes]) -> dict[str, engine.EngineAdapter]:
+    """Reconstruct page bindings from the actual bytes. No build-time offsets are trusted."""
+    from .page_graph import bind_pages, read_pages
+    from .static_adapter import SpecAdapter
+
+    adapter = factory(profile, copy.deepcopy(data["files"][0]))
+    if not isinstance(adapter, SpecAdapter):
+        raise ToolkitError("linked OP audit requires a generated spec adapter")
+    links = profile["links"]
+    require(isinstance(links, dict) and all(isinstance(v, str) for v in links.values()), "invalid OP page links")
+    adapters, before, transfers = read_pages(adapter, sources, links)
+    require(transfers.keys() == links.keys(), "indirect OP page link")
+    _, after, _ = read_pages(adapter, outputs, links, output=True)
+    bind_pages(adapters, before, after, transfers)
+    return dict(adapters)
+
+
 def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Path,
           profile_path: str | Path, overrides: Sequence[str | Path] = ()) -> AuditReport:
     master_bytes = Path(manifest).read_bytes()
@@ -183,17 +201,25 @@ def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Pat
     with _project_imports(adapter_path.parent, _module_name(adapter_path)):
         factory = _load_factory(adapter_path)
         files = []
+        adapters: dict[str, engine.EngineAdapter] = {}
+        sources: dict[str, bytes] = {}
+        outputs: dict[str, bytes] = {}
+        if "links" in profile:
+            for name in known_files:
+                sources[name] = tm.source_file(source_root, name).read_bytes()
+                outputs[name] = tm.source_file(rebuilt_root, profile.get("rebuilt_paths", {}).get(name, name)).read_bytes()
+            adapters = _linked_adapters(factory, profile, data, sources, outputs)
         for entry in data["files"]:
             name = entry["file"]
             original_path = tm.source_file(source_root, name)
             rebuilt_path = tm.source_file(rebuilt_root, profile.get("rebuilt_paths", {}).get(name, name))
-            original = original_path.read_bytes()
-            rebuilt = rebuilt_path.read_bytes()
+            original = sources[name] if adapters else original_path.read_bytes()
+            rebuilt = outputs[name] if adapters else rebuilt_path.read_bytes()
             source_record = input_record(original_path, "original", entry["sha256"], content=original, file=name)
             target_record = input_record(rebuilt_path, "rebuilt", content=rebuilt, file=name)
             inputs.extend((source_record, target_record))
             try:
-                adapter = factory(profile, copy.deepcopy(entry))
+                adapter = adapters[name] if adapters else factory(profile, copy.deepcopy(entry))
                 if adapter.adapter_id != data["adapter_id"]:
                     raise ToolkitError("loaded adapter_id differs from the master")
                 tokens = adapter.parse(original)

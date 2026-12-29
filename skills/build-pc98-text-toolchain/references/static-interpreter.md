@@ -117,8 +117,9 @@ python work/interpreter/adapter.py run --input original/SCENE.BIN --state work/i
 | `cstring` | 由 `terminator_hex` 结束的字节串，严格解码内容 |
 
 `length` 是非负整数字节数或 `{"param":"先前的整数参数"}`。字符串的
-`encoding` 可覆盖顶层编码。终止符按原始字节序列匹配；带转义、按码元对齐、
-压缩或状态相关的字符串读取器需要项目适配器。
+`encoding` 可覆盖顶层编码。CP932 与 Shift-JIS 的终止符只从字符起点匹配。
+例如终止符为 `5c` 时，`81 5c 5c` 的前两个字节组成一个字形，最后一个字节结束字符串。
+其余编码按字节查找。带转义、压缩或状态相关的字符串读取器需要项目适配器。
 
 文字有两种声明：
 
@@ -131,6 +132,31 @@ python work/interpreter/adapter.py run --input original/SCENE.BIN --state work/i
 解码结果可交给现有 `export_stream_records.py`，生成主清单、CSV 和控制表。
 同一流的记录 ID 按“文件名／规则名／出现序号”产生，控制身份不依赖文本字节长度。
 将流覆盖结果汇入项目的完整提取清单。
+
+### 合并裸文本和使用译文字库
+
+在可连续消费的字形规则中显式添加同名 `text.run`。例如下列两个 `text` 对象分别供
+双字节和单字节规则使用。两个规则都要用对应的 `match` 限定首字节，优先处理保留 OP。
+
+```json
+[
+  {"length": 2, "encoding": "cp932", "trail_ranges": [[64,126],[128,252]], "run": "line"},
+  {"length": 1, "encoding": "cp932", "run": "line"}
+]
+```
+
+同组必须使用相同编码，采用无副作用的 `next`，组名不能与已有规则重名。未声明组名
+时保留逐字记录。每页的连续同组文字生成如 `SCENE.BIN:line:0` 的稳定 ID。控制指令、
+其他组、本页已知目标和其他页的入口会切断合并。单独解析页面时可用
+`SpecAdapter(..., protected_offsets=[...])` 传入已确认的入口偏移。
+计算型跳转无法静态推断全部入口，请保留逐字规则。
+
+原文提取使用原编码，省略 `--font-map`。对汉化文件运行 `decode` 或对原件运行
+`relocate` 时传入 `--font-map work/font-map.json`。独立审计还需在 OP 配置中绑定
+`font_map` 的 `path` 和 `sha256`。码表可写成 `{"简":"f040"}`，每个槽位须为合法
+Shift-JIS 双字节，且脚本的首尾字节规则和实际字库均须覆盖它。沿用字库审核的
+`cjk` 策略，译文中的汉字都须入表。原件和无改动回写按原编码解析，译文只在可译
+文字中优先读取码表。若未改原文仍使用已挪用的码位，最终审计会报告解码不一致。
 
 ## 状态、表达式与控制流
 
@@ -202,7 +228,9 @@ python scripts/static_interpreter.py explore --spec work/op-spec.json --input or
 结构修正及审计结果。将 `relocation` 及各个文件的 `fixups` 合并入生成的 OP 配置以执行独立验收。
 默认适配器继续拒绝未经证明的变长地址流。自动重定位仅支持声明目标的直接整数操作数，
 按文件头、指令起点或指令末尾计算，保留原有字节序、有符号性及偏移修正。
-记录拆并、间接跳转、文本与地址混用、未知语义及溢出均需项目适配。
+同一 `next` 指令允许有带 `target` 的地址和一个 `text.operand`。编码只替换正文和
+独占的长度字段，随后按新布局修正地址，其他操作数逐字节保留。记录意外拆并、间接
+跳转、共享长度字段、未知语义及溢出均需项目适配。
 
 `routes.json` 可用 `{"domains":{"choice":[true,false]},"max_paths":16,"max_steps":1000}`。
 附加页用 `pages` 给出流名与相对计划的路径，`links` 按调用、跳转或分支记录 ID 选择目标流。

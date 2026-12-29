@@ -15,7 +15,7 @@ from pc98_options import configured_args
 from pc98_toolkit.io import CLI_ERRORS
 
 
-DEFAULT_IGNORED = {"timestamp", "timestamp_ms", "runtime_address", "file_offset", "index"}
+DEFAULT_IGNORED = {"timestamp", "timestamp_ms", "runtime_address", "runtime_cs", "runtime_ip", "file_offset", "index"}
 
 
 def load_events(path: Path) -> list[dict[str, Any]]:

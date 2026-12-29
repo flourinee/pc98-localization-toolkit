@@ -108,4 +108,15 @@ python scripts/disk_saves.py --image game.hdi --plan work/disk-plan.json --out-d
 
 `relocation` 使用相对计划目录的文件路径。报告须为通过审计的 `pc98-relocation-v1`，摘要使用小写十六进制。迁移复用共享运行库的 `convert_save`，按已确认的字段和脚本记录边界处理。输入镜像应已含目标剧本和待转换的旧存档，或由后续构建步骤安装匹配的新剧本。工具不替换剧本，运行前应核对实际消费的剧本哈希。
 
+多页存档与发行工具使用同一套字段。移除单页的 `relocation`、`map_sha256` 和 profile 中的两个剧本摘要，改用顶层 `pages`。每个键是十进制页号，每项提供 `file`、`relocation`、`map_sha256`、`source_sha256`、`output_sha256`。其中 `file` 必须匹配重定位报告中的流名。所有报告路径都相对计划目录，跨页引用的目标版本必须相符。镜像摘要、DOS 存档路径与卷选择仍按上文填写。
+
+例如栈深存于偏移 1、每帧由一字节页号和两字节地址组成，可在 `profile.fields` 中填写下列字段。确认空地址是 `FFFF` 后才设置示例的哨兵。固定页可将 `page_pointer` 换成 `"page": 1`。默认按 `stride` 查找下一页号，可用 `page_stride` 单独指定。地址会依据所选页的独立映射迁移。
+
+```json
+{"pointer":{"offset":3,"width":2}, "page_pointer":{"offset":2,"width":1},
+ "count_offset":1, "max_count":3, "stride":3, "sentinels":[65535]}
+```
+
+对尾部带校验的存档，在 `profile.checksum` 中选择 `sum8`、`sum16le`、`sum16be` 或 `crc32le`。工具会先核验原档，再对更新后的全部数据字节重算，校验值本身不参与计算。不要同时声明旧选项 `crc32_tail`。
+
 输出目录必须全新。工具只写入所选存档的现有数据范围，保留文件长度、FAT 簇链、最后一簇的未用字节和其他文件。生成的 `migrated.hdi` 或 `migrated.fdi` 会重新读取并核验完整容器及各存档字节，任一档位失败则整批不发布。成功后 `saves/` 内保存转换后的文件，输出清单记录转换前后哈希。最终还应在正确版本中逐档读档复核。

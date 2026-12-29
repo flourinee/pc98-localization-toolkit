@@ -381,6 +381,12 @@
         "backend": "project_vcs_backend"
       },
       "context": {}
+    },
+    "production.py": {
+      "arguments": {},
+      "context": {
+        "plan": "production_plan"
+      }
     }
   },
   "context": {
@@ -399,6 +405,10 @@
     "deployment_profile": {
       "json": true,
       "description": "项目字体部署规格：显示路径、资源/索引格式、加载与内存方案、适配器和验收产物；不提供通用引擎补丁。"
+    },
+    "production_plan": {
+      "json": true,
+      "description": "构建、影响预览与审核任务的 JSON 计划，显式 --plan 优先。"
     }
   },
   "shared": {},

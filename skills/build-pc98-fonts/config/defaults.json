@@ -31,7 +31,11 @@
     "all_json_strings": false,
     "map_encoding": null,
     "legacy_collect_selection": "cjk",
-    "enable_project_vcs": false
+    "enable_project_vcs": false,
+    "win16_family": null,
+    "win16_advance_mode": "slot",
+    "win16_code_format": "sjis",
+    "win16_monochrome": false
   },
   "context": {}
 }

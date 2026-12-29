@@ -14,7 +14,7 @@ from pc98_disk import SKILL, open_volume, publish, safe_relative, save_json
 from disk_formats import read_image
 from pc98_options import configured_args
 from pc98_toolkit.io import CLI_ERRORS, digest, protect_inputs, read_json
-from pc98_toolkit.saves import convert_save
+from pc98_toolkit.saves import SaveMaps, convert_save, load_save_maps
 from pc98_toolkit.static_op_spec import require
 
 
@@ -33,23 +33,17 @@ def disk_saves(
     image = read_image(image_path, image_format, max_image_bytes)
     source_hash = digest(image.raw)
     profile = None
-    relocation: dict[str, Any] = {}
+    relocation: dict[str, Any] | SaveMaps = {}
     report: dict[str, Any] = {"format": "pc98-disk-saves-v1", "image_sha256": source_hash, "saves": []}
     protected = [image_path]
     if plan is not None:
         require(not saves, "migration uses only the plan's save list")
         config = read_json(plan)
         require(isinstance(config, dict) and config.get("image_sha256") == source_hash, "disk identity mismatch")
-        table = safe_relative(plan.parent, config["relocation"])
-        protected.extend([plan, table])
-        raw = table.read_bytes()
-        require(config["map_sha256"] == digest(raw), "relocation map hash mismatch")
-        relocation = json.loads(raw)
-        report["map_sha256"] = digest(raw)
+        relocation = load_save_maps(config, lambda name: safe_relative(plan.parent, name))
+        protected.extend([plan, *relocation.inputs])
+        report.update(relocation.receipt)
         profile = config["profile"]
-        require(
-            isinstance(profile, dict) and isinstance(relocation, dict), "expected a save profile and relocation report"
-        )
         saves = config["saves"]
     protect_inputs(output, protected)
     require(not output.exists() and not output.is_symlink(), "use a new output directory")
