@@ -162,4 +162,3 @@ class FontBundles(unittest.TestCase):
         cli(PACKAGE,'package',*args,'--out',self.output)
         with zipfile.ZipFile(self.output) as z:
             self.assertEqual(z.read('source/header'), b'fixture')
-

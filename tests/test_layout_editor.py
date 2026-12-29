@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
+from contextlib import redirect_stdout, redirect_stderr
 import csv
+import io
+import runpy
+from unittest.mock import MagicMock, patch
 import json
 from pathlib import Path
 import sys
@@ -9,6 +13,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/build-pc98-text-toolchain/scripts"))
 import layout_project
+import layout_editor
 from pc98_toolkit import text_manifest as tm
 from pc98_toolkit.io import atomic_json, digest, read_json
 from pc98_toolkit.static_adapter import SpecAdapter
@@ -112,3 +117,97 @@ class Project(Fixture):
         atomic_json(self.manifest, self.data)
         with self.assertRaisesRegex(ValueError, "no text"):
             layout_project.LayoutProject(self.manifest, self.profile)
+
+
+class Interface(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.root_window, self.dialogs = MagicMock(), MagicMock()
+        self.tk, self.ttk = MagicMock(), MagicMock()
+        self.tk.Text.return_value.get.return_value = ""
+        self.ttk.Entry.return_value.get.return_value = ""
+        self.ttk.Combobox.return_value.current.return_value = -1
+        self.tk.Canvas.return_value.winfo_width.return_value = 410
+        self.tk.Canvas.return_value.winfo_height.return_value = 210
+        self.ui = layout_editor.Editor(self.root_window, self.project, self.out, self.tk, self.ttk, self.dialogs)
+
+    def test_navigation_and_unsaved_protection(self):
+        ui = self.ui
+        self.assertEqual(ui.current, "a")
+        ui.PAGE = 1
+        ui.search()
+        ui.move(1)
+        self.assertEqual(ui.current, "b")
+        ui.move(1)
+        self.assertEqual(ui.current, "locked")
+        ui.edit.configure.assert_called_with(state="disabled")
+        ui.move(1)
+        ui.move(-1)
+        ui.edit.get.return_value = "未确定"
+        self.dialogs.askyesno.return_value = False
+        ui.move(-1)
+        ui.search()
+        ui.close()
+        self.root_window.destroy.assert_not_called()
+        ui.rows.curselection.return_value = (0,)
+        ui.choose()
+        ui.rows.selection_set.assert_called_with(0)
+        self.assertEqual(ui.export(), "break")
+        self.assertFalse(self.out.exists())
+        self.dialogs.askyesno.return_value = True
+        ui.choose()
+        ui.edit.get.return_value = ""
+        ui.query.get.return_value = "missing"
+        ui.search()
+        self.assertEqual(ui.current, "")
+        ui.rows.curselection.return_value = ()
+        ui.choose()
+        ui.approve()
+        ui.close()
+        self.root_window.destroy.assert_called_once()
+
+    def test_render_edit_and_export(self):
+        ui = self.ui
+        self.assertTrue(ui.canvas.create_text.called)
+        ui.edit.get.return_value = "{missing}"
+        ui.edit.edit_modified.return_value = True
+        ui.modified()
+        self.assertIn("unbound", ui.status.configure.call_args.kwargs["text"])
+        ui.approve()
+        self.assertTrue(self.dialogs.showerror.called)
+        ui.edit.edit_modified.return_value = False
+        ui.modified()
+        ui.edit.get.return_value = "字" * 22 + "{name}"
+        ui.sample.current.return_value = 1
+        ui.render()
+        self.assertIn("超框", ui.status.configure.call_args.kwargs["text"])
+        ui.edit.get.return_value = "{name}收信"
+        ui.approve()
+        self.assertTrue(self.project.dirty)
+        ui.close()
+        ui.export()
+        self.assertEqual(read_json(self.out / "reviewed.json"), {"a": "{name}收信"})
+        self.assertTrue(self.dialogs.showinfo.called)
+        self.manifest.unlink()
+        ui.export()
+        self.dialogs.showerror.assert_called()
+        self.assertEqual(self.dialogs.showerror.call_args.args[0], "无法导出")
+
+    def test_cli_with_and_without_display(self):
+        cli = layout_editor.__file__
+        argv = [cli, "--manifest", str(self.manifest), "--profile", str(self.profile), "--out", str(self.out)]
+        with patch.object(sys, "argv", argv + ["--export"]), redirect_stdout(io.StringIO()):
+            runpy.run_path(cli, run_name="__main__")
+        self.assertEqual(read_json(self.out / "reviewed.json"), {})
+        self.tk.TclError = RuntimeError
+        with patch.object(sys, "argv", argv), patch.dict(sys.modules, {"tkinter": self.tk}), \
+                patch.object(layout_editor, "Editor") as editor, redirect_stderr(io.StringIO()):
+            layout_editor.main()
+            editor.assert_called_once()
+            self.tk.Tk.return_value.mainloop.assert_called_once()
+            self.tk.Tk.side_effect = RuntimeError("no display")
+            with self.assertRaises(SystemExit):
+                layout_editor.main()
+            self.manifest.unlink()
+            with self.assertRaises(SystemExit):
+                layout_editor.main()

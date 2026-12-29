@@ -15,6 +15,8 @@ description: "在 DOSBox-X 中隔离调试 PC-98 游戏，比较字体、图像�
 
 如需在受控内存中验证 COM、MZ 或 NE 的函数行为，请用 [16 位 CPU 离线探针](references/x86-probe.md)。`x86_probe.py --check` 只解析计划与装载映像。实际指令执行服从 `allow_runtime_checks`。
 
+已持有 DOSBox-X 与 NP21/W 的对应画面和事件证据时，可用[跨模拟器检查点核对](references/compare-routes.md)。
+
 ## 确定基线
 
 - 按项目清单确定原版对照、主线和实验版，单列计划合入主线的修改。

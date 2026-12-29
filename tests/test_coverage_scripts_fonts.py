@@ -277,4 +277,3 @@ class FontCommands(unittest.TestCase):
                 collector.collect(manifest,extras=[dump(extra, malformed)])
         cli(DIR / 'scripts/collect_effective_chars.py', '--manifest', manifest, '--out', self.out)
         cli(DIR / 'scripts/collect_effective_chars.py', '--manifest', manifest, '--out', manifest, expected=2)
-

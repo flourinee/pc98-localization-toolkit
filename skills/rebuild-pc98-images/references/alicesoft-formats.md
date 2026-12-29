@@ -1,0 +1,55 @@
+# AliceSoft 资源的离线读写
+
+这些 Python API 位于 `skills/pc98-runtime/pc98_toolkit/formats/`，仅用标准库。
+安装后的应用可将 `<安装位置>/pc98-runtime` 加入模块搜索路径。工具直接接收
+`bytes`，调用者负责确定游戏版本、文件用途和输出路径。不会按资源内部文件名写盘。
+
+## 组合使用
+
+```python
+from pc98_toolkit.formats.archives import read_dri
+from pc98_toolkit.formats.vsp import decode_vsp, encode_vsp
+
+def rebuild_picture(archive_bytes, physical_index, edit):
+    archive = read_dri(archive_bytes)
+    original = archive.payload(physical_index)
+    image = edit(decode_vsp(original))
+    encoded = encode_vsp(image, template=original)
+    rebuilt = archive.rebuild({physical_index: encoded})
+    if decode_vsp(read_dri(rebuilt).payload(physical_index)) != image:
+        raise ValueError("image readback differs")
+    return rebuilt
+```
+
+`read_dri(data)` 解析一基 16 位扇区指针，条目按物理顺序从 0 编号，常见的第 0 项为索引。
+`payload()` 返回整个扇区范围，保留尾部对齐字节。替换时不足 256 字节的部分补零。
+`read_ald(data, disk=1)` 解析小端 24 位扇区表和跨盘逻辑映射。
+`Entry.logical_ids` 是该物理条目在指定盘上的一基逻辑编号元组，可能含多个别名。
+`Entry.name` 按 CP932 解码，`Entry.timestamp` 保留原始无符号整数。
+ALD 的 `payload()` 只返回声明的有效载荷，回封会更新载荷长度，保留额外文件头、
+映射表、未编辑条目及尾部数据。两种格式均用 `archive.rebuild({}) == data` 验证无编辑往返。
+仅支持原位替换条目内容及其必要的扇区重排，不增删条目。引擎另行持有的引用由项目适配器校验。
+
+## 图像
+
+`Raster(width, height, depth, pixels, x=0, y=0, palette=b"", alpha=b"", bank=0)`
+的坐标单位为像素，像素按从上到下、从左到右排列。可用 `dataclasses.replace`
+替换字段。调色板为 RGB 三元组串，透明索引由项目确认。每幅图最多 16,777,216 个像素。
+
+| 模块 | 函数 | 支持范围 |
+| --- | --- | --- |
+| `vsp` | `decode_vsp`、`encode_vsp` | 四平面、640×480 范围内的独立矩形。每像素一个 0–15 索引，16 色分量为 17 的倍数。左缘和宽度须按 8 像素对齐。跨矩形或未写平面依赖报错。 |
+| `pms` | `decode_pms`、`encode_pms` | v1 索引 8 位或小端 RGB565 原字，16 位可含独立 8 位 alpha。识别行复制、重复对、斜向引用和共享高位包。 |
+| `qnt` | `decode_qnt`、`encode_qnt` | RGB24 与可选的连续 8 位 alpha，读取版本 0–2 的长度及头字段，颜色按 2×2 平面排列并处理差分预测。编辑后输出 v0。 |
+| `zl` | `decode_zl`、`encode_zl` | ZL4/ZL8 与未压缩索引 BMP 字节串之间转换。校验声明长度、调色板空间及解压上限，不改变 BMP 内部方向。 |
+
+编码器传入 `template=原始字节` 时，无编辑会保留原始压缩数据及填充。修改时写出
+相应格式的标准头和确定性包序列。VSP/PMS 写入器使用字面量与相同元素重复包；
+压缩体积可能变化，请检查游戏缓冲区、目录和磁盘容量。QNT、ZL 解压会拒绝截断、
+尾随第二个压缩流及超限数据。不能用像素相同代替实机坐标、调色板银行或图层合成验证。
+
+## 测试
+
+`python -B -m unittest discover -s tests -p "test_alice*.py"` 仅使用手工构造的
+头、控制字节、索引、RGB565、透明度和固定随机种子生成的数据。包含逻辑别名、
+目录填满、扇区溢出、畸形长度、外部状态依赖、奇数宽高及重新解码等用例。

@@ -74,7 +74,15 @@ def expression(value: Any, params: set[str], variables: set[str], depth: int = 0
             integer(value, -(1 << 63), (1 << 64) - 1, "expression constant")
         return
     require(isinstance(value, dict), "expression must be a scalar or a structured expression")
-    if set(value) == {"param"}:
+    if set(value) == {"table", "index"}:
+        table = value["table"]
+        require(isinstance(table, list) and 1 <= len(table) <= 4096, "expected 1..4096 lookup constants")
+        require(type(table[0]) in (int, bool, str) and all(type(v) is type(table[0]) for v in table),
+                "lookup requires homogeneous scalar constants")
+        for constant in table:
+            expression(constant, params, variables, depth + 1)
+        expression(value["index"], params, variables, depth + 1)
+    elif set(value) == {"param"}:
         require(isinstance(value["param"], str) and value["param"] in params, "unknown expression parameter")
     elif set(value) == {"var"}:
         require(isinstance(value["var"], str) and value["var"] in variables, "unknown state variable")

@@ -155,6 +155,18 @@
       "context": {
         "spec": "op_spec"
       }
+    },
+    "static_interpreter.py:relocate": {
+      "arguments": {},
+      "context": {
+        "spec": "op_spec"
+      }
+    },
+    "static_interpreter.py:explore": {
+      "arguments": {},
+      "context": {
+        "spec": "op_spec"
+      }
     }
   },
   "context": {

@@ -56,6 +56,7 @@ class ScriptCommands(unittest.TestCase):
             self.assertEqual(runner.call_count, 2)
             self.assertEqual(runner.call_args.args[0][0], 'uv-on-path')
             self.assertIn('--upgrade', runner.call_args.args[0])
+
     def test_doctor_config_shape_missing_modules_and_path_resolution(self):
         cfg = self.tmp / 'cfg.json'
         header = {'format': 'pc98-toolkit-local-config-v1'}
@@ -134,4 +135,3 @@ class ScriptCommands(unittest.TestCase):
             run.side_effect = invalid_stats
             result = check.run_command('invalid', ['dummy'], self.tmp, unittest_report=report)
             self.assertIn('invalid unittest result', result['result_error'])
-

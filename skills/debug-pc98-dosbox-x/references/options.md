@@ -38,6 +38,8 @@
 
 ## 工具参数绑定
 
+- `compare_routes.py` 使用 `--compare-addresses` 和 `--compare-text` 指定跨模拟器事件差异比较范围。
+
 - `run_probe.py`：无额外选项绑定；`--plan` ← `context.probe_plan`
 - `compare_vram.py`：`--palette-format` ← `palette_format`, `--vram-name` ← `vram_name`, `--palette-name` ← `palette_name`, `--previews` ← `previews`, `--png-compress-level` ← `png_compress_level`
 - `compare_event_traces.py`：`--ignore-field` ← `ignore_fields`, `--compare-addresses` ← `compare_addresses`, `--compare-text` ← `compare_text`, `--base-ignore-field` ← `base_ignored_fields`

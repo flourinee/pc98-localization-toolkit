@@ -46,24 +46,57 @@ def explore(adapter: SpecAdapter, data: bytes, domains: Mapping[str, list[Any]],
     routes = []
     paths: dict[tuple[str, ...], list[int]] = {}
     witnesses: dict[str, dict[str, Any]] = {}
+    access: dict[str, dict[str, set[str]]] = {}
+    states: dict[tuple[Any, ...], int] = {}
+    nodes: list[dict[str, Any]] = []
+    edges: dict[tuple[int, int], int] = {}
+    observed = 0
     for idx, values in enumerate(product(*samples.values())):
         state = dict(zip(samples, values, strict=True))
-        trace = execute(adapter, data, entry=entry, initial_state=state, max_steps=max_steps, pages=pages, links=links)
+        trace = execute(adapter, data, entry=entry, initial_state=state, max_steps=max_steps, pages=pages, links=links,
+                        observe_access=True)
         records = [event for event in trace["events"] if "record_id" in event]
+        observed += len(records)
+        require(observed <= 1_000_000, "aggregate route budget exceeded")
         path = tuple(e["record_id"] for e in records)
         paths.setdefault(path, []).append(idx)
+        previous = None
+        constraints: list[dict[str, Any]] = []
         for step, event in enumerate(records):
             record = event["record_id"]
+            summary = access.setdefault(record, {"reads": set(), "writes": set()})
+            for key in summary:
+                summary[key].update(event[key])
+            # Never join on a PC alone. A different caller can give the same bytes a different continuation.
+            signature = (record, tuple(event["state_before"].items()), tuple(event["return_stack"]))
+            node = states.setdefault(signature, len(states))
+            if node == len(nodes):
+                nodes.append({"record_id": record, "route": idx, "step": step, "visits": 0})
+            nodes[node]["visits"] += 1
+            event["node"] = node
+            if previous is not None:
+                edges.setdefault((previous, node), idx)
+            previous = node
             if record not in witnesses or witnesses[record]["steps"] > step:
-                witnesses[record] = {"route": idx, "steps": step, "initial": state}
+                witnesses[record] = {"route": idx, "steps": step, "initial": state, "constraint_count": len(constraints)}
+            flow = adapter.rules[event["name"]]["semantics"]["flow"]
+            if flow["type"] == "branch" and "taken" in event:
+                constraints.append({"record_id": record, "step": step, "condition": flow["condition"],
+                                    "taken": event["taken"], "state": event["state_after"],
+                                    "parameters": event["parameters"]})
         drawing = audit_screen(trace["events"], layout) if layout is not None else {"ok": True}
         routes.append(dict(initial=state, status=trace["status"], state=trace["state"],
                            ok=trace["ok"] and drawing["ok"], layout=drawing,
                            decisions=[(e["record_id"], e["taken"]) for e in records if "taken" in e],
-                           events=trace["events"]))
+                           constraints=constraints, events=trace["events"]))
     streams = {adapter.stream_id: data, **(pages or {})}
     all_ids = {t.metadata["id"] for name, payload in streams.items() for t in SpecAdapter(adapter.spec, name).parse(payload)}
     return {"format": "pc98-routes-v1", "ok": all(r["ok"] for r in routes), "cases": total,
             "streams": {name: digest(payload) for name,payload in streams.items()},
             "paths": [{"records": list(path), "routes": group} for path, group in paths.items()],
+            "observed_order": sorted(witnesses, key=lambda k: (witnesses[k]["steps"], witnesses[k]["route"], k)),
+            "variable_access": {r: {k: sorted(v) for k,v in info.items()} for r,info in access.items()},
+            "observed_graph": {"nodes": nodes, "edges": [{"from": a, "to": b, "route": i}
+                                                        for (a,b),i in edges.items()],
+                               "visits": observed, "merged_visits": observed - len(nodes)},
             "domains": samples, "witnesses": witnesses, "unobserved": sorted(all_ids - witnesses.keys()), "routes": routes}

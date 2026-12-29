@@ -36,3 +36,7 @@ RIFF/WAVE 文件按 PCM 完整读取，结构损坏记为失败。其余格式�
 输出音频、事件日志、输入与驱动身份、结束策略、渲染参数和验证报告。模拟器取证交给 [调试](../debug-pc98-dosbox-x/SKILL.md)，发行与来源交给 [构建发行版](../build-pc98-release/SKILL.md)。
 
 原件与驱动保持只读。保留输入哈希，更新派生文件时使用原子替换。压缩层参见[通用压缩技能](../game-compression-codecs/SKILL.md)。
+
+## 0.4.0
+
+跨版本配乐匹配使用 `pc98_toolkit.multimedia` 的场景核对，语音候选、角色与完整片号证据见 `pc98_toolkit.voices`。调用驱动可参考[端口实测](../debug-pc98-dosbox-x/references/x86-probe.md)。

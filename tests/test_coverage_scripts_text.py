@@ -185,4 +185,3 @@ class TextBoundaries(unittest.TestCase):
             frame.info = {'transparency':b'\x00'}
             self.assertIsNotNone(images.load_frame(image))
         cli(images.__file__,image,image,'--out-dir',self.root,expected=2)
-

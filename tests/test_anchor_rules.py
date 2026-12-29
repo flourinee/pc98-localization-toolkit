@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import unittest
 from typing import Any
-from helpers import skill
+from helpers import skill, SKILLS, cli_run, dump
+from pathlib import Path
+import tempfile
 
 tool = skill("localize-game-text-two-pass", "text_structure")
 
@@ -24,3 +26,18 @@ class Anchors(unittest.TestCase):
                      {'0':{'before':'甲'}},{'0':{'after':'乙'}},{'0':{'after':1}}, {'0':{'unexpected':'甲'}}):
             with self.assertRaises(ValueError):
                 tool.restore_text(tool.split_text('<a>あ</a>'), '甲甲', anchors=rule)
+
+    def test_restore_plan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            source = dump(folder/"map.json",tool.split_text("初<wait>"))
+            reviewed = folder/"review.txt"
+            reviewed.write_text("先等一下",encoding="utf8")
+            rules = dump(folder/"anchors.json",{"0":"end"})
+            out = folder/"out.txt"
+            argv = [SKILLS/"localize-game-text-two-pass/scripts/text_structure.py","restore","--structure",
+                    source,"--reviewed-text",reviewed,"--out",out,"--anchors",rules]
+            cli_run(*argv)
+            self.assertEqual(out.read_text(encoding="utf8"),"先等一下<wait>")
+            dump(rules,[])
+            cli_run(*argv,expected=2)
