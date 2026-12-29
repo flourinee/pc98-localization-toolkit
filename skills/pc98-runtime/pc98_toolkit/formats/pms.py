@@ -3,10 +3,13 @@
 import struct
 
 from ..errors import ToolkitError
-from .raster import Raster, Stream, dimensions
+from .raster import Raster, Stream, dimensions, transform
 
 
 def _decode(raw: bytes, w: int, h: int, stride: int) -> bytes:
+    decoded = transform("pms_decode", raw, w, h, stride)
+    if decoded is not None:
+        return decoded
     src = Stream(raw)
     out = bytearray()
     line = w * stride
@@ -74,6 +77,11 @@ def decode_pms(raw: bytes) -> Raster:
 
 
 def _encode(data: bytes, w: int, stride: int) -> bytes:
+    if not data:
+        return b""
+    encoded = transform("pms_encode", data, w, len(data) // (w * stride), stride)
+    if encoded is not None:
+        return encoded
     out = bytearray()
     line = w * stride
     for row in range(0, len(data), line):

@@ -4,7 +4,7 @@ import struct
 from itertools import groupby
 
 from ..errors import ToolkitError
-from .raster import Raster, Stream
+from .raster import Raster, Stream, transform
 from . import pms
 
 
@@ -52,6 +52,9 @@ def decode_vsp(raw: bytes) -> Raster:
             raise ToolkitError("invalid VSP palette")
         palette.extend((red * 17, green * 17, blue * 17))
     width, height = (right - x) * 8, bottom - y
+    decoded = transform("vsp_decode", raw[src.pos:], width, height)
+    if decoded is not None:
+        return Raster(width, height, 4, decoded, x * 8, y, bytes(palette), bank=bank)
     pixels = bytearray(width * height)
     prior = [bytearray(height) for _ in range(4)]
     for col in range(right - x):
@@ -89,6 +92,9 @@ def _encode_template(image: Raster, template: bytes | None, original: Raster | N
                                 image.y + image.height, 0, image.bank))
     for r, g, b in struct.iter_unpack("BBB", image.palette):
         out.extend((b // 17, r // 17, g // 17))
+    encoded = transform("vsp_encode", image.pixels, image.width, image.height)
+    if encoded is not None:
+        return bytes(out) + encoded
     prior = [bytes(image.height)] * 4
     for x in range(0, image.width, 8):
         current: list[bytes] = []

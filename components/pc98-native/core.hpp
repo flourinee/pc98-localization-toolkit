@@ -28,6 +28,12 @@ struct Lzss {
 };
 Bytes decompress(View src, size_t size, const Lzss& p);
 Bytes compress(View data, const Lzss& p);
+void check_raster(size_t w, size_t h);
+Bytes qnt_transform(View, size_t w, size_t h, size_t channels, bool encode);
+Bytes vsp_encode(View, size_t w, size_t h);
+Bytes vsp_decode(View, size_t w, size_t h);
+Bytes pms_encode(View, size_t w, size_t h, size_t stride);
+Bytes pms_decode(View, size_t w, size_t h, size_t stride);
 Bytes mode1_payloads(View, size_t first);
 Bytes decode_planar(View raw);
 struct Diff {
