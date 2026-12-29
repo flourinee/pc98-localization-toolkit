@@ -13,6 +13,8 @@ description: "在 DOSBox-X 中隔离调试 PC-98 游戏，比较字体、图像�
 
 `allow_runtime_checks` 是动态执行总开关：为 `false` 时 `run_probe.py` 拒绝启动模拟器（`run_probe.py --check` 以及已有二进制、事件、图像和显存文件的静态比较仍可执行）。
 
+如需在受控内存中验证 COM、MZ 或 NE 的函数行为，请用 [16 位 CPU 离线探针](references/x86-probe.md)。`x86_probe.py --check` 只解析计划与装载映像。实际指令执行服从 `allow_runtime_checks`。
+
 ## 确定基线
 
 - 按项目清单确定原版对照、主线和实验版，单列计划合入主线的修改。

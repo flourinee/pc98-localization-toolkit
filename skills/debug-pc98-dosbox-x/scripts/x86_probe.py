@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Execute bounded, explicitly modelled 16-bit paths without invoking host DOS/Win16 services."""
+from __future__ import annotations
+
+import argparse
+from importlib import import_module
+from typing import Any
+import json
+from pathlib import Path
+import struct
+import sys
+
+SKILLS = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(SKILLS / "pc98-runtime"))
+sys.path.insert(0, str(SKILLS / "build-pc98-ne-toolchain/scripts"))
+from ne_format import NEImage, identify, span, u16
+from ne_audit import audit_relocations
+from pc98_toolkit.io import atomic_json, digest, protect_inputs
+from pc98_toolkit.binary import check_int
+from pc98_toolkit.options import configured_args
+
+FORMAT = "pc98-x86-probe-v1"
+GENERAL = ("ax", "bx", "cx", "dx", "si", "di", "bp", "sp")
+PSP = 0x1000
+BLOCK = 65536
+GDT = 4096
+
+
+def require(value, message):
+    if not value:
+        raise ValueError(message)
+
+
+def word(n):
+    return check_int(n, "word", 0, 65535)
+
+
+def dos_load(data, kind):
+    """Place a COM or a relocated MZ load module after a synthetic PSP."""
+    regs = dict(ds=PSP, es=PSP, ss=PSP, cs=PSP, ip=256, sp=65534)
+    if kind == "com":
+        require(0 < len(data) <= 65278, "COM outside PSP/stack bounds")
+        body = data
+    else:
+        require(identify(data)["kind"] == "dos-mz", "expected a DOS MZ executable")
+        last, blocks, count, paragraphs, extra, _, ss, sp, _, ip, cs, table, overlay = struct.unpack(
+            "<13H", span(data, 2, 26))
+        size = blocks * 512 - ((-last) % 512)
+        start = paragraphs * 16
+        require(0 <= last < 512 and 28 <= start < size <= len(data) and not overlay, "invalid DOS MZ extent")
+        require(not count or (table >= 28 and table + count * 4 <= start), "MZ relocation table exceeds header")
+        body = bytearray(data[start:size])
+        base = PSP + 16
+        for n in range(count):
+            offset, segment = struct.unpack_from("<HH", data, table + 4*n)
+            pos = offset + segment * 16
+            struct.pack_into("<H", body, pos, (u16(body, pos) + base) & 65535)
+        require(len(body) + extra * 16 <= 0xa0000 - base * 16, "MZ exceeds conventional memory")
+        require(cs * 16 + ip < len(body) and (base + ss) * 16 + (sp or BLOCK) <= 0xa0000,
+                "MZ entry or stack out of bounds")
+        regs.update(cs=base + cs, ss=base + ss, ip=ip, sp=sp)
+    return regs, [(PSP * 16, b"\xcd\x20"), (PSP * 16 + 256, bytes(body))], {}
+
+
+def descriptor(base, code):
+    # Present, ring zero, 16-bit code or writable data, byte-granular 64 KiB.
+    return struct.pack("<HHBBBB", 65535, base & 65535, base >> 16, 0x9b if code else 0x93, 0, 0)
+
+
+def ne_load(data, entry, imports):
+    """Map verified segments to independent GDT selectors and expand source chains."""
+    image = NEImage(data)
+    audit = audit_relocations(image)
+    require(audit["ok"] and 0 < len(image.segments) < 255, "unsupported NE layout or relocations")
+    h = image.header
+    n, ip = entry or (h["initial_cs_segment"], h["initial_ip"])
+    require(1 <= n <= len(image.segments), "invalid entry segment")
+    code = image.segments[n-1]
+    require(code["file_offset"] is not None and not code["flags"] & 1 and ip < code["declared_bytes"],
+            "entry outside backed code")
+    stack = len(image.segments) + 1
+    stubs = stack + 1
+    require(all(i == 0 or (i <= len(image.segments) and image.segments[i-1]["flags"] & 1)
+                for i in (h["initial_ss_segment"], h["auto_data_segment"])), "invalid NE data/stack segment")
+    ss = h["initial_ss_segment"] or stack
+    ds = h["auto_data_segment"] or ss
+    regs = dict(cs=n*8, ip=ip, ss=ss*8, sp=h["initial_sp"] or 0xfffe, ds=ds*8, es=ds*8)
+    table = bytearray(8)
+    payloads = {}
+    for seg in image.segments:
+        base = seg["segment"] * BLOCK
+        table.extend(descriptor(base, not seg["flags"] & 1))
+        if seg["file_offset"] is not None:
+            payloads[seg["segment"]] = bytearray(span(data, seg["file_offset"], seg["declared_bytes"]))
+    table.extend(descriptor(stack*BLOCK, False))
+    table.extend(descriptor(stubs*BLOCK, True))
+    calls = {}
+    body = bytearray()
+    for site in audit["sites"]:
+        target, kind = site["target"], site["source_type"]
+        require(not site["additive"] and kind in (2, 3, 5), "unsupported NE fixup width or additive site")
+        if "segment" in target:
+            selector, offset = target["segment"] * 8, target["offset"] or 0
+        else:
+            require(kind == 3 and target["kind"] == "import-ordinal", "only far ordinal import stubs are supported")
+            key = bytes.fromhex(target["module_raw_hex"]).decode("ascii") + "#" + str(target["ordinal"])
+            require(key in imports and len(body) + 6 <= BLOCK, "missing or oversized service table: " + key)
+            selector, offset = stubs * 8, len(body)
+            calls[stubs * BLOCK + offset] = key
+            ax, pop = imports[key]
+            body.extend(struct.pack("<BHBH", 0xb8, ax, 0xca, pop))
+        at = site["source_offset"]
+        value = {2: (selector,), 3: (offset, selector), 5: (offset,)}[kind]
+        struct.pack_into("<" + "H" * len(value), payloads[site["segment"]], at, *value)
+    regions = [(seg*BLOCK, bytes(buf)) for seg, buf in payloads.items()]
+    return regs, [(GDT, bytes(table)), *regions, (stubs*BLOCK, bytes(body))], calls
+
+
+def load(data, plan):
+    keys = {"format", "kind", "source_sha256", "entry", "registers", "imports", "interrupts",
+            "max_steps", "timeout_ms", "watch", "expect", "memory"}
+    require(isinstance(plan, dict) and set(plan) <= keys and plan.get("format") == FORMAT, "invalid probe plan")
+    require(plan.get("source_sha256") == digest(data), "probe input hash mismatch")
+    kind = plan.get("kind")
+    require(kind in ("com", "mz", "ne"), "kind must be com, mz or ne")
+    steps = check_int(plan.get("max_steps", 10000), "max_steps", 1, 1000000)
+    timeout = check_int(plan.get("timeout_ms", 1000), "timeout_ms", 1, 30000)
+    entry = plan.get("entry")
+    if entry is not None:
+        require(isinstance(entry, list) and len(entry) == 2, "invalid entry")
+        entry = [word(i) for i in entry]
+    for name in ("registers", "expect", "interrupts", "imports", "watch"):
+        require(isinstance(plan.get(name, {}), dict), "expected object: " + name)
+    for name in ("registers", "expect"):
+        for key, value in plan.get(name, {}).items():
+            require(key in GENERAL, "expected a 16-bit general register")
+            word(value)
+    for name, pair in plan.get("imports", {}).items():
+        require(isinstance(pair, list) and len(pair) == 2 and word(pair[1]) % 2 == 0, "invalid import response")
+        word(pair[0])
+    for key, value in plan.get("interrupts", {}).items():
+        require(str(check_int(int(key), "interrupt", 0, 255)) == key, "interrupt key must be canonical decimal")
+        word(value)
+    if kind == "ne":
+        regs, regions, calls = ne_load(data, entry, plan.get("imports", {}))
+        limit = max(start for start, _ in regions) + BLOCK
+    else:
+        require(not plan.get("imports"), "imports require a Win16 NE image")
+        regs, regions, calls = dos_load(data, kind)
+        limit = 0x100000
+        if entry is not None:
+            regs["cs"], regs["ip"] = entry
+            require(regs["cs"] * 16 + regs["ip"] < limit, "real-mode entry out of bounds")
+    regs.update(plan.get("registers", {}))
+    watch = {}
+    for key, label in plan.get("watch", {}).items():
+        address = check_int(int(key, 0), "watch address", 0, limit-1)
+        require(isinstance(label, str) and label and address not in watch, "duplicate or unnamed watch address")
+        watch[address] = label
+    memory = plan.get("memory", {})
+    require(isinstance(memory, dict), "expected memory object")
+    for key, text in memory.items():
+        address = check_int(int(key, 0), "memory address", 0, limit-1)
+        require(isinstance(text, str), "memory must be hex text")
+        buf = bytes.fromhex(text)
+        require(buf and address + len(buf) <= limit and all(
+            address + len(buf) <= start or address >= start + len(other) for start, other in regions),
+            "initial memory overlaps a loader region or exceeds memory")
+        regions.append((address, buf))
+    return regs, regions, calls, limit, watch, steps, timeout
+
+
+def execute(data, plan):
+    regs, regions, calls, limit, watch, steps, timeout = load(data, plan)
+    try:
+        uc = import_module("unicorn")
+        x86 = import_module("unicorn.x86_const")
+    except ImportError as exc:
+        raise ValueError("x86 probing requires the optional unicorn package") from exc
+
+    protected = plan["kind"] == "ne"
+    cpu = uc.Uc(uc.UC_ARCH_X86, uc.UC_MODE_32 if protected else uc.UC_MODE_16)
+    cpu.mem_map(0, limit)
+    for address, payload in regions:
+        if payload:
+            cpu.mem_write(address, payload)
+    if protected:
+        cpu.reg_write(x86.UC_X86_REG_GDTR, (0, GDT, len(regions[0][1])-1, 0))
+        cpu.reg_write(x86.UC_X86_REG_CR0, cpu.reg_read(x86.UC_X86_REG_CR0) | 1)
+    ids = {key: getattr(x86, "UC_X86_REG_" + key.upper()) for key in regs}
+    for key, value in regs.items():
+        cpu.reg_write(ids[key], value)
+    events: list[dict[str, Any]] = []
+    count = 0
+    status = "instruction_limit"
+
+    def registers():
+        return {name: cpu.reg_read(getattr(x86, "UC_X86_REG_" + name.upper())) for name in GENERAL}
+
+    def event(kind, name, address):
+        events.append(dict(index=len(events), kind=kind, name=name, runtime_address=address, parameters=registers()))
+        if len(events) >= 4096:
+            stop("event_limit")
+
+    def stop(reason):
+        nonlocal status
+        status = "event_limit" if len(events) >= 4096 else reason
+        cpu.emu_stop()
+
+    def instruction(machine, address, size, opaque):
+        nonlocal count
+        count += 1
+        if address in watch:
+            event("state", watch[address], address)
+        if address in calls:
+            event("call", calls[address], address)
+        if cpu.mem_read(address, 1)[0] == 0xf4:
+            stop("halted")
+
+    def interrupt(machine, number, opaque):
+        event("interrupt", f"int-{number:02x}", cpu.reg_read(x86.UC_X86_REG_IP))
+        if not protected and (number == 0x20 or (number == 0x21 and cpu.reg_read(x86.UC_X86_REG_AH) == 0x4c)):
+            stop("dos_exit")
+        elif str(number) in plan.get("interrupts", {}):
+            cpu.reg_write(x86.UC_X86_REG_AX, plan["interrupts"][str(number)])
+        else:
+            stop("unhandled_interrupt")
+
+    cpu.hook_add(uc.UC_HOOK_CODE, instruction)
+    cpu.hook_add(uc.UC_HOOK_INTR, interrupt)
+    start = regs["ip"] if protected else regs["cs"] * 16 + regs["ip"]
+    try:
+        cpu.emu_start(start, 0xffffffff, count=steps, timeout=timeout * 1000)
+    except uc.UcError as exc:
+        raise ValueError(f"Unicorn execution failed: {exc}") from exc
+    if cpu.query(uc.UC_QUERY_TIMEOUT):
+        status = "timeout"
+    final = registers()
+    differences = {k: {"expected": v, "actual": final[k]} for k, v in plan.get("expect", {}).items() if final[k] != v}
+    return dict(format="pc98-engine-event-trace-v1", execution="unicorn-x86", status=status, events=events,
+                initial=regs, registers=final, mismatches=differences, steps=count, source_sha256=digest(data),
+                ok=status in ("halted", "dos_exit") and not differences)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--plan", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--check", action="store_true")
+    args = configured_args(parser, "debug-pc98-dosbox-x", "x86_probe.py")
+    try:
+        protect_inputs(args.output, (args.plan, args.input))
+        require(max(args.input.stat().st_size, args.plan.stat().st_size) <= 67108864, "input larger than 64 MiB")
+        data, raw = args.input.read_bytes(), args.plan.read_bytes()
+        plan = json.loads(raw.decode("utf-8-sig"))
+        if args.check:
+            regs, *_ = load(data, plan)
+            report = dict(format="pc98-x86-preflight-v1", initial=regs, ok=True, source_sha256=digest(data))
+        else:
+            require(args.pc98_options.get("allow_runtime_checks", True), "allow_runtime_checks=false")
+            report = execute(data, plan)
+        report.update(plan_sha256=digest(raw))
+        atomic_json(args.output, report)
+        print(json.dumps({"ok": report["ok"], "output": str(args.output)}, ensure_ascii=False))
+        return 0 if report["ok"] else 1
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
