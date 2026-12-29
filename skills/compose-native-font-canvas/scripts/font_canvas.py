@@ -369,7 +369,6 @@ def main():
         return 0
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
-    return 2
 
 
 if __name__ == "__main__":

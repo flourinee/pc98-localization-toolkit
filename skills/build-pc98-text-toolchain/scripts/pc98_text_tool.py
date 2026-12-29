@@ -277,7 +277,6 @@ def main() -> int:
         return int(args.func(args))
     except (ToolError, ValueError, OSError) as exc:
         parser.error(str(exc))
-    return 2
 
 
 if __name__ == "__main__":

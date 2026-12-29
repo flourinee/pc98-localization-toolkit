@@ -39,7 +39,7 @@ def run_command(label, command, logs, *, unittest_report=None):
         print(content[-6000:], flush=True)
     return entry
 
-def check(report, coverage=False, *, require_full=False):
+def check(report, coverage=False, *, require_full=False, merge_coverage=()):
     report = Path(report).resolve()
     logs = report.parent / "logs"
     logs.mkdir(parents=True, exist_ok=True)
@@ -81,8 +81,12 @@ def check(report, coverage=False, *, require_full=False):
             if not entry["ok"]:
                 break
     if coverage:
+        # Discovery imports tests. Also check the standalone help entry points.
+        for path in sorted((ROOT / 'tests').glob('test_*.py')):
+            if 'unittest.main(' in path.read_text(encoding='utf8'):
+                results.append(run_command(path.stem+'-help',runner+[str(path),'--help'],logs))
         commands = [
-            ('coverage-combine', ['combine', '--data-file', str(coverage_file), str(coverage_file.parent)]),
+            ('coverage-combine', ['combine', '--data-file', str(coverage_file), '--keep', str(coverage_file.parent), *map(str,merge_coverage)]),
             ('coverage-json', ['json', '--data-file', str(coverage_file), '-o', str(coverage_file.parent / 'coverage.json')]),
             ('coverage-xml', ['xml', '--data-file', str(coverage_file), '-o', str(coverage_file.parent / 'coverage.xml')]),
         ]
@@ -109,8 +113,11 @@ def main():
     parser.add_argument("--report", type=Path, default=ROOT / ".artifacts" / "checks" / "report.json")
     parser.add_argument('--coverage', action='store_true', help='Write repository Python line and branch coverage JSON/XML (development dependencies required)')
     parser.add_argument('--require-full', action='store_true', help='Fail for any uncovered Python line or branch')
+    parser.add_argument('--merge-coverage', type=Path, action='append', default=[],
+                        help='Also combine an independent platform or native differential coverage.py database')
     args = parser.parse_args()
-    return 0 if check(args.report, coverage=args.coverage or args.require_full, require_full=args.require_full) else 1
+    return 0 if check(args.report, coverage=args.coverage or args.require_full or bool(args.merge_coverage),
+                      require_full=args.require_full, merge_coverage=args.merge_coverage) else 1
 
 if __name__ == "__main__":
     raise SystemExit(main())

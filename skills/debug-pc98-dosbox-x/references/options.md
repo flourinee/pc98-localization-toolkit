@@ -6,7 +6,7 @@
 
 | 配置键 | 默认值 | 类型或范围 | 说明 | 消费位置 |
 |---|---|---|---|---|
-| `allow_runtime_checks` | `true` | boolean | 允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。 | 动态验证工作流 / run_probe.py 启动条件 / 项目阶段选择 |
+| `allow_runtime_checks` | `true` | boolean | 允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。 | 动态验证工作流 / run_probe.py 与 x86_probe.py 启动条件 / 项目阶段选择 |
 | `timeout_seconds` | `40` | 1..600 | 隔离探针最长运行秒数。 | run_probe.py → plan 缺省 timeout_seconds |
 | `cycles` | `12000` | 1..不限 | DOSBox-X 固定周期值。 | run_probe.py → plan 缺省 cycles |
 | `font_port_readback` | `false` | boolean | 是否为 CG 字库端口回读关闭 vsync 限制。 | run_probe.py → plan 缺省 font_port_readback |

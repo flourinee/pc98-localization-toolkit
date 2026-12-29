@@ -22,7 +22,7 @@ description: "分析 PC-98 Windows 3.x／Win16 的 NE EXE/DLL/FON，提取资源
 5. 将 NE 文本交给 [PC-98 翻译与校对](../translate-pc98-text/SKILL.md)，随交接保留资源条目 ID、字符串 ID、快捷键、格式参数和原始编码字节。
 6. 按 [Win16 消费者与字库](references/win16-consumers.md) 定位 USER/GDI 或自绘路径，逐项指定编码、字体和显示宽度规则。同一 NE 文件的窗口菜单与游戏画布可以使用不同编码；Windows GDI 字体与裸 DOS CGROM 分开适配。
 7. 按 [命令与回插](references/commands-and-rebuild.md) 重建到新文件；菜单、对话框和固定槽由有消费者证据的项目适配器处理。重新解析资源，比较段内容、重定位和未编辑区域。组合字体与 UI 补丁后，报告绑定最终 EXE/DLL 哈希；磁盘回插、安装/恢复、许可及最终验收交给 [构建发行版](../build-pc98-release/SKILL.md)。
-8. 涉及指令、调用或 fixup 改动时，读 [代码补丁审计](references/ne-code-patch-audit.md)，用 `audit-relocations` 展开各段源位置，再以 `audit-patch` 核验独立声明的字节及目标变化。两者不修改程序，也不自动证明 ABI、导入 DLL 导出或运行行为正确。
+8. 要扩展普通 Win16 段时，先确认调用点、ABI 及文件末尾是否允许追加，再用 [段扩展工具](references/extend.md) 生成新副本和审计记录。涉及指令、调用或 fixup 改动时，读 [代码补丁审计](references/ne-code-patch-audit.md)，用 `audit-relocations` 展开各段源位置，再以 `audit-patch` 核验独立声明的字节及目标变化。两者不修改程序，也不自动证明 ABI、导入 DLL 导出或运行行为正确。
 9. 用户报告卡死、音画漂移或兼容层问题时，先读 [运行诊断](references/win16-runtime-diagnostics.md)，锁定实际游玩副本、启动链和证据环境；定时、消息泵及 MCI 的运行检查沿用已有授权。Only You 的已验证参数与保护性绕过见 [案例](references/only-you-win16-case-study.md)，不作为其他游戏的默认补丁。
 
 ## 可直接使用的工具

@@ -64,6 +64,7 @@
       "kind": "pc98",
       "requires": [
         "rebuild-pc98-images",
+        "build-pc98-ne-toolchain",
         "reverse-pc98-ida"
       ]
     },

@@ -124,6 +124,10 @@ class InstallerTests(unittest.TestCase):
                 result = install.install(source, target)
             self.assertEqual(result["updated_components"], [])
             self.assertTrue(install.verify(target)["ok"])
+            (source / "skills/beta/new.txt").write_text("blocked", encoding="utf-8")
+            with patch.object(Path, "rename", reject_unchanged), self.assertRaisesRegex(OSError, "open"):
+                install.install(source, target)
+            self.assertTrue(install.verify(target)["ok"])
             self.assertEqual(list(root.glob(".pc98-install-*")), [])
 
     def test_failed_incremental_receipt_restores_changed_components_and_previous_receipt(self):

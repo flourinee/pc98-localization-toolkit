@@ -1,0 +1,19 @@
+{
+  "translations": "reviewed.json",
+  "targets": {
+    "dos": {
+      "spec": "../static-interpreter/op-spec.json",
+      "source": "../static-interpreter/SCENE.BIN",
+      "stream": "SCENE.BIN",
+      "sha256": "402edb2fc9b9caa7b55a62335a72be132d74d001e8ef3077a49b3d33fe3d1883",
+      "capacity": 28
+    },
+    "win16": {
+      "spec": "../static-interpreter/op-spec.json",
+      "source": "../static-interpreter/SCENE.BIN",
+      "stream": "SCENE.BIN",
+      "sha256": "402edb2fc9b9caa7b55a62335a72be132d74d001e8ef3077a49b3d33fe3d1883",
+      "capacity": 32
+    }
+  }
+}

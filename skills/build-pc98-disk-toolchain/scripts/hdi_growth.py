@@ -134,6 +134,9 @@ def grow_to_fit(
         raise DiskError(f"grown HDI needs {output_bytes} bytes, exceeding max_image_bytes={max_image_bytes}")
     if cylinders > 0xFFFF or image.heads > 256 or image.sectors > 256:
         raise DiskError("grown HDI geometry exceeds PC-98 CHS fields")
+    declared = disk_bytes if image.declared_size == image.disk_size else image.header_size + disk_bytes
+    if declared > 0xFFFFFFFF:
+        raise DiskError("grown HDI exceeds the container size field")
     # Fill cylinder padding with usable clusters when the original FAT type permits it.
     low, high = minimum_clusters, max_clusters
     while low < high:
@@ -199,9 +202,6 @@ def grow_to_fit(
                (0, 0, cylinders - 1 if mode == "cylinder-inclusive" else cylinders))
         struct.pack_into("<BBH", data, partition_field, *chs)
     header = bytearray(image.header)
-    declared = disk_bytes if image.declared_size == image.disk_size else image.header_size + disk_bytes
-    if declared > 0xFFFFFFFF:
-        raise DiskError("grown HDI exceeds the container size field")
     struct.pack_into("<I", header, 12, declared)
     struct.pack_into("<I", header, 28, cylinders)
     grown = parse_image(bytes(header) + bytes(data) + image.trailer, "hdi")

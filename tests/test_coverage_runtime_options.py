@@ -5,9 +5,12 @@ import argparse
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
+import runpy
+import sys
+from unittest.mock import patch
 from pathlib import Path
 
-from helpers import dump
+from helpers import dump, cli_run, SKILLS
 from test_coverage_runtime_audits import RuntimeCase
 from pc98_toolkit import options as opts
 
@@ -103,6 +106,16 @@ class OptionContracts(RuntimeCase):
         self.config(self.debugger, options={"allow_runtime_checks": False})
         with self.assertRaises(SystemExit), redirect_stderr(StringIO()):
             opts.configured_args(argparse.ArgumentParser(), self.debugger, "run_probe.py", ["--config", str(config)])
+
+    def test_legacy_options_entrypoint_and_error_reporting(self):
+        script = SKILLS / "pc98-runtime/pc98_options.py"
+        with self.assertRaisesRegex(AssertionError, "exit 2, expected 0"):
+            cli_run(script, "show")
+        with patch.object(sys, "argv", [str(script), "--help"]), redirect_stdout(StringIO()) as out, \
+                self.assertRaises(SystemExit) as status:
+            runpy.run_path(str(script), run_name="__main__")
+        self.assertEqual(status.exception.code, 0)
+        self.assertIn("usage", out.getvalue())
 
     def test_shared_handoffs_and_no_overwrite(self):
         project = self.root / "options" / "project.json"

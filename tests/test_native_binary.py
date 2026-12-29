@@ -22,7 +22,7 @@ class BinaryBatch(unittest.TestCase):
                   (3, 4, 4294967295, False, True), (8, 4, -2, True, True)]
         data = bytes(range(12))
         expected = bytes.fromhex("800080ffffffff07fffffffe")
-        with patch.dict(os.environ, PC98_BACKEND="python"):
+        with patch.object(os, "environ", dict(os.environ, PC98_BACKEND="python")):
             self.assertEqual(native.relocate_fields(data, fields), expected)
             self.assertEqual(native.relocate_fields(data, []), data)
         with patch.object(native, "resolve", return_value=native._relocate_python):
@@ -89,7 +89,7 @@ class Loader(unittest.TestCase):
 
     def test_select_and_test(self):
         native.selftest()
-        with patch.dict(os.environ, PC98_BACKEND="native"):
+        with patch.object(os, "environ", dict(os.environ, PC98_BACKEND="native")):
             self.assertTrue(callable(native.resolve("pcm_stats", self.root.parents[1])))
             self.assertEqual(native.used_capabilities(), {"pcm_stats"})
         for name in self.info["capabilities"]:

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Reject unstable source identities at all text and legacy exchange boundaries."""
 from copy import deepcopy
+import os
 from typing import Any
 from unittest.mock import patch
 
@@ -32,6 +33,15 @@ class TextExchange(RuntimeCase):
         (self.root / self.entry["file"]).write_bytes(b"diff")
         with self.assertRaisesRegex(ValueError, "original file differs"):
             tm.validate(self.data, self.root)
+
+    def test_synthetic_inputs_fail_closed(self):
+        from helpers import fixture_font, make_op_report
+        with patch.object(os, "environ", dict(os.environ, PC98_TEST_FIXTURES=str(self.root))):
+            with self.assertRaisesRegex(AssertionError, "licensed font"):
+                fixture_font(self.root, multi=True)
+        self.row["original_text"] = "does not decode from this fixture"
+        with self.assertRaisesRegex(AssertionError, "original decoded text"):
+            make_op_report(self.root, self.data)
 
     def test_source_boundary_and_parser_metadata(self):
         with patch.object(tm, "safe_relative", return_value="../escaped"):

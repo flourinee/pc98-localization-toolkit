@@ -164,6 +164,12 @@ class DiskTests(unittest.TestCase):
             disk.pack(image, fs, self.root / "work", self.root / "bad")
         self.assertFalse((self.root / "bad").exists())
 
+    def test_fat16_rejects_a_divergent_copy(self):
+        raw, facts = fat_image(kind="hdi", bits=16)
+        damaged = corrupt_link(raw, facts, 2, 0xfff7, copies=(1,))
+        with self.assertRaises(DiskError):
+            disk.open_volume(parse_image(damaged, "hdi"))
+
     def test_bad_fat_copies_cycles_crosslinks_and_truncation_rejected(self):
         raw, facts = fat_image()
         for damaged in (corrupt_link(raw, facts, 2, 2), corrupt_link(raw, facts, 2, 0), corrupt_link(raw, facts, 2, 0xFF7), corrupt_link(raw, facts, 2, 0xFFF, copies=(1,))):

@@ -31,7 +31,7 @@ class NativeCommands(unittest.TestCase):
         self.tmp = Path(tmp).resolve()
         self.enterContext(patch.object(sys, "path", sys.path.copy()))
         self.enterContext(redirect_stdout(io.StringIO()))
-        self.enterContext(patch.dict(os.environ, PC98_BACKEND="python"))
+        self.enterContext(patch.object(os, "environ", dict(os.environ, PC98_BACKEND="python")))
         self.enterContext(patch("platform.processor", return_value="fixture"))
         self.enterContext(patch("platform.platform", return_value="fixture"))
 
@@ -39,6 +39,13 @@ class NativeCommands(unittest.TestCase):
         script = ROOT / "scripts" / (name + ".py")
         with patch.object(sys, "argv", [str(script), *map(str, args)]):
             runpy.run_path(str(script), run_name="__main__")
+
+    def test_differential_suite_loads_flat_entrypoints(self):
+        script = ROOT / "components/pc98-native/differential.py"
+        with patch.object(sys, "argv", [str(script), str(ROOT / "skills")]):
+            suite = runpy.run_path(str(script))
+        self.assertEqual(suite["SKILLS"], ROOT / "skills")
+        self.assertTrue(issubclass(suite["Differential"], unittest.TestCase))
 
     def test_build_provenance(self):
         directory = self.tmp / "build"
@@ -109,7 +116,7 @@ class NativeCommands(unittest.TestCase):
         for case in bench.CASES:
             bench.prepare(fixture, case, True)
             self.assertIsNotNone(bench.workload(ROOT / "skills", case, fixture, True)())
-        with patch.object(native, "_extension"), patch.dict(os.environ, PC98_BACKEND="native"), \
+        with patch.object(native, "_extension"), patch.object(os, "environ", dict(os.environ, PC98_BACKEND="native")), \
                 patch.object(native, "used_capabilities", return_value=set()), \
                 patch.object(bench, "workload", return_value=lambda: b"bytes"), \
                 self.assertRaisesRegex(RuntimeError, "unexpected backend"):
