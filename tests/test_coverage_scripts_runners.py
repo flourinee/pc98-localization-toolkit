@@ -97,9 +97,12 @@ class ScriptCommands(unittest.TestCase):
             runner.assert_called_once()
         with patch('subprocess.run', return_value=subprocess.CompletedProcess([], 0)) as runner:
             self.assertEqual(check_quality.main(), 0)
-            self.assertEqual(runner.call_count, 3)
-            self.assertEqual(runner.call_args_list[1].args[0][2:], ["mypy"])
-            flat = runner.call_args_list[2].args[0]
+            self.assertEqual(runner.call_count, 4)
+            complexity = runner.call_args_list[1].args[0]
+            self.assertIn("C901", complexity)
+            self.assertIn("skills/pc98-runtime/pc98_toolkit/cli_options.py", complexity)
+            self.assertEqual(runner.call_args_list[2].args[0][2:], ["mypy"])
+            flat = runner.call_args_list[3].args[0]
             self.assertFalse({"--allow-incomplete-defs", "--no-warn-return-any", "--ignore-missing-imports"} & set(flat))
             files = {Path(name).as_posix() for name in flat if name.endswith(".py")}
             self.assertTrue({"scripts/benchmark_native.py", "tests/test_project_manifest.py",

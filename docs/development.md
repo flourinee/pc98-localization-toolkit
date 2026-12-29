@@ -22,6 +22,8 @@ python -m pip check
 
 Ruff covers all owned Python code, including the native differential harness, example adapter and tests. The configured rules are `E9`, `E701`, `E702`, `F`, `I`, `B023`, `B904`, `B905`, `UP006`, `UP007` and `UP035`. The test import order in [tests/ruff.toml](../tests/ruff.toml) loads fixtures before the modules that depend on their flat paths. The optional Git submodule is outside the toolkit lint scope.
 
+The quality runner also applies Ruff `C901` to option binding, verification commands and their regression tests. See [check_quality.py](../scripts/check_quality.py) for the module list. Extend this check as individual modules are refactored and tested.
+
 Mypy runs in strict mode on every `pc98_toolkit` module. One additional mypy pass checks the flat tools, tests, adapter and differential harness together so that callers see the actual signatures. It rejects partial annotations, missing internal imports and untyped values returned by annotated functions. Fully typed modules are listed in pyproject.toml. The remaining tools allow unannotated functions and calls while still checking their bodies. Only named external libraries and the compiled extension have import exceptions. Public record types live in `pc98_toolkit.contracts`. Validate external data once at the loader and reuse the parsed records.
 
 The unittest runner discovers tests under `tests/`. Structured counts must show at least one executed test and zero errors, failures and skips. Self-tests, deployment smoke checks and native differential checks have separate results.

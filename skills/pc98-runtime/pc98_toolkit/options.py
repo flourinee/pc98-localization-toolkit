@@ -191,6 +191,15 @@ def _context_file(path: str | Path, spec: Mapping[str, Any], key: str) -> dict[s
     return info
 
 
+def _option_value(key: str, value: Any, definition: Mapping[str, Any], base: Path) -> Any:
+    validate_value(key, value, definition)
+    if definition.get("path") and value is not None:
+        if isinstance(value, list):
+            return [str((base / item).resolve()) for item in value]
+        return str((base / value).resolve())
+    return copy.deepcopy(value)
+
+
 def _resolve_one(
     path: Path,
     raw: Any,
@@ -218,12 +227,9 @@ def _resolve_one(
     project_overrides = {k: v for k, v in (project_options or {}).items() if k in spec["options"]}
     effective = {}
     for key, definition in spec["options"].items():
-        value = copy.deepcopy(project_overrides.get(key, supplied.get(key, definition["default"])))
-        validate_value(key, value, definition)
-        if definition.get("path") and value is not None:
-            base = project_root if key in project_overrides and project_root else path.parent
-            value = [str((base / v).resolve()) for v in value] if isinstance(value, list) else str((base / value).resolve())
-        effective[key] = value
+        value = project_overrides.get(key, supplied.get(key, definition["default"]))
+        base = project_root if key in project_overrides and project_root else path.parent
+        effective[key] = _option_value(key, value, definition, base)
     validate_run_options({key: value for key, value in effective.items() if key in RUN_OPTION_KEYS})
     validate_review_options(effective)
     files = {key: _context_file(path.parent / value, spec, key) for key, value in context.items()}

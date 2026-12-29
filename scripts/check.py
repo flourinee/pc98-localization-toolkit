@@ -12,6 +12,7 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 from bundle import ROOT, source_git, write_json
 from pc98_toolkit.io import fingerprint
@@ -171,23 +172,48 @@ def integration_checks(python, logs, jobs, coverage_file, merge_coverage):
     return results
 
 
-def check(report, coverage=False, *, require_full=False, merge_coverage=(), tier=None, jobs=None):
-    started = time.perf_counter()
+def _check_settings(tier: str | None, jobs: int | None, coverage: bool) -> int:
     if tier is not None and tier not in TIERS:
         raise ValueError(f"unknown check tier: {tier}")
+    if tier == "fast" and coverage:
+        raise ValueError("fast tests cannot supply whole-repository coverage")
     if jobs is None:
         jobs = min(4, os.cpu_count() or 1) if tier in ("integration", "full") else 1
     if not 1 <= jobs <= len(list((ROOT / "tests").glob("test_*.py"))) or (tier == "fast" and jobs != 1):
         raise ValueError("choose 1 worker for fast checks or 1 to the number of test modules otherwise")
+    return jobs
+
+
+def _coverage_result(result: dict[str, Any], folder: Path, *, exact: bool, require_reports: bool) -> bool:
+    summary = folder / "coverage.json"
+    totals = {}
+    if summary.is_file():
+        totals = json.loads(summary.read_text(encoding="utf-8"))["totals"]
+        result["coverage"] = {"totals": totals}
+    measured = totals.get("num_statements", 0) > 0 and totals.get("num_branches", 0) > 0
+    if exact:
+        complete = measured and totals.get("missing_lines") == 0 and totals.get("missing_branches") == 0
+        result["full_python_coverage"] = complete
+        if not complete:
+            return False
+    if require_reports and (not measured or not (folder / "coverage.xml").is_file()):
+        result["error"] = "Missing coverage measurements or XML report"
+        print(result["error"], file=sys.stderr)
+        return False
+    return True
+
+
+def check(report, coverage=False, *, require_full=False, merge_coverage=(), tier=None, jobs=None):
+    started = time.perf_counter()
     coverage = coverage or require_full or bool(merge_coverage) or tier == "full"
-    if tier == "fast" and coverage:
-        raise ValueError("fast tests cannot supply whole-repository coverage")
+    jobs = _check_settings(tier, jobs, coverage)
 
     report = Path(report).resolve()
     logs = report.parent / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     python = [sys.executable, "-X", "utf8", "-B"]
-    result = {"tier": tier or "integration", "jobs": jobs, "python": sys.version.split()[0], "platform": sys.platform}
+    result: dict[str, Any] = {"tier": tier or "integration", "jobs": jobs, "python": sys.version.split()[0],
+                              "platform": sys.platform}
 
     def finish(ok):
         result.update(ok=ok, elapsed_seconds=round(time.perf_counter() - started, 3))
@@ -208,29 +234,15 @@ def check(report, coverage=False, *, require_full=False, merge_coverage=(), tier
             result["error"] = "Native and release checks require committed changes. Use --tier integration while editing."
             print(result["error"], file=sys.stderr)
             return finish(False)
-    coverage_file = report.parent / 'coverage' / '.coverage' if coverage else None
-    if tier == "full":
         for output in ("coverage.json", "coverage.xml"):
             (report.parent / "coverage" / output).unlink(missing_ok=True)
+    coverage_file = report.parent / 'coverage' / '.coverage' if coverage else None
     results = integration_checks(python, logs, jobs, coverage_file, merge_coverage)
     result["checks"] = results
     ok = all(r["ok"] for r in results)
-    if coverage_file is not None and (coverage_file.parent / 'coverage.json').is_file():
-        result['coverage'] = {'totals': json.loads((coverage_file.parent / 'coverage.json').read_text(encoding='utf-8'))['totals']}
-    if require_full:
-        totals = result.get("coverage", {}).get("totals", {})
-        result["full_python_coverage"] = (totals.get("num_statements", 0) > 0
-                                           and totals.get("num_branches", 0) > 0
-                                           and totals.get("missing_lines") == 0
-                                           and totals.get("missing_branches") == 0)
-        ok = ok and result["full_python_coverage"]
+    if coverage_file is not None:
+        ok = _coverage_result(result, coverage_file.parent, exact=require_full, require_reports=tier == "full") and ok
     if tier == "full" and ok:
-        totals = result.get("coverage", {}).get("totals", {})
-        if (not totals.get("num_statements") or not totals.get("num_branches")
-                or not (report.parent / "coverage/coverage.xml").is_file()):
-            result["error"] = "Missing coverage measurements or XML report"
-            print(result["error"], file=sys.stderr)
-            return finish(False)
         results.extend(acceptance_checks(python, logs))
         ok = all(r["ok"] for r in results)
         if source_git(ROOT) != revision:

@@ -31,6 +31,6 @@ class InstallationInventory(unittest.TestCase):
                 "subprocess.run", return_value=subprocess.CompletedProcess([], 0)
             ) as run:
                 self.assertEqual(check_quality.main(), 0)
-                groups = [c.args[0] for c in run.call_args_list[2:]]
+                groups = [c.args[0] for c in run.call_args_list if "--check-untyped-defs" in c.args[0]]
                 self.assertEqual(len(groups), 1)
                 self.assertEqual(Path(groups[0][-1]), Path("scripts/command.py"))
