@@ -107,7 +107,7 @@ def validate(data: Any, source_root: str | Path | None = None) -> TextManifest:
             if any(key in record and not isinstance(record[key], dict) for key in ("parameters", "metadata")):
                 raise ToolkitError(f"{identifier}: parameters and metadata must be objects")
             if any(key in record and not isinstance(record[key], str)
-                   for key in ("name", "visible_output", "rendered_text", "codec", "speaker", "scene", "scope_reason")):
+                   for key in ("name", "visible_output", "rendered_text", "codec", "speaker", "addressee", "scene", "scope_reason")):
                 raise ToolkitError(f"{identifier}: invalid string field")
             if type(record['offset']) is not int or not isinstance(record['kind'], str) or not record['kind']:
                 raise ToolkitError(f'{identifier}: invalid token kind or byte range')

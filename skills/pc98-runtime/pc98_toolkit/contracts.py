@@ -48,6 +48,7 @@ class TextRecord(Record):
     translation_second: NotRequired[str]
     scope_reason: NotRequired[str]
     speaker: NotRequired[str]
+    addressee: NotRequired[str]
     scene: NotRequired[str]
     codec: NotRequired[str]
     byte_limit: NotRequired[int | None]
