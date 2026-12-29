@@ -12,6 +12,7 @@ from .engine_adapter import Token
 from .errors import AdapterError
 from .trace_view import project_trace
 from .static_adapter import SpecAdapter
+from .page_graph import Pages, read_pages
 from .static_op_spec import integer, require, state_value
 
 UNKNOWN = object()
@@ -88,29 +89,44 @@ def flow_target(adapter: SpecAdapter, token: Token, flow: dict[str, Any], state:
         target, token.metadata["parameters"], state)
 
 
-def control_flow(adapter: SpecAdapter, data: bytes, entry: int = 0) -> dict[str, Any]:
-    tokens = adapter.parse(data)
-    known = {t.offset: t for t in tokens if t.kind != "unknown"}
+def _program_pages(adapter: SpecAdapter, data: bytes, pages: Mapping[str, bytes] | None,
+                   links: Mapping[str, str]) -> Pages:
+    require(adapter.stream_id not in (pages or {}), "duplicate stream")
+    sources = {adapter.stream_id: data, **(pages or {})}
+    return read_pages(adapter, sources, links, output=True)[1]
+
+
+def control_flow(adapter: SpecAdapter, data: bytes, entry: int = 0, *,
+                 pages: Mapping[str, bytes] | None = None, links: Mapping[str, str] | None = None) -> dict[str, Any]:
+    destinations = links or {}
+    streams = _program_pages(adapter, data, pages, destinations)
+    multi = len(streams) > 1
+    tokens = [(name, t) for name, group in streams.items() for t in group]
+    known = {(name, t.offset) for name, t in tokens if t.kind != "unknown"}
     nodes: list[dict[str, Any]] = []
     edges: list[dict[str, Any]] = []
     problems: list[dict[str, Any]] = []
-    continuations = {t.offset + t.length for t in tokens if t.kind != "unknown"
-                     and adapter.rules[t.name]["semantics"] is not None
-                     and adapter.rules[t.name]["semantics"]["flow"]["type"] == "call"}
+    continuations = {(name, t.offset + t.length) for name, t in tokens if t.kind != "unknown"
+                     and (adapter.rules[t.name]["semantics"] or {}).get("flow", {}).get("type") == "call"}
 
-    def edge(token: Token, target: int, kind: str) -> None:
-        valid = type(target) is int and target in known
-        edges.append({"from": token.offset, "to": target, "kind": kind, "valid": valid})
+    def edge(token: Token, target: int, kind: str, page: str) -> None:
+        valid = type(target) is int and (page, target) in known
+        edges.append({"from": token.offset, "to": target, "kind": kind, "valid": valid,
+                      **({"stream": scene, "to_stream": page} if multi else {})})
         if not valid:
-            problems.append({"offset": token.offset, "kind": "invalid_target", "target": target})
+            problems.append({**location, "kind": "invalid_target", "target": target})
 
-    for token in tokens:
+    for scene, token in tokens:
+        dest = destinations.get(token.metadata["id"], scene)
+        origin = {"stream": scene} if multi else {}
+        location = {"offset": token.offset, **origin}
         node = token_record(token)
+        node.update(origin)
         nodes.append(node)
         semantics = adapter.rules[token.name]["semantics"] if token.kind != "unknown" else None
         if semantics is None:
             node["flow"] = "unresolved"
-            problems.append({"offset": token.offset, "kind": "unknown_opcode" if token.kind == "unknown"
+            problems.append({**location, "kind": "unknown_opcode" if token.kind == "unknown"
                              else "unresolved_semantics"})
             continue
         flow = semantics["flow"]
@@ -118,46 +134,53 @@ def control_flow(adapter: SpecAdapter, data: bytes, entry: int = 0) -> dict[str,
         node["flow"] = kind
         node["evidence"] = adapter.rules[token.name]["evidence"]
         for operand in adapter.rules[token.name]["operands"]:
-            if "target" in operand and adapter.target(token, operand["name"]) not in known:
-                problems.append({"offset": token.offset, "kind": "invalid_reference", "field": operand["name"],
+            reference_page = dest if flow.get("target") == operand["name"] else scene
+            if "target" in operand and (reference_page, adapter.target(token, operand["name"])) not in known:
+                problems.append({**location, "kind": "invalid_reference", "field": operand["name"],
                                  "target": adapter.target(token, operand["name"])})
         if kind in ("next", "branch", "call"):
-            edge(token, following, "fallthrough" if kind != "call" else "return_continuation")
+            edge(token, following, "fallthrough" if kind != "call" else "return_continuation", scene)
         if kind in ("jump", "branch", "call"):
             target = flow["target"]
             try:
                 destination = flow_target(adapter, token, flow, {name: UNKNOWN for name in adapter.spec.data["state"]})
                 if destination is UNKNOWN:
-                    edges.append({"from": token.offset, "to": None, "kind": "indirect", "valid": False})
-                    problems.append({"offset": token.offset, "kind": "indirect_target", "expression": target})
+                    edges.append({**origin, "from": token.offset, "to": None, "kind": "indirect", "valid": False})
+                    problems.append({**location, "kind": "indirect_target", "expression": target})
                 else:
-                    edge(token, destination, "taken" if kind == "branch" else kind)
+                    edge(token, destination, "taken" if kind == "branch" else kind, dest)
             except (AdapterError, TypeError, ValueError) as error:
-                problems.append({"offset": token.offset, "kind": "target_evaluation", "error": str(error)})
+                problems.append({**location, "kind": "target_evaluation", "error": str(error)})
         if kind == "return":
             if not continuations:
-                problems.append({"offset": token.offset, "kind": "unresolved_return"})
-            for target in sorted(continuations):
-                edge(token, target, "possible_return")
+                problems.append({**location, "kind": "unresolved_return"})
+            for caller, target in sorted(continuations):
+                edge(token, target, "possible_return", caller)
         if kind == "unresolved":
-            problems.append({"offset": token.offset, "kind": "unresolved_semantics", "reason": flow["reason"]})
-    if type(entry) is not int or entry not in known:
+            problems.append({**location, "kind": "unresolved_semantics", "reason": flow["reason"]})
+    start = (adapter.stream_id, entry)
+    valid_entry = type(entry) is int and start in known
+    if not valid_entry:
         problems.append({"offset": entry, "kind": "invalid_entry"})
-    reachable: set[int] = set()
-    pending = [entry] if type(entry) is int and entry in known else []
-    adjacency: dict[int, list[int]] = {}
+    reachable: set[tuple[str, int]] = set()
+    pending = [start] if valid_entry else []
+    adjacency: dict[tuple[str, int], list[tuple[str, int]]] = {}
     for item in edges:
         if item["valid"]:
-            adjacency.setdefault(item["from"], []).append(item["to"])
+            source = (item.get("stream", adapter.stream_id), item["from"])
+            adjacency.setdefault(source, []).append((item.get("to_stream", adapter.stream_id), item["to"]))
     while pending:
         current = pending.pop()
         if current not in reachable:
             reachable.add(current)
             pending.extend(adjacency.get(current, []))
-    return {"format": "pc98-static-cfg-v1", "ok": not problems, "complete": not problems,
-            "entry": entry, "nodes": nodes, "edges": edges, "problems": problems,
-            "reachable_offsets": sorted(reachable),
-            "unreached_offsets": sorted(set(t.offset for t in tokens) - reachable)}
+    def locations(addresses: set[tuple[str, int]]) -> list[Any]:
+        return [{"stream": s, "offset": n} if multi else n for s, n in sorted(addresses)]
+
+    return {"format": "pc98-linked-cfg-v1" if multi else "pc98-static-cfg-v1", "ok": not problems, "complete": not problems,
+            "entry": {"stream": start[0], "offset": entry} if multi else entry, "nodes": nodes, "edges": edges, "problems": problems,
+            "reachable_offsets": locations(reachable),
+            "unreached_offsets": locations({(s,t.offset) for s,t in tokens} - reachable)}
 
 
 class _ObservedState(dict[str, Any]):
@@ -184,9 +207,9 @@ class _Program:
     complete: bool
 
 
-def _parse_page(adapter: SpecAdapter, data: bytes) -> Mapping[int, Token]:
+def _freeze_page(tokens: list[Token]) -> Mapping[int, Token]:
     records = {}
-    for token in adapter.parse(data):
+    for token in tokens:
         metadata = {key: MappingProxyType(value) if isinstance(value, dict) else value
                     for key, value in token.metadata.items()}
         records[token.offset] = replace(token, metadata=MappingProxyType(metadata))
@@ -195,16 +218,9 @@ def _parse_page(adapter: SpecAdapter, data: bytes) -> Mapping[int, Token]:
 
 def _prepare(adapter: SpecAdapter, data: bytes, pages: Mapping[str, bytes] | None,
              links: Mapping[str, str] | None) -> _Program:
-    scene = adapter.stream_id
-    streams = {scene: _parse_page(adapter, data)}
-    for name, page in (pages or {}).items():
-        require(name not in streams, "duplicate stream")
-        streams[name] = _parse_page(SpecAdapter(adapter.spec, name), page)
     destinations = links or {}
-    linkable = {t.metadata["id"] for page_tokens in streams.values() for t in page_tokens.values()
-                if t.kind != "unknown" and (adapter.rules[t.name]["semantics"] or {}).get("flow", {}).get("type")
-                in ("call", "jump", "branch")}
-    require(destinations.keys() <= linkable and set(destinations.values()) <= streams.keys(), "unknown page link")
+    streams = {name: _freeze_page(tokens)
+               for name, tokens in _program_pages(adapter, data, pages, destinations).items()}
     record_ids = frozenset(t.metadata["id"] for page_tokens in streams.values() for t in page_tokens.values())
     complete = adapter.spec.semantics_complete and all(t.kind != "unknown" for page in streams.values() for t in page.values())
     return _Program(adapter, MappingProxyType(streams), MappingProxyType(dict(destinations)), record_ids, complete)

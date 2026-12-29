@@ -13,6 +13,7 @@ from typing import Any
 from . import report_logs
 from .io import protect_inputs, publish_directory, atomic_json, digest, json_bytes, read_json, sha256_file
 from .options import configured_args
+from .font_codec import load_map
 from .static_adapter import SpecAdapter
 from .static_op_spec import FORMAT, load_spec, require
 from .static_vm import control_flow, execute, token_record
@@ -77,7 +78,7 @@ def build(spec_path: str | Path, output: Path, *, expected_sha256: str | None = 
 
 
 def decode(adapter: SpecAdapter, data: bytes, file_name: str) -> dict[str, Any]:
-    tokens = adapter.parse(data)
+    tokens = adapter.parse_output(data)
     unknown = [t.offset for t in tokens if t.kind == "unknown"]
     return {"format": "pc98-stream-manifest-v1", "adapter_id": adapter.adapter_id,
             "ok": not unknown, "decode_complete": not unknown, "unknown_offsets": unknown,
@@ -98,14 +99,15 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
             child.add_argument("--out-dir", type=Path, required=True)
             continue
         report_logs.add_log_options(child)
+        child.add_argument("--font-map", type=Path, help="Decode localized streams or encode edits with this map")
         child.add_argument("--input", type=Path, required=True)
         child.add_argument("--output", type=Path, required=True)
         child.add_argument("--file-name", help="Source-relative stream name used in stable record IDs")
         if command in ("run", "explore"):
             child.add_argument("--text-mode", choices=TEXT_MODES,
                                help="Render text after execution, leaving checks on original bytes")
-        if command == "explore":
-            child.add_argument("--plan", type=Path, required=True)
+        if command in ("explore", "cfg", "run"):
+            child.add_argument("--plan", type=Path, required=command == "explore")
         if command == "relocate":
             child.add_argument("--edits", type=Path, required=True, help="Hash-bound JSON edits by record ID")
         if command in ("cfg", "run"):
@@ -130,15 +132,20 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
                     and ":" not in file_name and "\\" not in file_name, "file-name must be source-relative")
             inputs = [*spec.inputs,
                       {"role": "consumer_stream", "path": str(args.input.resolve()), "sha256": digest(data)}]
-            adapter = SpecAdapter(spec, file_name)
+            font_map = None
+            if args.font_map:
+                inputs.append({"role": "font_map", "path": str(args.font_map.resolve()), "sha256": sha256_file(args.font_map)})
+                font_map = load_map(args.font_map)
+            adapter = SpecAdapter(spec, file_name, font_map=font_map)
             initial = None
             if args.command == "run" and args.state:
                 state_hash = sha256_file(args.state)
                 initial = read_json(args.state)
                 inputs.append({"role": "initial_state", "path": str(args.state.resolve()), "sha256": state_hash})
             require(args.output.resolve() not in {Path(item["path"]) for item in inputs}, "output must differ from all inputs")
-            if args.command == "explore":
-                from .routes import explore
+            pages: dict[str, bytes] = {}
+            plan: dict[str, Any] = {}
+            if getattr(args, "plan", None):
                 plan_bytes = args.plan.read_bytes()
                 plan = json.loads(plan_bytes)
                 inputs.append({"role":"plan", "path": str(args.plan.resolve()), "sha256":digest(plan_bytes)})
@@ -146,12 +153,15 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
                         and all(isinstance(p,str) for p in plan.get("pages",{}).values()), "invalid pages")
                 require(isinstance(plan.get("domains",{}),dict) and isinstance(plan.get("links",{}),dict),
                         "invalid domains or links")
-                pages = {}
                 for name, path in plan.pop("pages", {}).items():
                     page = (args.plan.parent / path).resolve()
                     pages[name] = page.read_bytes()
                     inputs.append({"role":"page", "path":str(page), "sha256":digest(pages[name])})
                 protect_inputs(args.output, [i["path"] for i in inputs])
+                if args.command != "explore":
+                    require(plan.keys() <= {"links"}, "cfg/run plans accept pages and links only")
+            if args.command == "explore":
+                from .routes import explore
                 require(plan.keys() <= {"domains","entry","links","max_paths","max_steps","layout","text_mode"}, "invalid plan")
                 if args.text_mode:
                     plan["text_mode"] = args.text_mode
@@ -162,11 +172,11 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
             elif args.command == "decode":
                 result = decode(adapter, data, file_name)
             elif args.command == "cfg":
-                result = control_flow(adapter, data, args.entry)
+                result = control_flow(adapter, data, args.entry, pages=pages, **plan)
             else:
                 result = execute(adapter, data, entry=args.entry, initial_state=initial,
                                  max_steps=args.max_steps, max_call_depth=args.max_call_depth,
-                                 text_mode=args.text_mode or "original")
+                                 text_mode=args.text_mode or "original", pages=pages, **plan)
             if args.command != "relocate":
                 result.update(adapter_id=adapter.adapter_id, inputs=inputs)
                 atomic_json(args.output, result)

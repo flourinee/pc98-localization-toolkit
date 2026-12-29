@@ -1,8 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """A valid address on the wrong page must never count as a successful build."""
 
+import json
+from pathlib import Path
+import tempfile
 import unittest
 from test_relocation import DATA, SPEC, SpecAdapter, execute, load_spec
+from pc98_toolkit.static_interpreter import main
 from pc98_toolkit.relocation import relocate_pages, relocate
 from pc98_toolkit.address_fields import Pointer, migrate_table
 
@@ -66,3 +70,40 @@ class LinkedPages(unittest.TestCase):
         self.assertEqual(migrate_table(b"\1\2", [Pointer(1, 1), Pointer(0, 1)], {1: 2, 2: 3}), b"\2\3")
         with self.assertRaises(ValueError):
             migrate_table(b"\1\2", [Pointer(1, 1), Pointer(0, 2)], {2: 3, 513: 54})
+
+    def test_cli_graph_and_run(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "stream").write_bytes(DATA)
+            (root / "sub").write_bytes(SUB)
+            (root / "plan").write_text(json.dumps({"pages": {"sub": "sub"}, "links": LINK}))
+            (root / "state").write_text('{"choice":true}')
+            args = [
+                "--input",
+                str(root / "stream"),
+                "--spec",
+                str(SPEC),
+                "--plan",
+                str(root / "plan"),
+                "--output",
+                str(root / "out"),
+            ]
+            self.assertEqual(main(["cfg", *args]), 0)
+            graph = json.loads((root / "out").read_bytes())
+            self.assertIn({"stream": "sub", "offset": 23}, graph["reachable_offsets"])
+            self.assertTrue(
+                any(
+                    e["kind"] == "possible_return"
+                    and e["stream"] == "sub"
+                    and e["to_stream"] == "stream"
+                    and e["to"] == 20
+                    for e in graph["edges"]
+                )
+            )
+            self.assertEqual(main(["run", *args, "--state", str(root / "state")]), 0)
+            self.assertEqual(json.loads((root / "out").read_bytes())["state"]["counter"], 9)
+            (root / "sub").write_bytes(SUB[:23])
+            self.assertEqual(main(["cfg", *args]), 1)
+            (root / "plan").write_text('{"domains":{}}')
+            with self.assertRaises(SystemExit):
+                main(["run", *args])
