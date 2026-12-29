@@ -85,9 +85,10 @@ def direct_fields(
             require(old.kind != "text" or "text_span" in old.metadata, "mixed text/address record needs a verified span")
             key = parameter["name"]
             destination = adapter.target(old, key)
-            binding = getattr(adapter, "bindings", {}).get((old.metadata["id"], key))
-            mapping = offsets
+            binding = adapter.bindings.get((old.metadata["id"], key))
+            mapping: Mapping[int, int] = offsets
             if binding is not None:
+                require(destination in binding.before, "missing linked target")
                 mapping = binding.offsets if not no_edit else {destination: destination}
             require(destination in mapping, "target is not a known record boundary")
             base = {"file": 0, "instruction": new.offset, "next": new.offset + new.length}[parameter["target"]["base"]]
