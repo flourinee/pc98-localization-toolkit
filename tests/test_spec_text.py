@@ -211,6 +211,15 @@ class TextRuns(unittest.TestCase):
         model = SpecAdapter(make_spec(constant, *glyphs()))
         self.assertEqual([t.text for t in model.parse(b"ABC\2")], ["A", "BC", ""])
 
+    def test_explicit_entry_tracks_the_translated_run(self):
+        adapter = SpecAdapter(make_spec(*glyphs()), "scene", protected_offsets=[2])
+        output, report = relocate_by_id(adapter, b"ABCD", {"scene:line:0": "ABCDE"})
+        self.assertEqual(output, b"ABCDECD")
+        self.assertEqual([item["after"] for item in report["records"]], [0, 5])
+        self.assertEqual(report["records"][1]["id"], "scene:line:1")
+        self.assertTrue(report["audit"]["ok"])
+        self.assertEqual(adapter.output_offsets, ())
+
     def test_cross_page_link_addresses_only_protect_destination(self):
         adapter = SpecAdapter(make_spec(jump(), *glyphs()), font_map=LoadedFontMap.from_mapping({"简": b"\xf0\x40"}))
         pages = {"caller": b"ABC\1\2", "sub": "日本".encode("cp932") + b"ABC"}
