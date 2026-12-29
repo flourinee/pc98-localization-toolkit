@@ -86,7 +86,7 @@ def check(report, coverage=False, *, require_full=False, merge_coverage=()):
             if 'unittest.main(' in path.read_text(encoding='utf8'):
                 results.append(run_command(path.stem+'-help',runner+[str(path),'--help'],logs))
         commands = [
-            ('coverage-combine', ['combine', '--data-file', str(coverage_file), str(coverage_file.parent), *map(str,merge_coverage), "--keep"]),
+            ('coverage-combine', ['combine', '--data-file', str(coverage_file), '--keep', str(coverage_file.parent), *map(str,merge_coverage)]),
             ('coverage-json', ['json', '--data-file', str(coverage_file), '-o', str(coverage_file.parent / 'coverage.json')]),
             ('coverage-xml', ['xml', '--data-file', str(coverage_file), '-o', str(coverage_file.parent / 'coverage.xml')]),
         ]
