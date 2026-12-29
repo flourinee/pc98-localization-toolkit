@@ -2,6 +2,7 @@
 """Finite-domain route witnesses. Absence of a witness never proves unreachability."""
 from __future__ import annotations
 
+from copy import deepcopy
 from itertools import product
 from math import prod
 from typing import Any
@@ -11,7 +12,7 @@ from .io import digest
 from .layout import audit_screen
 from .static_adapter import SpecAdapter
 from .static_op_spec import OPERATIONS, expression, integer, require
-from .static_vm import execute
+from .static_vm import _prepare, _execute
 from .trace_view import project_routes
 
 
@@ -44,6 +45,7 @@ def explore(adapter: SpecAdapter, data: bytes, domains: Mapping[str, list[Any]],
     require(all(isinstance(v, list) and v for v in samples.values()), "empty input domain")
     total = prod(len(v) for v in samples.values())
     require(total <= max_paths, "route budget exceeded")
+    program = _prepare(adapter, data, pages, links)
     routes = []
     paths: dict[tuple[str, ...], list[int]] = {}
     witnesses: dict[str, dict[str, Any]] = {}
@@ -54,8 +56,7 @@ def explore(adapter: SpecAdapter, data: bytes, domains: Mapping[str, list[Any]],
     observed = 0
     for idx, values in enumerate(product(*samples.values())):
         state = dict(zip(samples, values, strict=True))
-        trace = execute(adapter, data, entry=entry, initial_state=state, max_steps=max_steps, pages=pages, links=links,
-                        observe_access=True)
+        trace = _execute(program, entry, state, max_steps, max_call_depth=128, observe_access=True)
         records = [event for event in trace["events"] if "record_id" in event]
         observed += len(records)
         require(observed <= 1_000_000, "aggregate route budget exceeded")
@@ -82,7 +83,7 @@ def explore(adapter: SpecAdapter, data: bytes, domains: Mapping[str, list[Any]],
                 witnesses[record] = {"route": idx, "steps": step, "initial": state, "constraint_count": len(constraints)}
             flow = adapter.rules[event["name"]]["semantics"]["flow"]
             if flow["type"] == "branch" and "taken" in event:
-                constraints.append({"record_id": record, "step": step, "condition": flow["condition"],
+                constraints.append({"record_id": record, "step": step, "condition": deepcopy(flow["condition"]),
                                     "taken": event["taken"], "state": event["state_after"],
                                     "parameters": event["parameters"]})
         drawing = audit_screen(trace["events"], layout) if layout is not None else {"ok": True}
@@ -91,7 +92,7 @@ def explore(adapter: SpecAdapter, data: bytes, domains: Mapping[str, list[Any]],
                            decisions=[(e["record_id"], e["taken"]) for e in records if "taken" in e],
                            constraints=constraints, events=trace["events"]))
     streams = {adapter.stream_id: data, **(pages or {})}
-    all_ids = {t.metadata["id"] for name, payload in streams.items() for t in SpecAdapter(adapter.spec, name).parse(payload)}
+    all_ids = program.record_ids
     result = {"format": "pc98-routes-v1", "ok": all(r["ok"] for r in routes), "cases": total,
             "streams": {name: digest(payload) for name,payload in streams.items()},
             "paths": [{"records": list(path), "routes": group} for path, group in paths.items()],
