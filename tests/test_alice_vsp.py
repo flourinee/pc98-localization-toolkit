@@ -34,6 +34,25 @@ class VSP(unittest.TestCase):
             image = Raster(16, len(pixels) // 16, 4, pixels, palette=bytes(48))
             self.assertEqual(decode_vsp(encode_vsp(image)), image)
 
+    def test_zero_prior_and_legacy_pms(self):
+        blank = struct.pack("<4HBB", 0, 0, 1, 1, 0, 0) + bytes(48 + 8)
+        self.assertEqual(decode_vsp(blank).pixels, bytes(8))
+        header = struct.pack("<6H20x", 1, 1, 4, 2, 1, 0xabcd)
+        raw = header + bytes(768) + bytes([253, 0, 1, 255, 1])
+        image = decode_vsp(raw)
+        self.assertEqual((image.width, image.height, image.x, image.y), (4, 2, 1, 1))
+        self.assertEqual(image.pixels, b"\1" * 8)
+        self.assertEqual(encode_vsp(image, template=raw), raw)
+        changed = replace(image, pixels=b"abcdefgh")
+        result = encode_vsp(changed, template=raw)
+        self.assertEqual(result[:32], header)
+        self.assertEqual(decode_vsp(result), changed)
+        for bad in (raw[:12] + b"!" + raw[13:], raw[:9] + b"!" + raw[10:], raw[:-1]):
+            with self.assertRaises(ToolkitError):
+                decode_vsp(bad)
+        with self.assertRaises(ToolkitError):
+            encode_vsp(image, template=blank)
+
     def test_invalid(self):
         header = struct.pack("<4HBB", 0, 0, 1, 1, 0, 0) + bytes(48)
         for data in (b"", header[:8] + b"\1" + header[9:], bytes(58), header[:10] + bytes([16]) + bytes(47),

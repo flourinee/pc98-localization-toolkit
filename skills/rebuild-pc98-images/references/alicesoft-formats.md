@@ -45,7 +45,7 @@ DRI 保留不可写的空第 0 项，ALD 不推测逻辑编号。物理条目仍
 
 | 模块 | 函数 | 支持范围 |
 | --- | --- | --- |
-| `vsp` | `decode_vsp`、`encode_vsp` | 四平面、640×480 范围内的独立矩形。每像素一个 0–15 索引，16 色分量为 17 的倍数。左缘和宽度须按 8 像素对齐。跨矩形或未写平面依赖报错。 |
+| `vsp` | `decode_vsp`、`encode_vsp` | 四平面、640×480 范围内的独立矩形。每像素一个 0–15 索引，16 色分量为 17 的倍数。左缘和宽度须按 8 像素对齐。按 [System 3](https://github.com/kichikuou/system3-sdl2/blob/7c107ac24f489fd2d3e8c125a731270aec64a610/src/sys/ags_vsp.cpp) 将首列前缓冲清零，未写平面依赖报错。另可读写 flag=1 的 [旧式 PMS8](https://github.com/kichikuou/system3-sdl2/blob/7c107ac24f489fd2d3e8c125a731270aec64a610/src/sys/ags_pms.cpp)，此时右下角为包含端点的像素坐标，编码须提供同类模板。 |
 | `pms` | `decode_pms`、`encode_pms` | [v1/v2](https://github.com/kichikuou/xsys35c/blob/9a1cc2f09d4afdf7616bd884e36dba8342f4fa1b/tools/pms.c) 索引 8 位或小端 RGB565 原字，16 位可含独立 8 位 alpha。识别行复制、重复对、斜向引用和共享高位包。编辑时按模板保留掩码、透明索引、扩展头与尾部注释。 |
 | `qnt` | `decode_qnt`、`encode_qnt` | RGB24 或纯 8 位遮罩（pixels 为空），[alpha 通道](https://github.com/nunuhara/libsys4/blob/5fdced55735778bb5d5856041930dbbc70daba2d/src/qnt.c) 按偶数宽高写入，兼容旧版连续行，读取版本 0–2 的长度及头字段，颜色按 2×2 平面排列并处理差分预测。编辑后输出 v0。 |
 | `zl` | `decode_zl`、`encode_zl` | ZL4/ZL8 与未压缩索引 BMP 字节串之间转换。校验声明长度、调色板空间及解压上限，不改变 BMP 内部方向。 |
