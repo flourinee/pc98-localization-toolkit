@@ -188,9 +188,24 @@ CFG 包含两条条件分支、调用及可能的返回边，是保守近似。�
 控制比较、直接目标身份和文本编码边界检查。长度前缀字符串可更新自身长度，
 定长字符串必须保持长度，终止符不得出现在新内容中。
 
-包含地址规则的流暂不自动重定位：改变记录边界时要求项目提供经过验证的
-重定位与 fixup 实现。带转义文本、嵌套表达式字节码、数组／原生内存、跨文件
-调用、图像或音频的原生副作用，也由项目适配器补充；明确用未恢复语义表示缺口。
+## 显式重定位与多路径执行
+
+```sh
+python scripts/static_interpreter.py relocate --spec work/op-spec.json --input original/SCENE.BIN --edits work/edits.json --output work/rebuilt
+python scripts/static_interpreter.py explore --spec work/op-spec.json --input original/SCENE.BIN --plan work/routes.json --output work/routes-report.json
+```
+
+`edits.json` 包含原始数据的 `source_sha256` 和以记录 ID 为键的 `translations` 对象。
+通过 `relocate` 输出 `stream.bin` 和 `relocation.json`，后者包含每个记录前后位置、
+结构修正及审计结果。将 `relocation` 及各个文件的 `fixups` 合并入生成的 OP 配置以执行独立验收。
+默认适配器继续拒绝未经证明的变长地址流。自动重定位仅支持声明目标的直接整数操作数，
+按文件头、指令起点或指令末尾计算，保留原有字节序、有符号性及偏移修正。
+记录拆并、间接跳转、文本与地址混用、未知语义及溢出均需项目适配。
+
+`routes.json` 可用 `{"domains":{"choice":[true,false]},"max_paths":16,"max_steps":1000}`。
+附加页用 `pages` 给出流名与相对计划的路径，`links` 按调用、跳转或分支记录 ID 选择目标流。
+`layout` 可嵌入窗口配置，按事件名称映射控件语义。未观察到的路径仅列作待查。
+转义文字、复杂私有操作数及原生副作用仍由项目适配器处理。
 项目路径布局变化时检查相对引用，按需重新生成。
 
 用调试模块的 `compare_event_traces.py` 比较事件轨迹，并关联对应环境的运行记录。

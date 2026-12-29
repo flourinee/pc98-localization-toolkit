@@ -62,3 +62,7 @@ python ../build-pc98-release/scripts/package_gpl_release.py package --out work/p
 `build_font_interchange.py wqy-profile` 生成 WQY 预设；`build` 按来源配置构建中性字形，记录逐字源哈希、字号、bearing、advance 和许可。保留 `build_wqy_interchange.py` 的 WQY v1 参数及输出语义。中间字形还需原生容器适配与渲染验证。
 
 逐项测试整名画布、自定义姓名渲染和回退路径。
+
+## 0.4.0
+
+Win16 可用 `scripts/build_win16_ttf.py --manifest glyphs.json --masks glyphs.bin --family MyFont --out font.ttf` 将 v2 点阵交换文件生成 Unicode 与 Microsoft Shift-JIS 双码表。发布时核对字体来源和运行时实际字形。

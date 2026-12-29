@@ -36,3 +36,7 @@ python scripts/indexed_compare.py original.png rebuilt.png --out-dir work/image-
 保留原生验证报告、变更区域可读性、周边未改像素和实际容量结果。最终构建交给 [发行版模块](../build-pc98-release/SKILL.md)。
 
 原始资源和驱动保持只读；重建结果写入新文件，并保留输入哈希。压缩层按需使用 [通用压缩技能](../game-compression-codecs/SKILL.md) 的真实解码语义、原生验证与容量规则。
+
+## 0.4.0
+
+DRI、ALD、VSP、PMS、QNT 和索引 ZL 的读写接口与限制见[原生格式](references/alicesoft-formats.md)。
