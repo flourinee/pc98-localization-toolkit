@@ -1,5 +1,7 @@
 # 从逆向 OP 规格构建静态解释器
 
+涉及有限取值域、跨页调用、只读表查询或分支见证时，另见[多路径状态探索](state-exploration.md)。
+
 `scripts/static_interpreter.py` 将结构化的逆向结果构建为可调用的
 `EngineAdapter` 与离线解释器。输入是 `pc98-static-op-spec-v1` JSON；
 输出包括生成的 `adapter.py`、可直接交给 `audit_ops.py` 的
