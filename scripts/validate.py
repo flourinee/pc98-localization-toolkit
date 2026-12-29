@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 import re
 import subprocess
@@ -18,6 +19,54 @@ TEXT_SUFFIXES = {".py", ".md", ".txt", ".json", ".yaml", ".yml", ".toml", ".conf
 PRIVATE_PATH = re.compile(r"(?i)(?:[a-z]:[\\/]+Users[\\/]+[A-Za-z0-9_. -]+|/(?:Users|home)/[A-Za-z0-9_.-]+|\.codex[\\/]+(?:tmp|skill-backups)[\\/])")
 CREDENTIAL = re.compile(r"\b(?:ghp_|github_pat_|sk-proj-)[A-Za-z0-9_]{20,}")
 FORBIDDEN = {".exe", ".dll", ".idb", ".i64", ".hdi", ".fdi", ".d88", ".pyc", ".pyd", ".so", ".o", ".a", ".obj"}
+
+
+def shared_option(key, spec):
+    """Canonicalize only executable constraints, retaining JSON scalar types."""
+    from pc98_toolkit.options import validate_value
+    if not isinstance(spec, dict) or "default" not in spec or spec.get("type") not in (
+        "boolean", "integer", "number", "string", "strings"
+    ):
+        raise ValueError(f"{key}: incomplete option definition")
+    baseline = {field: spec.get(field, False) for field in ("nullable", "path")}
+    if not all(type(v) is bool for v in baseline.values()):
+        raise ValueError(f"{key}: nullable and path must be booleans")
+    baseline.update(default=spec["default"], type=spec["type"])
+    for field in ("minimum", "maximum"):
+        if field in spec:
+            value = spec[field]
+            if (spec["type"] not in ("integer", "number") or type(value) not in (float, int)
+                    or not math.isfinite(value)):
+                raise ValueError(f"{key}: invalid {field}")
+            baseline[field] = value
+    if spec.get("minimum", -math.inf) > spec.get("maximum", math.inf):
+        raise ValueError(f"{key}: inverted bounds")
+    if "choices" in spec:
+        choices = spec["choices"]
+        if not isinstance(choices, list) or not choices:
+            raise ValueError(f"{key}: empty or invalid choices")
+        for item in choices:
+            validate_value(key, [item] if spec["type"] == "strings" else item, dict(spec, nullable=False))
+        encoded = sorted(json.dumps(v) for v in choices)
+        if len(set(encoded)) != len(choices):
+            raise ValueError(f"{key}: duplicate choices")
+        baseline["choices"] = encoded
+    validate_value(key, spec["default"], spec)
+    return {k: json.dumps(v, sort_keys=True) for k, v in baseline.items()}
+
+
+def check_shared_options(options, project):
+    for key, spec in options.items():
+        if key not in project:
+            continue
+        # Compare encoded defaults first so a boolean cannot masquerade as 0 or 1.
+        if not isinstance(spec, dict) or json.dumps(spec.get("default")) != project[key]["default"]:
+            raise ValueError(f"{key}: default differs from project catalog")
+        local = shared_option(key, spec)
+        common = project[key]
+        mismatch = sorted(k for k in common.keys() | local.keys() if common.get(k) != local.get(k))
+        if mismatch:
+            raise ValueError(f"{key}: {', '.join(mismatch)} differs from project catalog")
 
 
 def validate(root=ROOT, check_git=True, source_manifest=None):
@@ -37,8 +86,19 @@ def validate(root=ROOT, check_git=True, source_manifest=None):
         problems.append("skills directory differs from bundle manifest")
     sys.path.insert(0, str(root / "skills" / "pc98-runtime"))
     from pc98_options import resolve, resolve_one
-    from pc98_toolkit.options import project_catalog
-    project_defaults = project_catalog()
+    from pc98_toolkit.options import RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS, project_catalog
+    try:
+        project_defaults = read_json(root / "skills/pc98-runtime/pc98_toolkit/project_options.json")
+        if not isinstance(project_defaults, dict) or set(project_defaults) != set(RUN_OPTION_KEYS + TRANSLATION_OPTION_KEYS):
+            raise ValueError("project options differ from the resolver keys")
+        project_defaults = {key: shared_option(key, spec) for key, spec in project_defaults.items()}
+    except (OSError, ValueError) as error:
+        problems.append(f"invalid project catalog: {error}")
+        # The bundle has already failed validation, but still diagnose independent skill problems.
+        project_defaults = (
+            {k: shared_option(k, spec) for k, spec in project_catalog().items()} if root != ROOT else {}
+        )
+    unbound = set(project_defaults)
     pins = [s for s in (root / "requirements.in").read_text("ascii").splitlines()
             if s.lower().startswith(("pillow==", "fonttools=="))]
     if pins != (root / "skills/pc98-runtime/pc98_toolkit/font-requirements.in").read_text("ascii").splitlines():
@@ -51,13 +111,14 @@ def validate(root=ROOT, check_git=True, source_manifest=None):
         if item["kind"] == "pc98":
             try:
                 folder = root / "skills" / item["name"]
-                resolve_one(folder / "config" / "defaults.json", root / "skills")
                 catalog = read_json(folder / "config" / "options.json")
                 defaults = read_json(folder / "config" / "defaults.json")
-                for key, option in catalog["options"].items():
-                    if key in project_defaults and option["default"] != project_defaults[key]["default"]:
-                        raise ValueError(f"{key}: default differs from project catalog")
-                if defaults.get("options") != {k: v["default"] for k, v in catalog["options"].items()} or defaults.get("context") != {}:
+                unbound.difference_update(catalog["options"])
+                check_shared_options(catalog["options"], project_defaults)
+                resolve_one(folder / "config" / "defaults.json", root / "skills")
+                expected_defaults = {k: v["default"] for k, v in catalog["options"].items()}
+                if (json.dumps(defaults.get("options"), sort_keys=True) != json.dumps(expected_defaults, sort_keys=True)
+                        or defaults.get("context") != {}):
                     raise ValueError("shipped defaults disagree with catalog")
                 for name, tool in catalog["tools"].items():
                     script = name.split(":")[0]
@@ -72,6 +133,8 @@ def validate(root=ROOT, check_git=True, source_manifest=None):
                         raise ValueError(f"invalid shared handoff: {shared}")
             except (OSError, ValueError) as error:
                 problems.append(f"{item['name']}: invalid options: {error}")
+    if unbound:
+        problems.append("project options not exposed by a skill: " + ", ".join(sorted(unbound)))
     for name in sorted(names):
         directory = root / "skills" / name
         text = (directory / "SKILL.md").read_text(encoding="utf-8")
