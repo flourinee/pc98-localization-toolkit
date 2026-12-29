@@ -21,7 +21,10 @@ MODULE = '_pc98_native'
 PACKAGE = Path(__file__).resolve().parent
 FILENAME = MODULE + importlib.machinery.EXTENSION_SUFFIXES[0]
 # LZSS decode, bitmap verification, field writes and binary comparison remain opt-in.
-ENABLED = frozenset({'lzss_compress', 'decode_planar', 'compare_indexed', 'pcm_stats'})
+ENABLED = frozenset({
+    'lzss_compress', 'decode_planar', 'compare_indexed', 'pcm_stats', 'mode1_payloads',
+    'qnt_decode', 'qnt_encode', 'vsp_decode', 'vsp_encode', 'pms_decode', 'pms_encode',
+})
 _used: set[str] = set()
 
 
@@ -53,11 +56,11 @@ def _extension() -> ModuleType | None:
     return module
 
 
-def resolve(name: str, skills: Path) -> Callable[..., Any] | None:
+def resolve(name: str, skills: Path, *, automatic: bool = True) -> Callable[..., Any] | None:
     mode = os.environ.get('PC98_BACKEND', 'auto')
     if mode not in ('python', 'auto', 'native'):
         raise ToolkitError('PC98_BACKEND must be python, native or auto')
-    if mode == 'python' or (mode == 'auto' and name not in ENABLED):
+    if mode == 'python' or (mode == 'auto' and (not automatic or name not in ENABLED)):
         return None
     if skills != PACKAGE.parents[1]:
         raise ToolkitError("a different pc98-runtime deployment is loaded")
