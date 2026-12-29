@@ -8,12 +8,12 @@ import csv
 import json
 import re
 from collections import Counter
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
-from collections.abc import Mapping, Sequence
 
-
-from .font_codec import LoadedFontMap, MappingError, load_map as load_map, encode_mapped_text
+from .font_codec import LoadedFontMap, MappingError, encode_mapped_text
+from .font_codec import load_map as load_map
 
 DEFAULT_PLACEHOLDERS = r"\{[^{}]+\}|%[A-Za-z0-9_]+|\\[A-Za-z]+|<[^<>]+>"
 DUPLICATE_PUNCTUATION = ("。。", "！！", "？？", "……。", "？！。", "！？。")

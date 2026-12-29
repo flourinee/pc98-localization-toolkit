@@ -3,13 +3,12 @@
 """Offline production commands; paths inside a plan are relative to that plan."""
 
 import json
-from pathlib import Path
 import wave
+from pathlib import Path
 
-from pc98_toolkit.io import atomic_json, atomic_write, protect_inputs, read_json, source_path, publish
-from pc98_toolkit.errors import require
 from pc98_toolkit import report_logs
-
+from pc98_toolkit.errors import require
+from pc98_toolkit.io import atomic_json, atomic_write, protect_inputs, publish, read_json, source_path
 
 TASKS = [
     "build",
@@ -148,7 +147,7 @@ def process(task, plan, out, *, baseline=None):
             problems = guides.speakers(lines_for_review(), config["rules"])
             result = {"ok": not problems, "findings": problems}
         elif task == "voices":
-            from pc98_toolkit import voices, multimedia
+            from pc98_toolkit import multimedia, voices
 
             clips, lines = source("clips"), lines_for_review()
             result = {"review": voices.candidates(lines, clips, config.get("limit", 5))}

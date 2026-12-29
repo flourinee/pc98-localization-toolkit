@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Discover unittest cases and record machine-readable execution counts."""
 import argparse
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 from bundle import write_json
 from pc98_toolkit.io import fingerprint

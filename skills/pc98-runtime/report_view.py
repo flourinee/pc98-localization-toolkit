@@ -5,12 +5,12 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Sequence
 import json
+from collections.abc import Sequence
 from pathlib import Path
 
-from pc98_toolkit.report_logs import CHANNELS, view, write_logs
 from pc98_toolkit.io import read_json
+from pc98_toolkit.report_logs import CHANNELS, view, write_logs
 
 
 def main(argv: Sequence[str] | None = None) -> int:

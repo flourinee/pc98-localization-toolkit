@@ -4,13 +4,13 @@
 from __future__ import annotations
 
 import codecs
+import re
+import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import product
 from math import prod
-import re
 from typing import Any
-import unicodedata
 
 from .errors import require
 

@@ -6,13 +6,12 @@ from __future__ import annotations
 import argparse
 import json
 import math
-from pathlib import Path
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 import yaml
-
 from bundle import ROOT, ROOT_FILES, SOURCE_DIRS, load_bundle, read_json, sha256, source_files
 
 TEXT_SUFFIXES = {".py", ".md", ".txt", ".json", ".yaml", ".yml", ".toml", ".conf", ".ini", ".in", ".lock", ".c", ".h", ".cpp", ".hpp", ".cmake"}

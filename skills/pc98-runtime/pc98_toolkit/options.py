@@ -4,20 +4,24 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Mapping, Sequence
 import copy
 import json
 import math
-from pathlib import Path
 import sys
+from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from .contracts import TranslationContract
 
-from .cli_options import ConfiguredParser as ConfiguredParser, parse_bound
+from .cli_options import ConfiguredParser as ConfiguredParser
+from .cli_options import parse_bound
 from .errors import ToolkitError
-from .io import CLI_ERRORS, atomic_json, digest as digest, fingerprint as fingerprint, read_json as read_json
+from .io import CLI_ERRORS, atomic_json
+from .io import digest as digest
+from .io import fingerprint as fingerprint
+from .io import read_json as read_json
 
 _PACKAGE = Path(__file__).resolve().parent
 SKILLS = _PACKAGE.parent if (_PACKAGE.parent / "build-pc98-fonts").is_dir() else _PACKAGE.parents[1]

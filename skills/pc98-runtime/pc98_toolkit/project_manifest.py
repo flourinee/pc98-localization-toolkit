@@ -1,27 +1,40 @@
 #!/usr/bin/env python3
 """Dependency-aware, hash-bound localization and asset project manifests (v2/v1 reader)."""
 from __future__ import annotations
-from typing import Any, cast
-from collections.abc import Mapping
 
 import argparse
-from collections.abc import Sequence
 import copy
-from datetime import datetime, timezone
 import json
 import re
+from collections.abc import Mapping, Sequence
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, cast
 
 from . import audit_ops as op_static
-from . import report_logs
-from . import text_manifest
+from . import report_logs, text_manifest
 from .contracts import (
-    Artifact, ArtifactHistory, GateResult, ProjectInfo, ProjectManifest, ProjectReport,
-    RunOptions, Stage, StageStatus, check_fields,
+    Artifact,
+    ArtifactHistory,
+    GateResult,
+    ProjectInfo,
+    ProjectManifest,
+    ProjectReport,
+    RunOptions,
+    Stage,
+    StageStatus,
+    check_fields,
 )
-from .errors import ManifestError as ManifestError, ToolkitError
+from .errors import ManifestError as ManifestError
+from .errors import ToolkitError
 from .io import CLI_ERRORS, atomic_json, digest, read_json, sha256_file
-from .options import RUN_OPTION_KEYS, TRANSLATION_OPTION_KEYS, ConfiguredParser, configured_args, validate_project_options
+from .options import (
+    RUN_OPTION_KEYS,
+    TRANSLATION_OPTION_KEYS,
+    ConfiguredParser,
+    configured_args,
+    validate_project_options,
+)
 from .project_vcs import ensure as ensure_project_vcs
 
 FORMAT = 'pc98-localization-project-v2'
@@ -218,7 +231,8 @@ def selected_dependencies(
             omitted.append(name)
 
     if selected.get('skip_second_pass_and_review', False):
-        remove('polish'); remove('review')
+        remove('polish')
+        remove('review')
         omitted.extend(name for name in ('polish', 'review') if workflow == 'localization' and name not in omitted)
     elif workflow == 'localization' and not custom:
         if not options.get('require_two_pass', False):
@@ -232,7 +246,8 @@ def selected_dependencies(
         dependencies['image_verify'] = ['image_rebuild']
         dependencies['native_verify'] = ['image_verify']
     if not selected.get('allow_runtime_checks', True):
-        remove('playtest'); remove('native_verify')
+        remove('playtest')
+        remove('native_verify')
     deployment = selected.get('font_deployment', 'emulator')
     if deployment == 'embedded':
         if {'font_np2', 'font_dosbox_x'} & dependencies.keys():
@@ -678,17 +693,35 @@ def migrate(data: ProjectManifest, manifest: str | Path) -> ProjectManifest:
 def main() -> int:
     p = ConfiguredParser(description=__doc__)
     sub = p.add_subparsers(dest='command', required=True)
-    q = sub.add_parser('init'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--name', required=True); q.add_argument('--workflow', choices=WORKFLOWS, default='localization'); q.add_argument('--stages-file', type=Path); q.add_argument('--force', action='store_true')
-    q.add_argument('--project-root', type=Path); q.add_argument('--svn-repository', type=Path)
-    q = sub.add_parser('add-artifact'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--role', required=True); q.add_argument('--path', type=Path, required=True); q.add_argument('--source', action='append', default=[])
+    q = sub.add_parser('init')
+    q.add_argument('--manifest', type=Path, required=True)
+    q.add_argument('--name', required=True)
+    q.add_argument('--workflow', choices=WORKFLOWS, default='localization')
+    q.add_argument('--stages-file', type=Path)
+    q.add_argument('--force', action='store_true')
+    q.add_argument('--project-root', type=Path)
+    q.add_argument('--svn-repository', type=Path)
+    q = sub.add_parser('add-artifact')
+    q.add_argument('--manifest', type=Path, required=True)
+    q.add_argument('--role', required=True)
+    q.add_argument('--path', type=Path, required=True)
+    q.add_argument('--source', action='append', default=[])
     q = sub.add_parser('add-artifacts', help='Register a batch of files and dependencies in one transaction')
     q.add_argument('--manifest', type=Path, required=True)
     q.add_argument('--batch', type=Path, required=True, help='JSON with artifacts; paths relative to its directory')
-    q = sub.add_parser('set-stage'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--stage', required=True); q.add_argument('--status', choices=sorted(STATUSES), required=True); q.add_argument('--evidence', action='append', default=[])
-    q = sub.add_parser('verify'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--require-complete', action=argparse.BooleanOptionalAction)
+    q = sub.add_parser('set-stage')
+    q.add_argument('--manifest', type=Path, required=True)
+    q.add_argument('--stage', required=True)
+    q.add_argument('--status', choices=sorted(STATUSES), required=True)
+    q.add_argument('--evidence', action='append', default=[])
+    q = sub.add_parser('verify')
+    q.add_argument('--manifest', type=Path, required=True)
+    q.add_argument('--require-complete', action=argparse.BooleanOptionalAction)
     q.add_argument('--report', type=Path, help='Write verification results to a new, separate file')
     report_logs.add_log_options(q)
-    q = sub.add_parser('migrate'); q.add_argument('--manifest', type=Path, required=True); q.add_argument('--out', type=Path, required=True)
+    q = sub.add_parser('migrate')
+    q.add_argument('--manifest', type=Path, required=True)
+    q.add_argument('--out', type=Path, required=True)
     a = configured_args(p, "build-pc98-release", "project_manifest.py")
     try:
         if a.command == 'init':

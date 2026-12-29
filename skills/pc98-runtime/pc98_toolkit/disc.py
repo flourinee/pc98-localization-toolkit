@@ -4,14 +4,14 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from configparser import ConfigParser
 from dataclasses import dataclass
-import re
 from typing import Any
 
-from .io import digest
-from .errors import AdapterError, require
 from . import native
+from .errors import AdapterError, require
+from .io import digest
 
 
 def lba(msf: str) -> int:

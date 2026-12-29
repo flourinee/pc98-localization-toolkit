@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Hash-bound source profiles shared by multi-font builds and source packaging."""
-from typing import Any
 from collections.abc import Iterator
+from typing import Any
+
 from .io import sha256_file
 
 sha = sha256_file
 import json
 from pathlib import Path
+
 
 def file_item(root: Path, item: dict[str, Any]) -> Path:
     path = (root / str(item['path'])).resolve()

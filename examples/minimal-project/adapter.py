@@ -2,8 +2,8 @@
 """An invented UTF-8 fixture format, not a decoder for any actual game."""
 import struct
 
-from pc98_toolkit.errors import AdapterError
 from pc98_toolkit.engine_adapter import EngineAdapter, Reference, Token
+from pc98_toolkit.errors import AdapterError
 
 MAGIC = b"PX98"
 

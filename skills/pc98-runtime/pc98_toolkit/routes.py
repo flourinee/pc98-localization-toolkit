@@ -2,17 +2,17 @@
 """Finite-domain route witnesses. Absence of a witness never proves unreachability."""
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from itertools import product
 from math import prod
 from typing import Any
-from collections.abc import Mapping, Sequence
 
 from .io import digest
 from .layout import audit_screen
 from .static_adapter import SpecAdapter
 from .static_op_spec import OPERATIONS, expression, integer, require
-from .static_vm import _prepare, _execute
+from .static_vm import _execute, _prepare
 from .trace_view import project_routes
 
 

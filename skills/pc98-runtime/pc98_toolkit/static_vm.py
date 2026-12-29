@@ -3,17 +3,17 @@
 from __future__ import annotations
 
 import operator
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from types import MappingProxyType
-from collections.abc import Callable, Mapping
 from typing import Any
 
 from .engine_adapter import Token
 from .errors import AdapterError
-from .trace_view import project_trace
-from .static_adapter import SpecAdapter
 from .page_graph import Pages, read_pages
+from .static_adapter import SpecAdapter
 from .static_op_spec import integer, require, state_value
+from .trace_view import project_trace
 
 UNKNOWN = object()
 

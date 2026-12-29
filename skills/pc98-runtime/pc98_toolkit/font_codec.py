@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 from __future__ import annotations
 
-from collections.abc import Mapping
 import codecs
+import unicodedata
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
-import unicodedata
 
 from .errors import ToolkitError
 from .io import read_json
+
 
 class FontToolError(ToolkitError, RuntimeError):
     """Base error for font/map operations."""

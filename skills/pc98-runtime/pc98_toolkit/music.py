@@ -2,14 +2,14 @@
 """Driver-independent loop planning, PCM playback and volume dispatch."""
 from __future__ import annotations
 
+import struct
+import wave
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from io import BytesIO
 from math import isfinite, lcm
 from pathlib import Path
-import struct
 from typing import Any
-import wave
 
 from .io import atomic_write
 

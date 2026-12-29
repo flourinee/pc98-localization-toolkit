@@ -2,10 +2,10 @@
 """AliceSoft DRI and ALD sectors, stored bounds and lossless rewrites."""
 from __future__ import annotations
 
+import struct
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from itertools import pairwise
-import struct
 
 from ..errors import ToolkitError
 

@@ -2,27 +2,25 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Audit final consumer bytes against an engine parser, text master and original OPs."""
 from __future__ import annotations
-from .contracts import GateResult, ReportInput, TextFile
-from collections.abc import Iterable
 
-from collections import Counter
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager, redirect_stdout
 import copy
 import importlib.util
 import json
-from pathlib import Path
 import re
 import sys
+from collections import Counter
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager, redirect_stdout
+from pathlib import Path
 from threading import RLock
 from typing import Any, cast
 
 from . import engine_adapter as engine
+from . import report_logs
 from . import text_manifest as tm
-from .contracts import AdapterFactory, AuditReport, TextManifest
+from .contracts import AdapterFactory, AuditReport, GateResult, ReportInput, TextFile, TextManifest
 from .errors import ToolkitError, require
 from .io import CLI_ERRORS, sha256_file
-from . import report_logs
 from .options import ConfiguredParser, configured_args
 from .static_interpreter import relative
 

@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
-from pathlib import Path
 import platform
 import shutil
 import statistics
@@ -13,14 +12,15 @@ import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 from typing import Any
 
-from benchmark_native import peak_bytes
-from bundle import ROOT, read_json, source_git, write_json, sha256
 import install
+from benchmark_native import peak_bytes
+from bundle import ROOT, read_json, sha256, source_git, write_json
 
 sys.path.insert(0, str(ROOT / "tests"))
-from migration_fixtures import prepare, SEED
+from migration_fixtures import SEED, prepare
 
 # Use the actual entry point and runtime. Do not import the development runtime into the child.
 COMMAND = """

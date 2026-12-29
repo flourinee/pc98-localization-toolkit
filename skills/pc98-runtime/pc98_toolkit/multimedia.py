@@ -3,14 +3,15 @@
 
 from __future__ import annotations
 
+import wave
+from collections.abc import Sequence
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
-from collections.abc import Sequence
-import wave
 
-from .io import sha256_file, source_path as source_path
 from .errors import require
+from .io import sha256_file
+from .io import source_path as source_path
 
 
 def interval_score(left: Sequence[int], right: Sequence[int]) -> float:

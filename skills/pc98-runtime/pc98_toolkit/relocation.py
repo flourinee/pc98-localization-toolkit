@@ -3,25 +3,30 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Any
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 
-from .engine_adapter import StructuralFixup, Token
-from .io import digest, json_bytes, protect_inputs, publish_directory
-from .native import relocate_fields
-from .errors import require
 from .address_fields import (
     Pointer as Pointer,
+)
+from .address_fields import (
     direct_fields,
+)
+from .address_fields import (
     migrate_table as migrate_table,
+)
+from .address_fields import (
     verify_fields as verify_fields,
 )
-
-from .static_adapter import SpecAdapter
+from .engine_adapter import StructuralFixup, Token
+from .errors import require
+from .io import digest, json_bytes, protect_inputs, publish_directory
+from .native import relocate_fields
 from .page_graph import Pages, bind_pages, read_pages
+from .static_adapter import SpecAdapter
 
 
 def relocate(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str]) -> tuple[bytes, dict[str, Any]]:

@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
 """Canonical PC-98 text manifest, validated CSV views, and explicit v1 migration."""
 from __future__ import annotations
-from collections.abc import Mapping
 
-from collections.abc import Iterator, Sequence
 import copy
 import csv
-from pathlib import Path
 import tempfile
-from .binary import check_int, safe_relative_posix as safe_relative
-from .io import atomic_csv, publish_directory
+from collections.abc import Iterator, Mapping, Sequence
+from pathlib import Path
 from typing import Any, cast
 
+from .binary import check_int
+from .binary import safe_relative_posix as safe_relative
 from .contracts import CsvLayout, EffectiveRecord, TextFile, TextManifest, TextRecord, check_fields
 from .errors import ToolkitError
-from .io import CLI_ERRORS, atomic_json as _atomic_json, digest as digest, fingerprint as fingerprint, read_json as read_json
+from .io import CLI_ERRORS, atomic_csv, publish_directory
+from .io import atomic_json as _atomic_json
+from .io import digest as digest
+from .io import fingerprint as fingerprint
+from .io import read_json as read_json
 from .options import ConfiguredParser, configured_args, project_vcs_enabled
 
 FORMAT = 'pc98-text-manifest-v2'
@@ -371,11 +374,31 @@ def migrate(
 def main() -> int:
     parser = ConfiguredParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
-    p = sub.add_parser('create'); p.add_argument('--input', type=Path, required=True); p.add_argument('--source-root', type=Path, required=True); p.add_argument('--out', type=Path, required=True)
-    p = sub.add_parser('migrate'); p.add_argument('--manifest', type=Path, required=True); p.add_argument('--csv', type=Path, required=True); p.add_argument('--controls', type=Path, required=True); p.add_argument('--source-root', type=Path, required=True); p.add_argument('--first-field', default='translation_draft'); p.add_argument('--final-field', default='translation_final'); p.add_argument('--out', type=Path, required=True)
-    p = sub.add_parser('export'); p.add_argument('--manifest', type=Path, required=True); p.add_argument('--csv', type=Path, required=True); p.add_argument('--controls', type=Path, required=True); p.add_argument('--csv-layout', choices=['full', 'minimal'], default='full')
-    p = sub.add_parser('import'); p.add_argument('--manifest', type=Path, required=True); p.add_argument('--csv', type=Path, required=True); p.add_argument('--out', type=Path, required=True); p.add_argument('--csv-layout', choices=['full', 'minimal'], default='full')
-    p = sub.add_parser('verify'); p.add_argument('--manifest', type=Path, required=True); p.add_argument('--source-root', type=Path)
+    p = sub.add_parser('create')
+    p.add_argument('--input', type=Path, required=True)
+    p.add_argument('--source-root', type=Path, required=True)
+    p.add_argument('--out', type=Path, required=True)
+    p = sub.add_parser('migrate')
+    p.add_argument('--manifest', type=Path, required=True)
+    p.add_argument('--csv', type=Path, required=True)
+    p.add_argument('--controls', type=Path, required=True)
+    p.add_argument('--source-root', type=Path, required=True)
+    p.add_argument('--first-field', default='translation_draft')
+    p.add_argument('--final-field', default='translation_final')
+    p.add_argument('--out', type=Path, required=True)
+    p = sub.add_parser('export')
+    p.add_argument('--manifest', type=Path, required=True)
+    p.add_argument('--csv', type=Path, required=True)
+    p.add_argument('--controls', type=Path, required=True)
+    p.add_argument('--csv-layout', choices=['full', 'minimal'], default='full')
+    p = sub.add_parser('import')
+    p.add_argument('--manifest', type=Path, required=True)
+    p.add_argument('--csv', type=Path, required=True)
+    p.add_argument('--out', type=Path, required=True)
+    p.add_argument('--csv-layout', choices=['full', 'minimal'], default='full')
+    p = sub.add_parser('verify')
+    p.add_argument('--manifest', type=Path, required=True)
+    p.add_argument('--source-root', type=Path)
     args = configured_args(parser, "build-pc98-text-toolchain", "text_manifest.py")
     try:
         if args.command == 'create':

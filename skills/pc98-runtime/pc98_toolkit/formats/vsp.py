@@ -4,8 +4,8 @@ import struct
 from itertools import groupby
 
 from ..errors import ToolkitError
-from .raster import Raster, Stream, transform
 from . import pms
+from .raster import Raster, Stream, transform
 
 
 def _column(src: Stream, height: int, prior: list[bytearray],

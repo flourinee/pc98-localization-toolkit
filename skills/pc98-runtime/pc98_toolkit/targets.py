@@ -3,17 +3,18 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
-import re
 from typing import Any
 
-from .io import atomic_json, digest, fingerprint, json_bytes, protect_inputs, publish as publish, read_json, sha256_file, source_path
+from .errors import require
+from .font_codec import load_map
+from .io import atomic_json, digest, fingerprint, json_bytes, protect_inputs, read_json, sha256_file, source_path
+from .io import publish as publish
 from .relocation import inspect_baseline, relocate_by_id
 from .static_adapter import SpecAdapter
 from .static_op_spec import load_spec
-from .errors import require
-from .font_codec import load_map
 
 
 @dataclass(frozen=True)

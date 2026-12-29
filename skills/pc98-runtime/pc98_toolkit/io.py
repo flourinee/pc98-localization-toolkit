@@ -2,19 +2,19 @@
 """Deterministic JSON, streaming hashes and atomic file replacement."""
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 import csv
-import io
-from contextlib import contextmanager
 import filecmp
 import hashlib
+import io
 import json
 import os
-from pathlib import Path, PureWindowsPath
 import re
 import shutil
 import sys
 import tempfile
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 from .errors import ToolkitError, require

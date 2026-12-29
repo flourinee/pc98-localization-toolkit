@@ -3,19 +3,18 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-import json
 from pathlib import Path
 from typing import Any
 from zlib import crc32
 
-from .io import digest, json_bytes, protect_inputs, read_json
-from .native import relocate_fields
 from .address_fields import Pointer
 from .errors import require
+from .io import digest, json_bytes, protect_inputs, read_json
 from .io import publish as publish
-
+from .native import relocate_fields
 
 CHECKSUM_WIDTH = {"none": 0, "sum8": 1, "sum16le": 2, "sum16be": 2, "crc32le": 4}
 

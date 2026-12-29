@@ -5,12 +5,13 @@ from __future__ import annotations
 import codecs
 import copy
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
-import re
 from typing import Any, Literal, cast
 
-from .errors import AdapterError, require as require
+from .errors import AdapterError
+from .errors import require as require
 from .io import digest, sha256_file
 
 FORMAT = "pc98-static-op-spec-v1"

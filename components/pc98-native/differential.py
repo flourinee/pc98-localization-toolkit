@@ -1,20 +1,20 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Run only against a staged deployment in a fresh interpreter."""
-from pathlib import Path
 import os
 import random
 import sys
+import unittest
+from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
-import unittest
 from unittest.mock import patch
 
 SKILLS = Path(sys.argv.pop(1)).resolve()
 sys.path[:0] = [str(SKILLS / "pc98-runtime"), str(SKILLS / "build-pc98-fonts/assets")]
 sys.path.extend(str(folder) for folder in SKILLS.glob("*/scripts"))
 os.environ["PC98_BACKEND"] = "native"
-from pc98_toolkit import native
 import lzss_toolkit as z
+from pc98_toolkit import native
 
 
 class Differential(unittest.TestCase):
@@ -24,9 +24,9 @@ class Differential(unittest.TestCase):
         self.addCleanup(usage.stop)
 
     def test_raster_kernels(self):
-        from pc98_toolkit.formats.raster import Raster
-        from pc98_toolkit.formats import qnt, vsp, pms
         from pc98_toolkit.errors import ToolkitError
+        from pc98_toolkit.formats import pms, qnt, vsp
+        from pc98_toolkit.formats.raster import Raster
         rng = random.Random(98)
         for w, h in ((1, 1), (3, 2), (16, 5), (8, 480), (264, 7)):
             n = w*h
@@ -145,7 +145,7 @@ class Differential(unittest.TestCase):
 
     def test_images(self):
         from compare_vram import decode
-        from indexed_compare import compare_frames, Frame
+        from indexed_compare import Frame, compare_frames
         rng = random.Random(98)
         raw = bytearray(rng.randbytes(4 * 0x8000))
         with patch.object(os, 'environ', dict(os.environ, PC98_BACKEND='python')):
@@ -169,6 +169,7 @@ class Differential(unittest.TestCase):
     def test_pcm(self):
         import tempfile
         import wave
+
         from audit_audio import scan_wav
         rng = random.Random(98)
         with tempfile.TemporaryDirectory() as directory:
@@ -192,7 +193,7 @@ class Differential(unittest.TestCase):
         self.assertIn('pcm_stats', native.used_capabilities())
 
     def test_bitmap(self):
-        from common.pc98_font import FontLayout, FontMap, Bmp1Image, verify_bmp, slot_for_jis
+        from common.pc98_font import Bmp1Image, FontLayout, FontMap, slot_for_jis, verify_bmp
         rng = random.Random(98)
         for width in (15, 16, 17, 33):
             stride = ((width + 31) // 32) * 4

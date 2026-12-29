@@ -12,8 +12,16 @@ from .address_fields import PageBinding, checked_text_bytes, verify_fields
 from .contracts import TextFile
 from .engine_adapter import EngineAdapter, Reference, StructuralFixup, Token
 from .errors import AdapterError
-from .font_codec import (LoadedFontMap, MappingError, decode_mapped_text, encode_mapped_text, is_sjis_lead,
-                         is_sjis_trail, load_map, sjis_codec)
+from .font_codec import (
+    LoadedFontMap,
+    MappingError,
+    decode_mapped_text,
+    encode_mapped_text,
+    is_sjis_lead,
+    is_sjis_trail,
+    load_map,
+    sjis_codec,
+)
 from .static_op_spec import INTEGER_TYPES, LoadedSpec, load_spec, require
 
 

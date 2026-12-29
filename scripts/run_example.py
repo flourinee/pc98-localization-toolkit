@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import argparse
 import csv
-from importlib.abc import Loader
-from importlib.machinery import ModuleSpec
 import importlib.util
 import json
-from pathlib import Path
 import subprocess
 import sys
+from importlib.abc import Loader
+from importlib.machinery import ModuleSpec
+from pathlib import Path
 from typing import cast
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,7 +41,9 @@ def run(output, skills=None):
     if existing is not None and Path(cast(str, existing.__file__)).resolve().parent != runtime / "pc98_toolkit":
         raise ValueError("run each selected skill deployment in a fresh interpreter")
     sys.path.insert(0, str(runtime))
-    from pc98_toolkit.io import atomic_json as write_json, read_json, sha256_file as sha256
+    from pc98_toolkit.io import atomic_json as write_json
+    from pc98_toolkit.io import read_json
+    from pc98_toolkit.io import sha256_file as sha256
     example = ROOT / "examples" / "minimal-project"
     if any(output.is_relative_to(source) or source.is_relative_to(output) for source in (example, skills)):
         raise ValueError("example output must be separate from its inputs")

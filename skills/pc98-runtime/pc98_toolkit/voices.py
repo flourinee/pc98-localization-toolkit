@@ -3,13 +3,13 @@
 
 from __future__ import annotations
 
+import math
+import unicodedata
 from bisect import bisect_right
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from difflib import SequenceMatcher
-import math
 from typing import Any
-import unicodedata
 
 from .errors import require
 

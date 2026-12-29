@@ -4,17 +4,31 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
 
-from bundle import (DEPLOY_EXCLUDES, source_git, NAME, ROOT, inventory, load_bundle, native_revision, read_json, selected_resources,
-                    selected_skills, selection_reasons, sha256, source_files, write_json)
+from bundle import (
+    DEPLOY_EXCLUDES,
+    NAME,
+    ROOT,
+    inventory,
+    load_bundle,
+    native_revision,
+    read_json,
+    selected_resources,
+    selected_skills,
+    selection_reasons,
+    sha256,
+    source_files,
+    source_git,
+    write_json,
+)
 from pc98_toolkit import native
 
 RECEIPT = ".pc98-toolkit-install.json"

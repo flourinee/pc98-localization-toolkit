@@ -7,7 +7,6 @@ import cProfile
 import hashlib
 import json
 import os
-from pathlib import Path
 import platform
 import pstats
 import statistics
@@ -15,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,8 +80,8 @@ def main():
             print(case, {k: round(v["median_ms"], 3) for k, v in row["results"].items()}, flush=True)
             args.out.write_text(json.dumps(result), encoding="utf8")
         return
-    from bundle import read_json, source_git, write_json
     import install
+    from bundle import read_json, source_git, write_json
     with tempfile.TemporaryDirectory(prefix="pc98-entries-") as tmp:
         skills = ROOT / "skills"
         if args.manifest:

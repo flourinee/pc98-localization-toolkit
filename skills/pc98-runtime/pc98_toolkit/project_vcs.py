@@ -2,16 +2,17 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Initialize local Git/SVN project history and checkpoint explicit files without backups."""
 from __future__ import annotations
-from typing import Any
-from collections.abc import Sequence
+
 import argparse
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
-from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
 
 from .io import CLI_ERRORS, atomic_json, read_json
 from .options import PROJECT_VCS_STATE, ConfiguredParser, configured_args

@@ -16,16 +16,16 @@ from bundle import ROOT, source_git, write_json
 sys.path.insert(0, str(ROOT / 'tests'))
 sys.path.extend(str(p) for p in (ROOT / 'skills').glob('*/scripts'))
 
-from pc98_toolkit.static_adapter import SpecAdapter
-from pc98_toolkit.static_op_spec import load_spec
-from pc98_toolkit.static_vm import execute
-from pc98_toolkit.binary import difference_runs
 from disk_fixtures import fat_image
-from pc98_disk import open_volume
 from disk_formats import parse_image
 from helpers import ne_fixture as fixture
 from ne_format import NEImage
 from ne_scan import scan_native_strings
+from pc98_disk import open_volume
+from pc98_toolkit.binary import difference_runs
+from pc98_toolkit.static_adapter import SpecAdapter
+from pc98_toolkit.static_op_spec import load_spec
+from pc98_toolkit.static_vm import execute
 
 
 def measure(fn, repeat, functions):

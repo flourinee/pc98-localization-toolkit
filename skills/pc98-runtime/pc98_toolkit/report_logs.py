@@ -4,10 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 from collections import Counter
 from collections.abc import Iterator, Mapping
 from contextlib import ExitStack
-import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any

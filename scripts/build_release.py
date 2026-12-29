@@ -6,13 +6,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from pathlib import Path, PurePosixPath
 import tempfile
 import zipfile
+from pathlib import Path, PurePosixPath
 
 from bundle import ROOT, git_command, read_json, sha256, source_files, source_git
-from validate import validate
 from pc98_toolkit.io import publish_directory
+from validate import validate
 
 
 def build(root, output, force=False, *, source_manifest=None):

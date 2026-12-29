@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Check owned Python code and typed contracts, including independent flat tools."""
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 

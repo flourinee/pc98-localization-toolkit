@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Check local paths and dependencies. Optionally query the upstream IDA-MCP CLI."""
 import argparse
-from importlib import import_module
 import importlib.metadata
 import json
-from pathlib import Path
-import sys
 import shutil
+import sys
+from importlib import import_module
+from pathlib import Path
 
 from bundle import ROOT, read_json
 from pc98_toolkit.ida import check_hub, resolve_cli

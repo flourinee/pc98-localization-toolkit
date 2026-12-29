@@ -2,18 +2,19 @@
 """Small source-bundle primitives shared by local installation and release tools."""
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
-import os
 import fnmatch
-from pathlib import Path
+import os
 import re
 import subprocess
 import sys
+from collections.abc import Iterable, Iterator
+from pathlib import Path
 from typing import Any, TypedDict
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/pc98-runtime"))
-from pc98_toolkit.io import atomic_json, read_json as read_json, sha256_file  # noqa: E402
+from pc98_toolkit.io import atomic_json, sha256_file  # noqa: E402
+from pc98_toolkit.io import read_json as read_json
 
 sha256 = sha256_file
 write_json = atomic_json

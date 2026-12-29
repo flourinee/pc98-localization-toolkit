@@ -13,7 +13,6 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-
 SCOPES = {"editable", "structural", "resource_key", "empty", "out_of_scope"}
 COVERAGE = {"full", "limited", "mechanical", "unreviewed"}
 FINDINGS = {"pass", "needs_work", "pending"}

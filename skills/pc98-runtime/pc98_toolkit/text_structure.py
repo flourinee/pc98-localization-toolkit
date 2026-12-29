@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Separate known inline structure and restore it after plain-text proofreading."""
 
-from typing import Any
-from collections.abc import Sequence
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import re
 import unicodedata
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
 
-from .io import atomic_text as write_new, protect_inputs
 from .audit_localization import DEFAULT_PLACEHOLDERS as DEFAULT_PLACEHOLDERS
-
+from .io import atomic_text as write_new
+from .io import protect_inputs
 
 FORMAT = "localization-text-structure-v1"
 

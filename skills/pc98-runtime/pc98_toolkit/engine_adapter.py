@@ -6,10 +6,9 @@ from __future__ import annotations
 import argparse
 import inspect
 from abc import ABC, abstractmethod
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from collections.abc import Sequence
 from typing import Any
-from collections.abc import Mapping
 
 from .errors import AdapterError as AdapterError
 

@@ -4,20 +4,21 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path, PurePosixPath
 import tempfile
 from collections.abc import Sequence
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from . import report_logs
-from .io import protect_inputs, publish_directory, atomic_json, digest, json_bytes, read_json, sha256_file
-from .options import ConfiguredParser, configured_args
 from .font_codec import load_map
+from .io import atomic_json, digest, json_bytes, protect_inputs, publish_directory, read_json, sha256_file
+from .options import ConfiguredParser, configured_args
 from .page_graph import read_pages
 from .static_adapter import SpecAdapter
 from .static_op_spec import FORMAT, load_spec, require
 from .static_vm import control_flow, execute, token_record
 from .trace_view import TEXT_MODES
+
 
 def relative(path: str | Path, directory: Path) -> str:
     try:

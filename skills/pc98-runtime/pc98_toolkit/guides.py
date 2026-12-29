@@ -3,13 +3,13 @@
 
 from __future__ import annotations
 
-from html import escape
 import json
+from html import escape
 from typing import Any
 
+from .errors import require
 from .font_codec import is_cjk
 from .relocation import Pointer
-from .errors import require
 
 
 def guide(routes: dict[str, Any], goals: list[dict[str, Any]], save: bytes | None = None) -> str:

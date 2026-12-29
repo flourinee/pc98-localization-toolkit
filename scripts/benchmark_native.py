@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import platform
 import random
 import statistics
@@ -14,8 +13,9 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import Any
 import wave
+from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ("compress", "decompress", "vram", "indexed", "pcm", "bitmap", "relocate", "diff", "diff-sparse", "diff-dense")
@@ -67,7 +67,7 @@ def workload(skills, case, path, quick):
         fields = [(4 * i, 2, i, False, i % 2 == 0) for i in range(128 if quick else 32768)]
         return lambda: relocate_fields(data, fields)
     if case == 'bitmap':
-        from common.pc98_font import FontLayout, FontMap, Bmp1Image, slot_for_jis, verify_bmp
+        from common.pc98_font import Bmp1Image, FontLayout, FontMap, slot_for_jis, verify_bmp
         layout = FontLayout('bench', 1024, 1024, 16, 16, 16, 16, 0, 0, 0, 0, 33, 96, 33, 96, 'cp932')
         entries = tuple(slot_for_jis(layout, 33 + i % 64, 33 + i // 64).to_entry(chr(0x4e00 + i), 'bench')
                         for i in range(64 if quick else 1024))
@@ -137,7 +137,7 @@ def main():
     if args.worker:
         worker(args)
         return
-    from bundle import source_git, write_json, sha256
+    from bundle import sha256, source_git, write_json
     manifest = args.skills_dir / 'pc98-runtime/pc98_toolkit/native-manifest.json'
     report = dict(source=source_git(ROOT), platform=platform.platform(), cpu=platform.processor(),
                   python=sys.version, quick=args.quick, cases={},

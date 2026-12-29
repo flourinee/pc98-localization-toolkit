@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import argparse
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
-from bundle import ROOT, read_json, write_json
 import install
+from bundle import ROOT, read_json, write_json
 from pc98_toolkit import native
 
 

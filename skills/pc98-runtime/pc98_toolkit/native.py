@@ -6,11 +6,11 @@ import functools
 import importlib
 import importlib.machinery
 import os
-from pathlib import Path
 import sysconfig
+from collections.abc import Callable, Sequence
+from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
-from collections.abc import Callable, Sequence
 
 from .errors import ToolkitError
 from .io import read_json, sha256_file
