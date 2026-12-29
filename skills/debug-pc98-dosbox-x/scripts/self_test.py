@@ -118,10 +118,11 @@ def main():
         report = runner.run(job)
         assert report['ok'], report
         assert (job['out'] / 'DONE.BIN').read_bytes() == b'PC98'
-        report = runner.run(job_for('real-run', plan))
+        require_error(lambda: job_for('real-run', plan), ValueError)
+        report = runner.run(job_for('repeat-run', plan))
         assert report['ok'], report
         require_error(lambda: runner.preflight(argparse.Namespace(plan=plan_path, game_dir=game, out_dir=game, emulator=args.emulator)), ValueError)
-        checks.append('actual PC-98 DOS file output, font log, cleanup, output overwrite and game_dir protection')
+        checks.append('actual PC-98 DOS file output, font log, cleanup, stale output rejection, repeat run and game_dir protection')
         (game / 'SPIN.COM').write_bytes(b'\xeb\xfe')
         spin = copy.deepcopy(plan)
         spin['entry'] = 'SPIN.COM'
