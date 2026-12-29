@@ -31,6 +31,8 @@ class AdapterEdges(RuntimeCase):
         with patch.object(adapter, "decode_next", return_value=CustomToken("control", 0, 2, b"x")):
             with self.assertRaisesRegex(AdapterError, "parser ended"):
                 adapter.parse(b"x")
+            with self.assertRaisesRegex(ValueError, "bad signature"):
+                adapter.parse(b"z")
         self.assertEqual(adapter.control_signature(b"A\0"), [("control", "end", b"\0")])
         with self.assertRaisesRegex(AdapterError, "no-edit"):
             adapter.verify_rebuild(b"A", b"B", no_edit=True)

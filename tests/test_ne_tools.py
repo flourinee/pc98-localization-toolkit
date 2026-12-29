@@ -91,6 +91,12 @@ def declaration(before, after, relocations=False):
 
 
 class StringCandidates(unittest.TestCase):
+    def test_oversize_payloads_cannot_corrupt_adjacent_fixture_regions(self):
+        with self.assertRaisesRegex(ValueError, "allocation"):
+            fixture(data=bytes(385))
+        with self.assertRaisesRegex(ValueError, "too long"):
+            fixture(resource=bytes(129))
+
     def test_fullwidth_kana_newlines_and_long_string(self):
         text = 'ＡＬＩＣＥ－ＳＯＦＴ　ＳＹＳＴＥＭ３\r\nﾃﾞﾊﾞｯｸﾞ起動します ' + '確認' * 45
         raw = text.encode('cp932')

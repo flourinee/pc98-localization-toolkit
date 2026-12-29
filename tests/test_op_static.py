@@ -40,6 +40,8 @@ class ByteAdapter(EngineAdapter):
 
 class OpAdapterTests(unittest.TestCase):
     def test_programming_errors_propagate_instead_of_becoming_audit_findings(self):
+        with self.assertRaisesRegex(ValueError, "truncated wait"):
+            ByteAdapter().parse(b"\xf0")
         class BrokenDecoder(ByteAdapter):
             def decode_next(self, data, offset, state):
                 raise KeyError('decoder contract bug')
@@ -73,6 +75,7 @@ class OpAdapterTests(unittest.TestCase):
                 return [Reference(str(i), 'target', 'missing' if self.broken else str(i)) for i in range(len(data))]
 
         adapter = CountingAdapter()
+        self.assertEqual(adapter.rebuild(b"A", {0: "B"}), b"B")
         for count in (10, 1000):
             adapter.parse_count = 0
             adapter.verify_rebuild(b'A' * count, b'A' * count)
@@ -156,6 +159,7 @@ class OpAdapterTests(unittest.TestCase):
             def decode_next(self, data, offset, state):
                 return Token("text", 0, len(data), data, text=data.decode("ascii"))
             def encode_text(self, text, token):return text.encode("ascii")
+        self.assertTrue(Inline().audit_rebuild(b"A\n", b"B\n", {0: "B\n"})["ok"])
         report = Inline().audit_rebuild(b"A\nB\tC", b"XYZ", {0: "XYZ"})
         self.assertFalse(report["ok"])
         self.assertIn("inline control", report["problems"][0]["error"])
