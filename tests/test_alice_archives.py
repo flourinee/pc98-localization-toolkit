@@ -21,6 +21,24 @@ def ald():
 
 
 class Archives(unittest.TestCase):
+    def test_checked_batch(self):
+        from dataclasses import replace
+        from unittest.mock import Mock
+        arc = read_ald(ald())
+        reopen = Mock(side_effect=read_ald)
+        updated = arc.rebuild_checked([(1, b"x"*257), (0, b"y")], reopen)
+        reopen.assert_called_once_with(updated)
+        self.assertEqual(read_ald(updated).payload(1), b"x"*257)
+        with self.assertRaisesRegex(ToolkitError, "duplicate"):
+            arc.rebuild_checked([(0, b"1"), (0, b"2")], read_ald)
+        with self.assertRaisesRegex(ToolkitError, "layout"):
+            arc.rebuild_checked([], lambda data: replace(arc, entries=()))
+        changed = replace(arc.entries[1], name="other")
+        with self.assertRaisesRegex(ToolkitError, "metadata"):
+            arc.rebuild_checked([], lambda data: replace(arc, entries=(arc.entries[0], changed)))
+        with self.assertRaisesRegex(ToolkitError, "verification"):
+            arc.rebuild_checked([(0, b"edited")], lambda data: arc)
+
     def test_dri(self):
         raw = struct.pack("<3H", 2, 3, 4).ljust(256, b"\0") + b"a" * 256 + b"b" * 256
         original = read_dri(raw)

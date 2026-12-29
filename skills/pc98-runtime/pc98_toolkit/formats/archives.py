@@ -2,7 +2,7 @@
 """AliceSoft DRI and ALD sectors, stored bounds and lossless rewrites."""
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from itertools import pairwise
 import struct
@@ -66,6 +66,28 @@ class Archive:
         self._pointer(out, len(self.entries))
         out += self.raw[self.entries[-1].end:]
         return bytes(out)
+
+    def rebuild_checked(self, edits: Iterable[tuple[int, bytes]], reopen: Callable[[bytes], Archive]) -> bytes:
+        """Merge edits by physical index, reopen once and verify every entry before publication."""
+        replacements: dict[int, bytes] = {}
+        for index, content in edits:
+            if index in replacements:
+                raise ToolkitError("duplicate physical entry index")
+            replacements[index] = content
+        data = self.rebuild(replacements)
+        result = reopen(data)
+        if result.ald != self.ald or len(result.entries) != len(self.entries):
+            raise ToolkitError("archive layout verification failed")
+        for i, entry in enumerate(self.entries):
+            other = result.entries[i]
+            if (entry.name, entry.timestamp, entry.logical_ids) != (other.name, other.timestamp, other.logical_ids):
+                raise ToolkitError("archive entry metadata changed")
+            expected = replacements[i] if i in replacements else self.payload(i)
+            if not self.ald and len(expected) % 256:
+                expected += bytes(-len(expected) % 256)
+            if result.payload(i) != expected:
+                raise ToolkitError("entry verification failed")
+        return data
 
     def _pointer(self, out: bytearray, index: int) -> None:
         width = 3 if self.ald else 2
