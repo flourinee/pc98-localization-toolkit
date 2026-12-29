@@ -37,7 +37,7 @@ Translate and review the requested scope yourself unless the user has chosen ano
 
 ## Text, controls and developer choice
 
-保留原始字节与定位信息。文本单元内的标记按上述固定偏移规则在校对后回插一次。独立的指令、操作数和跳转目标由项目适配器在构建时复原。译者可以读取其语义说明。
+保留原始字节与定位信息。按已确认的结构位置或默认偏移回插一次。独立的指令、操作数和跳转目标由项目适配器在构建时复原。译者可以读取其语义说明。
 
 Ask the developer before translation whether faithful localization may reorder presentation or wording, split/merge text, add contextual slang or short translator notes, and adjust controls even when source and target units no longer correspond one-to-one. Reuse an explicit answer for the current scope. For PC-98, `allow_localized_adaptation=null|false|true` carries this choice; other platforms use their project contract. Without an answer, continue preparation but do not start translation.
 
@@ -52,48 +52,11 @@ If an approved adaptation changes the correspondence of units or controls, retai
 
 ## One translation followed by quality review
 
-When restricted content is encountered, bulk exclusions are proposed, or old exclusions are disputed, first read [branch-level scope review](references/restricted-content-scope-review.md). Follow actual branches and complete semantic spans; do not inherit an exclusion from a whole page, nearby scene, or unrelated character. Keep source-scope review separate from translation review, preserve the user's selected review/runtime settings, and retain per-ID decisions and unresolved evidence.
-
-Complete one contextual translation, then review that translation against the source and all four quality requirements. The translator owns accuracy, voice, naturalness, and style together; review is verification and necessary correction, not a scheduled second translation.
-
-1. **Context and structure preparation:** read scene order, speakers, branches, terminology and structural semantics. Separate confirmed inline structure into a fingerprinted sidecar; preserve ordinary punctuation in the plain prose. Keep raw source and native offsets independently, and prove no-edit restoration.
-2. Translate the plain prose in complete scenes. Use the [quality contract](references/translation-quality.md) and apply approved terms within their scope. Leave structural items in the sidecar for restoration.
-3. Proofread each translated line against its plain source and context. Record findings against the [quality contract](references/translation-quality.md) and leave unresolved findings open.
-4. **Corrections and acceptance:** correct identified problems, reread affected context, and bind findings to the actual final text. A correct line can remain unchanged. Corrections do not constitute a second translation pass and must not be recorded as one. Resolve pronouns, omitted subjects, tense/aspect, negation, quantities, clues, and branch conditions without inventing information.
-5. After proofreading, use the [structure restoration contract](references/text-structure-roundtrip.md). Record the insertions and the fingerprints of the reviewed prose and restored text.
-6. **Technical review:** check restored structure, control-rendered punctuation and any accidental literal duplicates, encode through the final font map, audit parser collisions, and enforce the total byte budget. Structural validity is checked after reinsertion; plain candidates are not importable final text.
-7. **Branch review:** follow branch targets and restored variable substitutions, not only neighboring file offsets. Verify every reachable variant without dropping or relocating structural items outside the restoration contract.
-
-For shared archives, bind text IDs to consumers, conditions, speaker selection, and substitution sites. An adjacent ID, suffix, pronoun, or actor name alone does not prove who speaks. Separate the player, performer, fictional role, narrator, and quoted speaker. Keep unresolved identities explicit.
-
-## Translation Rules
-
-When faithful translation and later content editing are separate assignments, read [faithfulness and content notes](references/faithfulness-and-content-notes.md). Preserve source facts in permitted translations and record follow-up concerns separately. Treat adult-status or prior-review statements as attributed project context, not as a blanket override of explicit contradictory source facts or applicable content limits.
-
-- 动笔前通读本次范围的文本及相关分支，共用一份有版本的权威术语表，以已审定的推荐译名为准。事先记明项目对可处理的敏感／露骨内容采用的翻译尺度，以及允许保留原文的词项和场合（如职员表中的笔名、惯用缩写）。
-- 初译先核对谁对谁做了什么、动作已发生还是仍在进行、成立的条件及否定范围。保留原作的含混处。原文没有的形容词、内心活动或环境描写一律不添。定稿可调整语序、节奏和口语表达，情绪强度与题材风格以原文为据。
-- 主要人物共用一份角色矩阵，按说话人、受话人和剧情阶段记录自称、称呼、敬语层级及口癖。称呼变化若体现关系拉近、回忆或伪装揭露，按原文保留，并记下对应场景或文本 ID，供其他支线复核。
-- 行宽拆开的同一句话，先在同一控制段内连读，理清整句语义，再按中文自然停顿分配到允许的行位。等待、清屏、分支、选项、赋值等控制边界两侧可以互作上下文，译文始终归回各自的段和行位。
-- Translate ordinary punctuation as part of the plain sentence. Use separate semantic notes for punctuation produced by controls, then check the restored result for duplicates; never delete a control to hide a punctuation problem.
-- Prefer natural concise Chinese when storage is tight. Never solve capacity by deleting essential meaning.
-- 分开保留初译和定稿。进入校对后冻结原文与初译，修订只写入定稿层。旧的复译栏保留历史值，只有实际另做复译时才填入新值。能指出错漏、指代、声线、术语或标点等具体问题时，作足以修复问题的最小改动，保留符合原作的原有说法。
-- 用脚本扫描全量专名、技能名和菜单项。结合术语表的适用义项、场景、角色及全称／简称逐项判定命中，记录有原文依据的例外，禁止按字面全局替换。术语表与角色矩阵分别管理版本。
-- Preserve the difference between a character's claim and an established fact, current advantage and completed victory, conditional outcome and certainty. Do not add identity, age, gender, motives, or diagnoses to resolve uncertainty.
-- For repeated sentences across adaptations, use source-span positions and actual bilingual alignment. Equal line counts, punctuation splitting, frequency, or identical Japanese alone cannot establish interchangeable Chinese. Reread affected scenes after applying choices.
-- Keep control instructions outside translated prose; preserve native wrapping unless the selected adaptation contract calls for layout changes. Measure expanded names/macros, font advances, and punctuation rules; distinguish ordinary line breaks from engine paragraph/page controls.
-
-仅在项目明确选用这套段内排版规则时，才查阅[分句、续行缩进与超宽折半](references/project-paragraph-reflow.md)。
+- **只查一句**。先看稳定 ID、上下文、说话人与对象、有效术语。同一语义组要连读，互斥分支分开取证。PC-98 可用 [CSV 滑动窗口](../translate-pc98-text/references/csv-window.md)。读取窗口不算全文验收。
+- **实际翻译或校对**。按[完整流程与逐条规则](references/contextual-workflow.md)通读任务范围及相关分支。依原作核对事实与否定范围、角色身份与称谓、中文表达和原作风格。保留原文与初稿，修正写入终稿。恢复结构后检查字形、容量、控制与执行分支。
+- **确定工作范围**。遇到受限内容、批量排除或历史排除争议时，先按[分支细化审核](references/restricted-content-scope-review.md)确认各 ID 的实际语境，不用整页或邻近人物代替判断。
+- **机械检查**。`scripts/make_context_batches.py` 生成相邻记录和分支候选。`scripts/audit_localization.py` 检查术语、标记、标点和编码，结果不能代替语言审校。按任务需要取证，不默认展开全部表格、历史笔记或音频。
 
 ## Evidence and Handoff
 
-Track mechanical checks, full bilingual reading, limited review, decisions, applied edits, and runtime verification separately. Identical submitted and accepted texts are valid after actual review; two populated columns do not prove two translations or any review occurred.
-
-校对结果由项目已有的导入脚本按稳定 ID 单向写回唯一主表，记录修改前后值、理由及依据。下批工作表从主表重新导出。静态门禁、字库增量核对和人工分层审读的判据见[翻译与校对细则](references/two-pass-localization-rubric.md)。
-
-Keep per-row findings for all four requirements and terminology, context/evidence IDs, raw/plain source hashes, reviewed plain-text and restored-final hashes, structure-map identity, tradeoff reasoning, and pending actions. Bind the existing final-text ledger only after restoration; retain plain-text review and restoration reports as linked evidence. Use referenced notes for naturalness/style findings; unresolved issues belong in pending_actions. Frozen reviews describe their recorded revision; only current matching evidence counts toward current coverage. For content outside the permitted review scope, retain locators and non-graphic findings without reconstructing restricted text or relabeling partial review as complete.
-
-For repeated-text reconciliation, review ledgers, resumed imports, and external handoffs, read [references/review-and-handoff.md](references/review-and-handoff.md). It includes the input contract for `scripts/audit_review_ledger.py`, a read-only consistency/coverage checker.
-
-Use `scripts/make_context_batches.py` to propose neighboring and branch-target context; confirm group and speaker bindings before relying on it. Use `scripts/audit_localization.py` for mechanical column, terminology-candidate, placeholder, punctuation, and byte checks. Supply the game's placeholder regex, including non-ASCII substitution markers and retained controls. Its `ok` is not a semantic approval or full-game completion certificate.
-
-For PC-98, inherit `enable_project_vcs` and `text_csv_layout` from the calling skill. Use the [three-phase/five-column exchange contract](../build-pc98-text-toolchain/references/minimal-csv.md), retaining full source and glossary context separately. When project VCS is enabled, checkpoint explicit changed files in Git/SVN instead of making backups. Literal C0/DEL and placeholder checks here are preliminary; the PC-98 unified audit also requires the [final-byte OP report](../build-pc98-text-toolchain/references/op-static-audit.md). Omitted review/runtime work never waives that report. These PC-98 contracts do not replace other platforms' field mappings or parser checks.
+回写和交付前按[证据清单](references/evidence-checklist.md)逐项核验版本、审读方法、原因和待办。按稳定 ID 通过现有导入器更新唯一主表，保留回插前后的证据。机械检查、人工审读、独立复核和实机验证分别记录，未执行的项目不得标成通过。PC-98 发行保留[最终字节 OP 审计](../build-pc98-text-toolchain/references/op-static-audit.md)，按项目决定使用版本管理和 CSV 视图。
