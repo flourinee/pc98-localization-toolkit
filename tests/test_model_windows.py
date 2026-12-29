@@ -3,7 +3,7 @@
 import csv
 import json
 import unittest
-from helpers import ExchangeFixture, gaps, dump, tm, cli_run, skill
+from helpers import ExchangeFixture, gaps, dump, tm, cli_run, skill, options, SKILLS
 
 windows = skill("translate-pc98-text","csv_context")
 
@@ -85,3 +85,35 @@ class WindowViews(ExchangeFixture):
                 windows.view(path,["x"])
         path.write_text("id,page,original_text\nr1,p1,a\nr2,p2,b")
         self.assertEqual(len(windows.view(path,["r1"])["rows"]),1)
+
+    def test_cli_uses_shared_mode_and_handoff_reuses_developer_choice(self):
+        paths={}
+        for skill_name in ("translate-pc98-text","build-pc98-release"):
+            profile=dump(self.root/(skill_name+".json"),dict(format=options.CONFIG_FORMAT,skill=skill_name,options={}))
+            paths[skill_name]=profile.name
+        project=dump(self.root/"project.json",dict(format=options.PROJECT_FORMAT,skills=paths,
+                     translation_options={"local_context_mode":"window","local_window_before":1,
+                     "local_window_after":0,"translation_backend":"local-openai","allow_localized_adaptation":True,
+                     "require_full_read":True}))
+        for entry in options.resolve(project).values():
+            self.assertEqual(entry["options"]["local_context_mode"],"window")
+        tools=SKILLS/"translate-pc98-text"/"scripts"
+        cli_run(tools/"translation_gaps.py","export","--manifest",self.master,"--terminology",self.terms,
+                "--out-dir",self.batch,"--config",project)
+        note=(self.batch/"HANDOFF.md").read_text(encoding="utf8")
+        for word in ("本批 2 个目标","window","1 和 0","--preflight","full-context.json","基于全文","允许本地化调整"):
+            self.assertIn(word,note)
+        self.assertNotIn(options.LOCALIZED_ADAPTATION_QUESTION,note)
+        args=["--batch",self.batch,"--csv",self.batch/"translations.csv","--config",project]
+        result=json.loads(cli_run(windows.__file__,*args,"--id","f0:text").stdout)
+        self.assertEqual(result["mode"],"window")
+        override=json.loads(cli_run(tools/"local_model.py",*args,"--out-dir",self.root/"absent",
+                                     "--preflight","--context-mode","scene").stdout)
+        self.assertEqual(override["context_mode"],"scene")
+        self.assertFalse((self.root/"absent").exists())
+        data=tm.read_json(project)
+        for key,value in (("local_context_mode","auto"),("local_window_after",-1)):
+            bad={**data,"translation_options":dict(data["translation_options"],**{key:value})}
+            dump(project,bad)
+            with self.assertRaises(ValueError):
+                options.resolve(project)
