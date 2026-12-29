@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Bounded NUL-string candidates; never a source-coverage or translation approval."""
 from __future__ import annotations
+
 import codecs
 from typing import Any
+
 from ne_format import NEError, sha
 
 
@@ -27,7 +29,8 @@ def _suffix(raw, encoding):
         try:
             piece = decoder.decode(bytes([byte]), final=False)
         except UnicodeError:
-            decoder.reset(); start, parts = None, []
+            decoder.reset()
+            start, parts = None, []
             # The current byte can be the start of a new unit after a bad lead byte.
             if unit_start == pos:
                 unit_start = pos + 1
@@ -36,7 +39,8 @@ def _suffix(raw, encoding):
             try:
                 piece = decoder.decode(bytes([byte]), final=False)
             except UnicodeError:
-                decoder.reset(); unit_start = pos + 1
+                decoder.reset()
+                unit_start = pos + 1
                 continue
         if not piece:
             continue
@@ -99,7 +103,8 @@ def scan_native_strings(image, encoding, min_chars=2, max_candidates=100000):
         region['finding_examples'] = []
         def finding(reason, at, size, region=region):
             entry = region['findings'].setdefault(reason, {'count': 0, 'bytes': 0})
-            entry['count'] += 1; entry['bytes'] += size
+            entry['count'] += 1
+            entry['bytes'] += size
             if len(region['finding_examples']) < 20:
                 region['finding_examples'].append({'reason': reason, 'file_offset': at, 'bytes': size})
         pos = start
@@ -122,7 +127,8 @@ def scan_native_strings(image, encoding, min_chars=2, max_candidates=100000):
                 elif len(text) < min_chars or not text.strip():
                     finding('below-threshold-or-whitespace-only', pos, len(raw))
                 else:
-                    at = pos + suffix; source = image.data[at:nul]
+                    at = pos + suffix
+                    source = image.data[at:nul]
                     if suffix:
                         finding('unclassified-prefix', pos, suffix)
                     ambiguity = ['start-boundary-unverified']

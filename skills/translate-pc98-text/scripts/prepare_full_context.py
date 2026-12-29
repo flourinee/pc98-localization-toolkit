@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Prepare all original/translated text and the complete glossary for reading."""
 import json
-from pathlib import Path
 import sys
-from translation_context import make_context, tm
+from pathlib import Path
+
 from terminology import validate_terms
+from translation_context import make_context, tm
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import ConfiguredParser, configured_args, read_json

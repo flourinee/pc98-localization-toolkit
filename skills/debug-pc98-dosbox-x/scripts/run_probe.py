@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Run an explicit, hash-pinned PC-98 probe in a fresh DOSBox-X directory."""
 from __future__ import annotations
+
 import hashlib
 import json
-from pathlib import Path, PureWindowsPath
 import re
 import shutil
 import subprocess
-import time
-
 import sys
+import time
+from pathlib import Path, PureWindowsPath
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import ConfiguredParser, configured_args
 

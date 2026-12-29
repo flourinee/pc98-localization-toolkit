@@ -1,7 +1,7 @@
 """Reusable PC-98 font and custom Shift-JIS mapping helpers."""
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 # A source distribution carries the same runtime beside common/ or assets/.
 _here = Path(__file__).resolve()

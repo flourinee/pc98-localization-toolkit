@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """Prepare complete scene batches with only confirmed branch and consumer context."""
-from pathlib import Path
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_toolkit.contracts import EffectiveRecord
-from pc98_toolkit.text_manifest import load, effective_records, digest, atomic_json
-
 from pc98_options import ConfiguredParser, configured_args
+from pc98_toolkit.contracts import EffectiveRecord
 from pc98_toolkit.io import CLI_ERRORS
+from pc98_toolkit.text_manifest import atomic_json, digest, effective_records, load
 
 
 def prepare(data, overrides=()):

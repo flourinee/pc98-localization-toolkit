@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Windows NE RT_STRING source views and rebuilds."""
 from __future__ import annotations
-from typing import Any
+
 import codecs
 import json
 import struct
-from ne_image import NEError, NEImage, span, sha
+from typing import Any
+
+from ne_image import NEError, NEImage, sha, span
 
 
 def string_block(payload: bytes) -> tuple[list[bytes], int]:
@@ -74,7 +76,9 @@ def rebuild_strings(
     for row in supplied:
         if not isinstance(row, dict) or row.get('id') not in expected or row['id'] in seen:
             raise NEError('unknown/duplicate string row')
-        rid = row['id']; seen.add(rid); base = expected[rid]
+        rid = row['id']
+        seen.add(rid)
+        base = expected[rid]
         for key in ('resource_key', 'slot', 'string_id', 'raw_hex', 'source_sha256', 'original_text'):
             if row.get(key) != base[key]:
                 raise NEError(f'changed immutable source field: {rid}/{key}')
@@ -102,7 +106,8 @@ def rebuild_strings(
         raise NEError('nonzero NE checksum requires a verified checksum adapter')
     if any(s['iterated'] for s in image.segments):
         raise NEError('iterated segment extents require a project adapter before rebuilding')
-    result = bytearray(image.data); changes = []
+    result = bytearray(image.data)
+    changes = []
     unit = 1 << image.resource_shift
     for resource in image.resources:
         key = resource['key']
@@ -113,7 +118,8 @@ def rebuild_strings(
         start, size = resource['file_offset'], resource['bytes']
         if any(max(start, a) < min(start + size, b) for a, b in image.protected):
             raise NEError('resource overlaps segment, fixups or executable metadata')
-        old = image.payload(resource); strings, parsed = string_block(old)
+        old = image.payload(resource)
+        strings, parsed = string_block(old)
         for slot, encoded in edits[key].items():
             strings[slot] = encoded
         packed = b''.join(bytes([len(s)]) + s for s in strings)
@@ -134,7 +140,8 @@ def rebuild_strings(
             if new_start // unit > 65535 or new_size // unit > 65535:
                 raise NEError('resource offset/length cannot fit NE u16 alignment units')
             new = packed + bytes(new_size - len(packed))
-            result.extend(bytes(new_start - len(result))); result.extend(new)
+            result.extend(bytes(new_start - len(result)))
+            result.extend(new)
             struct.pack_into('<HH', result, resource['entry_file_offset'], new_start // unit, new_size // unit)
         changes.append({'resource_key': key, 'old_offset': start, 'new_offset': new_start,
                         'old_bytes': size, 'new_bytes': len(new), 'strings_changed': sorted(edits[key])})

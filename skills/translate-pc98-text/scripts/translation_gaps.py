@@ -2,28 +2,31 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Find missing translations, export a bound CSV, and merge accepted rows into the master."""
 from __future__ import annotations
-from typing import Any, cast
-from collections.abc import Sequence
+
 import argparse
-from collections import Counter
 import copy
 import csv
 import json
-from pathlib import Path
 import sys
+from collections import Counter
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import re
 import tempfile
 
-from pc98_toolkit.contracts import TextManifest, TextRecord, TextFile
-from translation_context import tm as tm, source_projection, make_context, validate_context
 import gap_handoff
-from terminology import validate_terms
 from pc98_options import ConfiguredParser, configured_args, read_json
-from pc98_toolkit.io import CLI_ERRORS, publish_directory, atomic_write, json_bytes as json_bytes, sha256_file
 from pc98_toolkit.audit_localization import DEFAULT_PLACEHOLDERS
+from pc98_toolkit.contracts import TextFile, TextManifest, TextRecord
+from pc98_toolkit.io import CLI_ERRORS, atomic_write, publish_directory, sha256_file
+from pc98_toolkit.io import json_bytes as json_bytes
+from terminology import validate_terms
+from translation_context import make_context, source_projection, validate_context
+from translation_context import tm as tm
 
 FORMAT = "pc98-translation-gap-batch-v1"
 FIXED = ("id", "file", "scene", "speaker", "reason", "original_text", "current_draft", "current_final",
@@ -42,7 +45,8 @@ def scan(data: TextManifest, overrides: Sequence[str | Path] = ()) -> dict[str, 
     for file, record in tm.text_records(data):
         row = effective[record["id"]]
         if row["scope"] != "editable" or not row["original_text"].strip():
-            excluded.append({"id": row["id"], "reason": row["scope"]}); continue
+            excluded.append({"id": row["id"], "reason": row["scope"]})
+            continue
         blocked = "locked" if row.get("locked") else "active-override" if row["effective_source"] not in ("translation_final", "original_text") else None
         common = {"id": row["id"], "file": file["file"], "scene": row.get("scene", ""),
                   "speaker": row.get("speaker", ""), "blocked": blocked}
@@ -95,7 +99,8 @@ def export_batch(
     if csv_layout not in ("full", "minimal"):
         raise ValueError("CSV layout must be full or minimal")
     raw_manifest = Path(manifest).read_bytes()
-    data = tm.validate(json.loads(raw_manifest.decode("utf-8-sig"))); terms = validate_terms(read_json(terminology))
+    data = tm.validate(json.loads(raw_manifest.decode("utf-8-sig")))
+    terms = validate_terms(read_json(terminology))
     handoff, documents = gap_handoff.prepare(project_name, handoff_notes, manifest, terminology, overrides, handoff_options, tm.digest)
     report = scan(data, overrides)
     by_id = {r["id"]: (f, r) for f, r in tm.text_records(data)}
@@ -128,7 +133,8 @@ def export_batch(
         raise ValueError("out_dir must not overwrite input files")
     out_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".pc98-gaps-", dir=out_dir.parent) as temp:
-        staged = Path(temp) / "batch"; staged.mkdir()
+        staged = Path(temp) / "batch"
+        staged.mkdir()
         (staged / "batch.json").write_bytes(json_bytes(meta))
         (staged / "full-context.json").write_bytes(context_bytes)
         for name, content in documents.items():
@@ -254,7 +260,8 @@ def merge(
     for row in rows:
         if row["decision"] != "accept":
             continue
-        identifier = row["id"]; file, record = current[identifier]
+        identifier = row["id"]
+        file, record = current[identifier]
         snapshot = snapshots[identifier]
         view = tm.row_for(file, record)
         try:
@@ -276,10 +283,12 @@ def merge(
                     item.get("id") == identifier and item.get("after_fingerprint") in (after_fingerprint, legacy_after)
                     for item in h.get("rows", [])) for h in history)
                 if found and view["translation_fingerprint"] == after_fingerprint:
-                    already.append(identifier); continue
+                    already.append(identifier)
+                    continue
                 raise ValueError("mainline translation/notes changed since export")
             if all(record.get(key, "") == value for key, value in candidates.items()):
-                already.append(identifier); continue
+                already.append(identifier)
+                continue
             for key, value in candidates.items():
                 if key != 'translation_second' or value or key in record:
                     cast(dict[str, Any], record)[key] = value
@@ -310,9 +319,11 @@ def import_batch(
     if (Path(csv_path).parent / "structures.json").exists():
         raise ValueError("plain-text candidate directory requires post-review structure restoration before import")
     manifest = Path(manifest)
-    raw = manifest.read_bytes(); data = tm.validate(json.loads(raw.decode("utf-8-sig")))
+    raw = manifest.read_bytes()
+    data = tm.validate(json.loads(raw.decode("utf-8-sig")))
     before = tm.digest(raw)
-    meta, _ = load_batch(folder); rows = read_csv(csv_path, meta)
+    meta, _ = load_batch(folder)
+    rows = read_csv(csv_path, meta)
     result, report = merge(data, meta, rows, overrides=overrides, terminology=read_json(terminology), placeholder_regex=placeholder_regex)
     if not report["ok"]:
         return report
@@ -328,8 +339,10 @@ def review_context(
 ) -> dict[str, Any]:
     if (Path(csv_path).parent / "structures.json").is_file():
         raise ValueError("restore plain candidates before recording a final review context")
-    data = tm.load(manifest); terms = validate_terms(read_json(terminology))
-    meta, _ = load_batch(folder); rows = read_csv(csv_path, meta)
+    data = tm.load(manifest)
+    terms = validate_terms(read_json(terminology))
+    meta, _ = load_batch(folder)
+    rows = read_csv(csv_path, meta)
     current = bind_current(data, meta, overrides, terms)
     snapshots = {row["fixed"]["id"]: row for row in meta["records"]}
     by_id = {row["id"]: row for row in rows if row["decision"] != "skip"}
@@ -365,9 +378,11 @@ def main() -> int:
     parser = ConfiguredParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("scan", "export", "import", "review-context"):
-        p = sub.add_parser(name); p.add_argument("--manifest", type=Path, required=True)
+        p = sub.add_parser(name)
+        p.add_argument("--manifest", type=Path, required=True)
         p.add_argument("--overrides", type=Path, action="append", default=[])
-        if name != "scan": p.add_argument("--terminology", type=Path, required=True)
+        if name != "scan":
+            p.add_argument("--terminology", type=Path, required=True)
         if name == "export":
             p.add_argument("--out-dir", type=Path, required=True)
             p.add_argument("--include-suspects", action=argparse.BooleanOptionalAction, default=False)
@@ -376,17 +391,24 @@ def main() -> int:
             p.add_argument("--project-name", help="Project label for this handoff, not a source-identity override")
             p.add_argument("--handoff-notes", type=Path, help="Optional UTF-8 project instructions copied into this batch")
         if name in ("import", "review-context"):
-            p.add_argument("--batch", type=Path, required=True); p.add_argument("--csv", type=Path, required=True)
+            p.add_argument("--batch", type=Path, required=True)
+            p.add_argument("--csv", type=Path, required=True)
         if name == "import":
-            p.add_argument("--check", action="store_true"); p.add_argument("--placeholder-regex")
-        if name == "review-context": p.add_argument("--out", type=Path, required=True)
+            p.add_argument("--check", action="store_true")
+            p.add_argument("--placeholder-regex")
+        if name == "review-context":
+            p.add_argument("--out", type=Path, required=True)
     a = configured_args(parser, "translate-pc98-text", "translation_gaps.py")
     try:
-        if a.command == "scan": result = scan(tm.load(a.manifest), a.overrides)
-        elif a.command == "export": result = export_batch(a.manifest, a.terminology, a.out_dir, overrides=a.overrides, include_suspects=a.include_suspects,
+        if a.command == "scan":
+            result = scan(tm.load(a.manifest), a.overrides)
+        elif a.command == "export":
+            result = export_batch(a.manifest, a.terminology, a.out_dir, overrides=a.overrides, include_suspects=a.include_suspects,
             target_field=a.target_field, project_name=a.project_name, handoff_notes=a.handoff_notes, handoff_options=a.pc98_options, csv_layout=a.csv_layout)
-        elif a.command == "import": result = import_batch(a.manifest, a.batch, a.csv, a.terminology, overrides=a.overrides, placeholder_regex=a.placeholder_regex, check=a.check)
-        else: result = review_context(a.manifest, a.batch, a.csv, a.terminology, a.out, a.overrides)
+        elif a.command == "import":
+            result = import_batch(a.manifest, a.batch, a.csv, a.terminology, overrides=a.overrides, placeholder_regex=a.placeholder_regex, check=a.check)
+        else:
+            result = review_context(a.manifest, a.batch, a.csv, a.terminology, a.out, a.overrides)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result["ok"] else 1
     except CLI_ERRORS as error:

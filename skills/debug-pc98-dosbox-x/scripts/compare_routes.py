@@ -5,12 +5,12 @@
 from __future__ import annotations
 
 import argparse
-from io import BytesIO
 import json
+from io import BytesIO
 from pathlib import Path
 
-from compare_vram import WIDTH, HEIGHT, decode, palette_rgb
-from compare_event_traces import normalize, DEFAULT_IGNORED
+from compare_event_traces import DEFAULT_IGNORED, normalize
+from compare_vram import HEIGHT, WIDTH, decode, palette_rgb
 from pc98_toolkit.binary import check_int, safe_relative_posix
 from pc98_toolkit.graphics import pixel_difference
 from pc98_toolkit.io import atomic_json, digest, protect_inputs

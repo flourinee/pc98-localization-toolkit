@@ -4,9 +4,9 @@
 
 import argparse
 import json
-from pathlib import Path
 import sys
 import wave
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_toolkit.io import atomic_json, read_json

@@ -3,17 +3,17 @@
 
 import argparse
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tempfile
 
-from translation_gaps import load_batch, read_csv, write_csv, guard_text, json_bytes, tm
-from pc98_toolkit.text_structure import restore_text, ensure_plain
-from pc98_toolkit.options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS, protect_inputs, publish_directory
+from pc98_toolkit.options import ConfiguredParser, configured_args
+from pc98_toolkit.text_structure import ensure_plain, restore_text
+from translation_gaps import guard_text, json_bytes, load_batch, read_csv, tm, write_csv
 
 
 def restore_batch(batch, reviewed_csv, structure_path, out_dir, anchors_path=None, *, strict_anchors=False):

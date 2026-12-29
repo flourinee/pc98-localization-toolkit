@@ -3,12 +3,12 @@
 """Review PC-98 text, preview window metrics and publish a separate edition."""
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_toolkit.options import ConfiguredParser, configured_args
 from layout_project import LayoutProject
+from pc98_toolkit.options import ConfiguredParser, configured_args
 
 
 class Editor:
@@ -238,7 +238,7 @@ def main():
             print(project.export(args.out))
             return
         import tkinter as tk
-        from tkinter import ttk, messagebox
+        from tkinter import messagebox, ttk
         try:
             root = tk.Tk()
         except tk.TclError as error:

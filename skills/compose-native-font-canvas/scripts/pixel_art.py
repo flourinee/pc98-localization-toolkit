@@ -3,16 +3,15 @@
 from __future__ import annotations
 
 import base64
-from collections.abc import Iterable
-from typing import Any
 import io
-from pathlib import Path
 import re
-
-from PIL import Image
+from collections.abc import Iterable
+from pathlib import Path
+from typing import Any
 
 from pc98_toolkit.graphics import pack_rows
 from pc98_toolkit.io import digest
+from PIL import Image
 
 MAX_SIDE = 4096
 MAX_PIXELS = 16_777_216

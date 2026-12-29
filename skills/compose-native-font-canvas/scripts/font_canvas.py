@@ -4,20 +4,23 @@ from __future__ import annotations
 
 import argparse
 import base64
-from typing import Any
 import copy
-from pathlib import Path
 import sys
 import tempfile
+from pathlib import Path
+from typing import Any
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_toolkit.io import digest, json_bytes, read_json, publish_directory
-from pc98_toolkit.graphics import pack_rows, png_bytes as render_png
-import pixel_art
 import io
 import json
 import math
 import re
 import unicodedata
+
+import pixel_art
+from pc98_toolkit.graphics import pack_rows
+from pc98_toolkit.graphics import png_bytes as render_png
+from pc98_toolkit.io import digest, json_bytes, publish_directory, read_json
 
 RECIPE = "native-font-canvas-recipe-v1"
 COMPONENT = "native-font-canvas-component-v1"

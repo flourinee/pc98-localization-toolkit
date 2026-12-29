@@ -6,17 +6,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 import tempfile
 import zipfile
 from pathlib import Path
 
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit import options as runtime_options  # noqa: F401 - legacy import
-from pc98_toolkit.font_package import ReleaseError, copy_file, copy_options_runtime as _copy_runtime
+from pc98_toolkit.font_package import ReleaseError, copy_file
+from pc98_toolkit.font_package import copy_options_runtime as _copy_runtime
 from pc98_toolkit.io import CLI_ERRORS, publish_file
-
 
 TTF_HASH = "F6CEE919184896FBCB2DD9CA3F9EC51E697665C56215D13941D5837C4C12C42D"
 PCF_HASH = "B06542A4A5E75E64FF7D1E2A4335F47F75761BBA4D3EDFAA9369DFE2E4FDEF4B"

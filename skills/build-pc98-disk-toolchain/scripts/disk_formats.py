@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Anex86/NP2 linear HDI/FDI containers and bounded PC-98 IPL1 volumes."""
-from dataclasses import dataclass
 import hashlib
-from pathlib import Path
 import struct
+from dataclasses import dataclass
+from pathlib import Path
 
 
 class DiskError(ValueError):

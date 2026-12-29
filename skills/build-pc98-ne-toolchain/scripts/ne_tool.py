@@ -2,19 +2,20 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Inspect Windows NE resources, scan text candidates and audit declared patches offline."""
 from __future__ import annotations
+
 import json
-from pathlib import Path
 import sys
 import tempfile
+from pathlib import Path
 
-from ne_format import NEError, NEImage, identify, sha
-from ne_strings import export_strings, rebuild_strings
 from ne_audit import audit_patch, audit_relocations, load_patch_manifest
+from ne_format import NEError, NEImage, identify, sha
 from ne_scan import scan_native_strings
+from ne_strings import export_strings, rebuild_strings
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'pc98-runtime'))
 from pc98_options import ConfiguredParser, configured_args
-from pc98_toolkit.io import CLI_ERRORS, publish_directory, atomic_write
+from pc98_toolkit.io import CLI_ERRORS, atomic_write, publish_directory
 
 
 def json_bytes(obj):

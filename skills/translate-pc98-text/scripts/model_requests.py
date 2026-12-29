@@ -2,13 +2,14 @@
 """Plan validated CSV targets and serialize only the active model request."""
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
-import json
 from typing import Any
-from csv_context import ReadingIndex, NOTES
-from terminology import scope_matches
+
+from csv_context import NOTES, ReadingIndex
 from pc98_toolkit.io import fingerprint
+from terminology import scope_matches
 
 
 def controls_for_model(controls: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:

@@ -8,7 +8,6 @@ import csv
 import json
 from pathlib import Path
 
-
 REQUIRED = {"file", "offset", "original_text"}
 ADDED = (
     "batch_id",

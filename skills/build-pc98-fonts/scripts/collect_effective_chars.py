@@ -2,15 +2,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Collect final effective text and explicit supplementary UI/name/credit sources."""
 from __future__ import annotations
-from pathlib import Path
+
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'assets'))
 sys.path.insert(0, str(ROOT.parent / 'pc98-runtime'))
 from common.collector import CharacterCollector
 from common.pc98_font import FontToolError
-from pc98_toolkit.text_manifest import load, effective_records, read_json, digest, atomic_json
+from pc98_toolkit.text_manifest import atomic_json, digest, effective_records, load, read_json
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import ConfiguredParser, configured_args

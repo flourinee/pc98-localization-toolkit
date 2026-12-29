@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Read complete rendered audio and validate declared ending evidence and sample statistics."""
-from typing import Any
 import json
 import math
-from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import wave
+from pathlib import Path
+from typing import Any
 
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.binary import check_int
@@ -63,8 +63,11 @@ def _scan_pcm(path: Path, read_frames: int) -> dict[str, Any]:
                 continue
             for pos in range(0,len(raw),width):
                 sample = raw[pos]-128 if width == 1 else int.from_bytes(raw[pos:pos+width],'little',signed=True)
-                count += 1; nonzero += sample != 0; full_scale += sample in (low,high)
-                peak = max(peak,abs(sample)); square += sample*sample
+                count += 1
+                nonzero += sample != 0
+                full_scale += sample in (low,high)
+                peak = max(peak,abs(sample))
+                square += sample*sample
         if read_bytes != expected or not count:
             raise ValueError('truncated or empty PCM data')
         return {'channels':channels,'sample_width':width,'sample_rate':rate,'frames':frames,'duration_seconds':frames/rate,'nonzero_samples':nonzero,'full_scale_samples':full_scale,'peak':peak,'rms':math.sqrt(square/count),'fully_read':True}
@@ -179,7 +182,9 @@ def audit(
 
 def main() -> int:
     p = ConfiguredParser(description=__doc__)
-    p.add_argument('--plan',type=Path,required=True);p.add_argument('--report',type=Path,required=True);p.add_argument('--ffmpeg',type=Path)
+    p.add_argument('--plan',type=Path,required=True)
+    p.add_argument('--report',type=Path,required=True)
+    p.add_argument('--ffmpeg',type=Path)
     p.add_argument('--read-frames', type=int, default=65536)
     p.add_argument('--decode-codec', choices=['pcm_u8','pcm_s16le'], default='pcm_s16le')
     p.add_argument('--decode-timeout-seconds', type=float, default=120)

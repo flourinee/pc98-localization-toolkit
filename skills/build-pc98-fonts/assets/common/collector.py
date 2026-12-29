@@ -4,10 +4,9 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import TypedDict
-from collections.abc import Iterable, Mapping, Sequence
-
 
 from common.pc98_font import (  # noqa: E402
     REQUIRED_CHARS_FORMAT,
@@ -15,7 +14,6 @@ from common.pc98_font import (  # noqa: E402
     is_cjk,
     requires_mapping,
 )
-
 
 from .sjis import validate_scalar
 

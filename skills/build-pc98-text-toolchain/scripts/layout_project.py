@@ -2,18 +2,19 @@
 """Editing model for fingerprinted v2 views; source inputs remain read-only."""
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
 import re
 import sys
+from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_toolkit import layout, text_manifest as tm
+from pc98_toolkit import layout
+from pc98_toolkit import text_manifest as tm
 from pc98_toolkit.audit_localization import DEFAULT_PLACEHOLDERS
 from pc98_toolkit.contracts import CsvLayout
 from pc98_toolkit.errors import ToolkitError
-from pc98_toolkit.io import json_bytes, publish_directory, protect_inputs, read_json, sha256_file
+from pc98_toolkit.io import json_bytes, protect_inputs, publish_directory, read_json, sha256_file
 
 
 class LayoutProject:

@@ -5,13 +5,13 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
+
 _base = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_base if (_base / "pc98_toolkit").is_dir() else _base.parent / "pc98-runtime"))
 from pc98_options import ConfiguredParser, configured_args
-from pc98_toolkit.io import CLI_ERRORS, protect_inputs, sha256_file, digest
-
+from pc98_toolkit.io import CLI_ERRORS, digest, protect_inputs, sha256_file
 
 FORMAT = "pc98-wqy-glyph-interchange-v1"
 EXPECTED_FONT_HASH = "F6CEE919184896FBCB2DD9CA3F9EC51E697665C56215D13941D5837C4C12C42D"
@@ -33,7 +33,7 @@ def main() -> int:
     skill_root = Path(__file__).resolve().parents[1]
     if args.common_root:
         sys.path.insert(0, str(args.common_root.resolve()))
-    from build_font_interchange import render, publish
+    from build_font_interchange import publish, render
     font_path = args.font or (
         skill_root
         / "assets"

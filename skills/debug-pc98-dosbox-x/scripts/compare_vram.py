@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Compare a verified 640x400 four-plane PC-98 graphics-page capture."""
 from __future__ import annotations
+
 import argparse
 import hashlib
 import io
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import ConfiguredParser, configured_args
+from pc98_toolkit.graphics import Frame, compare_frames, decode_planar, pixel_difference, prepare_output
 from pc98_toolkit.io import CLI_ERRORS
-from pc98_toolkit.graphics import Frame, compare_frames, pixel_difference, prepare_output, decode_planar
 
 decode = decode_planar
 

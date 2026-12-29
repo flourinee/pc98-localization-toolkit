@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Plan FAT allocations and grow a terminal HDI volume without renumbering clusters."""
 from __future__ import annotations
-from typing import Any
-from disk_formats import Image
-from collections import Counter
-import struct
 
-from disk_formats import DiskError, parse_image, partitions, select_volume, sha
-from fat_volume import FatVolume, fat_word, components, encode_short_name
+import struct
+from collections import Counter
+from typing import Any
+
+from disk_formats import DiskError, Image, parse_image, partitions, select_volume, sha
+from fat_volume import FatVolume, components, encode_short_name, fat_word
 from pc98_toolkit.binary import u16le as u16
 
 

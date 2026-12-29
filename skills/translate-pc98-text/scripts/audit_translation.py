@@ -1,26 +1,31 @@
 #!/usr/bin/env python3
 """Run terminology, mechanical and review-evidence checks without approving translations."""
 import argparse
-from typing import Any
-from collections.abc import Mapping
 import json
-from pathlib import Path
 import sys
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 
 SIBLINGS = Path(__file__).resolve().parents[2]
-from pc98_toolkit.text_manifest import load, read_json, effective_records, atomic_json, digest, fingerprint
+from pc98_options import ConfiguredParser, configured_args, validate_review_options
+from pc98_toolkit import report_logs
+from pc98_toolkit.audit_localization import (
+    DEFAULT_PLACEHOLDERS,
+    AuditError,
+    audit_rows,
+    load_map,
+    visible_controls_from_data,
+)
+from pc98_toolkit.audit_ops import validate_report as validate_op_report
+from pc98_toolkit.audit_review_ledger import audit as audit_ledger
+from pc98_toolkit.audit_review_ledger import load_ledger
+from pc98_toolkit.io import CLI_ERRORS
+from pc98_toolkit.text_manifest import atomic_json, digest, effective_records, fingerprint, load, read_json
 from terminology import audit_terms
 from translation_context import audit_full_read
-from pc98_toolkit.audit_ops import validate_report as validate_op_report
-
-from pc98_options import ConfiguredParser, configured_args, validate_review_options
-from pc98_toolkit.io import CLI_ERRORS
-from pc98_toolkit import report_logs
-
-from pc98_toolkit.audit_localization import AuditError, DEFAULT_PLACEHOLDERS, audit_rows, load_map, visible_controls_from_data
-from pc98_toolkit.audit_review_ledger import audit as audit_ledger, load_ledger
 
 PROJECTED_FIELDS = ('id', 'file', 'offset', 'length', 'original_text', 'translation_draft', 'translation_final', 'scope', 'scope_reason', 'byte_limit')
 

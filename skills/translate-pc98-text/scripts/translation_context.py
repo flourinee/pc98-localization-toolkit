@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Complete source/translation/terminology snapshots for faithful review."""
-from typing import Any
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 

@@ -3,12 +3,12 @@
 """Inspect, split, extract and rebuild existing linear PC-98 HDI/FDI images."""
 import argparse
 import json
-from typing import Any
-from pathlib import Path, PureWindowsPath
 import sys
 import tempfile
+from pathlib import Path, PureWindowsPath
+from typing import Any
 
-from disk_formats import DiskError, read_image, partitions, select_volume, sha
+from disk_formats import DiskError, partitions, read_image, select_volume, sha
 from fat_volume import FatVolume, components
 from hdi_growth import allocation_requirements, grow_to_fit
 
@@ -71,7 +71,8 @@ def publish(out_dir, write, *, replace=False):
     out_dir = Path(out_dir).resolve()
     out_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".pc98-disk-", dir=out_dir.parent) as temp:
-        staged = Path(temp) / "output"; staged.mkdir()
+        staged = Path(temp) / "output"
+        staged.mkdir()
         write(staged)
         publish_directory(staged, out_dir, replace=replace)
 

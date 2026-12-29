@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TypedDict
-from collections.abc import Iterable, Iterator, Mapping, Sequence
 
-from pc98_toolkit.font_codec import encode_mapped_text, decode_mapped_text
-from .sjis import (FontToolError, sjis_codec, is_cjk, validate_scalar, jis_to_sjis, sjis_to_jis)
+from pc98_toolkit.font_codec import decode_mapped_text, encode_mapped_text
+
+from .sjis import FontToolError, is_cjk, jis_to_sjis, sjis_codec, sjis_to_jis, validate_scalar
 
 MAP_FORMAT = "pc98_font_map_v1"
 REQUIRED_CHARS_FORMAT = "pc98_required_chars_v1"

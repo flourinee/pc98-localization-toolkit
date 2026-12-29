@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """Validate scoped terminology and report contextual candidates without editing prose."""
-from collections import deque
 import json
-from pathlib import Path
 import sys
+from collections import deque
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_toolkit.text_manifest import load, read_json, effective_records, atomic_json
-
 from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS
+from pc98_toolkit.text_manifest import atomic_json, effective_records, load, read_json
 
 
 def validate_terms(data):

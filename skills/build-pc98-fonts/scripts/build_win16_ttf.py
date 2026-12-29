@@ -2,11 +2,11 @@
 """Build a Unicode and Windows Shift-JIS TTF from the same verified PC-98 atlas masks."""
 
 import argparse
+import re
+import sys
 from io import BytesIO
 from itertools import groupby
 from pathlib import Path
-import re
-import sys
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
@@ -14,9 +14,9 @@ from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables._c_m_a_p import CmapSubtable
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_toolkit.io import atomic_write, digest, protect_inputs, read_json
 from pc98_toolkit.errors import require
 from pc98_toolkit.font_codec import is_sjis_lead, is_sjis_trail, jis_to_sjis
+from pc98_toolkit.io import atomic_write, digest, protect_inputs, read_json
 from pc98_toolkit.options import ConfiguredParser, configured_args
 
 

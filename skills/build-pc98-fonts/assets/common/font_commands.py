@@ -5,7 +5,6 @@ import argparse
 import json
 from pathlib import Path
 
-
 from common.pc98_font import (  # noqa: E402
     Bmp1Image,
     FontMap,
@@ -22,10 +21,9 @@ from common.pc98_font import (  # noqa: E402
     write_json,
 )
 
-
-from .collector import (CharacterCollector, _target_fields, collect_csv, collect_json,
-                       load_required_chars, parse_targets)
+from .collector import CharacterCollector, _target_fields, collect_csv, collect_json, load_required_chars, parse_targets
 from .glyph_render import render_glyph_mask
+
 
 def command_collect(args: argparse.Namespace) -> int:
     collector = CharacterCollector(args.encoding, args.selection)

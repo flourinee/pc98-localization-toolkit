@@ -43,12 +43,12 @@ from __future__ import annotations
 
 import argparse
 import os
-from functools import cache
-from pathlib import Path
 import random
 import sys
-from dataclasses import dataclass
 from collections.abc import Callable
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
 from typing import Any, cast
 
 
@@ -310,13 +310,15 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     d = sub.add_parser("decompress")
-    d.add_argument("src"); d.add_argument("dst")
+    d.add_argument("src")
+    d.add_argument("dst")
     d.add_argument("--size", type=int, required=True, help="expected output size")
     d.add_argument("--params", default="sub:4078:0", help="mode:r0:fill")
     d.add_argument("--preset", choices=sorted(PRESETS))
 
     c = sub.add_parser("compress")
-    c.add_argument("src"); c.add_argument("dst")
+    c.add_argument("src")
+    c.add_argument("dst")
     c.add_argument("--params", default="sub:4078:0", help="mode:r0:fill")
     c.add_argument("--preset", choices=sorted(PRESETS))
 

@@ -3,22 +3,22 @@
 """Execute bounded, explicitly modelled 16-bit paths without invoking host DOS/Win16 services."""
 from __future__ import annotations
 
-from importlib import import_module
-from typing import Any
 import json
-from pathlib import Path
 import struct
 import sys
+from importlib import import_module
+from pathlib import Path
+from typing import Any
 
 SKILLS = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SKILLS / "pc98-runtime"))
 sys.path.insert(0, str(SKILLS / "build-pc98-ne-toolchain/scripts"))
-from ne_format import NEImage, identify, span
 from ne_audit import audit_relocations
-from pc98_toolkit.io import atomic_json, digest, protect_inputs
+from ne_format import NEImage, identify, span
 from pc98_toolkit.binary import check_int, u16le
-from pc98_toolkit.options import ConfiguredParser, configured_args
+from pc98_toolkit.io import atomic_json, digest, protect_inputs
 from pc98_toolkit.music import check_volume, volume_update
+from pc98_toolkit.options import ConfiguredParser, configured_args
 
 FORMAT = "pc98-x86-probe-v1"
 GENERAL = ("ax", "bx", "cx", "dx", "si", "di", "bp", "sp")

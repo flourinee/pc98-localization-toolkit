@@ -1,19 +1,22 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Inspect, export or replace one physical AliceSoft resource. Never use embedded paths."""
 import argparse
-from dataclasses import replace
 import json
-from pathlib import Path
 import sys
+from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.errors import require
 from pc98_toolkit.formats.archives import Archive, read_ald, read_dri
-from pc98_toolkit.formats.pms import decode_pms, _encode_template as encode_pms
-from pc98_toolkit.formats.qnt import decode_qnt, _encode_template as encode_qnt
-from pc98_toolkit.formats.vsp import decode_vsp, _encode_template as encode_vsp
+from pc98_toolkit.formats.pms import _encode_template as encode_pms
+from pc98_toolkit.formats.pms import decode_pms
+from pc98_toolkit.formats.qnt import _encode_template as encode_qnt
+from pc98_toolkit.formats.qnt import decode_qnt
+from pc98_toolkit.formats.vsp import _encode_template as encode_vsp
+from pc98_toolkit.formats.vsp import decode_vsp
 from pc98_toolkit.formats.zl import decode_zl, encode_zl
 from pc98_toolkit.io import CLI_ERRORS, atomic_write, digest, json_bytes, protect_inputs, publish, read_json
 

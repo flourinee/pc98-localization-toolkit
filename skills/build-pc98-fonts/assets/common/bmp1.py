@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 from __future__ import annotations
 
-from pathlib import Path
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import Any
+
+from pc98_toolkit.io import atomic_write
+from pc98_toolkit.native import resolve
 
 from .font_map import FontLayout, FontMap
 from .sjis import FontToolError
-from pc98_toolkit.io import atomic_write
-from pc98_toolkit.native import resolve
+
 
 class Bmp1Image:
     """Mutable uncompressed 1-bpp BMP that preserves all non-pixel bytes."""

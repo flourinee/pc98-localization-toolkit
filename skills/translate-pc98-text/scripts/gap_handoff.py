@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Build a project-specific, portable handoff document for one gap batch."""
-from collections import Counter
 import json
-from pathlib import Path
 import sys
+from collections import Counter
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 import re
+
 from pc98_toolkit.options import translation_contract
 
 QUALITY_CONTRACT = (Path(__file__).resolve().parents[2] / "localize-game-text-two-pass" /

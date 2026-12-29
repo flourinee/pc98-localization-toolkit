@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Check capture comparisons, preflight rejection, and optionally real DOS I/O."""
 import argparse
-from typing import Any
 import copy
 import json
-from pathlib import Path
 import struct
+from pathlib import Path
+from typing import Any
 
 import compare_vram as comparison
 import run_probe as runner
@@ -45,7 +45,8 @@ def main():
     palette = bytearray(48)
     palette[16 + 1] = 15  # index 1 is red in planar B/R/G.
     a, b = out / 'a', out / 'b'
-    a.mkdir(); b.mkdir()
+    a.mkdir()
+    b.mkdir()
 
     def put(folder, vram=raw, pal=palette):
         (folder / 'CGVRAM.BIN').write_bytes(vram)
@@ -54,11 +55,13 @@ def main():
     def compare(label):
         return comparison.compare(a, b, 'brg4-planar', out / label)
 
-    put(a); put(b)
+    put(a)
+    put(b)
     report = compare('identical')
     assert report['identical'] and report['visible_rgb_identical']
     checks.append('identical capture')
-    changed = bytearray(raw); changed[0] = 0x80
+    changed = bytearray(raw)
+    changed[0] = 0x80
     put(b, changed)
     report = compare('one-pixel')
     assert report['pixel_indices'] == {'count': 1, 'bbox_inclusive': [0, 0, 0, 0]}
@@ -66,16 +69,19 @@ def main():
     checks.append('MSB orientation, plane weight, red palette channel and pixel bbox')
     planar = comparison.palette_rgb(bytes(palette), 'brg4-planar')
     assert planar[3:6] == b'\xff\0\0'
-    changed = bytearray(raw); changed[2 * comparison.PLANE_BYTES + 399 * 80 + 79] = 1
+    changed = bytearray(raw)
+    changed[2 * comparison.PLANE_BYTES + 399 * 80 + 79] = 1
     pixels = comparison.decode(changed)
     assert pixels[-1] == 4 and sum(pixels) == 4
     checks.append('last visible pixel and third plane')
-    unused_palette = bytearray(palette); unused_palette[15] = 1
+    unused_palette = bytearray(palette)
+    unused_palette[15] = 1
     put(b, raw, unused_palette)
     report = compare('unused-palette')
     assert not report['identical'] and report['visible_rgb_identical'] and not report['palette_equal']
     checks.append('unused palette difference is distinct from visible RGB change')
-    changed = bytearray(raw); changed[comparison.PLANE_BYTES - 1] = 255
+    changed = bytearray(raw)
+    changed[comparison.PLANE_BYTES - 1] = 255
     put(b, changed)
     report = compare('offscreen')
     assert report['identical'] and not report['raw_vram_equal']
@@ -107,11 +113,14 @@ def main():
 
         job = job_for('real-run', plan)
         assert not job['out'].exists()
-        broken = copy.deepcopy(plan); broken['font']['path'] = str(out / 'missing.bmp')
+        broken = copy.deepcopy(plan)
+        broken['font']['path'] = str(out / 'missing.bmp')
         require_error(lambda: job_for('missing-font', broken), FileNotFoundError)
-        broken = copy.deepcopy(plan); broken['inputs'][0]['sha256'] = '0' * 64
+        broken = copy.deepcopy(plan)
+        broken['inputs'][0]['sha256'] = '0' * 64
         require_error(lambda: job_for('wrong-hash', broken), ValueError)
-        broken = copy.deepcopy(plan); broken['outputs'][0]['path'] = 'probe.com'
+        broken = copy.deepcopy(plan)
+        broken['outputs'][0]['path'] = 'probe.com'
         require_error(lambda: job_for('stale-output', broken), ValueError)
         checks.append('missing font, input hash mismatch and stale input/output overlap rejected before launch')
         job = job_for('real-run', plan)

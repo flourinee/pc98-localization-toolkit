@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Offline relocation and declared-byte audits. This module never patches a file."""
 from __future__ import annotations
-import json
-from ne_format import NEError, span, u16, sha
-from pc98_toolkit.binary import difference_bounds
 
+import json
+
+from ne_format import NEError, sha, span, u16
+from pc98_toolkit.binary import difference_bounds
 
 SOURCE_TYPES = {0: ('low-byte', 1), 2: ('selector', 2), 3: ('pointer16:16', 4),
                 5: ('offset16', 2), 11: ('pointer16:32', 6), 13: ('offset32', 4)}
@@ -282,7 +283,8 @@ def audit_patch(original, patched, manifest):
         key = (_integer(change['segment'], 'segment'), _integer(change['source_offset'], 'source_offset'))
         if key[0] < 1 or key[0] > 65535 or key[1] > 65535 or key in declared:
             raise NEError('invalid/duplicate relocation declaration location')
-        _semantic(change['before']); _semantic(change['after'])
+        _semantic(change['before'])
+        _semantic(change['after'])
         if change['before'] == change['after']:
             raise NEError('relocation declaration does not describe a semantic change')
         declared[key] = {'before': change['before'], 'after': change['after']}

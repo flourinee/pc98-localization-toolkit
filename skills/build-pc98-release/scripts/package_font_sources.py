@@ -3,15 +3,15 @@
 """Stage a source-attributed multi-font release; used by package_gpl_release.py."""
 import copy
 import json
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 
 def stage(profile_path, skill_root, root, map_path=None, interchange_dir=None, *, profile=None):
     font_scripts = Path(skill_root) / 'scripts'
-    from pc98_toolkit.font_sources import load_profile, file_item, sha
-    from pc98_toolkit.font_package import copy_options_runtime, copy_file
+    from pc98_toolkit.font_package import copy_file, copy_options_runtime
+    from pc98_toolkit.font_sources import file_item, load_profile, sha
     profile_path = Path(profile_path)
     if profile is None:
         profile = load_profile(profile_path, distribution=True)

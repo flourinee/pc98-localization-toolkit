@@ -4,13 +4,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from pc98_disk import SKILL, open_volume, publish, safe_relative, save_json
 from disk_formats import read_image
+from pc98_disk import SKILL, open_volume, publish, safe_relative, save_json
 from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS, digest, protect_inputs, read_json
 from pc98_toolkit.saves import SaveMaps, convert_save, load_save_maps

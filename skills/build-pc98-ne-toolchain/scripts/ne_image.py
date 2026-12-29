@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Bounded Windows NE image and table inspection."""
 from __future__ import annotations
+
+import struct
 import sys
 from pathlib import Path
-import struct
 from typing import Any
 
 

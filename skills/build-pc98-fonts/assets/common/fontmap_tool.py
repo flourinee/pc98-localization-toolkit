@@ -5,23 +5,27 @@ from __future__ import annotations
 
 import argparse
 import sys
-from pathlib import Path
 from collections.abc import Callable, Sequence
-
+from pathlib import Path
 
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from common.collector import CharacterCollector as CharacterCollector
+from common.font_commands import (
+    command_build_map,
+    command_collect,
+    command_decode,
+    command_encode,
+    command_inspect,
+    command_render,
+    command_verify,
+)
+from common.glyph_render import render_glyph_mask as render_glyph_mask
 from common.pc98_font import (  # noqa: E402
     FontToolError,
 )
 
-
-from common.collector import CharacterCollector as CharacterCollector
-from common.glyph_render import render_glyph_mask as render_glyph_mask
-from common.font_commands import (
-    command_collect, command_build_map, command_encode, command_decode, command_render, command_verify, command_inspect,
-)
 
 def build_parser() -> argparse.ArgumentParser:
     from pc98_toolkit.options import ConfiguredParser

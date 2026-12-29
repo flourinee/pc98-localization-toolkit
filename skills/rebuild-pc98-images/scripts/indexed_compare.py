@@ -3,14 +3,17 @@
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_options import ConfiguredParser, configured_args
-from pc98_toolkit.io import CLI_ERRORS
-from pc98_toolkit.graphics import Frame as Frame, compare_frames as compare_frames, pixel_difference as pixel_difference, prepare_output
 from pc98_toolkit.errors import ToolkitError
+from pc98_toolkit.graphics import Frame as Frame
+from pc98_toolkit.graphics import compare_frames as compare_frames
+from pc98_toolkit.graphics import pixel_difference as pixel_difference
+from pc98_toolkit.graphics import prepare_output
+from pc98_toolkit.io import CLI_ERRORS
 
 
 def load_frame(path):
@@ -37,7 +40,8 @@ def load_frame(path):
 
 def main():
     p = ConfiguredParser(description=__doc__)
-    p.add_argument('before',type=Path); p.add_argument('after',type=Path)
+    p.add_argument('before',type=Path)
+    p.add_argument('after',type=Path)
     p.add_argument('--out-dir',type=Path,required=True)
     p.add_argument('--previews', action=argparse.BooleanOptionalAction, default=True)
     p.add_argument('--png-compress-level', type=int, choices=range(10), default=6)
@@ -54,7 +58,9 @@ def main():
         from PIL import Image
         if a.previews:
             for name,frame in [('before',before),('after',after)]:
-                preview = Image.new('RGBA',(frame.width,frame.height)); preview.putdata(frame.rgba()); preview.save(a.out_dir/(name+'.png'), compress_level=a.png_compress_level)
+                preview = Image.new('RGBA',(frame.width,frame.height))
+                preview.putdata(frame.rgba())
+                preview.save(a.out_dir/(name+'.png'), compress_level=a.png_compress_level)
         report['run_options']={'previews':a.previews,'png_compress_level':a.png_compress_level}
         (a.out_dir/'comparison.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         print(json.dumps(report,ensure_ascii=False))

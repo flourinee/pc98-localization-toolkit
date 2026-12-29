@@ -1,18 +1,18 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Conservative FAT12/16 short-name editing inside an existing bounded volume."""
-from itertools import islice
 import codecs
 import math
 import struct
-from pathlib import Path
 import sys
+from itertools import islice
+from pathlib import Path
 from typing import Any
 
 from disk_formats import DiskError, sha
 
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_toolkit.binary import u16le as u16, u32le as u32
+from pc98_toolkit.binary import u16le as u16
+from pc98_toolkit.binary import u32le as u32
 
 
 def fat_word(old: int, bits: int, cluster: int, value: int) -> int:
@@ -165,7 +165,8 @@ class FatVolume:
             if cluster in seen:
                 raise DiskError("cyclic FAT cluster chain")
             self.cluster_offset(cluster)
-            result.append(cluster); seen.add(cluster)
+            result.append(cluster)
+            seen.add(cluster)
             value = self.get_fat(cluster)
             if value >= self.eoc:
                 return result
@@ -220,9 +221,11 @@ class FatVolume:
                     continue
                 attr = raw[11]
                 if attr == 0x0F:
-                    lfn.append(pos); continue
+                    lfn.append(pos)
+                    continue
                 self.check_lfn(lfn, raw[:11])
-                associated = lfn; lfn = []
+                associated = lfn
+                lfn = []
                 if attr & 0xC0 or attr & 0x18 == 0x18:
                     raise DiskError("unsupported active directory attribute bits")
                 if attr & 8:
@@ -233,7 +236,8 @@ class FatVolume:
                     expected = self_cluster if name == "." else parent_cluster
                     if not parent or attr != 0x10 or start != expected or size or associated or name in dots:
                         raise DiskError("invalid dot-directory reference")
-                    dots.add(name); continue
+                    dots.add(name)
+                    continue
                 components(name)
                 path = parent + (name,)
                 key = tuple(p.casefold() for p in path)
@@ -394,7 +398,9 @@ class FatVolume:
         if not isinstance(payload, bytes) or len(payload) > 0xFFFFFFFF:
             raise DiskError("new file content must fit the FAT size field")
         chain = self.allocate(1 if directory else math.ceil(len(payload) / self.cluster_bytes))
-        raw = bytearray(32); raw[:11] = encoded; raw[11] = 0x10 if directory else 0x20
+        raw = bytearray(32)
+        raw[:11] = encoded
+        raw[11] = 0x10 if directory else 0x20
         # Deterministic new entries use 1980-01-01 00:00:00; existing metadata stays untouched.
         struct.pack_into("<H", raw, 24, 0x21)
         struct.pack_into("<HI", raw, 26, chain[0] if chain else 0, 0 if directory else len(payload))
@@ -403,7 +409,9 @@ class FatVolume:
             parent_chain = self.directories[parent]
             parent_cluster = parent_chain[0] if parent_chain else 0
             for index, (name, target) in enumerate(((b".          ", chain[0]), (b"..         ", parent_cluster))):
-                dot = bytearray(raw); dot[:11] = name; struct.pack_into("<H", dot, 26, target)
+                dot = bytearray(raw)
+                dot[:11] = name
+                struct.pack_into("<H", dot, 26, target)
                 self.write(self.cluster_offset(chain[0]) + index * 32, dot)
         else:
             for index, cluster in enumerate(chain):

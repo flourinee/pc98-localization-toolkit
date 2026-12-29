@@ -4,9 +4,9 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import struct
 import tempfile
+from pathlib import Path
 
 from ne_audit import MANIFEST_FORMAT, audit_patch, audit_relocations
 from ne_format import NEError, NEImage, sha, span

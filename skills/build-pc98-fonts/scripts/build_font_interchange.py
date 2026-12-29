@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Build reproducible multi-source neutral glyphs with exact per-glyph provenance."""
+import sys
 import tempfile
 from pathlib import Path
-import sys
+
 _base = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_base if (_base / "pc98_toolkit").is_dir() else _base.parent / "pc98-runtime"))
-from pc98_toolkit.font_sources import load_profile, profile_inputs, sha, wqy_profile
-from pc98_toolkit.io import CLI_ERRORS, digest, atomic_json, publish_directory
-from pc98_toolkit.graphics import pack_rows
 from pc98_options import ConfiguredParser, configured_args
+from pc98_toolkit.font_sources import load_profile, profile_inputs, sha, wqy_profile
+from pc98_toolkit.graphics import pack_rows
+from pc98_toolkit.io import CLI_ERRORS, atomic_json, digest, publish_directory
 
 sys.path.insert(0, str(_base / 'assets'))
-from common.pc98_font import load_font_map, FontToolError
 from common.glyph_render import render_glyph_mask
+from common.pc98_font import FontToolError, load_font_map
 
 
 def build(profile_path, map_path, out_dir, defaults=None, columns=32):
@@ -50,8 +51,9 @@ def publish(out_dir, report, payload, atlas, stem="glyphs", atlas_name="atlas.pn
 
 def render(profile, base, map_path, columns, *, fixed_columns=False):
     import io
-    from PIL import Image, ImageFont
+
     from fontTools.ttLib import TTFont, TTLibError
+    from PIL import Image, ImageFont
     mapping = load_font_map(map_path)
     layout = mapping.layout
     if not mapping.entries:
