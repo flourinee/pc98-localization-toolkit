@@ -8,9 +8,9 @@ from .. import native
 from ..errors import ToolkitError
 
 
-def transform(name: str, data: bytes, *geometry: int) -> bytes | None:
+def transform(name: str, data: bytes, *geometry: int, automatic: bool = True) -> bytes | None:
     """Select a whole plane at once. A rejected native stream must never be retried."""
-    kernel = native.resolve(name, native.PACKAGE.parents[1])
+    kernel = native.resolve(name, native.PACKAGE.parents[1], automatic=automatic)
     if kernel is None:
         return None
     try:

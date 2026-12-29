@@ -6,8 +6,8 @@ from ..errors import ToolkitError
 from .raster import Raster, Stream, dimensions, transform
 
 
-def _decode(raw: bytes, w: int, h: int, stride: int) -> bytes:
-    decoded = transform("pms_decode", raw, w, h, stride)
+def _decode(raw: bytes, w: int, h: int, stride: int, *, alpha: bool = False) -> bytes:
+    decoded = transform("pms_decode", raw, w, h, stride, automatic=stride == 2 or alpha)
     if decoded is not None:
         return decoded
     src = Stream(raw)
@@ -72,14 +72,14 @@ def decode_pms(raw: bytes) -> Raster:
     if alpha_depth != (8 if aux else 0) or (aux and not start < aux < len(raw)):
         raise ToolkitError("invalid PMS alpha offset or depth")
     color = _decode(raw[start:aux or None], w, h, 2)
-    alpha = _decode(raw[aux:], w, h, 1) if aux else b""
+    alpha = _decode(raw[aux:], w, h, 1, alpha=True) if aux else b""
     return Raster(w, h, 16, color, x, y, alpha=alpha)
 
 
-def _encode(data: bytes, w: int, stride: int) -> bytes:
+def _encode(data: bytes, w: int, stride: int, *, alpha: bool = False) -> bytes:
     if not data:
         return b""
-    encoded = transform("pms_encode", data, w, len(data) // (w * stride), stride)
+    encoded = transform("pms_encode", data, w, len(data) // (w * stride), stride, automatic=stride == 2 or alpha)
     if encoded is not None:
         return encoded
     out = bytearray()
@@ -142,7 +142,7 @@ def _encode_template(image: Raster, template: bytes | None, original: Raster | N
         if offset:
             comment = template[offset:]
     color = _encode(image.pixels, image.width, image.depth // 8)
-    alpha = _encode(image.alpha, image.width, 1)
+    alpha = _encode(image.alpha, image.width, 1, alpha=True)
     start = len(header) + len(image.palette)
     aux = len(header) if image.palette else start + len(color) if alpha else 0
     struct.pack_into("<BB", header, 6, image.depth, 8 if alpha else 0)
