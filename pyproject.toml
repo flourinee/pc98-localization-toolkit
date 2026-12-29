@@ -15,9 +15,12 @@ files = ["skills/pc98-runtime/pc98_toolkit"]
 
 [tool.coverage.run]
 branch = true
-source = ["skills/pc98-runtime/pc98_toolkit"]
+source = ["skills", "scripts", "examples", "components/pc98-native", "tests"]
+parallel = true
+patch = ["subprocess"]
 relative_files = true
 
 [tool.coverage.report]
+include_namespace_packages = true
 show_missing = true
 skip_empty = true
