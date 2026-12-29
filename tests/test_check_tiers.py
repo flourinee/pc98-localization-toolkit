@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Check selection, result accounting and the public verification commands."""
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
@@ -14,14 +14,9 @@ import fast_suite
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import check
-
-
-def case_ids(suite):
-    for child in suite:
-        if isinstance(child, unittest.TestSuite):
-            yield from case_ids(child)
-        else:
-            yield child.id()
+import run_unittests
+from pc98_toolkit.io import atomic_json, fingerprint
+from run_unittests import case_ids
 
 
 class TierTests(unittest.TestCase):
@@ -67,3 +62,73 @@ class TierTests(unittest.TestCase):
         with patch.object(sys, "argv", argv), patch.object(check, "check", return_value=True) as run:
             self.assertEqual(check.main(), 0)
             self.assertEqual(run.call_args.args[0], ROOT / ".artifacts/checks/fast/report.json")
+
+    def test_two_processes_cover_exactly_the_serial_inventory(self):
+        python = [sys.executable, "-X", "utf8", "-B"]
+        stats = self.folder / "unittests.json"
+        for name in ("first", "second"):
+            (self.folder / f"test_{name}.py").write_text(
+                "import unittest\nclass Sample(unittest.TestCase):\n"
+                "    def test_left(self): pass\n    def test_right(self): pass\n", encoding="utf8")
+        with redirect_stdout(StringIO()):
+            serial = check.run_tests(python, self.folder, "test_*.py", start=self.folder)
+            expected = json.loads(stats.read_text("utf8"))
+            parallel = check.run_tests(python, self.folder, "test_*.py", jobs=2, start=self.folder)
+        self.assertTrue(serial["ok"] and parallel["ok"], parallel)
+        self.assertEqual(parallel["counts"], serial["counts"])
+        actual = json.loads(stats.read_text("utf8"))
+        self.assertCountEqual(actual["executed_ids"], expected["executed_ids"])
+        self.assertEqual(actual["discovery_sha256"], expected["discovery_sha256"])
+        self.assertEqual(len(parallel["workers"]), 2)
+        for worker in parallel["workers"]:
+            self.assertEqual(worker["counts"]["tests"], 2)
+            selection = json.loads((self.folder / (worker["name"] + ".json")).read_text("utf8"))
+            self.assertEqual(len({name.split(".")[0] for name in selection["executed_ids"]}), 1)
+            self.assertTrue((self.folder / (worker["name"] + ".txt")).is_file())
+        argv = ["runner", "--start", "tests", "--pattern", "test_*.py", "--report", str(stats), "--shard", "2", "2"]
+        with patch.object(sys, "argv", argv), redirect_stderr(StringIO()), self.assertRaises(SystemExit) as status:
+            run_unittests.main()
+        self.assertEqual(status.exception.code, 2)
+
+    def test_worker_failure_cannot_reuse_a_previous_success(self):
+        stamp = self.folder / "unittests.json"
+        stamp.write_text('{"ok":true}', encoding="utf8")
+        failure = {"ok": False, "skipped_tests": True}
+        with patch.object(check, "run_command", return_value=failure):
+            result = check.run_tests(["python"], self.folder, "test_*.py", jobs=2)
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["skipped_tests"])
+        self.assertFalse(stamp.exists())
+
+    def test_inconsistent_missing_and_duplicate_ids_fail_even_with_successful_counts(self):
+        counts = dict.fromkeys(check.COUNT_KEYS, 0)
+        counts["tests"] = 1
+        workers = [dict(name=name, ok=True, counts=counts, skipped_tests=False) for name in ("a", "b")]
+        for ids, inventory in ((["a", "b"], ["a", "b", "lost"]), (["a", "a"], ["a", "a"]),
+                               (["a", "b"], ["a", "b"]), (["a", ""], ["", "a"])):
+            with self.subTest(ids=ids, inventory=inventory):
+                for label, name in zip(("a", "b"), ids, strict=True):
+                    digest = fingerprint(inventory)
+                    if ids == inventory and name == "b":
+                        digest = "different discovery"
+                    atomic_json(self.folder / (label + ".json"),
+                                {"executed_ids": [name], "discovery_sha256": digest})
+                with patch.object(check, "run_command", side_effect=workers), redirect_stdout(StringIO()):
+                    result = check.run_tests(["python"], self.folder, "test_*.py", jobs=2)
+                self.assertFalse(result["ok"])
+                self.assertIn("result_error", result)
+
+    def test_integration_retains_all_self_tests_and_the_install_lifecycle(self):
+        with patch("os.cpu_count", return_value=16), patch.object(check, "validate", return_value={"ok": True}), \
+                patch.object(check, "run_tests", return_value={"ok": True}) as tests, \
+                patch.object(check, "run_command", return_value={"ok": True}) as run:
+            self.assertTrue(check.check(self.report, tier="integration"))
+            self.assertEqual(tests.call_args.args[-2:], ("test_*.py", 4))
+            self.assertEqual([call.args[0] for call in run.call_args_list], [
+                "compression", "font-adapter", "wqy-sources", "install-smoke", "verify-install",
+                "installed-example", "uninstall-smoke"])
+            self.assertTrue(check.check(self.report))
+            self.assertEqual(tests.call_args.args[-2:], ("test_*.py", 1))
+        for tier, jobs in (("integration", 0), ("fast", 2)):
+            with self.assertRaisesRegex(ValueError, "worker"):
+                check.check(self.report, tier=tier, jobs=jobs)

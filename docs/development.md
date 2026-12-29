@@ -6,6 +6,10 @@ Use Git commits for each completed change and the existing installer for deploym
 
 For a quick edit cycle, run `python scripts/check.py --tier fast`. One test interpreter runs the modules and classes selected in [fast_suite.py](../tests/fast_suite.py). These cover parsers, the VM, data contracts, text and binary transformations, and small local fixtures. Keep child processes, listening sockets and deployment checks out of this selection. Its report goes to `.artifacts/checks/fast/report.json`. The normal suite still discovers every `test_*.py` once. A regression test checks that the fast selection stays a nonempty subset without duplicate IDs.
 
+Use `python scripts/check.py --tier integration` for all discovered tests, bundle validation, self-tests and a real temporary install, verification, example and uninstall. This includes the fast cases, CLI processes, filesystem workflows and local HTTP listeners. The explicit integration tier uses up to four test interpreters by default, capped at the logical CPU count. Use `--jobs 1` to reproduce a problem serially. The original `python scripts/check.py` keeps its single process for the suite and its original report location.
+
+Each worker discovers the complete suite and runs its assigned modules in discovery order. Module and class fixtures stay in the same interpreter. The combined result checks for missing or repeated test IDs against every worker's discovery fingerprint. Worker logs and JSON results are under `logs/` beside the tier report. The combined `logs/unittests.json` records the executed IDs on success. Wall times in `elapsed_seconds` include process startup. Parallel workers overlap, so use the overall time for comparisons.
+
 Install `requirements-dev.txt` in an isolated Python 3.11+ environment, then run:
 
 ```sh
