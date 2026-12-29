@@ -26,6 +26,23 @@ def guide(routes: dict[str, Any], goals: list[dict[str, Any]], save: bytes | Non
     for i, g in enumerate(goals):
         parts.append(f'<a href="#g{i}">{escape(g["title"])}</a> ')
     parts.append("</nav>")
+    # Save the decision prefix length, not a copy of every prefix at every step.
+    positions = {key: i for i, key in enumerate(ids)}
+    visits: dict[str, list[tuple[dict[str, Any], dict[str, Any], list[tuple[str, bool | None]], int]]] = {
+        key: [] for key in ids
+    }
+    for route in routes["routes"]:
+        choices: list[tuple[str, bool | None]] = []
+        seen: set[str] = set()
+        for event in route["events"]:
+            identity = event.get("record_id")
+            if identity in visits and identity not in seen:
+                visits[identity].append((route, event, choices, len(choices)))
+                seen.add(identity)
+                if len(seen) == len(ids):
+                    break
+            if "taken" in event:
+                choices.append((event["record_id"], event["taken"]))
     for i, g in enumerate(goals):
         parts.append(f'<article id="g{i}"><h2>{escape(g["title"])}</h2>')
         if save is not None and "progress" in g:
@@ -34,24 +51,16 @@ def guide(routes: dict[str, Any], goals: list[dict[str, Any]], save: bytes | Non
             passed = [Pointer(**p["field"]).address(save) == p["equals"] for p in requirements]
             parts.append("<p>" + ("存档符合" if all(passed) else "存档未满足") + "</p>")
         groups: dict[str, list[dict[str, Any]]] = {}
-        for r in routes["routes"]:
-            decisions: list[tuple[str, bool | None]] = []
-            for event in r["events"]:
-                if event.get("record_id") == g["id"]:
-                    # Group only equal decisions and conditions leading to this
-                    # visit. Keep each observed input paired with its own state.
-                    summary = {
-                        "decisions": decisions,
-                        "conditions": [c["condition"] for c in r.get("constraints", []) if c["step"] < event["step"]],
-                        "status": r["status"],
-                        "step": event["step"],
-                        "return_stack": event.get("return_stack", []),
-                    }
-                    key = json.dumps(summary, ensure_ascii=False, sort_keys=True)
-                    groups.setdefault(key, []).append({"initial": r["initial"], "state": event["state_before"]})
-                    break
-                if "taken" in event:
-                    decisions.append((event["record_id"], event["taken"]))
+        for r, event, decisions, count in visits[g["id"]]:
+            summary = {
+                "decisions": decisions[:count],
+                "conditions": [c["condition"] for c in r.get("constraints", []) if c["step"] < event["step"]],
+                "status": r["status"],
+                "step": event["step"],
+                "return_stack": event.get("return_stack", []),
+            }
+            key = json.dumps(summary, ensure_ascii=False, sort_keys=True)
+            groups.setdefault(key, []).append({"initial": r["initial"], "state": event["state_before"]})
         for conditions, witnesses in groups.items():
             observations = json.dumps(witnesses, ensure_ascii=False, separators=(",", ":"))
             parts.append(
@@ -62,7 +71,7 @@ def guide(routes: dict[str, Any], goals: list[dict[str, Any]], save: bytes | Non
         if not groups:
             parts.append("<p>尚未观察到</p>")
         for key in g.get("related", []):
-            j = ids.index(key)
+            j = positions[key] if key in positions else ids.index(key)
             parts.append(f'<a href="#g{j}">{escape(goals[j]["title"])}</a>')
         parts.append("</article>")
     return "".join(parts) + "</html>"

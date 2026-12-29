@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate scoped terminology and report contextual candidates without editing prose."""
 import argparse
+from collections import deque
 import json
 from pathlib import Path
 import sys
@@ -50,21 +51,69 @@ def scopes_overlap(a, b):
     return all(not a.get(k) or not b.get(k) or bool(set(a[k]) & set(b[k])) for k in ('ids', 'scenes', 'speakers'))
 
 
+def _matcher(index):
+    """Aho-Corasick over literal Unicode strings. Report every overlapping term once."""
+    edges: list[dict[str, int]] = [{}]
+    hits: list[set[int]] = [set()]
+    for word, positions in index.items():
+        state = 0
+        for ch in word:
+            if ch not in edges[state]:
+                edges[state][ch] = len(edges)
+                edges.append({})
+                hits.append(set())
+            state = edges[state][ch]
+        hits[state].update(positions)
+
+    fallback = [0] * len(edges)
+
+    def advance(state, ch):
+        while state and ch not in edges[state]:
+            state = fallback[state]
+        return edges[state].get(ch, 0)
+
+    queue = deque(edges[0].values())
+    while queue:
+        state = queue.popleft()
+        for ch, child in edges[state].items():
+            fallback[child] = advance(fallback[state], ch)
+            hits[child].update(hits[fallback[child]])
+            queue.append(child)
+
+    def match(text):
+        found = hits[0].copy()
+        state = 0
+        for ch in text:
+            state = advance(state, ch)
+            found.update(hits[state])
+        return sorted(found)
+
+    return match
+
+
 def audit_terms(data, records):
     validate_terms(data)
     terms = [t for t in data['terms'] if t['status'] != 'retired']
     conflicts, findings = [], []
+    spellings = [{t['source'], *t.get('aliases', [])} for t in terms]
+    index: dict[str, list[int]] = {}
+    for i, names in enumerate(spellings):
+        for name in names:
+            index.setdefault(name, []).append(i)
+    match = _matcher(index)
     for i, left in enumerate(terms):
-        for right in terms[i + 1:]:
+        for j in sorted({j for name in spellings[i] for j in index[name] if j > i}):
+            right = terms[j]
             forms = (left.get('form', 'any'), right.get('form', 'any'))
-            aliases = ({left['source']} | set(left.get('aliases', []))) & ({right['source']} | set(right.get('aliases', [])))
+            aliases = spellings[i] & spellings[j]
             if aliases and left['status'] == right['status'] == 'approved' and left['approved_translation'] != right['approved_translation'] and ('any' in forms or forms[0] == forms[1]) and scopes_overlap(left.get('scope', {}), right.get('scope', {})):
                 conflicts.append({'terms': [left['id'], right['id']], 'sources': sorted(aliases), 'kind': 'overlapping_approved_targets'})
     for record in records:
         if record.get('scope', 'editable') != 'editable':
             continue
-        for term in terms:
-            if not scope_matches(term, record) or not any(x in record['original_text'] for x in [term['source']] + term.get('aliases', [])):
+        for i in match(record['original_text']):
+            term = terms[i]
+            if not scope_matches(term, record):
                 continue
             form = term.get('form', 'any')
             if form != 'any' and record.get('name_form') != form:
