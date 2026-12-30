@@ -4,13 +4,15 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import inspect
 from abc import ABC, abstractmethod
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from .errors import AdapterError as AdapterError
+from .io import digest
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,61 @@ class Token:
             raise AdapterError(f"token raw length mismatch at 0x{self.offset:X}")
         if source[self.offset : self.offset + self.length] != self.raw:
             raise AdapterError(f"token bytes disagree with source at 0x{self.offset:X}")
+
+
+def _validate_layout(data: bytes, tokens: Sequence[Token]) -> None:
+    """Bind reused parser output to every byte, including unknown and control spans."""
+    cursor = 0
+    for token in tokens:
+        if token.offset != cursor:
+            raise AdapterError(f"token coverage gap or overlap at 0x{cursor:X}")
+        Token.validate(token, data)
+        cursor += token.length
+    if cursor != len(data):
+        raise AdapterError(f"token coverage ended at 0x{cursor:X}, expected 0x{len(data):X}")
+
+
+def verify_packed_readback(
+    packed: bytes,
+    expected: Sequence[bytes],
+    *,
+    decode: Callable[[bytes], Iterable[bytes]],
+    engine_decode: Callable[[bytes], Iterable[bytes]] | None = None,
+) -> dict[str, str | int | bool]:
+    """Check ordered consumer units from the actual packed buffer, without logging payloads.
+
+    The project supplies the independent expected units and decoders. Enabling execution
+    and establishing native provenance are the caller's responsibility.
+    """
+    units = tuple(expected)
+    if not isinstance(packed, bytes) or not packed or not units:
+        raise AdapterError("packed bytes and a nonempty consumer sequence are required")
+    if engine_decode is decode:
+        raise AdapterError("engine readback requires a separate decoder")
+    fingerprint = hashlib.sha256()
+    for unit in units:
+        if not isinstance(unit, bytes):
+            raise AdapterError("expected consumer units must be bytes")
+        fingerprint.update(len(unit).to_bytes(8, "little"))
+        fingerprint.update(unit)
+    readers = [("adapter", decode)]
+    if engine_decode is not None:
+        readers.append(("engine", engine_decode))
+    for label, reader in readers:
+        result = iter(reader(packed))
+        for i, wanted in enumerate(units):
+            got = next(result, None)
+            if not isinstance(got, bytes) or got != wanted:
+                raise AdapterError(f"{label} readback differs at consumer unit {i}")
+        if any(True for _ in result):
+            raise AdapterError(f"{label} readback contains extra consumer units")
+    return {
+        "packed_sha256": digest(packed),
+        "consumer_sha256": fingerprint.hexdigest(),
+        "consumer_units": len(units),
+        "consumer_bytes": sum(map(len, units)),
+        "engine_checked": engine_decode is not None,
+    }
 
 
 class EngineAdapter(ABC):
@@ -94,7 +151,12 @@ class EngineAdapter(ABC):
         return raw
 
     def rebuild(self, original: bytes, translations: Mapping[int, str], *, tokens: list[Token] | None = None) -> bytes:
-        tokens = self.parse(original) if tokens is None else tokens
+        if tokens is None:
+            tokens = self.parse(original)
+        else:
+            _validate_layout(original, tokens)
+        if translations and not translations.keys() <= {t.offset for t in tokens if t.kind == "text"}:
+            raise AdapterError("invalid rebuilt stream: translation keys must identify original text tokens")
         output = bytearray()
         for token in tokens:
             translation = translations.get(token.offset, "")
@@ -133,6 +195,8 @@ class EngineAdapter(ABC):
             raise AdapterError("no-edit rebuild is not byte-identical")
         source_tokens = self.parse(original) if source_tokens is None else source_tokens
         target_tokens = self.parse(rebuilt) if target_tokens is None else target_tokens
+        _validate_layout(original, source_tokens)
+        _validate_layout(rebuilt, target_tokens)
         left = [t for t in source_tokens if t.kind != "text"]
         right = [t for t in target_tokens if t.kind != "text"]
         if len(left) != len(right):
@@ -195,6 +259,8 @@ class EngineAdapter(ABC):
         try:
             source_tokens = self.parse(original) if source_tokens is None else source_tokens
             target_tokens = self.parse_output(rebuilt) if target_tokens is None else target_tokens
+            _validate_layout(original, source_tokens)
+            _validate_layout(rebuilt, target_tokens)
         except (AdapterError, UnicodeError) as error:
             return {"ok": False, "checks": checks, "problems": [{"check": "parse", "error": str(error)}]}
         def verify(stream: bytes, tokens: Sequence[Token], *, no_edit: bool = False,

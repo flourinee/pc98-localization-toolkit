@@ -17,6 +17,25 @@
 
 用 scripts/audit_ops.py 检查主清单中的每个源文件及其最终重建消费者字节流，不以孤立的 Unicode 译文或中间编码结果代替。压缩／封包项目先从最终产物重新解码出消费者流，按项目契约记录容器、解码器及读回证据；本工具验证给定的消费者流，不猜测私有压缩格式。
 
+### 最终文件读回
+
+项目可通过 `engine_adapter.verify_packed_readback` 比较最终文件的解码结果。先从选定文本、控制和引用计划建立有序的预期字节串列表。按引擎读取边界分组，例如把同一条消息中被换行指令分开的 CSV 行合并，保留换行字节。空字符串占一个位置。没有消费单元的启动脚本只做适用的结构检查。
+
+```python
+from engine_adapter import verify_packed_readback
+
+result = verify_packed_readback(
+    output_path.read_bytes(),
+    expected_units,
+    decode=project_decode,
+    engine_decode=native_reader if allow_runtime_checks else None,
+)
+```
+
+两个读取器各自接收同一份打包后的 `bytes`，按顺序返回 `bytes` 单元。分别比较数量、边界、顺序和内容。返回的摘要包含输入哈希和带长度的消费序列哈希，不含正文。省略第二个读取器时 `engine_checked` 为假。适配器负责提供独立的原生读取器、记录引擎版本、入口、替代服务和实际执行范围，见[原生证据](../../reverse-pc98-ida/references/consumers-and-native-evidence.md)。回调通过只证明本次比较，不能证明正常路线覆盖。
+
+先无编辑重建并逐字节核对原件，再用临时标记替换可编辑记录，确认标记确实被读取。支持变长时分别做增长、缩短和越界拒绝测试，重新检查每个目标的逻辑身份与按位索引。记录测试用例和各自的结果。继续用 OP 审计检查控制语义。复用解析缓存时，工具会验证连续跨度与实际字节，项目仍须保证缓存来源的解析规则和字库与当前配置一致。
+
 ```sh
 python scripts/audit_ops.py --manifest work/text-manifest.json --source-root original/streams --rebuilt-root work/rebuilt-streams --profile work/op-profile.json --report work/op-audit.json
 ```

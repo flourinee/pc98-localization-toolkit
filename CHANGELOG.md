@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check cached script records against the exact input and rebuilt bytes. Reject edits outside text records. Compare packed script readback with expected consumer units and an optional independent engine reader, preserving message boundaries.
+
 - Enable Mode 1 extraction, QNT, VSP4 and PMS16 on compatible API 2 extensions. Keep PMS8 explicit.
 
 - Reuse audited page layouts, bound NE change details and verify merged physical archive edits. Preserve the optional addressee in strictly validated text manifests.

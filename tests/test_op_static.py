@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from helpers import SKILLS, cli, dump, options
 
@@ -14,7 +14,14 @@ sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
 import helpers as suite
 
 from pc98_toolkit import audit_ops
-from pc98_toolkit.engine_adapter import AdapterError, EngineAdapter, Reference, StructuralFixup, Token
+from pc98_toolkit.engine_adapter import (
+    AdapterError,
+    EngineAdapter,
+    Reference,
+    StructuralFixup,
+    Token,
+    verify_packed_readback,
+)
 
 
 class ByteAdapter(EngineAdapter):
@@ -43,6 +50,55 @@ class ByteAdapter(EngineAdapter):
 
 
 class OpAdapterTests(unittest.TestCase):
+    def test_stale_spans_do_not_certify_different_source_or_target_bytes(self):
+        adapter = ByteAdapter()
+        source = adapter.parse(b"A\0")
+        target = adapter.parse(b"B\0")
+        report = adapter.audit_rebuild(b"A\0", b"Z\0", {0: "B"}, target_tokens=target)
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["problems"][0]["check"], "parse")
+        self.assertFalse(adapter.audit_rebuild(b"Z\0", b"B\0", {0: "B"}, source_tokens=source)["ok"])
+        with self.assertRaisesRegex(AdapterError, "bytes"):
+            adapter.rebuild(b"Z\0", {}, tokens=source)
+        with self.assertRaisesRegex(AdapterError, "bytes"):
+            adapter.verify_rebuild(b"A\0", b"Z\0", target_tokens=target)
+        for broken in (target[1:], target[:1], target + target, []):
+            with self.subTest(broken=broken):
+                self.assertFalse(adapter.audit_rebuild(b"A\0", b"B\0", {0: "B"}, target_tokens=broken)["ok"])
+        for offset in (1, 5):
+            with self.assertRaisesRegex(AdapterError, "translation keys"):
+                adapter.rebuild(b"A\0", {offset: "B"})
+        self.assertTrue(adapter.audit_rebuild(b"A\0", b"B\0", {0: "B"},
+                                              source_tokens=source, target_tokens=target)["ok"])
+
+    def test_packed_readback_compares_boundaries_and_both_decoders(self):
+        payload = b"AB\0\0C"
+        expected = [b"AB", b"", b"C"]
+
+        def decode(data: bytes) -> list[bytes]:
+            self.assertEqual(data, payload)
+            return data.split(b"\0")
+
+        static = verify_packed_readback(payload, expected, decode=decode)
+        self.assertFalse(static["engine_checked"])
+        result = verify_packed_readback(payload, expected, decode=decode, engine_decode=lambda data: iter(decode(data)))
+        self.assertTrue(result["engine_checked"])
+        self.assertEqual((result["consumer_units"], result["consumer_bytes"]), (3, 3))
+        other = [b"A", b"B", b"C"]
+        changed = verify_packed_readback(payload, other, decode=lambda _: other)
+        self.assertNotEqual(changed["consumer_sha256"], result["consumer_sha256"])
+        with self.assertRaisesRegex(AdapterError, "adapter.*unit 0"):
+            verify_packed_readback(payload, other, decode=decode)
+        for events in (expected[:-1], expected + [b""], expected[::-1], other):
+            with self.subTest(events=events), self.assertRaisesRegex(AdapterError, "engine readback"):
+                verify_packed_readback(payload, expected, decode=decode, engine_decode=Mock(return_value=events))
+        with self.assertRaisesRegex(AdapterError, "separate"):
+            verify_packed_readback(payload, expected, decode=decode, engine_decode=decode)
+        with self.assertRaisesRegex(AdapterError, "nonempty"):
+            verify_packed_readback(payload, [], decode=decode)
+        with self.assertRaisesRegex(AdapterError, "must be bytes"):
+            verify_packed_readback(payload, b"abc", decode=decode)  # type: ignore[arg-type]
+
     def test_programming_errors_propagate_instead_of_becoming_audit_findings(self):
         with self.assertRaisesRegex(ValueError, "truncated wait"):
             ByteAdapter().parse(b"\xf0")
