@@ -2,8 +2,10 @@
 
 ## Unreleased
 
+- Bind cached tokens to actual script bytes. Compare ordered packed consumer units against both adapter and optional engine readback.
+
 - Enable Mode 1 extraction, QNT, VSP4 and PMS16 on compatible API 2 extensions. Keep PMS8 explicit.
-- Export seven [read-only engine profiles](docs/reflected-engines.md) on strict C++26 reflection builds.
+- Export 23 [read-only engine profiles](docs/reflected-engines.md) on strict C++26 reflection builds. Check Ayayo scripts, CMF init, root and event records, MDR, MSD, staff timing, SC, INS, EDT instructions and CINEMA text tables.
 
 - Reuse audited page layouts, bound NE change details and verify merged physical archive edits. Preserve the optional addressee in strictly validated text manifests.
 - Index literal terminology and first route visits. Reduce FAT scans, duplicate template decoding, per-glyph comparisons and repeated opcode or encoding checks.

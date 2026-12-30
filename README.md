@@ -152,7 +152,7 @@ python scripts/install.py verify
 | `python` | 跳过扩展加载，使用 Python 实现。 |
 | `native` | 上述四项以及 LZSS 解压、位图校验、二进制差异区间比较、批量重定位均使用原生实现。缺少所需能力时报错。 |
 
-[七种 PC-98 引擎边界解析](docs/reflected-engines.md)提供只读的结构记录、证据版本和调用示例。
+[PC-98 引擎边界解析](docs/reflected-engines.md)提供 23 个只读入口，包括五作 BASIC、MES、A4E 和 TDH，以及 CMF 事件、MDR、MSD、SC、INS、EDT 指令和 CINEMA 文本表。
 
 验证静态反射时，在 CMake 配置中启用 `-DPC98_REQUIRE_REFLECTION=ON`。缺少反射支持时配置会失败。详见[反射构建与测试](docs/cpp-migration.md)。
 

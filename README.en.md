@@ -152,7 +152,7 @@ Version 0.5.0 retains native API 2. Rebuild the extension after upgrading and ru
 | `python` | Skip extension loading and use the Python implementations. |
 | `native` | Require native support for the four operations above plus LZSS decompression, bitmap verification, byte difference runs and batch relocation. Missing capabilities raise an error. |
 
-[Reflected PC-98 boundaries](docs/reflected-engines.md) covers seven read-only parsers, their evidence and a calling example.
+[Reflected PC-98 boundaries](docs/reflected-engines.md) documents 23 read-only profiles, including all five Ayayo script layouts, CMF events, MDR, MSD, SC, INS, EDT instructions and CINEMA text tables.
 
 To require static reflection, configure CMake with `-DPC98_REQUIRE_REFLECTION=ON`. Configuration fails if the compiler cannot provide it. See [reflection builds and tests](docs/cpp-migration.md).
 

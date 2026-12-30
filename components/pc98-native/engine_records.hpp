@@ -1,21 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #pragma once
-#include "core.hpp"
 #include "reflected.hpp"
-#include <algorithm>
-#include <stdexcept>
-#include <string>
-#include <string_view>
+#include "engine_reader.hpp"
+#include "ayayo.hpp"
+#include "scenario.hpp"
 
 namespace pc98::engines {
-using std::string_view;
-using Number = std::optional<size_t>;
-
-struct Boundary {
-    size_t offset, length;
-    string_view kind;
-    Number opcode, target;
-};
 struct Profile {
     string_view id, input, evidence;
 };
@@ -27,34 +17,22 @@ constexpr Profile catalog[] = {
     {"adl98", "decoded EDT", "sub_15791/sub_14BDB"},
     {"yj", "TXB", "0x1D421"},
     {"pssr", "SEL", "POSINT.COM plane reader"},
-};
-
-// All offsets are relative to the supplied input. No unaligned native struct loads.
-struct Reader {
-    View data;
-    size_t pos;
-    std::vector<Boundary> rows;
-    void require(bool ok, string_view message) const {
-        if (!ok) throw std::invalid_argument(std::string(message) + " at byte " + std::to_string(pos));
-    }
-    size_t take(size_t n) {
-        require(n <= data.size()-pos, "truncated record");
-        pos += n;
-        return pos-n;
-    }
-    Byte byte() { return data[take(1)]; }
-    size_t word(bool big = false) {
-        const size_t p = take(2);
-        return big ? data[p]*256u + data[p+1] : data[p] + data[p+1]*256u;
-    }
-    void terminated(Byte mark = 0) {
-        while (byte() != mark) {}
-    }
-    void emit(size_t start, string_view kind, Number op = {}, Number target = {}) {
-        require(rows.size() < 262144, "record budget exceeded");
-        rows.push_back({start, pos-start, kind, op, target});
-    }
-    bool more() const { return pos < data.size(); }
+    {"ayayo1", "BASIC program", "BLOAD script records, KAN OBJ+0307"},
+    {"ayayo2", "MES", "AYA2 load module +0BE5"},
+    {"ayayo3", "MES", "AYA3 load module +2304"},
+    {"ayayo4", "A4E", "A4.EXE +09DF/1D60"},
+    {"ayayo5", "TDH", "VSPK.EXE +3DCD/5790/57EE"},
+    {"cinema-list", "STORY / SCENARIO DAT", "CP932 NUL list and DOS EOF"},
+    {"cinema-htext", "HTEXT.TBL followed by HTEXT.DAT", "HTEXT bit offsets, 11-bit output lengths"},
+    {"nsg-mdr", "MDR", "NSG sequential VM"},
+    {"nsg-init", "CMF init", "NSG init table 00..25"},
+    {"nsg-roots", "CMF root table", "NSG init 1C"},
+    {"nsg-event", "CMF event instruction", "NSG event table 00..7E"},
+    {"pssr-msd", "MSD", "POS.EXE message controls"},
+    {"pssr-staff", "STAFF.TXT", "POS staff line timing"},
+    {"yj-sc", "AnmScenario V1.0", "30AD5/30EAC"},
+    {"yj-ins", "EasyInstall V1.0", "13547/1389D"},
+    {"adl98-op", "decoded EDT script", "15891..159C4"},
 };
 
 inline void cinema(Reader& r) {
@@ -201,7 +179,8 @@ inline void txb(Reader& r) {
         size_t size = r.word();
         r.require(size && size <= 512, "invalid TXB payload size");
         r.take(size);
-        r.require(r.data[r.pos-1] == 255, "missing TXB terminator");
+        const auto end=r.data.begin()+r.pos;
+        r.require(std::find(end-size,end,255)==end-1, "missing or early TXB terminator");
         r.emit(p, "actor_record", mode);
     }
 }
@@ -270,6 +249,12 @@ inline void sel(Reader& r) {
 inline std::vector<Boundary> parse(string_view id, View data, size_t offset) {
     Reader r{data, 0, {}};
     if (id == "nsg") { r.take(offset); cmf(r); return std::move(r.rows); }
+    if (id == "nsg-event" || id == "nsg-roots") {
+        r.take(offset);
+        if (id == "nsg-event") nsg_event(r);
+        else nsg_roots(r);
+        return std::move(r.rows);
+    }
     r.require(!offset, "offset applies only to CMF slots");
     if (id == "cinema") cinema(r);
     else if (id == "adviz3") adviz(r);
@@ -277,6 +262,17 @@ inline std::vector<Boundary> parse(string_view id, View data, size_t offset) {
     else if (id == "yj") txb(r);
     else if (id == "adl98") edt(r);
     else if (id == "pssr") sel(r);
+    else if (id == "ayayo1") basic_lines(r);
+    else if (id == "ayayo2" || id == "ayayo3") ayayo_mes(r, id == "ayayo3");
+    else if (id == "ayayo4") ayayo_blocks(r);
+    else if (id == "ayayo5" || id == "cinema-htext") prefix_messages(r, id == "ayayo5");
+    else if (id == "cinema-list") cinema_list(r);
+    else if (id == "nsg-mdr") mdr(r);
+    else if (id == "nsg-init") nsg_init(r);
+    else if (id == "pssr-msd") msd(r);
+    else if (id == "pssr-staff") staff(r);
+    else if (id == "yj-sc" || id == "yj-ins") yj_scenario(r, id == "yj-sc");
+    else if (id == "adl98-op") adl_script(r);
     else r.require(false, "unknown engine");
     r.require(!r.more(), "trailing bytes");
     return std::move(r.rows);

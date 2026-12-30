@@ -2,17 +2,26 @@
 """OP checks replay actual encoded streams, including balanced control corruption."""
 import copy
 import json
-from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from pathlib import Path
+from unittest.mock import Mock, patch
 
 from helpers import SKILLS, cli, dump, options
+
 sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
 import helpers as suite
-from pc98_toolkit.engine_adapter import AdapterError, EngineAdapter, Reference, Token, StructuralFixup
+
 from pc98_toolkit import audit_ops
+from pc98_toolkit.engine_adapter import (
+    AdapterError,
+    EngineAdapter,
+    Reference,
+    StructuralFixup,
+    Token,
+    verify_packed_readback,
+)
 
 
 class ByteAdapter(EngineAdapter):
@@ -25,8 +34,10 @@ class ByteAdapter(EngineAdapter):
         if data[offset] == 0:
             return Token("control", offset, 1, data[offset:offset + 1], name="end", metadata={"id": "end", "opcode": 0})
         if data[offset] == 0xF0:
-            if offset + 2 > len(data):raise ValueError("truncated wait")
-            count = state.get("wait", 0);state["wait"] = count + 1
+            if offset + 2 > len(data):
+                raise ValueError("truncated wait")
+            count = state.get("wait", 0)
+            state["wait"] = count + 1
             return Token("control", offset, 2, data[offset:offset + 2], name="wait", metadata={"id": "wait:" + str(count), "opcode": 0xF0, "frames": data[offset + 1]})
         if data[offset:offset + 2] == b"\x81\xf0":
             return Token("text", offset, 2, b"\x81\xf0", text="甲")
@@ -39,6 +50,55 @@ class ByteAdapter(EngineAdapter):
 
 
 class OpAdapterTests(unittest.TestCase):
+    def test_stale_spans_do_not_certify_different_source_or_target_bytes(self):
+        adapter = ByteAdapter()
+        source = adapter.parse(b"A\0")
+        target = adapter.parse(b"B\0")
+        report = adapter.audit_rebuild(b"A\0", b"Z\0", {0: "B"}, target_tokens=target)
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["problems"][0]["check"], "parse")
+        self.assertFalse(adapter.audit_rebuild(b"Z\0", b"B\0", {0: "B"}, source_tokens=source)["ok"])
+        with self.assertRaisesRegex(AdapterError, "bytes"):
+            adapter.rebuild(b"Z\0", {}, tokens=source)
+        with self.assertRaisesRegex(AdapterError, "bytes"):
+            adapter.verify_rebuild(b"A\0", b"Z\0", target_tokens=target)
+        for broken in (target[1:], target[:1], target + target, []):
+            with self.subTest(broken=broken):
+                self.assertFalse(adapter.audit_rebuild(b"A\0", b"B\0", {0: "B"}, target_tokens=broken)["ok"])
+        for offset in (1, 5):
+            with self.assertRaisesRegex(AdapterError, "translation keys"):
+                adapter.rebuild(b"A\0", {offset: "B"})
+        self.assertTrue(adapter.audit_rebuild(b"A\0", b"B\0", {0: "B"},
+                                              source_tokens=source, target_tokens=target)["ok"])
+
+    def test_packed_readback_compares_boundaries_and_both_decoders(self):
+        payload = b"AB\0\0C"
+        expected = [b"AB", b"", b"C"]
+
+        def decode(data: bytes) -> list[bytes]:
+            self.assertEqual(data, payload)
+            return data.split(b"\0")
+
+        static = verify_packed_readback(payload, expected, decode=decode)
+        self.assertFalse(static["engine_checked"])
+        result = verify_packed_readback(payload, expected, decode=decode, engine_decode=lambda data: iter(decode(data)))
+        self.assertTrue(result["engine_checked"])
+        self.assertEqual((result["consumer_units"], result["consumer_bytes"]), (3, 3))
+        other = [b"A", b"B", b"C"]
+        changed = verify_packed_readback(payload, other, decode=lambda _: other)
+        self.assertNotEqual(changed["consumer_sha256"], result["consumer_sha256"])
+        with self.assertRaisesRegex(AdapterError, "adapter.*unit 0"):
+            verify_packed_readback(payload, other, decode=decode)
+        for events in (expected[:-1], expected + [b""], expected[::-1], other):
+            with self.subTest(events=events), self.assertRaisesRegex(AdapterError, "engine readback"):
+                verify_packed_readback(payload, expected, decode=decode, engine_decode=Mock(return_value=events))
+        with self.assertRaisesRegex(AdapterError, "separate"):
+            verify_packed_readback(payload, expected, decode=decode, engine_decode=decode)
+        with self.assertRaisesRegex(AdapterError, "nonempty"):
+            verify_packed_readback(payload, [], decode=decode)
+        with self.assertRaisesRegex(AdapterError, "must be bytes"):
+            verify_packed_readback(payload, b"abc", decode=decode)  # type: ignore[arg-type]
+
     def test_programming_errors_propagate_instead_of_becoming_audit_findings(self):
         with self.assertRaisesRegex(ValueError, "truncated wait"):
             ByteAdapter().parse(b"\xf0")
@@ -119,14 +179,17 @@ class OpAdapterTests(unittest.TestCase):
         self.assertTrue(any("boundary" in item["error"] for item in report["problems"]))
 
     def test_control_loss_insertion_order_and_operands_are_compared_with_source(self):
-        adapter = ByteAdapter(); original = b"A\xf0\x02B\xf0\x03C\0"
+        adapter = ByteAdapter()
+        original = b"A\xf0\x02B\xf0\x03C\0"
         for corrupted in (b"AB\xf0\x03C\0", b"A\xf0\x02B\xf0\x03C\xf0\x02\0",
                           b"A\xf0\x03B\xf0\x02C\0", b"A\xf0\x04B\xf0\x03C\0"):
             report = adapter.audit_rebuild(original, corrupted, {})
             self.assertFalse(report["checks"]["controls"], corrupted)
 
     def test_declared_relocation_keeps_opcode_and_semantic_target(self):
-        adapter = suite.PointerAdapter(); old = b"\xf0\x04AB\0"; good = b"\xf0\x05ABC\0"
+        adapter = suite.PointerAdapter()
+        old = b"\xf0\x04AB\0"
+        good = b"\xf0\x05ABC\0"
         fixup = StructuralFixup("jump", old[:2], good[:2], "relocate end target")
         report = adapter.audit_rebuild(old, good, {2: "ABC"}, fixups=(fixup,))
         self.assertTrue(report["ok"], report)
@@ -170,7 +233,8 @@ class OpAdapterTests(unittest.TestCase):
 
 class OpReportTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="pc98-op-report-"); self.addCleanup(self.temp.cleanup)
+        self.temp = tempfile.TemporaryDirectory(prefix="pc98-op-report-")
+        self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.data = suite.fixture(self.root)
         row = self.data["files"][0]["records"][1]
@@ -302,10 +366,12 @@ class OpReportTests(unittest.TestCase):
     def test_report_binds_all_streams_actual_translations_map_and_adapter(self):
         report_path = suite.make_op_report(self.root, self.data)
         self.assertTrue(suite.op_audit.validate_report(report_path, self.data, encoding="shift_jis")["ok"])
-        changed = copy.deepcopy(self.data); changed["files"][0]["records"][1]["translation_final"] = "Other"
+        changed = copy.deepcopy(self.data)
+        changed["files"][0]["records"][1]["translation_final"] = "Other"
         self.assertFalse(suite.op_audit.validate_report(report_path, changed, encoding="shift_jis")["ok"])
         self.assertFalse(suite.op_audit.validate_report(report_path, self.data, encoding="utf-8")["ok"])
-        rebuilt = self.root / "op-rebuilt/F0.BIN"; rebuilt.write_bytes(b"\x01bad\0")
+        rebuilt = self.root / "op-rebuilt/F0.BIN"
+        rebuilt.write_bytes(b"\x01bad\0")
         self.assertFalse(suite.op_audit.validate_report(report_path, self.data)["ok"])
 
     def test_missing_or_partial_op_evidence_never_passes_a_static_translation_audit(self):
@@ -315,7 +381,9 @@ class OpReportTests(unittest.TestCase):
         self.assertEqual(result["op_static"]["status"], "unverified")
         report_path = suite.make_op_report(self.root, self.data)
         self.assertTrue(suite.unified.audit(self.master, self.terms, skip_second_pass_and_review=True, op_report=report_path)["ok"])
-        partial = json.loads(report_path.read_text()); partial["files"] = []; dump(report_path, partial)
+        partial = json.loads(report_path.read_text())
+        partial["files"] = []
+        dump(report_path, partial)
         self.assertFalse(suite.unified.audit(self.master, self.terms, skip_second_pass_and_review=True, op_report=report_path)["ok"])
 
     def test_configured_static_audit_runs_with_dynamic_checks_disabled(self):
@@ -327,7 +395,8 @@ class OpReportTests(unittest.TestCase):
         self.assertTrue(options.read_json(self.root / "audit.json")["static_checks_complete"])
 
     def test_empty_reserved_table_is_unverified_instead_of_a_false_pass(self):
-        csv_path = self.root / "text.csv"; suite.tm.export_views(self.data, csv_path, self.root / "controls.json")
+        csv_path = self.root / "text.csv"
+        suite.tm.export_views(self.data, csv_path, self.root / "controls.json")
         result = cli(SKILLS / "build-pc98-text-toolchain/scripts/pc98_text_tool.py", "audit", "--csv", csv_path, expected=1)
         self.assertFalse(json.loads(result.stdout)["ok"])
 
