@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Read-only discovery and identity checks through the upstream idamcp-hub CLI."""
+
 from __future__ import annotations
 
 import json
@@ -33,7 +34,10 @@ def resolve_cli(value: str, base: Path) -> Path | None:
 def _run(cli: Path, *args: str) -> str:
     try:
         result = subprocess.run(
-            [str(cli), *args], capture_output=True, encoding="utf-8", timeout=20,
+            [str(cli), *args],
+            capture_output=True,
+            encoding="utf-8",
+            timeout=20,
             env=dict(os.environ, PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1"),
         )
     except subprocess.TimeoutExpired as exc:
@@ -55,7 +59,10 @@ def _query(cli: Path, *args: str) -> Any:
 
 
 def check_hub(
-    cli: Path, *, instance_id: str | None = None, expected_input: Path | None = None,
+    cli: Path,
+    *,
+    instance_id: str | None = None,
+    expected_input: Path | None = None,
     expected_python: Path | None = None,
 ) -> dict[str, Any]:
     """Inspect an existing session without opening a file or changing database state."""
@@ -83,8 +90,12 @@ def check_hub(
         if not isinstance(key, str) or not key or key in live:
             raise ToolkitError("missing or duplicate IDA instance_id")
         live[key] = {k: row.get(k) for k in ("instance_id", "pid", "headless", "input_file", "database_path")}
-    report = {"cli": str(cli), "version": version.split(maxsplit=1)[1], "ida_python": python,
-              "instances": list(live.values())}
+    report = {
+        "cli": str(cli),
+        "version": version.split(maxsplit=1)[1],
+        "ida_python": python,
+        "instances": list(live.values()),
+    }
     if instance_id is None:
         if not live:
             return {**report, "ok": expected_input is None, "status": "idle"}

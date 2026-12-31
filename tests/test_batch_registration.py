@@ -17,6 +17,7 @@ from helpers import dump, fixture, make_op_report
 
 from pc98_toolkit import io
 from pc98_toolkit import project_manifest as pm
+from pc98_toolkit.errors import ManifestError
 
 
 class BatchRegistration(unittest.TestCase):
@@ -121,7 +122,7 @@ class BatchRegistration(unittest.TestCase):
         ]
         for request in cases:
             before = deepcopy(self.data)
-            with self.assertRaises(ValueError):
+            with self.assertRaises(ManifestError):
                 pm.add_artifacts(self.data, self.manifest, request)
             self.assertEqual(before, self.data)
         dump(self.batch, {"wrong": []})

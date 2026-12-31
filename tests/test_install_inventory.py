@@ -27,9 +27,10 @@ class InstallationInventory(unittest.TestCase):
             root = Path(directory)
             (root / "scripts").mkdir()
             (root / "scripts" / "command.py").touch()
-            with patch.object(check_quality, "ROOT", root), patch(
-                "subprocess.run", return_value=subprocess.CompletedProcess([], 0)
-            ) as run:
+            with (
+                patch.object(check_quality, "ROOT", root),
+                patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as run,
+            ):
                 self.assertEqual(check_quality.main(), 0)
                 groups = [c.args[0] for c in run.call_args_list if "--check-untyped-defs" in c.args[0]]
                 self.assertEqual(len(groups), 1)

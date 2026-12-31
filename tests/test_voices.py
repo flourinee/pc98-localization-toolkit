@@ -3,6 +3,7 @@ import unittest
 
 from test_relocation import digest
 
+from pc98_toolkit.errors import AdapterError
 from pc98_toolkit.voices import candidates, cosine, playback, review
 
 LINE = dict(id="r", speaker="A", scene="2", text="ﾀﾞ！", embedding=[1, 0])
@@ -31,12 +32,12 @@ class VoiceTests(unittest.TestCase):
         self.assertEqual(record["candidates"][0]["evidence"]["asr"], 1)
         self.assertEqual(cosine([0, 1], [1, 0]), 0)
         for bad in ([0, 0], [1], [0, float("nan")]):
-            with self.assertRaises(ValueError):
+            with self.assertRaises(AdapterError):
                 cosine([1, 0], bad)
         for b in (dict(PAIR, sources={"a": digest(b"")}), dict(PAIR, clips=[]), dict(PAIR, evidence=""), PAIR):
-            with self.assertRaises(ValueError):
+            with self.assertRaises(AdapterError):
                 review([LINE], CLIPS, [b, PAIR])
-        with self.assertRaises(ValueError):
+        with self.assertRaises(AdapterError):
             review([LINE], others, [dict(PAIR, clips=["c"])])
 
     def test_playback(self):

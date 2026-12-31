@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Prepare all original/translated text and the complete glossary for reading."""
+
 import json
 import sys
 from pathlib import Path
@@ -25,12 +26,16 @@ def main():
             raise ValueError("out must differ from inputs")
         snapshot = make_context(tm.load(a.manifest), validate_terms(read_json(a.terminology)), a.overrides)
         tm.atomic_json(a.out, snapshot)
-        print(json.dumps({
-            "ok": True,
-            "full_text_rows": len(snapshot["full_text"]),
-            "terminology_entries": len(snapshot["terminology"]["terms"]),
-            "sha256": tm.digest(a.out.read_bytes()),
-        }))
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "full_text_rows": len(snapshot["full_text"]),
+                    "terminology_entries": len(snapshot["terminology"]["terms"]),
+                    "sha256": tm.digest(a.out.read_bytes()),
+                }
+            )
+        )
         return 0
     except CLI_ERRORS as error:
         p.error(str(error))

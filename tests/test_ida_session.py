@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Offline checks for the toolkit's integration with the external IDA-MCP CLI."""
+
 import json
 import os
 import subprocess
@@ -28,16 +29,25 @@ class IdaSessionTests(unittest.TestCase):
         self.cli.parent.mkdir()
         self.cli.touch()
         self.config = self.folder / "local.json"
-        self.config.write_text(json.dumps({
-            "format": "pc98-toolkit-local-config-v1",
-            "ida": {"cli": "tools/idamcp-hub", "python": sys.executable},
-        }), encoding="utf-8")
+        self.config.write_text(
+            json.dumps(
+                {
+                    "format": "pc98-toolkit-local-config-v1",
+                    "ida": {"cli": "tools/idamcp-hub", "python": sys.executable},
+                }
+            ),
+            encoding="utf-8",
+        )
         self.row = {"instance_id": "i-a", "input_file": str(self.input), "headless": True}
         self.meta = {"input_file": str(self.input), "hash": sha256_file(self.input), "bits": 16}
 
     def replies(self, rows, *results):
-        return ["idamcp-hub 5.2.0", json.dumps({"ida_python": sys.executable}), json.dumps(rows),
-                *(json.dumps(value) for value in results)]
+        return [
+            "idamcp-hub 5.2.0",
+            json.dumps({"ida_python": sys.executable}),
+            json.dumps(rows),
+            *(json.dumps(value) for value in results),
+        ]
 
     def test_default_is_offline_and_qualified_paths_are_relative_to_config(self):
         with patch.object(subprocess, "run") as run:
@@ -77,22 +87,31 @@ class IdaSessionTests(unittest.TestCase):
             rows = [self.row] if selected is None else [self.row, {**self.row, "instance_id": "i-b"}]
             with patch.object(ida, "_run", side_effect=self.replies(rows, self.meta)) as run:
                 result = doctor.inspect(self.config, instance_id=selected, ida_input=self.input)
-            run.assert_called_with(self.cli, "tool", "call", "get_metadata", "--id", "i-a",
-                                   "--timeout", "10", "--params", "{}")
+            run.assert_called_with(
+                self.cli, "tool", "call", "get_metadata", "--id", "i-a", "--timeout", "10", "--params", "{}"
+            )
             self.assertTrue(result["ok"])
             self.assertEqual(result["ida_mcp"]["metadata"], self.meta)
 
     def test_reject_wrong_path_missing_hash_changed_hash_and_error_payloads(self):
-        for update in ({"input_file": "other"}, {"hash": None}, {"hash": "0" * 64},
-                       {"error": {"code": "instance_ambiguous"}}):
+        for update in (
+            {"input_file": "other"},
+            {"hash": None},
+            {"hash": "0" * 64},
+            {"error": {"code": "instance_ambiguous"}},
+        ):
             with patch.object(ida, "_run", side_effect=self.replies([self.row], {**self.meta, **update})):
                 result = doctor.inspect(self.config, ida_input=self.input)
             self.assertFalse(result["ok"])
             self.assertEqual(result["ida_mcp"]["status"], "error")
 
     def test_wrong_interpreter_and_malformed_list_fail(self):
-        for replies in (["idamcp-hub 5.2.0", json.dumps({"ida_python": str(self.cli)})],
-                        self.replies({}), self.replies([self.row, self.row]), ["idamcp-hub 5.2.0", "bad json"]):
+        for replies in (
+            ["idamcp-hub 5.2.0", json.dumps({"ida_python": str(self.cli)})],
+            self.replies({}),
+            self.replies([self.row, self.row]),
+            ["idamcp-hub 5.2.0", "bad json"],
+        ):
             with patch.object(ida, "_run", side_effect=replies):
                 self.assertFalse(doctor.inspect(self.config, check_ida=True)["ok"])
 

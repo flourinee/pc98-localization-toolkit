@@ -39,10 +39,12 @@ def outline(mask, width, height, stride):
 
 
 def legacy_slot(raw, code_format):
-    require(isinstance(raw, str) and re.fullmatch(r"(?:0[xX])?(?:[0-9a-fA-F]{2}){1,2}", raw) is not None,
-            "expected one or two hex bytes")
+    require(
+        isinstance(raw, str) and re.fullmatch(r"(?:0[xX])?(?:[0-9a-fA-F]{2}){1,2}", raw) is not None,
+        "expected one or two hex bytes",
+    )
     code = int(raw, 16)
-    if 0x20 <= code <= 0x7e or 0xa1 <= code <= 0xdf:
+    if 0x20 <= code <= 0x7E or 0xA1 <= code <= 0xDF:
         return code
     lead, trail = divmod(code, 256)
     if code_format == "jis":
@@ -79,7 +81,7 @@ def build(report, payload, family, *, advance_mode="slot", code_format="sjis", m
         require(isinstance(entry["char"], str) and len(entry["char"]) == 1, "expected one Unicode character")
         uni, code = ord(entry["char"]), legacy_slot(entry["code"], code_format)
         require(
-            0 < uni < 65535 and not 0xd800 <= uni <= 0xdfff and uni not in chars and code not in codes,
+            0 < uni < 65535 and not 0xD800 <= uni <= 0xDFFF and uni not in chars and code not in codes,
             "duplicate or non-BMP glyph",
         )
         name = f"uni{uni:04X}"
@@ -142,8 +144,14 @@ def main():
     parser.add_argument("--monochrome", action=argparse.BooleanOptionalAction, default=False)
     args = configured_args(parser, "build-pc98-fonts", "build_win16_ttf.py")
     protect_inputs(args.out, [args.manifest, args.masks])
-    data = build(read_json(args.manifest), args.masks.read_bytes(), args.family, advance_mode=args.advance_mode,
-                 code_format=args.code_format, monochrome=args.monochrome)
+    data = build(
+        read_json(args.manifest),
+        args.masks.read_bytes(),
+        args.family,
+        advance_mode=args.advance_mode,
+        code_format=args.code_format,
+        monochrome=args.monochrome,
+    )
     atomic_write(args.out, data, overwrite=False)
 
 

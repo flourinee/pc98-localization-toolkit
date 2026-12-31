@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Editing model for fingerprinted v2 views; source inputs remain read-only."""
+
 from __future__ import annotations
 
 import re
@@ -18,8 +19,7 @@ from pc98_toolkit.io import json_bytes, protect_inputs, publish_directory, read_
 
 
 class LayoutProject:
-    def __init__(self, manifest: Path, profile: Path, view: Path | None = None,
-                 *, csv_layout: CsvLayout = "full"):
+    def __init__(self, manifest: Path, profile: Path, view: Path | None = None, *, csv_layout: CsvLayout = "full"):
         self.csv_layout = csv_layout
         paths = [manifest, profile]
         if view is not None:
@@ -40,8 +40,11 @@ class LayoutProject:
         self.windows = {name: layout.Window(**values) for name, values in self.profile["windows"].items()}
         self.default = self.profile["initial"]
         self.assigned = self.profile.get("record_windows", {})
-        if (self.default not in self.windows or not self.assigned.keys() <= self.records.keys()
-                or not set(self.assigned.values()) <= self.windows.keys()):
+        if (
+            self.default not in self.windows
+            or not self.assigned.keys() <= self.records.keys()
+            or not set(self.assigned.values()) <= self.windows.keys()
+        ):
             raise ToolkitError("unknown layout window or record ID")
         layout.audit_screen([], self.profile)
         self.previous: dict[Path, dict[str, str]] = {}
@@ -49,9 +52,22 @@ class LayoutProject:
 
     def search(self, query: str) -> list[str]:
         needle = query.casefold()
-        return [key for key, (file, row) in self.records.items() if needle in "\n".join(
-            [key, file, row.get("speaker", ""), row.get("scene", ""), row["original_text"],
-             row["translation_draft"], row["translation_final"]]).casefold()]
+        return [
+            key
+            for key, (file, row) in self.records.items()
+            if needle
+            in "\n".join(
+                [
+                    key,
+                    file,
+                    row.get("speaker", ""),
+                    row.get("scene", ""),
+                    row["original_text"],
+                    row["translation_draft"],
+                    row["translation_final"],
+                ]
+            ).casefold()
+        ]
 
     def writable(self, key: str) -> bool:
         row = self.records[key][1]

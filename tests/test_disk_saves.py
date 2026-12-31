@@ -12,6 +12,8 @@ from disk_fixtures import fat_image
 from helpers import ROOT, cli, dump, skill
 
 disk = skill("build-pc98-disk-toolchain", "disk_saves")
+disk_formats = skill("build-pc98-disk-toolchain", "disk_formats")
+from pc98_toolkit.errors import AdapterError
 from pc98_toolkit.io import digest
 from pc98_toolkit.relocation import relocate
 from pc98_toolkit.static_adapter import SpecAdapter
@@ -114,7 +116,7 @@ class SaveImageTests(unittest.TestCase):
         ]
         for change in changes:
             dump(self.plan, dict(good, **change))
-            with self.subTest(change=change), self.assertRaises(ValueError):
+            with self.subTest(change=change), self.assertRaises((disk_formats.DiskError, AdapterError)):
                 disk.disk_saves(source, self.out, plan=self.plan)
             self.assertFalse(self.out.exists())
         dump(self.plan, good)

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Exercise HDI growth with synthetic disks and an independent read-only FAT parser."""
+
 import json
 import struct
 import tempfile
@@ -27,8 +28,9 @@ class HdiGrowthTests(unittest.TestCase):
         for bits in (12, 16):
             with self.subTest(bits=bits):
                 image, fs, _ = self.prepare(bits=bits)
-                request = dict(needs_growth=True, required_usable_clusters=fs.reserved_value - 2,
-                               root_entries=fs.root_count)
+                request = dict(
+                    needs_growth=True, required_usable_clusters=fs.reserved_value - 2, root_entries=fs.root_count
+                )
                 _, grown, _ = disk.grow_to_fit(image, fs, request, 512 * 1024 * 1024)
                 self.assertEqual(grown.cluster_count, fs.reserved_value - 2)
                 request["required_usable_clusters"] += 1
@@ -42,7 +44,9 @@ class HdiGrowthTests(unittest.TestCase):
         return image, fs, facts
 
     def pack(self, image, fs, workspace, output, **kwargs):
-        report = disk.pack(image, fs, workspace, output, allocation_policy="resize-chain", capacity_policy="grow-hdi", **kwargs)
+        report = disk.pack(
+            image, fs, workspace, output, allocation_policy="resize-chain", capacity_policy="grow-hdi", **kwargs
+        )
         grown = parse_image((output / "rebuilt.hdi").read_bytes(), "hdi")
         final = disk.FatVolume(grown.disk, report["volume"], fs.encoding)
         return report, grown, final
@@ -50,15 +54,20 @@ class HdiGrowthTests(unittest.TestCase):
     def independent_readback(self, image, fs, expected):
         # Do not use production offsets/cluster decoding for the independent reader.
         path = self.root / "independent-fat.img"
-        path.write_bytes(image.disk[fs.offset:fs.offset + fs.total_bytes])
+        path.write_bytes(image.disk[fs.offset : fs.offset + fs.total_bytes])
         before = path.read_bytes()
         reader = PyFat(encoding="cp932", lazy_load=False)
         reader.open(str(path), read_only=True)
         try:
             for name, content in expected.items():
                 entry = reader.root_dir.get_entry(name)
-                data = b"" if not entry.filesize else b"".join(
-                    reader.read_cluster_contents(c) for c in reader.get_cluster_chain(entry.get_cluster()))[:entry.filesize]
+                data = (
+                    b""
+                    if not entry.filesize
+                    else b"".join(
+                        reader.read_cluster_contents(c) for c in reader.get_cluster_chain(entry.get_cluster())
+                    )[: entry.filesize]
+                )
                 self.assertEqual(data, content, name)
         finally:
             reader.close()
@@ -88,8 +97,10 @@ class HdiGrowthTests(unittest.TestCase):
         self.assertEqual(bytes(fs.data), before)
         self.assertEqual(final.find("HELLO.TXT")["clusters"][:2], [2, 4])
         self.assertEqual(final.get_fat(7), fs.get_fat(7))
-        self.assertEqual(final.data[final.cluster_offset(7):final.cluster_offset(7) + final.cluster_bytes],
-                         fs.data[fs.cluster_offset(7):fs.cluster_offset(7) + fs.cluster_bytes])
+        self.assertEqual(
+            final.data[final.cluster_offset(7) : final.cluster_offset(7) + final.cluster_bytes],
+            fs.data[fs.cluster_offset(7) : fs.cluster_offset(7) + fs.cluster_bytes],
+        )
         self.independent_readback(grown, final, {**facts["files"], "HELLO.TXT": content})
         _, again, _ = self.pack(image, fs, work, self.root / "repeat")
         self.assertEqual(grown.raw, again.raw)
@@ -119,8 +130,11 @@ class HdiGrowthTests(unittest.TestCase):
         ):
             with self.subTest(physical=physical, spc=spc):
                 image, fs, facts = self.prepare(bits=12, physical=physical, logical=512, cluster_sectors=spc)
-                request = dict(needs_growth=True, required_usable_clusters=fs.cluster_count + 1,
-                               root_entries=fs.root_count + extra_slots)
+                request = dict(
+                    needs_growth=True,
+                    required_usable_clusters=fs.cluster_count + 1,
+                    root_entries=fs.root_count + extra_slots,
+                )
                 grown, final, growth = disk.grow_to_fit(image, fs, request, 512 * 1024 * 1024)
                 self.assertGreater(grown.disk_size, image.disk_size)
                 self.assertEqual(growth["physical_sector_bytes"], physical)
@@ -130,8 +144,9 @@ class HdiGrowthTests(unittest.TestCase):
                 self.assertEqual(final.find("HELLO.TXT")["clusters"], [2, 4])
                 for row in growth["relocations"]:
                     for side in ("source", "target"):
-                        self.assertEqual(divmod(row[side + "_offset"], physical),
-                                         (row[side + "_lba"], row[side + "_in_sector"]))
+                        self.assertEqual(
+                            divmod(row[side + "_offset"], physical), (row[side + "_lba"], row[side + "_in_sector"])
+                        )
                     if row["region"] == "existing-data-clusters":
                         self.assertEqual(row["source_offset"], fs.cluster_offset(2))
                         self.assertEqual(row["target_offset"], final.cluster_offset(2))
@@ -144,9 +159,15 @@ class HdiGrowthTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 raw, facts = fat_image(kind="hdi", bits=12, physical=512, logical=1024)
                 raw = bytearray(raw)
-                end = (0, 0, facts["cylinders"]) if mode == "cylinder-exclusive" else (
-                    (0, 0, facts["cylinders"] - 1) if mode == "cylinder-inclusive" else
-                    (facts["sectors"] - 1, facts["heads"] - 1, facts["cylinders"] - 1))
+                end = (
+                    (0, 0, facts["cylinders"])
+                    if mode == "cylinder-exclusive"
+                    else (
+                        (0, 0, facts["cylinders"] - 1)
+                        if mode == "cylinder-inclusive"
+                        else (facts["sectors"] - 1, facts["heads"] - 1, facts["cylinders"] - 1)
+                    )
+                )
                 struct.pack_into("<BBH", raw, 4096 + 512 + 12, *end)
                 image = parse_image(raw, "hdi")
                 fs = disk.open_volume(image, partition_end_mode=mode)
@@ -186,10 +207,13 @@ class HdiGrowthTests(unittest.TestCase):
         self.assertGreater(struct.unpack_from("<I", grown.disk, fs.offset + 32)[0], 0xFFFF)
         tail = next(item for item in report["growth"]["relocations"] if item["region"] == "volume-tail")
         self.assertGreater(tail["bytes"], 0)
-        self.assertEqual(grown.disk[tail["target_offset"]:tail["target_offset"] + tail["bytes"]],
-                         image.disk[tail["source_offset"]:tail["source_offset"] + tail["bytes"]])
+        self.assertEqual(
+            grown.disk[tail["target_offset"] : tail["target_offset"] + tail["bytes"]],
+            image.disk[tail["source_offset"] : tail["source_offset"] + tail["bytes"]],
+        )
         self.independent_readback(grown, final, {**facts["files"], "HELLO.TXT": content})
         from hdi_growth import allocation_requirements, grow_to_fit
+
         old_boot = bytearray(image.raw)
         old_boot[image.header_size + fs.offset + 1] = 28
         unsupported = parse_image(old_boot, "hdi")
@@ -205,9 +229,19 @@ class HdiGrowthTests(unittest.TestCase):
         source = self.root / "one.bin"
         source.write_bytes(b"x")
         names = [f"F{i:03}.BIN" for i in range(75)] + [f"TREE/F{i:03}.BIN" for i in range(20)]
-        changes = dump(self.root / "changes.json", {"format": "pc98-fat-changes-v1", "source_sha256": sha(image.raw),
-            "mkdir": ["TREE"], "add": [{"path": name, "source": source.name} for name in names], "delete": []})
-        report, grown, final = self.pack(image, fs, work, self.root / "output", changes=changes, allow_structure_changes=True)
+        changes = dump(
+            self.root / "changes.json",
+            {
+                "format": "pc98-fat-changes-v1",
+                "source_sha256": sha(image.raw),
+                "mkdir": ["TREE"],
+                "add": [{"path": name, "source": source.name} for name in names],
+                "delete": [],
+            },
+        )
+        report, grown, final = self.pack(
+            image, fs, work, self.root / "output", changes=changes, allow_structure_changes=True
+        )
         self.assertGreater(final.root_count, fs.root_count)
         self.assertEqual(len(final.find("TREE")["clusters"]), 2)
         self.assertTrue(report["growth"]["changed"])
@@ -219,7 +253,9 @@ class HdiGrowthTests(unittest.TestCase):
         # Independent fixture mutation: every unowned cluster is reserved as an orphan.
         for cluster in range(8, original.max_cluster + 1):
             for copy in range(original.copies):
-                struct.pack_into("<H", raw, image.header_size + original.fat_start + copy * original.fat_bytes + cluster * 2, 0xFFFF)
+                struct.pack_into(
+                    "<H", raw, image.header_size + original.fat_start + copy * original.fat_bytes + cluster * 2, 0xFFFF
+                )
         image = parse_image(raw, "hdi")
         fs = disk.open_volume(image, partition_end_mode="cylinder-exclusive")
         self.assertEqual(fs.info()["free_clusters"], 0)
@@ -253,7 +289,7 @@ class HdiGrowthTests(unittest.TestCase):
         image, _, facts = self.prepare(bits=16)
         raw = bytearray(image.raw)
         table = image.header_size + image.sector_size
-        raw[table + 32:table + 64] = raw[table:table + 32]
+        raw[table + 32 : table + 64] = raw[table : table + 32]
         struct.pack_into("<H", raw, table + 32 + 10, 60)
         struct.pack_into("<H", raw, table + 14, 60)
         total = (60 * image.heads * image.sectors * image.sector_size - facts["start"]) // 512
@@ -274,15 +310,39 @@ class HdiGrowthTests(unittest.TestCase):
         image, fs, facts = self.prepare(bits=16)
         path = self.root / "original.hdi"
         path.write_bytes(image.raw)
-        config = dump(self.root / "config.json", {"format": options.CONFIG_FORMAT, "skill": "build-pc98-disk-toolchain",
-            "options": {"allocation_policy": "resize-chain", "capacity_policy": "grow-hdi", "partition_end_mode": "cylinder-exclusive"}, "context": {}})
+        config = dump(
+            self.root / "config.json",
+            {
+                "format": options.CONFIG_FORMAT,
+                "skill": "build-pc98-disk-toolchain",
+                "options": {
+                    "allocation_policy": "resize-chain",
+                    "capacity_policy": "grow-hdi",
+                    "partition_end_mode": "cylinder-exclusive",
+                },
+                "context": {},
+            },
+        )
         tool = ROOT / "skills/build-pc98-disk-toolchain/scripts/pc98_disk.py"
         work = self.root / "work"
         bound = ("--config", config)
         cli(tool, "extract", "--image", path, "--out-dir", work, *bound)
         content = b"C" * ((fs.info()["free_clusters"] + 20) * fs.cluster_bytes)
         (work / "files/HELLO.TXT").write_bytes(content)
-        cli(tool, "pack", "--image", path, "--workspace", work, "--out-dir", self.root / "bad", "--capacity-policy", "fixed", *bound, expected=2)
+        cli(
+            tool,
+            "pack",
+            "--image",
+            path,
+            "--workspace",
+            work,
+            "--out-dir",
+            self.root / "bad",
+            "--capacity-policy",
+            "fixed",
+            *bound,
+            expected=2,
+        )
         output = self.root / "good"
         cli(tool, "pack", "--image", path, "--workspace", work, "--out-dir", output, *bound)
         cli(tool, "verify", "--image", output / "rebuilt.hdi", *bound)

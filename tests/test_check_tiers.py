@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Check selection, result accounting and the public verification commands."""
+
 import json
 import sys
 import tempfile
@@ -35,13 +36,17 @@ class TierTests(unittest.TestCase):
         modules = {name.split(".")[0] for name in fast}
         self.assertTrue({"test_op_static", "test_schema_contracts", "test_spec_text"} <= modules)
         self.assertFalse({"test_distribution", "test_project_vcs", "test_translation_exchange"} & modules)
-        with patch.object(loader, "loadTestsFromName", return_value=unittest.TestSuite()), \
-                self.assertRaisesRegex(ValueError, "Empty fast suite"):
+        with (
+            patch.object(loader, "loadTestsFromName", return_value=unittest.TestSuite()),
+            self.assertRaisesRegex(ValueError, "Empty fast suite"),
+        ):
             fast_suite.load_tests(loader, unittest.TestSuite(), None)
 
     def test_fast_only_runs_the_selected_suite_and_propagates_failure(self):
-        with patch.object(check, "validate") as validate, \
-                patch.object(check, "run_command", return_value={"ok": False}) as run:
+        with (
+            patch.object(check, "validate") as validate,
+            patch.object(check, "run_command", return_value={"ok": False}) as run,
+        ):
             self.assertFalse(check.check(self.report, tier="fast"))
             validate.assert_not_called()
             run.assert_called_once()
@@ -56,8 +61,11 @@ class TierTests(unittest.TestCase):
             check.check(self.report, tier="fast", require_full=True)
         argv = ["check", "--tier", "fast"]
         for flag in (["--coverage"], ["--require-full"], ["--merge-coverage", "other"]):
-            with patch.object(sys, "argv", argv + flag), redirect_stderr(StringIO()), \
-                    self.assertRaises(SystemExit) as error:
+            with (
+                patch.object(sys, "argv", argv + flag),
+                redirect_stderr(StringIO()),
+                self.assertRaises(SystemExit) as error,
+            ):
                 check.main()
             self.assertEqual(error.exception.code, 2)
         with patch.object(sys, "argv", argv), patch.object(check, "check", return_value=True) as run:
@@ -70,7 +78,9 @@ class TierTests(unittest.TestCase):
         for name in ("first", "second"):
             (self.folder / f"test_{name}.py").write_text(
                 "import unittest\nclass Sample(unittest.TestCase):\n"
-                "    def test_left(self): pass\n    def test_right(self): pass\n", encoding="utf8")
+                "    def test_left(self): pass\n    def test_right(self): pass\n",
+                encoding="utf8",
+            )
         with redirect_stdout(StringIO()):
             serial = check.run_tests(python, self.folder, "test_*.py", start=self.folder)
             expected = json.loads(stats.read_text("utf8"))
@@ -105,29 +115,44 @@ class TierTests(unittest.TestCase):
         counts = dict.fromkeys(check.COUNT_KEYS, 0)
         counts["tests"] = 1
         workers = [dict(name=name, ok=True, counts=counts, skipped_tests=False) for name in ("a", "b")]
-        for ids, inventory in ((["a", "b"], ["a", "b", "lost"]), (["a", "a"], ["a", "a"]),
-                               (["a", "b"], ["a", "b"]), (["a", ""], ["", "a"])):
+        for ids, inventory in (
+            (["a", "b"], ["a", "b", "lost"]),
+            (["a", "a"], ["a", "a"]),
+            (["a", "b"], ["a", "b"]),
+            (["a", ""], ["", "a"]),
+        ):
             with self.subTest(ids=ids, inventory=inventory):
                 for label, name in zip(("a", "b"), ids, strict=True):
                     digest = fingerprint(inventory)
                     if ids == inventory and name == "b":
                         digest = "different discovery"
-                    atomic_json(self.folder / (label + ".json"),
-                                {"executed_ids": [name], "discovery_sha256": digest})
+                    atomic_json(self.folder / (label + ".json"), {"executed_ids": [name], "discovery_sha256": digest})
                 with patch.object(check, "run_command", side_effect=workers), redirect_stdout(StringIO()):
                     result = check.run_tests(["python"], self.folder, "test_*.py", jobs=2)
                 self.assertFalse(result["ok"])
                 self.assertIn("result_error", result)
 
     def test_integration_retains_all_self_tests_and_the_install_lifecycle(self):
-        with patch("os.cpu_count", return_value=16), patch.object(check, "validate", return_value={"ok": True}), \
-                patch.object(check, "run_tests", return_value={"ok": True}) as tests, \
-                patch.object(check, "run_command", return_value={"ok": True}) as run:
+        with (
+            patch("os.cpu_count", return_value=16),
+            patch.object(check, "validate", return_value={"ok": True}),
+            patch.object(check, "run_tests", return_value={"ok": True}) as tests,
+            patch.object(check, "run_command", return_value={"ok": True}) as run,
+        ):
             self.assertTrue(check.check(self.report, tier="integration"))
             self.assertEqual(tests.call_args.args[-2:], ("test_*.py", 4))
-            self.assertEqual([call.args[0] for call in run.call_args_list], [
-                "compression", "font-adapter", "wqy-sources", "install-smoke", "verify-install",
-                "installed-example", "uninstall-smoke"])
+            self.assertEqual(
+                [call.args[0] for call in run.call_args_list],
+                [
+                    "compression",
+                    "font-adapter",
+                    "wqy-sources",
+                    "install-smoke",
+                    "verify-install",
+                    "installed-example",
+                    "uninstall-smoke",
+                ],
+            )
             self.assertTrue(check.check(self.report))
             self.assertEqual(tests.call_args.args[-2:], ("test_*.py", 1))
         for tier, jobs in (("integration", 0), ("fast", 2)):
@@ -146,18 +171,22 @@ class TierTests(unittest.TestCase):
                 Path(command[-1]).write_text("<coverage/>", encoding="utf8")
             return {"ok": True, "name": label}
 
-        with patch.object(check, "validate", return_value={"ok": True}), \
-                patch.object(check, "source_git", return_value=revision), \
-                patch.object(check, "run_command", side_effect=capture), \
-                patch.object(sys, "argv", ["check", "--tier", "full", "--jobs", "1", "--report", str(self.report)]):
+        with (
+            patch.object(check, "validate", return_value={"ok": True}),
+            patch.object(check, "source_git", return_value=revision),
+            patch.object(check, "run_command", side_effect=capture),
+            patch.object(sys, "argv", ["check", "--tier", "full", "--jobs", "1", "--report", str(self.report)]),
+        ):
             self.assertEqual(check.main(), 0)
         report = json.loads(self.report.read_text("utf8"))
         self.assertEqual(report["tier"], "full")
         self.assertEqual(report["source_git"], revision)
         self.assertIn("coverage", calls["unittests"])
         self.assertIn("test_*.py", calls["unittests"])
-        self.assertEqual(list(calls)[-7:], ["quality", "dependencies", "example", "build-native",
-                                          "check-native", "build-release", "verify-release"])
+        self.assertEqual(
+            list(calls)[-7:],
+            ["quality", "dependencies", "example", "build-native", "check-native", "build-release", "verify-release"],
+        )
         native = Path(calls["build-native"][-1])
         release = Path(calls["build-release"][-1])
         self.assertEqual(Path(calls["check-native"][-1]), native / "package/native-manifest.json")
@@ -179,11 +208,13 @@ class TierTests(unittest.TestCase):
 
     def test_full_rejects_dirty_checkout_stale_coverage_and_source_drift(self):
         clean = {"revision": "abc", "dirty": False}
-        with patch.object(check, "validate", return_value={"ok": True}), \
-                patch.object(check, "integration_checks", return_value=[{"ok": True}]) as integration, \
-                patch.object(check, "acceptance_checks", return_value=[{"ok": True}]) as acceptance, \
-                patch.object(check, "source_git", return_value=dict(clean, dirty=True)) as git, \
-                redirect_stderr(StringIO()):
+        with (
+            patch.object(check, "validate", return_value={"ok": True}),
+            patch.object(check, "integration_checks", return_value=[{"ok": True}]) as integration,
+            patch.object(check, "acceptance_checks", return_value=[{"ok": True}]) as acceptance,
+            patch.object(check, "source_git", return_value=dict(clean, dirty=True)) as git,
+            redirect_stderr(StringIO()),
+        ):
             with self.assertRaisesRegex(ValueError, "unknown check tier"):
                 check.check(self.report, tier="invalid")
             self.assertFalse(check.check(self.report, tier="full"))

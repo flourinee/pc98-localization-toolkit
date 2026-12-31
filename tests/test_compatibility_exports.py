@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Historical flat imports must resolve to the shared implementation."""
+
 import ast
 import importlib
 import runpy

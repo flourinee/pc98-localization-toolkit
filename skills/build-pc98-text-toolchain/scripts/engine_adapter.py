@@ -19,7 +19,14 @@ from pc98_toolkit.engine_adapter import (
 from pc98_toolkit.errors import AdapterError
 
 __all__ = [
-    "AdapterError", "DemoAdapter", "EngineAdapter", "Reference", "StructuralFixup", "Token", "main", "self_test",
+    "AdapterError",
+    "DemoAdapter",
+    "EngineAdapter",
+    "Reference",
+    "StructuralFixup",
+    "Token",
+    "main",
+    "self_test",
     "verify_packed_readback",
 ]
 

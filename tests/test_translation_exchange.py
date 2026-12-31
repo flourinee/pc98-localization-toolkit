@@ -28,9 +28,19 @@ class ExchangeTests(ExchangeFixture):
         report = gaps.scan(data)
         self.assertEqual(report["missing"][0]["blocked"], "locked")
         self.assertEqual(report["suspects"][0]["reason"], "same-as-source")
-        override = dump(self.root / "override.json", {"overrides": [{"id": records[0]["id"],
-            "source_sha256": suite.tm.digest(records[0]["original_text"].encode()),
-            "expected_translation_sha256": suite.tm.digest(records[0]["original_text"].encode()), "translation_final": "已翻译 {NAME}"}]})
+        override = dump(
+            self.root / "override.json",
+            {
+                "overrides": [
+                    {
+                        "id": records[0]["id"],
+                        "source_sha256": suite.tm.digest(records[0]["original_text"].encode()),
+                        "expected_translation_sha256": suite.tm.digest(records[0]["original_text"].encode()),
+                        "translation_final": "已翻译 {NAME}",
+                    }
+                ]
+            },
+        )
         with self.assertRaisesRegex(ValueError, "locked"):
             gaps.scan(data, [override])
         records[0]["locked"] = False
@@ -57,7 +67,10 @@ class ExchangeTests(ExchangeFixture):
         self.assertEqual(data["files"][2]["records"][1].get("translation_final"), "主线的新改动")
         self.assertEqual(data["files"][1]["records"][1].get("translation_final"), "")
         for before_file, after_file in zip(current["files"], data["files"], strict=True):
-            self.assertEqual([r for r in before_file["records"] if r["kind"] != "text"], [r for r in after_file["records"] if r["kind"] != "text"])
+            self.assertEqual(
+                [r for r in before_file["records"] if r["kind"] != "text"],
+                [r for r in after_file["records"] if r["kind"] != "text"],
+            )
         saved = self.master.read_bytes()
         again = gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)
         self.assertFalse(again["applied"])
@@ -85,9 +98,11 @@ class ExchangeTests(ExchangeFixture):
         list(suite.tm.text_records(concurrent))[1][1]["notes"] = "Concurrent mainline edit"
         expected = gaps.json_bytes(concurrent)
         atomic = gaps.tm.atomic_json
+
         def edit_before_write(path, value, **kwargs):
             self.master.write_bytes(expected)
             return atomic(path, value, **kwargs)
+
         with patch.object(gaps.tm, "atomic_json", side_effect=edit_before_write):
             with self.assertRaisesRegex(ValueError, "manifest changed"):
                 gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)
@@ -99,8 +114,11 @@ class ExchangeTests(ExchangeFixture):
         self.export()
         csv_path = self.batch / "translations.csv"
         original = csv_path.read_bytes()
-        for mutation in (lambda rows: rows.pop(), lambda rows: rows.append(dict(rows[0])),
-                         lambda rows: rows[0].update(original_text="changed")):
+        for mutation in (
+            lambda rows: rows.pop(),
+            lambda rows: rows.append(dict(rows[0])),
+            lambda rows: rows[0].update(original_text="changed"),
+        ):
             csv_path.write_bytes(original)
             edit_csv(csv_path, mutation)
             before = self.master.read_bytes()
@@ -135,8 +153,10 @@ class ExchangeTests(ExchangeFixture):
         dump(self.master, self.data)
         self.export()
         self.accept()
-        for alter in (lambda d: d.update(adapter_version="fixture-parser-2"),
-                      lambda d: d["files"][0]["consumer"].update(profile="menu")):
+        for alter in (
+            lambda d: d.update(adapter_version="fixture-parser-2"),
+            lambda d: d["files"][0]["consumer"].update(profile="menu"),
+        ):
             current = copy.deepcopy(self.data)
             alter(current)
             dump(self.master, current)
@@ -158,7 +178,9 @@ class ExchangeTests(ExchangeFixture):
         self.assertTrue(report["ok"])
         damaged = copy.deepcopy(snapshot)
         damaged["full_text"].pop()
-        damaged["snapshot_fingerprint"] = suite.tm.fingerprint({k: v for k, v in damaged.items() if k != "snapshot_fingerprint"})
+        damaged["snapshot_fingerprint"] = suite.tm.fingerprint(
+            {k: v for k, v in damaged.items() if k != "snapshot_fingerprint"}
+        )
         with self.assertRaisesRegex(ValueError, "omits"):
             context.validate_context(damaged, self.data)
 
@@ -173,9 +195,17 @@ class ExchangeTests(ExchangeFixture):
         ledger = dump(self.root / "reviews.json", [review])
         report = suite.unified.audit(self.master, self.terms, ledger, require_full_read=True)
         self.assertFalse(report["ok"])
-        review.update(full_text_read=True, terminology_read=True, full_read_context={"path": "full.json", "sha256": suite.tm.digest(snapshot.read_bytes())})
+        review.update(
+            full_text_read=True,
+            terminology_read=True,
+            full_read_context={"path": "full.json", "sha256": suite.tm.digest(snapshot.read_bytes())},
+        )
         dump(ledger, [review])
-        self.assertTrue(suite.unified.audit(self.master, self.terms, ledger, require_full_read=True,op_report=suite.make_op_report(self.root,data))["ok"])
+        self.assertTrue(
+            suite.unified.audit(
+                self.master, self.terms, ledger, require_full_read=True, op_report=suite.make_op_report(self.root, data)
+            )["ok"]
+        )
         review["terminology_read"] = False
         dump(ledger, [review])
         self.assertFalse(suite.unified.audit(self.master, self.terms, ledger, require_full_read=True)["ok"])
@@ -183,9 +213,24 @@ class ExchangeTests(ExchangeFixture):
     def test_build_and_translation_reuse_typed_local_model_settings(self):
         configs = {}
         for skill in ("translate-pc98-text", "build-pc98-release", "build-pc98-fonts"):
-            configs[skill] = str(dump(self.root / (skill + ".json"), {"format": options.CONFIG_FORMAT, "skill": skill, "options": {}, "context": {}}))
-        project = dump(self.root / "options.json", {"format": options.PROJECT_FORMAT, "skills": configs,
-            "translation_options": {"translation_backend": "local-openai", "local_model": "fixture-model", "local_batch_items": 1}})
+            configs[skill] = str(
+                dump(
+                    self.root / (skill + ".json"),
+                    {"format": options.CONFIG_FORMAT, "skill": skill, "options": {}, "context": {}},
+                )
+            )
+        project = dump(
+            self.root / "options.json",
+            {
+                "format": options.PROJECT_FORMAT,
+                "skills": configs,
+                "translation_options": {
+                    "translation_backend": "local-openai",
+                    "local_model": "fixture-model",
+                    "local_batch_items": 1,
+                },
+            },
+        )
         entries = options.resolve(project)
         for skill in ("translate-pc98-text", "build-pc98-release"):
             self.assertEqual(entries[skill]["options"]["local_model"], "fixture-model")
@@ -194,15 +239,31 @@ class ExchangeTests(ExchangeFixture):
         data = suite.tm.read_json(project)
         data["translation_options"]["local_batch_items"] = 0
         dump(project, data)
-        with self.assertRaises(ValueError):
+        with self.assertRaises(options.ToolkitError):
             options.resolve(project)
 
     def test_configured_gap_cli_applies_accepted_rows_to_mainline(self):
         self.export()
         self.accept()
-        config = dump(self.root / "config.json", {"format": options.CONFIG_FORMAT, "skill": "translate-pc98-text", "options": {}, "context": {}})
+        config = dump(
+            self.root / "config.json",
+            {"format": options.CONFIG_FORMAT, "skill": "translate-pc98-text", "options": {}, "context": {}},
+        )
         script = SKILLS / "translate-pc98-text/scripts/translation_gaps.py"
-        cli(script, "import", "--manifest", self.master, "--batch", self.batch, "--csv", self.batch / "translations.csv", "--terminology", self.terms, "--config", config)
+        cli(
+            script,
+            "import",
+            "--manifest",
+            self.master,
+            "--batch",
+            self.batch,
+            "--csv",
+            self.batch / "translations.csv",
+            "--terminology",
+            self.terms,
+            "--config",
+            config,
+        )
         self.assertEqual(suite.tm.load(self.master)["files"][0]["records"][1].get("translation_final"), "Beta {NAME}")
 
     def test_configured_full_review_requires_current_reading_evidence_and_protects_inputs(self):
@@ -210,22 +271,56 @@ class ExchangeTests(ExchangeFixture):
         row = data["files"][0]["records"][1]
         row.update(translation_draft="Beta", translation_final="Beta")
         dump(self.master, data)
-        config = dump(self.root / "config.json", {"format": options.CONFIG_FORMAT, "skill": "translate-pc98-text", "options": {"require_full_read": True, "op_report":str(suite.make_op_report(self.root,data))}, "context": {}})
+        config = dump(
+            self.root / "config.json",
+            {
+                "format": options.CONFIG_FORMAT,
+                "skill": "translate-pc98-text",
+                "options": {"require_full_read": True, "op_report": str(suite.make_op_report(self.root, data))},
+                "context": {},
+            },
+        )
         scripts = SKILLS / "translate-pc98-text/scripts"
         snapshot = self.root / "full-context.json"
-        prepared = cli(scripts / "prepare_full_context.py", "--manifest", self.master, "--terminology", self.terms,
-                       "--out", snapshot, "--config", config)
+        prepared = cli(
+            scripts / "prepare_full_context.py",
+            "--manifest",
+            self.master,
+            "--terminology",
+            self.terms,
+            "--out",
+            snapshot,
+            "--config",
+            config,
+        )
         self.assertTrue(json.loads(prepared.stdout)["ok"])
         review = suite.review(row)
         ledger = dump(self.root / "ledger.json", [review])
         report_path = self.root / "audit.json"
+
         def audit(expected=0, report=report_path):
-            return cli(scripts / "audit_translation.py", "--manifest", self.master, "--terminology", self.terms,
-                       "--ledger", ledger, "--report", report, "--config", config, expected=expected)
+            return cli(
+                scripts / "audit_translation.py",
+                "--manifest",
+                self.master,
+                "--terminology",
+                self.terms,
+                "--ledger",
+                ledger,
+                "--report",
+                report,
+                "--config",
+                config,
+                expected=expected,
+            )
+
         audit(expected=1)
         self.assertEqual(suite.tm.read_json(report_path)["full_read_evidence"]["missing"], [row["id"]])
-        review.update(full_text_read=True, terminology_read=True,
-                      full_read_context={"path": snapshot.name, "sha256": suite.tm.digest(snapshot.read_bytes())})
+        review.update(
+            full_text_read=True,
+            terminology_read=True,
+            full_read_context={"path": snapshot.name, "sha256": suite.tm.digest(snapshot.read_bytes())},
+        )
         dump(ledger, [review])
         audit()
         report = suite.tm.read_json(report_path)
@@ -242,19 +337,23 @@ class ExchangeTests(ExchangeFixture):
         changed_terms["version"] = "new"
         dump(self.terms, changed_terms)
         audit(expected=1)
-        self.assertIn("terminology is stale", suite.tm.read_json(report_path)["full_read_evidence"]["invalid"][0]["error"])
+        self.assertIn(
+            "terminology is stale", suite.tm.read_json(report_path)["full_read_evidence"]["invalid"][0]["error"]
+        )
         dump(self.terms, suite.term_data())
         row["translation_final"] = "Beta!"
         dump(self.master, data)
         review["translation_sha256"] = suite.tm.digest(b"Beta!")
         dump(ledger, [review])
         audit(expected=1)
-        self.assertIn("reviewed candidate", suite.tm.read_json(report_path)["full_read_evidence"]["invalid"][0]["error"])
+        self.assertIn(
+            "reviewed candidate", suite.tm.read_json(report_path)["full_read_evidence"]["invalid"][0]["error"]
+        )
 
 
 class LocalModelTests(ExchangeFixture):
     def export(self, **kwargs):
-        kwargs.setdefault('handoff_options', {'allow_localized_adaptation': False})
+        kwargs.setdefault("handoff_options", {"allow_localized_adaptation": False})
         return super().export(**kwargs)
 
     def test_resume_only_reuses_matching_validated_batches(self):
@@ -262,12 +361,14 @@ class LocalModelTests(ExchangeFixture):
         base, requests = self.server()
         out = self.root / "results"
         for _ in range(2):
-            local_model.generate(self.batch, self.batch / "translations.csv", out, base=base,
-                                 model="fixture-model", batch_items=1)
+            local_model.generate(
+                self.batch, self.batch / "translations.csv", out, base=base, model="fixture-model", batch_items=1
+            )
         self.assertEqual(len(requests), 2)
         (out / "response-0001.json").write_bytes(b"changed")
-        local_model.generate(self.batch, self.batch / "translations.csv", out, base=base,
-                             model="fixture-model", batch_items=1)
+        local_model.generate(
+            self.batch, self.batch / "translations.csv", out, base=base, model="fixture-model", batch_items=1
+        )
         self.assertEqual(len(requests), 3)
 
     def test_key_requires_secure_transport_and_http_error_has_detail(self):
@@ -275,13 +376,17 @@ class LocalModelTests(ExchangeFixture):
         from io import BytesIO
         from typing import Any
         from urllib.error import HTTPError
+
         args: dict[str, Any] = dict(timeout=1, retries=0, max_response_bytes=1024, api_key="example-key")
         from urllib import request
+
         with patch.object(request, "build_opener") as opener:
             with self.assertRaisesRegex(ValueError, "HTTPS"):
                 local_model.call_local("http://example.invalid", {}, **args)
             opener.return_value.open.assert_not_called()
-            opener.return_value.open.side_effect = HTTPError("url", 400, "bad", Message(), BytesIO(b"invalid model example-key"))
+            opener.return_value.open.side_effect = HTTPError(
+                "url", 400, "bad", Message(), BytesIO(b"invalid model example-key")
+            )
             with self.assertRaisesRegex(ValueError, r"400: invalid model \[redacted\]"):
                 local_model.call_local("http://[::1]", {}, **args)
 
@@ -290,8 +395,9 @@ class LocalModelTests(ExchangeFixture):
         base, requests = self.server(declared_extra=10)
         out = self.root / "short"
         with patch("time.sleep"), self.assertRaisesRegex(ValueError, "2 attempt"):
-            local_model.generate(self.batch, self.batch / "translations.csv", out,
-                                 base=base, model="fixture-model", retries=1)
+            local_model.generate(
+                self.batch, self.batch / "translations.csv", out, base=base, model="fixture-model", retries=1
+            )
         self.assertEqual(len(requests), 2)
         self.assertFalse((out / "translations.csv").exists())
 
@@ -300,8 +406,15 @@ class LocalModelTests(ExchangeFixture):
         before = self.master.read_bytes()
         base, requests = self.server()
         with patch.object(os, "environ", dict(os.environ, PC98_TEST_LOCAL_KEY="synthetic-secret")):
-            result = local_model.generate(self.batch, self.batch / "translations.csv", self.root / "model", base=base,
-                model="fixture-model", batch_items=1, api_key_env="PC98_TEST_LOCAL_KEY")
+            result = local_model.generate(
+                self.batch,
+                self.batch / "translations.csv",
+                self.root / "model",
+                base=base,
+                model="fixture-model",
+                batch_items=1,
+                api_key_env="PC98_TEST_LOCAL_KEY",
+            )
         self.assertEqual(result["translated"], 2)
         self.assertEqual(self.master.read_bytes(), before)
         self.assertEqual(len(requests), 2)
@@ -320,12 +433,16 @@ class LocalModelTests(ExchangeFixture):
     def test_truncated_response_is_not_exported_or_merged(self):
         self.export()
         before = self.master.read_bytes()
+
         def truncate(value):
             value["choices"][0]["finish_reason"] = "length"
             return value
+
         base, _ = self.server(truncate)
         with self.assertRaisesRegex(ValueError, "truncated"):
-            local_model.generate(self.batch, self.batch / "translations.csv", self.root / "failed", base=base, model="fixture-model")
+            local_model.generate(
+                self.batch, self.batch / "translations.csv", self.root / "failed", base=base, model="fixture-model"
+            )
         self.assertFalse((self.root / "failed/translations.csv").exists())
         self.assertEqual(suite.tm.read_json(self.root / "failed/run.json")["status"], "failed")
         self.assertEqual(self.master.read_bytes(), before)
@@ -333,15 +450,41 @@ class LocalModelTests(ExchangeFixture):
     def test_configured_model_and_release_cli_reuse_choices_without_waiving_review(self):
         self.export()
         base, requests = self.server()
-        configs = {name: str(dump(self.root / (name + ".json"), {"format": options.CONFIG_FORMAT, "skill": name,
-                   "options": {}, "context": {}})) for name in ("translate-pc98-text", "build-pc98-release")}
-        project = dump(self.root / "project-options.json", {"format": options.PROJECT_FORMAT, "skills": configs,
-            "translation_options": {"translation_backend": "local-openai", "local_api_base": base,
-                                    "local_model": "fixture-model", "local_batch_items": 1, "local_json_mode": False,
-                                    "allow_localized_adaptation": False}})
+        configs = {
+            name: str(
+                dump(
+                    self.root / (name + ".json"),
+                    {"format": options.CONFIG_FORMAT, "skill": name, "options": {}, "context": {}},
+                )
+            )
+            for name in ("translate-pc98-text", "build-pc98-release")
+        }
+        project = dump(
+            self.root / "project-options.json",
+            {
+                "format": options.PROJECT_FORMAT,
+                "skills": configs,
+                "translation_options": {
+                    "translation_backend": "local-openai",
+                    "local_api_base": base,
+                    "local_model": "fixture-model",
+                    "local_batch_items": 1,
+                    "local_json_mode": False,
+                    "allow_localized_adaptation": False,
+                },
+            },
+        )
         script = SKILLS / "translate-pc98-text/scripts/local_model.py"
-        args = ("--batch", self.batch, "--csv", self.batch / "translations.csv", "--out-dir", self.root / "configured",
-                "--config", project)
+        args = (
+            "--batch",
+            self.batch,
+            "--csv",
+            self.batch / "translations.csv",
+            "--out-dir",
+            self.root / "configured",
+            "--config",
+            project,
+        )
         cli(script, *args, "--backend", "agent", expected=2)
         self.assertEqual(requests, [])
         self.assertFalse((self.root / "configured").exists())
@@ -350,19 +493,36 @@ class LocalModelTests(ExchangeFixture):
         self.assertEqual(len(requests), 2)
         self.assertTrue(all("response_format" not in payload for _, payload, _ in requests))
         manifest = self.root / "release.json"
-        cli(SKILLS / "build-pc98-release/scripts/project_manifest.py", "init", "--manifest", manifest, "--name", "fixture",
-            "--config", project)
+        cli(
+            SKILLS / "build-pc98-release/scripts/project_manifest.py",
+            "init",
+            "--manifest",
+            manifest,
+            "--name",
+            "fixture",
+            "--config",
+            project,
+        )
         created = suite.tm.read_json(manifest)
         self.assertEqual(created["project"]["translation_options"]["local_model"], "fixture-model")
         self.assertEqual(created["stages"]["translation_gaps"]["depends_on"], ["review"])
         self.assertEqual(created["stages"]["font"]["depends_on"], ["translation_gaps"])
-        self.assertTrue(options.resolve(project)["translate-pc98-text"]["execution_plan"]["translation"]["review_required"])
+        self.assertTrue(
+            options.resolve(project)["translate-pc98-text"]["execution_plan"]["translation"]["review_required"]
+        )
 
     def test_context_limit_and_invalid_endpoint_fail_before_requests(self):
         self.export()
         base, requests = self.server()
         with self.assertRaisesRegex(ValueError, "full text"):
-            local_model.generate(self.batch, self.batch / "translations.csv", self.root / "large", base=base, model="fixture-model", max_input_chars=50)
+            local_model.generate(
+                self.batch,
+                self.batch / "translations.csv",
+                self.root / "large",
+                base=base,
+                model="fixture-model",
+                max_input_chars=50,
+            )
         self.assertEqual(requests, [])
         self.assertFalse((self.root / "large").exists())
         for endpoint in ("ftp://example.com/v1", "http://127.0.0.1:1234/v1?token=x", "http://127.0.0.1:1234/v1#frag"):
@@ -371,11 +531,15 @@ class LocalModelTests(ExchangeFixture):
 
     def test_missing_ids_placeholder_loss_and_refusals_are_rejected(self):
         targets = [{"id": "one", "original_text": "Alpha {NAME}"}, {"id": "two", "original_text": "Beta"}]
+
         def reply(items):
             return {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps({"translations": items})}}]}
-        for items in ([{"id": "one", "translation": "A {NAME}"}],
-                      [{"id": "one", "translation": "A"}, {"id": "two", "translation": "B"}],
-                      [{"id": "one", "translation": "A {NAME}"}, {"id": "one", "translation": "B"}]):
+
+        for items in (
+            [{"id": "one", "translation": "A {NAME}"}],
+            [{"id": "one", "translation": "A"}, {"id": "two", "translation": "B"}],
+            [{"id": "one", "translation": "A {NAME}"}, {"id": "one", "translation": "B"}],
+        ):
             with self.assertRaises(ValueError):
                 local_model.decode_reply(reply(items), targets, "fixture-model")
         refused = {"choices": [{"finish_reason": "stop", "message": {"refusal": "cannot complete"}}]}

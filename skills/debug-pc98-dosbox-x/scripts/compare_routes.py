@@ -28,8 +28,10 @@ def capture(manifest, inputs):
     inputs.append(manifest)
     spec = json.loads(raw.decode("utf-8-sig"))
     require(isinstance(spec, dict) and spec.get("format") == "pc98-route-capture-v1", "unknown capture schema")
-    require(spec.get("engine") in ("dosbox-x", "np21w") and spec.get("scope") in ("natural", "diagnostic"),
-            "unknown engine or scope")
+    require(
+        spec.get("engine") in ("dosbox-x", "np21w") and spec.get("scope") in ("natural", "diagnostic"),
+        "unknown engine or scope",
+    )
     root = manifest.parent.resolve()
 
     def read(binding):
@@ -42,12 +44,17 @@ def capture(manifest, inputs):
         return data
 
     trail = json.loads(read(spec.get("trace")).decode("utf-8-sig"))
-    require(isinstance(trail, dict) and trail.get("ok") is True
-            and isinstance(trail.get("events"), list) and trail["events"]
-            and all(isinstance(item, dict) and item.get("kind") for item in trail["events"]),
-            "need a successful nonempty event trace")
+    require(
+        isinstance(trail, dict)
+        and trail.get("ok") is True
+        and isinstance(trail.get("events"), list)
+        and trail["events"]
+        and all(isinstance(item, dict) and item.get("kind") for item in trail["events"]),
+        "need a successful nonempty event trace",
+    )
     if "png" in spec:
         from PIL import Image
+
         require("vram" not in spec and "palette" not in spec, "ambiguous frame input")
         with Image.open(BytesIO(read(spec["png"])), formats=["PNG"]) as image:
             require(image.size == (WIDTH, HEIGHT), "need one unscaled 640x400 client capture")
@@ -57,24 +64,40 @@ def capture(manifest, inputs):
     else:
         pixels = decode(read(spec.get("vram")))
         palette = palette_rgb(read(spec.get("palette")), spec.get("palette_format"))
-        colors = [palette[i:i+3] for i in range(0, 48, 3)]
+        colors = [palette[i : i + 3] for i in range(0, 48, 3)]
         rgb = b"".join(colors[i] for i in pixels)
     for field in ("checkpoint", "build", "initial_state"):
         require(isinstance(spec.get(field), str) and spec[field].strip(), f"missing {field}")
     identity = {key: spec[key] for key in ("checkpoint", "build", "scope", "initial_state")}
-    result = dict(identity=identity, engine=spec["engine"], events=trail["events"], rgb=rgb, sha256=digest(raw),
-                  frame="png" if "png" in spec else "vram")
+    result = dict(
+        identity=identity,
+        engine=spec["engine"],
+        events=trail["events"],
+        rgb=rgb,
+        sha256=digest(raw),
+        frame="png" if "png" in spec else "vram",
+    )
     if "text_vram" in spec:
         binding = spec["text_vram"]
         text = read(binding)
-        require(text and isinstance(binding.get("layout"), str) and binding["layout"].strip(),
-                "text VRAM needs a nonempty dump and declared layout")
+        require(
+            text and isinstance(binding.get("layout"), str) and binding["layout"].strip(),
+            "text VRAM needs a nonempty dump and declared layout",
+        )
         result.update(text_vram=text, text_layout=binding["layout"])
     return result
 
 
-def compare(before, after, *, compare_text=False, compare_addresses=False, ignore_fields=(),
-            base_ignored_fields=DEFAULT_IGNORED, rgb_tolerance=0):
+def compare(
+    before,
+    after,
+    *,
+    compare_text=False,
+    compare_addresses=False,
+    ignore_fields=(),
+    base_ignored_fields=DEFAULT_IGNORED,
+    rgb_tolerance=0,
+):
     require(before["identity"] == after["identity"], "checkpoint, build, initial state or route scope differ")
     require(before["engine"] != after["engine"], "expected one capture from each emulator")
     check_int(rgb_tolerance, "rgb_tolerance", 0, 255)
@@ -87,12 +110,14 @@ def compare(before, after, *, compare_text=False, compare_addresses=False, ignor
     first = next((i for i in range(common) if left[i] != right[i]), common if len(left) != len(right) else None)
 
     def pixels(data):
-        return [data[i:i+3] for i in range(0, len(data), 3)]
+        return [data[i : i + 3] for i in range(0, len(data), 3)]
+
     diff = pixel_difference(pixels(before["rgb"]), pixels(after["rgb"]), WIDTH, HEIGHT)
     ok = first is None and diff["count"] == 0
     extra = {}
     if rgb_tolerance:
         from PIL import Image, ImageChops
+
         frames = [Image.frombytes("RGB", (WIDTH, HEIGHT), item["rgb"]) for item in (before, after)]
         delta = ImageChops.difference(*frames)
         r, g, b = delta.split()
@@ -102,18 +127,39 @@ def compare(before, after, *, compare_text=False, compare_addresses=False, ignor
         extra["rgb_tolerance"] = rgb_tolerance
         ok = first is None and extra["outside_tolerance"]["count"] == 0
     if "text_vram" in before or "text_vram" in after:
-        require("text_vram" in before and "text_vram" in after and before["text_layout"] == after["text_layout"]
-                and len(before["text_vram"]) == len(after["text_vram"]), "different or missing text VRAM layouts")
+        require(
+            "text_vram" in before
+            and "text_vram" in after
+            and before["text_layout"] == after["text_layout"]
+            and len(before["text_vram"]) == len(after["text_vram"]),
+            "different or missing text VRAM layouts",
+        )
         a, b = before["text_vram"], after["text_vram"]
         mismatches = sum(x != y for x, y in zip(a, b, strict=True))
-        extra["text_vram"] = dict(layout=before["text_layout"], size=len(a), different_bytes=mismatches,
-                                  before_sha256=digest(a), after_sha256=digest(b))
+        extra["text_vram"] = dict(
+            layout=before["text_layout"],
+            size=len(a),
+            different_bytes=mismatches,
+            before_sha256=digest(a),
+            after_sha256=digest(b),
+        )
         ok = ok and not mismatches
-    return dict(format="pc98-route-comparison-v1", ok=ok, ignored_fields=sorted(ignored), **extra,
-                identity=before["identity"], compare_text=compare_text, compare_addresses=compare_addresses,
-                first_event_difference=first, event_counts=[len(left), len(right)], visible_rgb=diff,
-                captures={item["engine"]: {"manifest_sha256": item["sha256"], "rgb_sha256": digest(item["rgb"])}
-                          for item in (before, after)})
+    return dict(
+        format="pc98-route-comparison-v1",
+        ok=ok,
+        ignored_fields=sorted(ignored),
+        **extra,
+        identity=before["identity"],
+        compare_text=compare_text,
+        compare_addresses=compare_addresses,
+        first_event_difference=first,
+        event_counts=[len(left), len(right)],
+        visible_rgb=diff,
+        captures={
+            item["engine"]: {"manifest_sha256": item["sha256"], "rgb_sha256": digest(item["rgb"])}
+            for item in (before, after)
+        },
+    )
 
 
 def main():
@@ -131,9 +177,15 @@ def main():
         inputs: list[Path] = []
         a, b = capture(args.before, inputs), capture(args.after, inputs)
         protect_inputs(args.report, inputs)
-        report = compare(a, b, compare_text=args.compare_text, compare_addresses=args.compare_addresses,
-                         ignore_fields=args.ignore_field, base_ignored_fields=args.base_ignore_field,
-                         rgb_tolerance=args.rgb_tolerance)
+        report = compare(
+            a,
+            b,
+            compare_text=args.compare_text,
+            compare_addresses=args.compare_addresses,
+            ignore_fields=args.ignore_field,
+            base_ignored_fields=args.base_ignore_field,
+            rgb_tolerance=args.rgb_tolerance,
+        )
         atomic_json(args.report, report)
         print(json.dumps(report, ensure_ascii=False))
         return 0 if report["ok"] else 1

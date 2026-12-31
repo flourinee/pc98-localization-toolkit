@@ -16,6 +16,7 @@ from .static_op_spec import INTEGER_TYPES
 @dataclass(frozen=True)
 class PageBinding:
     """Both sides are indexed by real instruction starts on the destination page."""
+
     before: Mapping[int, Token]
     after: Mapping[int, Token]
     offsets: Mapping[int, int]
@@ -82,7 +83,9 @@ def direct_fields(
         for parameter in rule["operands"]:
             if "target" not in parameter:
                 continue
-            require(old.kind != "text" or "text_span" in old.metadata, "mixed text/address record needs a verified span")
+            require(
+                old.kind != "text" or "text_span" in old.metadata, "mixed text/address record needs a verified span"
+            )
             key = parameter["name"]
             destination = adapter.target(old, key)
             binding = adapter.bindings.get((old.metadata["id"], key))
@@ -116,8 +119,9 @@ def checked_text_bytes(adapter: AddressReader, token: Token, raw: bytes, current
     return bytes(expected)
 
 
-def verify_fields(adapter: AddressReader, before: Sequence[Token], after: Sequence[Token],
-                  *, no_edit: bool = False) -> None:
+def verify_fields(
+    adapter: AddressReader, before: Sequence[Token], after: Sequence[Token], *, no_edit: bool = False
+) -> None:
     """Derive allowed changes from the original instructions, never from a proposed fixup."""
     template = b"".join(a.raw if a.kind != "text" else b.raw for a, b in zip(before, after, strict=False))
     fields = direct_fields(adapter, before, after, no_edit=no_edit)

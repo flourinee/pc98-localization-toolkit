@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Review PC-98 text, preview window metrics and publish a separate edition."""
+
 from __future__ import annotations
 
 import sys
@@ -55,9 +56,17 @@ class Editor:
         ttk.Button(nav, text="上页", width=5, command=lambda: self.move(-1)).pack(side="right")
         scroll = ttk.Scrollbar(left)
         scroll.pack(side="right", fill="y")
-        self.rows = tk.Listbox(left, width=36, borderwidth=0, highlightthickness=1, activestyle="none",
-                               yscrollcommand=scroll.set, exportselection=False, selectbackground="#215b72",
-                               font=("TkDefaultFont", 10))
+        self.rows = tk.Listbox(
+            left,
+            width=36,
+            borderwidth=0,
+            highlightthickness=1,
+            activestyle="none",
+            yscrollcommand=scroll.set,
+            exportselection=False,
+            selectbackground="#215b72",
+            font=("TkDefaultFont", 10),
+        )
         self.rows.pack(fill="both", expand=True)
         scroll.configure(command=self.rows.yview)
         self.rows.bind("<<ListboxSelect>>", self.choose)
@@ -66,12 +75,22 @@ class Editor:
         detail.grid(row=0, column=1, sticky="nsew")
         self.heading = ttk.Label(detail, font=("TkDefaultFont", 11, "bold"))
         self.heading.pack(anchor="w", pady=(0, 6))
-        self.source = tk.Text(detail, height=6, wrap="char", borderwidth=0, background="#e9eff4",
-                              width=36, padx=10, pady=8, font=("TkDefaultFont", 11))
+        self.source = tk.Text(
+            detail,
+            height=6,
+            wrap="char",
+            borderwidth=0,
+            background="#e9eff4",
+            width=36,
+            padx=10,
+            pady=8,
+            font=("TkDefaultFont", 11),
+        )
         self.source.pack(fill="x")
         ttk.Label(detail, text="终稿  ·  仅确认后的文字会进入导出文件").pack(anchor="w", pady=(12, 5))
-        self.edit = tk.Text(detail, height=6, width=36, wrap="char", undo=True, padx=10,
-                            pady=8, font=("TkDefaultFont", 12))
+        self.edit = tk.Text(
+            detail, height=6, width=36, wrap="char", undo=True, padx=10, pady=8, font=("TkDefaultFont", 12)
+        )
         self.edit.pack(fill="x")
         self.edit.bind("<<Modified>>", self.modified)
         actions = ttk.Frame(detail)
@@ -108,7 +127,7 @@ class Editor:
             self.refresh()
 
     def refresh(self):
-        self.page = self.keys[self.start:self.start + self.PAGE]
+        self.page = self.keys[self.start : self.start + self.PAGE]
         self.rows.delete(0, "end")
         for key in self.page:
             row = self.project.records[key][1]
@@ -172,23 +191,36 @@ class Editor:
             return
         screens = result["screens"]
         index = max(0, self.sample.current())
-        self.sample.configure(values=[f"{i + 1}  " + "  ".join(f"{k}={v}" for k, v in screen["sample"].items())
-                                      for i, screen in enumerate(screens)])
+        self.sample.configure(
+            values=[
+                f"{i + 1}  " + "  ".join(f"{k}={v}" for k, v in screen["sample"].items())
+                for i, screen in enumerate(screens)
+            ]
+        )
         self.sample.current(index)
-        scale = max(.01, min(3, (self.canvas.winfo_width() - 28) / window.width,
-                              (self.canvas.winfo_height() - 28) / window.height))
-        self.canvas.create_rectangle(12, 12, 12 + scale * window.width, 12 + scale * window.height,
-                                     outline="#4caab0", fill="#152d40")
+        scale = max(
+            0.01,
+            min(3, (self.canvas.winfo_width() - 28) / window.width, (self.canvas.winfo_height() - 28) / window.height),
+        )
+        self.canvas.create_rectangle(
+            12, 12, 12 + scale * window.width, 12 + scale * window.height, outline="#4caab0", fill="#152d40"
+        )
         for glyph in screens[index]["draws"]:
             x, y = glyph["x"], glyph["y"]
             inside = x + glyph["width"] <= window.width and y + window.line <= window.height
-            self.canvas.create_text(12 + scale * (x + glyph["width"] / 2), 12 + scale * (y + window.line / 2),
-                                    text=glyph["char"], fill="#edf6fa" if inside else "#ff866e",
-                                    font=("TkFixedFont", -max(1, int(scale * min(window.cell, window.line)))))
+            self.canvas.create_text(
+                12 + scale * (x + glyph["width"] / 2),
+                12 + scale * (y + window.line / 2),
+                text=glyph["char"],
+                fill="#edf6fa" if inside else "#ff866e",
+                font=("TkFixedFont", -max(1, int(scale * min(window.cell, window.line)))),
+            )
         faults = len(result["problems"])
         state = f"超框 {faults} 个字形" if faults else "全部样本在框内"
-        self.status.configure(text=f"{window.width} × {window.height} px  ·  {len(screens)} 个样本  ·  {state}",
-                              foreground="#ae3838" if faults else "#17624a")
+        self.status.configure(
+            text=f"{window.width} × {window.height} px  ·  {len(screens)} 个样本  ·  {state}",
+            foreground="#ae3838" if faults else "#17624a",
+        )
 
     def approve(self, event=None):
         if self.current:
@@ -219,7 +251,8 @@ class Editor:
 
     def close(self):
         if (self.text() == self.saved and not self.project.dirty) or self.dialogs.askyesno(
-                "未导出修改", "放弃未确认或未导出的改动并退出？"):
+            "未导出修改", "放弃未确认或未导出的改动并退出？"
+        ):
             self.root.destroy()
 
 
@@ -239,6 +272,7 @@ def main():
             return
         import tkinter as tk
         from tkinter import messagebox, ttk
+
         try:
             root = tk.Tk()
         except tk.TclError as error:

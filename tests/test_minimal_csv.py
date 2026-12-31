@@ -7,6 +7,8 @@ import unittest
 import helpers as suite
 from helpers import SKILLS, ExchangeFixture, cli, dump, edit_csv, gaps, local_model, options, skill
 
+from pc98_toolkit.errors import ToolkitError
+
 restore_batch = skill("translate-pc98-text", "restore_text_structure").restore_batch
 
 
@@ -33,10 +35,17 @@ class MinimalCsvTests(ExchangeFixture):
         with path.open(encoding="utf-8-sig", newline="") as handle:
             self.assertEqual(csv.DictReader(handle).fieldnames, list(suite.tm.MINIMAL_FIELDS))
         self.assertEqual(suite.tm.import_view(self.data, path, "minimal"), self.data)
-        edit_csv(path, lambda rows: rows[0].update(translation_draft="First {NAME}", translation_second="Second {NAME}", translation_final="Final {NAME}"))
+        edit_csv(
+            path,
+            lambda rows: rows[0].update(
+                translation_draft="First {NAME}", translation_second="Second {NAME}", translation_final="Final {NAME}"
+            ),
+        )
         result = suite.tm.import_view(self.data, path, "minimal")
         first = dict(result["files"][0]["records"][1])
-        self.assertEqual([first[key] for key in suite.tm.TRANSLATION_FIELDS], ["First {NAME}", "Second {NAME}", "Final {NAME}"])
+        self.assertEqual(
+            [first[key] for key in suite.tm.TRANSLATION_FIELDS], ["First {NAME}", "Second {NAME}", "Final {NAME}"]
+        )
         self.assertEqual(result["files"][1:], self.data["files"][1:])
         with self.assertRaisesRegex(ValueError, "stale"):
             suite.tm.import_view(result, path, "minimal")
@@ -45,10 +54,14 @@ class MinimalCsvTests(ExchangeFixture):
         path = self.root / "minimal.csv"
         suite.tm.export_views(self.data, path, self.root / "controls.json", "minimal")
         original = path.read_bytes()
-        for change in (lambda rows: rows.pop(), lambda rows: rows.append(dict(rows[0])), lambda rows: rows[0].update(offset="0xFFFF")):
+        for change in (
+            lambda rows: rows.pop(),
+            lambda rows: rows.append(dict(rows[0])),
+            lambda rows: rows[0].update(offset="0xFFFF"),
+        ):
             path.write_bytes(original)
             edit_csv(path, change)
-            with self.assertRaises(ValueError):
+            with self.assertRaises(ToolkitError):
                 suite.tm.import_view(self.data, path, "minimal")
         path.write_bytes(original)
         changed = copy.deepcopy(self.data)
@@ -71,8 +84,10 @@ class MinimalCsvTests(ExchangeFixture):
             writer.writeheader()
             for file, record in suite.tm.text_records(data):
                 row = suite.tm.row_for(file, record)
-                row["translation_fingerprint"] = suite.tm.fingerprint({key:record.get(key) for key in suite.tm.LEGACY_EDITABLE})
-                writer.writerow({key:row[key] for key in fields})
+                row["translation_fingerprint"] = suite.tm.fingerprint(
+                    {key: record.get(key) for key in suite.tm.LEGACY_EDITABLE}
+                )
+                writer.writerow({key: row[key] for key in fields})
         self.assertEqual(suite.tm.import_view(data, path), data)
         next(suite.tm.text_records(data))[1]["translation_second"] = "new second pass"
         with self.assertRaisesRegex(ValueError, "stale"):
@@ -83,7 +98,12 @@ class MinimalCsvTests(ExchangeFixture):
         csv_path = self.batch / "translations.csv"
         with csv_path.open(encoding="utf-8-sig", newline="") as handle:
             self.assertEqual(csv.DictReader(handle).fieldnames, list(suite.tm.MINIMAL_FIELDS))
-        edit_csv(csv_path, lambda rows: rows[0].update(translation_draft="First {NAME}", translation_second="Second {NAME}", translation_final="Final {NAME}"))
+        edit_csv(
+            csv_path,
+            lambda rows: rows[0].update(
+                translation_draft="First {NAME}", translation_second="Second {NAME}", translation_final="Final {NAME}"
+            ),
+        )
         before = self.master.read_bytes()
         pending = gaps.import_batch(self.master, self.batch, csv_path, self.terms)
         self.assertFalse(pending["applied"])
@@ -100,7 +120,10 @@ class MinimalCsvTests(ExchangeFixture):
     def test_minimal_gap_decisions_and_control_failures_never_overwrite_mainline(self):
         self.export(csv_layout="minimal")
         csv_path = self.batch / "translations.csv"
-        edit_csv(csv_path, lambda rows: rows[0].update(translation_draft="lost placeholder", translation_final="Final {NAME}"))
+        edit_csv(
+            csv_path,
+            lambda rows: rows[0].update(translation_draft="lost placeholder", translation_final="Final {NAME}"),
+        )
         decide(self.batch / "decisions.json")
         before = self.master.read_bytes()
         self.assertFalse(gaps.import_batch(self.master, self.batch, csv_path, self.terms)["ok"])
@@ -127,10 +150,12 @@ class MinimalCsvTests(ExchangeFixture):
         dump(self.batch / "batch.json", meta)
         baselines = {row["fixed"]["id"]: row["fixed"]["baseline_fingerprint"] for row in meta["records"]}
         csv_path = self.batch / "translations.csv"
+
         def edit(rows):
             for row in rows:
                 row["baseline_fingerprint"] = baselines[row["id"]]
             rows[0].update(translation="Final {NAME}", decision="accept")
+
         edit_csv(csv_path, edit)
         report = gaps.review_context(self.master, self.batch, csv_path, self.terms, self.root / "review.json")
         self.assertGreater(report["candidate_rows"], 0)
@@ -146,7 +171,14 @@ class MinimalCsvTests(ExchangeFixture):
         self.export(csv_layout="minimal", target_field="translation_draft")
         base, received = self.server()
         out = self.root / "model"
-        local_model.generate(self.batch, self.batch / "translations.csv", out, base=base, model="fixture-model", allow_localized_adaptation=False)
+        local_model.generate(
+            self.batch,
+            self.batch / "translations.csv",
+            out,
+            base=base,
+            model="fixture-model",
+            allow_localized_adaptation=False,
+        )
         meta, _ = gaps.load_batch(self.batch)
         rows = gaps.read_csv(out / "translations.csv", meta)
         self.assertTrue(all(row["decision"] == "pending" for row in rows))
@@ -161,21 +193,53 @@ class MinimalCsvTests(ExchangeFixture):
         self.assertTrue(all(row["decision"] == "pending" for row in final_rows))
 
     def test_configured_minimal_cli_uses_the_shared_layout_option(self):
-        config = dump(self.root / "config.json", {"format": options.CONFIG_FORMAT, "skill": "build-pc98-text-toolchain",
-            "options": {"text_csv_layout": "minimal", "enable_project_vcs": True}, "context": {}})
+        config = dump(
+            self.root / "config.json",
+            {
+                "format": options.CONFIG_FORMAT,
+                "skill": "build-pc98-text-toolchain",
+                "options": {"text_csv_layout": "minimal", "enable_project_vcs": True},
+                "context": {},
+            },
+        )
         tool = SKILLS / "build-pc98-text-toolchain/scripts/text_manifest.py"
         path = self.root / "configured.csv"
-        cli(tool, "export", "--manifest", self.master, "--csv", path, "--controls", self.root / "controls.json", "--config", config)
+        cli(
+            tool,
+            "export",
+            "--manifest",
+            self.master,
+            "--csv",
+            path,
+            "--controls",
+            self.root / "controls.json",
+            "--config",
+            config,
+        )
         edit_csv(path, lambda rows: rows[0].update(translation_second="Second {NAME}"))
         cli(tool, "import", "--manifest", self.master, "--csv", path, "--out", self.master, "--config", config)
-        self.assertEqual(suite.tm.load(self.master)["files"][0]["records"][1].get("translation_second"), "Second {NAME}")
+        self.assertEqual(
+            suite.tm.load(self.master)["files"][0]["records"][1].get("translation_second"), "Second {NAME}"
+        )
         self.assertFalse(self.master.with_name("master.json.bak").exists())
-        exported=self.root/'stream.csv'
-        cli(SKILLS/'build-pc98-text-toolchain/scripts/export_stream_records.py','--input',self.master,'--text-csv',exported,
-            '--controls',self.root/'stream-controls.json','--manifest',self.root/'stream-manifest.json','--source-root',self.root,
-            '--config',config)
-        with exported.open(encoding='utf-8-sig',newline='') as handle:
-            self.assertEqual(csv.DictReader(handle).fieldnames,list(suite.tm.MINIMAL_FIELDS))
+        exported = self.root / "stream.csv"
+        cli(
+            SKILLS / "build-pc98-text-toolchain/scripts/export_stream_records.py",
+            "--input",
+            self.master,
+            "--text-csv",
+            exported,
+            "--controls",
+            self.root / "stream-controls.json",
+            "--manifest",
+            self.root / "stream-manifest.json",
+            "--source-root",
+            self.root,
+            "--config",
+            config,
+        )
+        with exported.open(encoding="utf-8-sig", newline="") as handle:
+            self.assertEqual(csv.DictReader(handle).fieldnames, list(suite.tm.MINIMAL_FIELDS))
 
 
 if __name__ == "__main__":

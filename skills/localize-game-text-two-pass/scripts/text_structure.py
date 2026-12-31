@@ -21,8 +21,19 @@ from pc98_toolkit.text_structure import (
 )
 
 __all__ = [
-    "DEFAULT_PLACEHOLDERS", "FORMAT", "digest", "ensure_plain", "find_spans", "fingerprint", "main",
-    "protect_inputs", "restore_text", "restore_validated", "split_text", "validate_structure", "write_new",
+    "DEFAULT_PLACEHOLDERS",
+    "FORMAT",
+    "digest",
+    "ensure_plain",
+    "find_spans",
+    "fingerprint",
+    "main",
+    "protect_inputs",
+    "restore_text",
+    "restore_validated",
+    "split_text",
+    "validate_structure",
+    "write_new",
 ]
 
 if __name__ == "__main__":

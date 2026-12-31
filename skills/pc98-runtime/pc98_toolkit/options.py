@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Resolve skill/project configurations and bind CLI defaults."""
+
 from __future__ import annotations
 
 import argparse
@@ -30,18 +31,41 @@ PROJECT_FORMAT = "pc98-project-options-v1"
 PROJECT_VCS_STATE = ".pc98-vcs.json"
 
 RUN_OPTION_KEYS = (
-    "build_both_emulator_fonts", "translation_subagents", "skip_second_pass_and_review",
-    "allow_runtime_checks", "build_music", "extract_cg", "build_hdi_image", "enable_project_vcs",
+    "build_both_emulator_fonts",
+    "translation_subagents",
+    "skip_second_pass_and_review",
+    "allow_runtime_checks",
+    "build_music",
+    "extract_cg",
+    "build_hdi_image",
+    "enable_project_vcs",
     "font_deployment",
 )
 FONT_DEPLOYMENTS = ("emulator", "embedded")
 TRANSLATION_OPTION_KEYS = (
-    "translation_backend", "target_language", "local_api_base", "local_model", "local_api_key_env",
-    "local_temperature", "local_max_tokens", "local_timeout_seconds", "local_retries", "local_batch_items",
-    "local_context_mode", "local_window_before", "local_window_after",
-    "local_max_input_chars", "local_max_response_bytes", "local_json_mode", "gap_include_suspects",
-    "gap_target_field", "gap_project_name", "text_csv_layout",
-    "require_two_pass", "require_independent_review", "require_full_read",
+    "translation_backend",
+    "target_language",
+    "local_api_base",
+    "local_model",
+    "local_api_key_env",
+    "local_temperature",
+    "local_max_tokens",
+    "local_timeout_seconds",
+    "local_retries",
+    "local_batch_items",
+    "local_context_mode",
+    "local_window_before",
+    "local_window_after",
+    "local_max_input_chars",
+    "local_max_response_bytes",
+    "local_json_mode",
+    "gap_include_suspects",
+    "gap_target_field",
+    "gap_project_name",
+    "text_csv_layout",
+    "require_two_pass",
+    "require_independent_review",
+    "require_full_read",
     "allow_localized_adaptation",
 )
 REVIEW_REQUIREMENTS = ("require_two_pass", "require_independent_review", "require_full_read")
@@ -84,6 +108,22 @@ def validate_review_options(values: Mapping[str, Any]) -> None:
         raise ToolkitError("skip_second_pass_and_review conflicts with required review methods")
 
 
+def _apply_review_defaults(effective: dict[str, Any], explicit: Mapping[str, Any]) -> None:
+    validate_review_options(explicit)
+    if effective.get("skip_second_pass_and_review", False):
+        for key in REVIEW_REQUIREMENTS:
+            if key in effective and key not in explicit:
+                effective[key] = False
+
+
+def _cli_review_overrides(effective: dict[str, Any], before_cli: Mapping[str, Any], remaining: Sequence[str]) -> None:
+    if effective.get("skip_second_pass_and_review", False) and not before_cli.get("skip_second_pass_and_review", False):
+        for key in REVIEW_REQUIREMENTS:
+            flag = "--" + key.replace("_", "-")
+            if key in effective and flag not in remaining and not any(arg.startswith(flag + "=") for arg in remaining):
+                effective[key] = False
+
+
 def validate_run_options(values: object) -> None:
     if not isinstance(values, dict) or set(values) - set(RUN_OPTION_KEYS):
         raise ToolkitError("run_options contains unknown settings")
@@ -97,6 +137,28 @@ def validate_run_options(values: object) -> None:
         raise ToolkitError("font_deployment=embedded conflicts with build_both_emulator_fonts=true")
 
 
+def _translation_plan(values: Mapping[str, Any]) -> dict[str, Any]:
+    actor = "agent-selected" if values["translation_subagents"] else "main-agent"
+    backend = values.get("translation_backend", "agent")
+    skip = values["skip_second_pass_and_review"]
+    independent = False if skip else values.get("require_independent_review", True)
+    plan: dict[str, Any] = {
+        "draft": "local-model" if backend == "local-openai" else actor,
+        "draft_coordinator": actor,
+        "backend": backend,
+        "second_pass": "skipped" if skip else "required" if values.get("require_two_pass", False) else "not-requested",
+        "review": "skipped" if skip else "independent-review" if independent else actor,
+        "review_required": not skip,
+        "subagents_allowed": values["translation_subagents"],
+        "require_two_pass": False if skip else values.get("require_two_pass", False),
+        "require_independent_review": independent,
+        "require_full_read": False if skip else values.get("require_full_read", False),
+    }
+    if independent and backend == "agent" and not values["translation_subagents"]:
+        plan["review_note"] = "independent review without subagents requires an external or human reviewer"
+    return plan
+
+
 def execution_plan(entry: Mapping[str, Any]) -> dict[str, Any]:
     values = entry["options"]
     plan: dict[str, Any] = {}
@@ -106,22 +168,15 @@ def execution_plan(entry: Mapping[str, Any]) -> dict[str, Any]:
     if "font_deployment" in values:
         plan["font_deployment"] = deployment
     if "build_both_emulator_fonts" in values:
-        plan["emulator_font_targets"] = ([] if deployment == "embedded" else
-                                         ["np2", "dosbox-x"] if values["build_both_emulator_fonts"] else ["project-selected-target"])
+        plan["emulator_font_targets"] = (
+            []
+            if deployment == "embedded"
+            else ["np2", "dosbox-x"]
+            if values["build_both_emulator_fonts"]
+            else ["project-selected-target"]
+        )
     if "translation_subagents" in values:
-        actor = "agent-selected" if values["translation_subagents"] else "main-agent"
-        backend = values.get("translation_backend", "agent")
-        skip = values["skip_second_pass_and_review"]
-        plan["translation"] = {
-            "draft": "local-model" if backend == "local-openai" else actor,
-            "draft_coordinator": actor,
-            "backend": backend,
-            "second_pass": "skipped" if skip else "required" if values.get("require_two_pass", False) else "not-requested",
-            "review": "skipped" if skip else "independent-review" if values.get("require_independent_review", False) else actor,
-            "review_required": not skip,
-            "subagents_allowed": values["translation_subagents"],
-            **{key: values.get(key, False) for key in REVIEW_REQUIREMENTS},
-        }
+        plan["translation"] = _translation_plan(values)
     if "allow_runtime_checks" in values:
         plan["runtime_checks"] = "allowed" if values["allow_runtime_checks"] else "skipped-by-request"
     if "build_hdi_image" in values:
@@ -225,12 +280,14 @@ def _resolve_one(
     if set(supplied) - set(spec["options"]):
         raise ToolkitError(f"unknown options: {sorted(set(supplied) - set(spec['options']))}")
     project_overrides = {k: v for k, v in (project_options or {}).items() if k in spec["options"]}
+    explicit = {**supplied, **project_overrides}
     effective = {}
     for key, definition in spec["options"].items():
         value = project_overrides.get(key, supplied.get(key, definition["default"]))
         base = project_root if key in project_overrides and project_root else path.parent
         effective[key] = _option_value(key, value, definition, base)
     validate_run_options({key: value for key, value in effective.items() if key in RUN_OPTION_KEYS})
+    _apply_review_defaults(effective, explicit)
     validate_review_options(effective)
     files = {key: _context_file(path.parent / value, spec, key) for key, value in context.items()}
     result: dict[str, Any] = {"skill": raw["skill"], "options": effective, "context": files}
@@ -302,8 +359,13 @@ def inherit(
     }
 
 
-def configured_args(parser: argparse.ArgumentParser, skill: str, script: str,
-                    argv: Sequence[str] | None = None, skills_root: Path = SKILLS) -> argparse.Namespace:
+def configured_args(
+    parser: argparse.ArgumentParser,
+    skill: str,
+    script: str,
+    argv: Sequence[str] | None = None,
+    skills_root: Path = SKILLS,
+) -> argparse.Namespace:
     """Resolve a CLI invocation; --config provides defaults, explicit CLI flags win."""
     arguments = list(sys.argv[1:] if argv is None else argv)
     meta = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
@@ -329,12 +391,19 @@ def configured_args(parser: argparse.ArgumentParser, skill: str, script: str,
         effective_options = dict(entry["options"])
         for dest, key in bindings.items():
             value = getattr(result, dest)
-            effective_options[key] = [str(v) if isinstance(v, Path) else v for v in value] if isinstance(value, list) else str(value) if isinstance(value, Path) else value
+            effective_options[key] = (
+                [str(v) if isinstance(v, Path) else v for v in value]
+                if isinstance(value, list)
+                else str(value)
+                if isinstance(value, Path)
+                else value
+            )
         effective_context = dict(entry["context"])
         for dest, key in context_bindings.items():
             context_path = getattr(result, dest, None)
             if context_path and str(Path(context_path).resolve()) != effective_context.get(key, {}).get("path"):
                 effective_context[key] = _context_file(context_path, spec, key)
+        _cli_review_overrides(effective_options, entry["options"], remaining)
         validate_run_options({k: v for k, v in effective_options.items() if k in RUN_OPTION_KEYS})
         validate_review_options(effective_options)
         if config.show_options:
@@ -366,7 +435,9 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.command == "init":
-            names = list(dict.fromkeys(args.skill or sorted(p.parent.parent.name for p in SKILLS.glob("*/config/defaults.json"))))
+            names = list(
+                dict.fromkeys(args.skill or sorted(p.parent.parent.name for p in SKILLS.glob("*/config/defaults.json")))
+            )
             configs = {name: read_json(SKILLS / name / "config" / "defaults.json") for name in names if catalog(name)}
             for filename in [*(name + ".json" for name in names), "project.json"]:
                 if (args.out_dir / filename).exists():
@@ -379,7 +450,12 @@ def main() -> int:
             translation_options = {key: defaults[key]["default"] for key in TRANSLATION_OPTION_KEYS}
             atomic_json(
                 args.out_dir / "project.json",
-                {"format": PROJECT_FORMAT, "run_options": run_options, "translation_options": translation_options, "skills": {name: name + ".json" for name in names}},
+                {
+                    "format": PROJECT_FORMAT,
+                    "run_options": run_options,
+                    "translation_options": translation_options,
+                    "skills": {name: name + ".json" for name in names},
+                },
                 overwrite=False,
             )
             result: dict[str, Any] = {"configs": names, "project": str(args.out_dir / "project.json")}

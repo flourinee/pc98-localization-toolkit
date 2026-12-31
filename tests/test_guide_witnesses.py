@@ -4,15 +4,22 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/pc98-runtime"))
+from pc98_toolkit.errors import AdapterError
 from pc98_toolkit.guides import guide, speakers
 
 
 class Witnesses(unittest.TestCase):
     def test_grouping(self):
         def sample(x, taken=True, condition="A"):
-            return {"initial": {"x": x}, "status": "end", "constraints": [{"condition": condition, "step": 0}],
-                    "events": [{"record_id": "branch", "taken": taken},
-                               {"record_id": "goal", "step": 1, "state_before": {"value": x + 1}}]}
+            return {
+                "initial": {"x": x},
+                "status": "end",
+                "constraints": [{"condition": condition, "step": 0}],
+                "events": [
+                    {"record_id": "branch", "taken": taken},
+                    {"record_id": "goal", "step": 1, "state_before": {"value": x + 1}},
+                ],
+            }
 
         routes = [sample(x) for x in range(256)]
         routes.extend([sample(0, False), sample(0, condition="<B>")])
@@ -37,5 +44,5 @@ class Witnesses(unittest.TestCase):
         self.assertFalse(matches("君は", match="exact"))
         self.assertFalse(matches("Linus", "Lin"))
         self.assertTrue(matches("Lin!", "Lin"))
-        with self.assertRaises(ValueError):
+        with self.assertRaises(AdapterError):
             matches("君", match="unknown")

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """AliceSoft DRI and ALD sectors, stored bounds and lossless rewrites."""
+
 from __future__ import annotations
 
 import struct
@@ -29,7 +30,7 @@ class Archive:
 
     def payload(self, index: int) -> bytes:
         entry = self.entries[index]
-        return self.raw[entry.offset:entry.offset + entry.size]
+        return self.raw[entry.offset : entry.offset + entry.size]
 
     def resource(self, index: int) -> bytes:
         """Strip only a declared DRI ZL payload's verified sector padding."""
@@ -46,15 +47,15 @@ class Archive:
         for i, data in replacements.items():
             if type(i) is not int or not 0 <= i < len(self.entries) or not isinstance(data, bytes):
                 raise ToolkitError("expected physical entry index and bytes")
-        out = bytearray(self.raw[:self.entries[0].start])
+        out = bytearray(self.raw[: self.entries[0].start])
         for i, entry in enumerate(self.entries):
             self._pointer(out, i)
             if i not in replacements or replacements[i] == self.payload(i):
-                out += self.raw[entry.start:entry.end]
+                out += self.raw[entry.start : entry.end]
                 continue
             data = replacements[i]
             if self.ald:
-                header = bytearray(self.raw[entry.start:entry.offset])
+                header = bytearray(self.raw[entry.start : entry.offset])
                 struct.pack_into("<I", header, 4, len(data))
                 out += header
             elif not entry.size:
@@ -64,7 +65,7 @@ class Archive:
             out += data
             out += bytes(-len(out) % 256)
         self._pointer(out, len(self.entries))
-        out += self.raw[self.entries[-1].end:]
+        out += self.raw[self.entries[-1].end :]
         return bytes(out)
 
     def rebuild_checked(self, edits: Iterable[tuple[int, bytes]], reopen: Callable[[bytes], Archive]) -> bytes:
@@ -95,12 +96,12 @@ class Archive:
         if sector >= 1 << (width * 8):
             raise ToolkitError("sector address overflow")
         slot = (index + int(self.ald)) * width
-        out[slot:slot + width] = sector.to_bytes(width, "little")
+        out[slot : slot + width] = sector.to_bytes(width, "little")
 
 
 def _pointers(raw: bytes, width: int, allow_empty_table: bool) -> list[int]:
     def read(pos: int) -> int:
-        value = int.from_bytes(raw[pos:pos + width], "little")
+        value = int.from_bytes(raw[pos : pos + width], "little")
         return (value - int(width == 2)) * 256
 
     last = read(0)
@@ -110,7 +111,7 @@ def _pointers(raw: bytes, width: int, allow_empty_table: bool) -> list[int]:
     for cursor in range(width, last - width + 1, width):
         word = read(cursor)
         if word <= 0:
-            if any(raw[cursor:cursor + width]):
+            if any(raw[cursor : cursor + width]):
                 raise ToolkitError("invalid one-based sector")
             break
         empty_table = allow_empty_table and cursor == width and word == last
@@ -147,7 +148,7 @@ def read_ald(raw: bytes, *, disk: int = 1, allow_empty_table: bool = False) -> A
         offset = start + header
         if header < 17 or offset + size > end:
             raise ToolkitError("invalid ALD entry bounds")
-        name, sep, _ = raw[start + 16:offset].partition(b"\0")
+        name, sep, _ = raw[start + 16 : offset].partition(b"\0")
         if not sep:
             raise ToolkitError("unterminated ALD filename")
         entries.append(Entry(start, offset, size, end, name.decode("cp932"), timestamp, tuple(aliases.get(i, ()))))

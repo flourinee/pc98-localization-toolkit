@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Execute bounded, explicitly modelled 16-bit paths without invoking host DOS/Win16 services."""
+
 from __future__ import annotations
 
 import json
@@ -45,7 +46,8 @@ def dos_load(data, kind):
     else:
         require(identify(data)["kind"] == "dos-mz", "expected a DOS MZ executable")
         last, blocks, count, paragraphs, extra, _, ss, sp, _, ip, cs, table, overlay = struct.unpack(
-            "<13H", span(data, 2, 26))
+            "<13H", span(data, 2, 26)
+        )
         size = blocks * 512 - ((-last) % 512)
         start = paragraphs * 16
         require(0 <= last < 512 and 28 <= start < size <= len(data) and not overlay, "invalid DOS MZ extent")
@@ -53,13 +55,14 @@ def dos_load(data, kind):
         body = bytearray(data[start:size])
         base = PSP + 16
         for n in range(count):
-            offset, segment = struct.unpack_from("<HH", data, table + 4*n)
+            offset, segment = struct.unpack_from("<HH", data, table + 4 * n)
             pos = offset + segment * 16
             require(pos + 2 <= len(body), "MZ relocation exceeds module")
             struct.pack_into("<H", body, pos, (u16le(body, pos) + base) & 65535)
-        require(len(body) + extra * 16 <= 0xa0000 - base * 16, "MZ exceeds conventional memory")
-        require(cs * 16 + ip < len(body) and (base + ss) * 16 + (sp or BLOCK) <= 0xa0000,
-                "MZ entry or stack out of bounds")
+        require(len(body) + extra * 16 <= 0xA0000 - base * 16, "MZ exceeds conventional memory")
+        require(
+            cs * 16 + ip < len(body) and (base + ss) * 16 + (sp or BLOCK) <= 0xA0000, "MZ entry or stack out of bounds"
+        )
         regs.update(cs=base + cs, ss=base + ss, ip=ip, sp=sp)
     return regs, [(PSP * 16, b"\xcd\x20"), (PSP * 16 + 256, bytes(body))], {}
 
@@ -67,7 +70,7 @@ def dos_load(data, kind):
 def descriptor(base, code):
     # Present, ring zero, 16-bit code or writable data, byte-granular 64 KiB.
     check_int(base, "segment base", 0, (1 << 32) - BLOCK)
-    return struct.pack("<HHBBBB", 65535, base & 65535, (base >> 16) & 255, 0x9b if code else 0x93, 0, base >> 24)
+    return struct.pack("<HHBBBB", 65535, base & 65535, (base >> 16) & 255, 0x9B if code else 0x93, 0, base >> 24)
 
 
 def ne_load(data, entry, imports):
@@ -78,16 +81,23 @@ def ne_load(data, entry, imports):
     h = image.header
     n, ip = entry or (h["initial_cs_segment"], h["initial_ip"])
     require(1 <= n <= len(image.segments), "invalid entry segment")
-    code = image.segments[n-1]
-    require(code["file_offset"] is not None and not code["flags"] & 1 and ip < code["declared_bytes"],
-            "entry outside backed code")
+    code = image.segments[n - 1]
+    require(
+        code["file_offset"] is not None and not code["flags"] & 1 and ip < code["declared_bytes"],
+        "entry outside backed code",
+    )
     stack = len(image.segments) + 1
     stubs = stack + 1
-    require(all(i == 0 or (i <= len(image.segments) and image.segments[i-1]["flags"] & 1)
-                for i in (h["initial_ss_segment"], h["auto_data_segment"])), "invalid NE data/stack segment")
+    require(
+        all(
+            i == 0 or (i <= len(image.segments) and image.segments[i - 1]["flags"] & 1)
+            for i in (h["initial_ss_segment"], h["auto_data_segment"])
+        ),
+        "invalid NE data/stack segment",
+    )
     ss = h["initial_ss_segment"] or stack
     ds = h["auto_data_segment"] or ss
-    regs = dict(cs=n*8, ip=ip, ss=ss*8, sp=h["initial_sp"] or 0xfffe, ds=ds*8, es=ds*8)
+    regs = dict(cs=n * 8, ip=ip, ss=ss * 8, sp=h["initial_sp"] or 0xFFFE, ds=ds * 8, es=ds * 8)
     table = bytearray(8)
     payloads = {}
     for seg in image.segments:
@@ -95,8 +105,8 @@ def ne_load(data, entry, imports):
         table.extend(descriptor(base, not seg["flags"] & 1))
         if seg["file_offset"] is not None:
             payloads[seg["segment"]] = bytearray(span(data, seg["file_offset"], seg["declared_bytes"]))
-    table.extend(descriptor(stack*BLOCK, False))
-    table.extend(descriptor(stubs*BLOCK, True))
+    table.extend(descriptor(stack * BLOCK, False))
+    table.extend(descriptor(stubs * BLOCK, True))
     calls = {}
     body = bytearray()
     for site in audit["sites"]:
@@ -111,13 +121,12 @@ def ne_load(data, entry, imports):
             selector, offset = stubs * 8, len(body)
             calls[stubs * BLOCK + offset] = key
             ax, pop = imports[key]
-            body.extend(struct.pack("<BHBH", 0xb8, ax, 0xca, pop))
+            body.extend(struct.pack("<BHBH", 0xB8, ax, 0xCA, pop))
         at = site["source_offset"]
         value = {2: (selector,), 3: (offset, selector), 5: (offset,)}[kind]
         struct.pack_into("<" + "H" * len(value), payloads[site["segment"]], at, *value)
-    regions = [(seg*BLOCK, bytes(buf)) for seg, buf in payloads.items()]
-    return regs, [(GDT, bytes(table)), *regions, (stubs*BLOCK, bytes(body))], calls
-
+    regions = [(seg * BLOCK, bytes(buf)) for seg, buf in payloads.items()]
+    return regs, [(GDT, bytes(table)), *regions, (stubs * BLOCK, bytes(body))], calls
 
 
 class PortTrace:
@@ -126,36 +135,52 @@ class PortTrace:
     def __init__(self, plan, watch):
         clock = plan.get("clock", {})
         require(isinstance(clock, dict) and set(clock) <= {"start", "step", "hz"}, "invalid clock")
-        self.clock = {k: check_int(clock.get(k, default), k, lower, 0xffffffff)
-                      for k, default, lower in (("start", 0, 0), ("step", 1, 1), ("hz", 1000, 1))}
+        self.clock = {
+            k: check_int(clock.get(k, default), k, lower, 0xFFFFFFFF)
+            for k, default, lower in (("start", 0, 0), ("step", 1, 1), ("hz", 1000, 1))
+        }
         ports = plan.get("ports", {})
         require(isinstance(ports, dict), "invalid port table")
         self.ports: dict[int, tuple[int, Any, int | None]] = {}
         self.last = {}
         for name, p in ports.items():
             address = word(int(name, 0))
-            require(address not in self.ports and isinstance(p, dict) and set(p) <= {"bits", "reads", "selector"},
-                    "duplicate or invalid port")
+            require(
+                address not in self.ports and isinstance(p, dict) and set(p) <= {"bits", "reads", "selector"},
+                "duplicate or invalid port",
+            )
             bits = p.get("bits")
             require(type(bits) is int and bits in (8, 16), "port width must be 8 or 16")
             sequence = p.get("reads", [])
             require(sequence == "clock" or isinstance(sequence, list), "invalid input sequence")
-            values = None if sequence == "clock" else iter([check_int(v, "port input", 0, (1 << bits) - 1)
-                                                           for v in sequence])
+            values = (
+                None
+                if sequence == "clock"
+                else iter([check_int(v, "port input", 0, (1 << bits) - 1) for v in sequence])
+            )
             self.ports[address] = (bits, values, word(p["selector"]) if "selector" in p else None)
         for port, (_, _, selector) in self.ports.items():
             require(selector is None or selector in self.ports and port != selector, "unknown register selector")
         self.windows = plan.get("volume_windows", [])
         require(isinstance(self.windows, list) and len(self.windows) <= 256, "expected at most 256 volume windows")
         for window in self.windows:
-            require(isinstance(window, dict) and set(window) ==
-                    {"start", "end", "channel", "kind", "software_envelope", "level", "port", "register"},
-                    "invalid volume command window")
-            require(window["start"] in watch.values() and window["end"] in watch.values()
-                    and window["start"] != window["end"], "unknown or identical watch markers")
+            require(
+                isinstance(window, dict)
+                and set(window)
+                == {"start", "end", "channel", "kind", "software_envelope", "level", "port", "register"},
+                "invalid volume command window",
+            )
+            require(
+                window["start"] in watch.values()
+                and window["end"] in watch.values()
+                and window["start"] != window["end"],
+                "unknown or identical watch markers",
+            )
             port = word(window["port"])
-            require(port in self.ports and self.ports[port][0] == 8 and self.ports[port][2] is not None,
-                    "volume command requires an indexed 8-bit data port")
+            require(
+                port in self.ports and self.ports[port][0] == 8 and self.ports[port][2] is not None,
+                "volume command requires an indexed 8-bit data port",
+            )
             word(window["register"])
             require(isinstance(window["channel"], str) and window["channel"], "invalid volume channel")
             volume_update(window["level"], window["kind"], window["software_envelope"])
@@ -182,8 +207,11 @@ class PortTrace:
             for event in events:
                 if event["kind"] == "state" and event["name"] == window["start"]:
                     require(open_command is None, "overlapping volume windows")
-                    open_command = dict(tick=event["tick"], writes=[], **{key: window[key] for key in
-                                        ("channel", "kind", "level", "software_envelope")})
+                    open_command = dict(
+                        tick=event["tick"],
+                        writes=[],
+                        **{key: window[key] for key in ("channel", "kind", "level", "software_envelope")},
+                    )
                 elif event["kind"] == "state" and event["name"] == window["end"]:
                     if open_command is None:
                         raise ValueError("volume window ends without start")
@@ -199,8 +227,23 @@ class PortTrace:
 
 
 def load(data, plan):
-    keys = {"format", "kind", "source_sha256", "entry", "registers", "imports", "interrupts",
-            "max_steps", "timeout_ms", "watch", "expect", "memory", "ports", "clock", "volume_windows"}
+    keys = {
+        "format",
+        "kind",
+        "source_sha256",
+        "entry",
+        "registers",
+        "imports",
+        "interrupts",
+        "max_steps",
+        "timeout_ms",
+        "watch",
+        "expect",
+        "memory",
+        "ports",
+        "clock",
+        "volume_windows",
+    }
     require(isinstance(plan, dict) and set(plan) <= keys and plan.get("format") == FORMAT, "invalid probe plan")
     require(plan.get("source_sha256") == digest(data), "probe input hash mismatch")
     kind = plan.get("kind")
@@ -238,42 +281,48 @@ def load(data, plan):
     regs.update(plan.get("registers", {}))
     watch = {}
     for key, label in plan.get("watch", {}).items():
-        address = check_int(int(key, 0), "watch address", 0, limit-1)
+        address = check_int(int(key, 0), "watch address", 0, limit - 1)
         require(isinstance(label, str) and label and address not in watch, "duplicate or unnamed watch address")
         watch[address] = label
     memory = plan.get("memory", {})
     require(isinstance(memory, dict), "expected memory object")
     for key, text in memory.items():
-        address = check_int(int(key, 0), "memory address", 0, limit-1)
+        address = check_int(int(key, 0), "memory address", 0, limit - 1)
         require(isinstance(text, str), "memory must be hex text")
         buf = bytes.fromhex(text)
-        require(buf and address + len(buf) <= limit and all(
-            address + len(buf) <= start or address >= start + len(other) for start, other in regions),
-            "initial memory overlaps a loader region or exceeds memory")
+        require(
+            buf
+            and address + len(buf) <= limit
+            and all(address + len(buf) <= start or address >= start + len(other) for start, other in regions),
+            "initial memory overlaps a loader region or exceeds memory",
+        )
         regions.append((address, buf))
     return regs, regions, calls, limit, watch, steps, timeout, PortTrace(plan, watch)
 
 
-def execute(data, plan):
-    regs, regions, calls, limit, watch, steps, timeout, bus = load(data, plan)
+def _init_unicorn(regs, regions, limit, protected):
     try:
         uc = import_module("unicorn")
         x86 = import_module("unicorn.x86_const")
     except ImportError as exc:
         raise ValueError("x86 probing requires the optional unicorn package") from exc
-
-    protected = plan["kind"] == "ne"
     cpu = uc.Uc(uc.UC_ARCH_X86, uc.UC_MODE_32 if protected else uc.UC_MODE_16)
     cpu.mem_map(0, limit)
     for address, payload in regions:
         if payload:
             cpu.mem_write(address, payload)
     if protected:
-        cpu.reg_write(x86.UC_X86_REG_GDTR, (0, GDT, len(regions[0][1])-1, 0))
+        cpu.reg_write(x86.UC_X86_REG_GDTR, (0, GDT, len(regions[0][1]) - 1, 0))
         cpu.reg_write(x86.UC_X86_REG_CR0, cpu.reg_read(x86.UC_X86_REG_CR0) | 1)
-    ids = {key: getattr(x86, "UC_X86_REG_" + key.upper()) for key in regs}
     for key, value in regs.items():
-        cpu.reg_write(ids[key], value)
+        cpu.reg_write(getattr(x86, "UC_X86_REG_" + key.upper()), value)
+    return uc, x86, cpu
+
+
+def execute(data, plan):
+    regs, regions, calls, limit, watch, steps, timeout, bus = load(data, plan)
+    protected = plan["kind"] == "ne"
+    uc, x86, cpu = _init_unicorn(regs, regions, limit, protected)
     events: list[dict[str, Any]] = []
     count = current = 0
     status = "instruction_limit"
@@ -284,9 +333,18 @@ def execute(data, plan):
     def event(kind, name, address, parameters=None):
         cs = cpu.reg_read(x86.UC_X86_REG_CS)
         base = (cs >> 3) * BLOCK if protected else cs * 16
-        events.append(dict(index=len(events), kind=kind, name=name, runtime_address=address,
-                           runtime_cs=cs, runtime_ip=address - base,
-                           parameters=parameters or registers(), tick=bus.tick(count)))
+        events.append(
+            dict(
+                index=len(events),
+                kind=kind,
+                name=name,
+                runtime_address=address,
+                runtime_cs=cs,
+                runtime_ip=address - base,
+                parameters=parameters or registers(),
+                tick=bus.tick(count),
+            )
+        )
         if len(events) >= 4096:
             stop("event_limit")
 
@@ -303,12 +361,12 @@ def execute(data, plan):
             event("state", watch[address], address)
         if address in calls:
             event("call", calls[address], address)
-        if cpu.mem_read(address, 1)[0] == 0xf4:
+        if cpu.mem_read(address, 1)[0] == 0xF4:
             stop("halted")
 
     def interrupt(machine, number, opaque):
         event("interrupt", f"int-{number:02x}", current)
-        if not protected and (number == 0x20 or (number == 0x21 and cpu.reg_read(x86.UC_X86_REG_AH) == 0x4c)):
+        if not protected and (number == 0x20 or (number == 0x21 and cpu.reg_read(x86.UC_X86_REG_AH) == 0x4C)):
             stop("dos_exit")
         elif str(number) in plan.get("interrupts", {}):
             cpu.reg_write(x86.UC_X86_REG_AX, plan["interrupts"][str(number)])
@@ -329,7 +387,7 @@ def execute(data, plan):
     cpu.hook_add(uc.UC_HOOK_INTR, interrupt)
     start = regs["ip"] if protected else regs["cs"] * 16 + regs["ip"]
     try:
-        cpu.emu_start(start, 0xffffffff, count=steps, timeout=timeout * 1000)
+        cpu.emu_start(start, 0xFFFFFFFF, count=steps, timeout=timeout * 1000)
     except uc.UcError as exc:
         raise ValueError(f"Unicorn execution failed: {exc}") from exc
     if cpu.query(uc.UC_QUERY_TIMEOUT):
@@ -337,11 +395,22 @@ def execute(data, plan):
     commands, issues = bus.summarize(events)
     final = registers()
     differences = {k: {"expected": v, "actual": final[k]} for k, v in plan.get("expect", {}).items() if final[k] != v}
-    return dict(format="pc98-engine-event-trace-v1", execution="unicorn-x86", status=status, events=events,
-                initial=regs, registers=final, mismatches=differences, steps=count, source_sha256=digest(data),
-                clock=bus.clock, volume_events=commands, volume_issues=issues,
-                budget_exhausted=status in ("instruction_limit", "event_limit", "timeout"),
-                ok=status in ("halted", "dos_exit") and not differences and not issues)
+    return dict(
+        format="pc98-engine-event-trace-v1",
+        execution="unicorn-x86",
+        status=status,
+        events=events,
+        initial=regs,
+        registers=final,
+        mismatches=differences,
+        steps=count,
+        source_sha256=digest(data),
+        clock=bus.clock,
+        volume_events=commands,
+        volume_issues=issues,
+        budget_exhausted=status in ("instruction_limit", "event_limit", "timeout"),
+        ok=status in ("halted", "dos_exit") and not differences and not issues,
+    )
 
 
 def main():

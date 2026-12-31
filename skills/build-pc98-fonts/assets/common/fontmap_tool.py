@@ -40,7 +40,11 @@ def build_parser() -> argparse.ArgumentParser:
     collect.add_argument("--text", action="append", default=[], help="plain UTF-8 text; repeatable")
     collect.add_argument("--literal", action="append", default=[], help="literal final text")
     collect.add_argument("--field", action="append", default=[], help="target field; repeatable")
-    collect.add_argument("--all-json-strings", action=argparse.BooleanOptionalAction, help="collect every JSON string except source fields")
+    collect.add_argument(
+        "--all-json-strings",
+        action=argparse.BooleanOptionalAction,
+        help="collect every JSON string except source fields",
+    )
     collect.add_argument("--encoding", default="shift_jis", help="native fallback codec")
     collect.add_argument(
         "--selection",
@@ -136,6 +140,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "pc98-runtime"))
     from pc98_options import configured_args
+
     args = configured_args(build_parser(), "build-pc98-fonts", "fontmap_tool.py", argv)
     try:
         handler: Callable[[argparse.Namespace], int] = args.func

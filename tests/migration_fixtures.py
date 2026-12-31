@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Deterministic, redistributable inputs. Never open a project or call the installed backend."""
+
 from __future__ import annotations
 
 import random
@@ -26,9 +27,9 @@ def track(count: int, start: int, origin: str) -> tuple[bytes, str, bytes]:
     assert len(iso) == count * 2048
     header = 'FILE "raw" BINARY\n'
     if start:
-        header += ' TRACK 01 AUDIO\n INDEX 01 00:00:00\n'
-    sheet = header + f' TRACK {2 if start else 1:02} MODE1/2352\n INDEX 01 00:00:{start:02}'
-    raw = bytes(2352 * start) + b"".join(mode_one(start + i, iso[i*2048:(i+1)*2048]) for i in range(count))
+        header += " TRACK 01 AUDIO\n INDEX 01 00:00:00\n"
+    sheet = header + f" TRACK {2 if start else 1:02} MODE1/2352\n INDEX 01 00:00:{start:02}"
+    raw = bytes(2352 * start) + b"".join(mode_one(start + i, iso[i * 2048 : (i + 1) * 2048]) for i in range(count))
     return raw, sheet, bytes((start + count) * 96)
 
 
@@ -62,9 +63,23 @@ def image_files(folder: Path, kind: str, width: int, pattern: str) -> tuple[str,
         files = {k + ".bin": data for k in ("pixels", "palette", "alpha") if (data := getattr(value, k))}
         for filename, data in files.items():
             (target / filename).write_bytes(data)
-        (target / "info.json").write_bytes(json_bytes(dict(
-            archive=None, index=None, format=fmt, sha256=digest(raw), width=image.width, height=image.height,
-            x=0, y=0, depth=image.depth, bank=0, files={k: len(v) for k, v in files.items()})))
+        (target / "info.json").write_bytes(
+            json_bytes(
+                dict(
+                    archive=None,
+                    index=None,
+                    format=fmt,
+                    sha256=digest(raw),
+                    width=image.width,
+                    height=image.height,
+                    x=0,
+                    y=0,
+                    depth=image.depth,
+                    bank=0,
+                    files={k: len(v) for k, v in files.items()},
+                )
+            )
+        )
     return fmt, raw
 
 
@@ -90,27 +105,42 @@ def pages(folder: Path, concentrated: bool, edited: bool, count: int = 1024) -> 
         for name, raw in streams.items():
             (folder / "src" / name).write_bytes(raw)
             records = [token_record(t) for t in layouts[name]]
-            records[0].update(scope="editable", notes="", translation_draft="",
-                              translation_final="汉汉" if edited and name == "P0" else "A")
+            records[0].update(
+                scope="editable",
+                notes="",
+                translation_draft="",
+                translation_final="汉汉" if edited and name == "P0" else "A",
+            )
             files.append(dict(file=name, size=len(raw), sha256=digest(raw), records=records))
         (folder / "text.json").write_bytes(json_bytes(dict(fixture.master, files=files)))
-        target = dict(spec="spec.json", font_map="map.json", links=links, capacities={k: len(v)+8 for k, v in streams.items()})
-        (folder / "plan").write_bytes(json_bytes(dict(manifest="text.json", source_root="src", targets={"dos": target})))
+        target = dict(
+            spec="spec.json", font_map="map.json", links=links, capacities={k: len(v) + 8 for k, v in streams.items()}
+        )
+        (folder / "plan").write_bytes(
+            json_bytes(dict(manifest="text.json", source_root="src", targets={"dos": target}))
+        )
     finally:
         fixture.doCleanups()
 
 
 def save(folder: Path, count: int) -> None:
     from test_relocation import DATA, SPEC, SpecAdapter, load_spec, relocate
+
     _, table = relocate(SpecAdapter(load_spec(SPEC)), DATA, {7: "LONG"})
     mapping = json_bytes(table)
     (folder / "map").write_bytes(mapping)
     data = b"A" + b"\x0c\0" * count
     (folder / "slot").write_bytes(data)
-    profile = dict(header="41", size=len(data), fields=[dict(pointer=dict(offset=1 + 2*i, width=2)) for i in range(count)],
-                   source_sha256=table["source_sha256"], output_sha256=table["output_sha256"])
-    (folder / "plan").write_bytes(json_bytes(dict(saves=["slot"], profile=profile, relocation="map",
-                                                 map_sha256=digest(mapping))))
+    profile = dict(
+        header="41",
+        size=len(data),
+        fields=[dict(pointer=dict(offset=1 + 2 * i, width=2)) for i in range(count)],
+        source_sha256=table["source_sha256"],
+        output_sha256=table["output_sha256"],
+    )
+    (folder / "plan").write_bytes(
+        json_bytes(dict(saves=["slot"], profile=profile, relocation="map", map_sha256=digest(mapping)))
+    )
 
 
 def prepare(folder: Path, case: str) -> tuple[list[str], int]:
@@ -129,11 +159,12 @@ def prepare(folder: Path, case: str) -> tuple[list[str], int]:
         save(folder, int(parts[1]))
     elif task in ("diff", "ne"):
         from test_ne_tools import declaration, fixture
+
         left = (fixture() if task == "ne" else b"").ljust(8 << 20, b"\0")
         right = bytearray(left)
         for i in range(int(parts[1])):
             offset = 4096 + i * (4096 if parts[2] == "spread" else 128)
-            right[offset:offset+8] = b"x" * 8
+            right[offset : offset + 8] = b"x" * 8
         (folder / "left").write_bytes(left)
         (folder / "right").write_bytes(right)
         if task == "diff":
@@ -141,8 +172,18 @@ def prepare(folder: Path, case: str) -> tuple[list[str], int]:
         manifest = declaration(left, bytes(right))
         manifest["byte_changes"] = []
         (folder / "manifest").write_bytes(json_bytes(manifest))
-        return [NE, "audit-patch", "--input", "left", "--patched", "right", "--manifest", "manifest",
-                "--output", "out"], int(left != right)
+        return [
+            NE,
+            "audit-patch",
+            "--input",
+            "left",
+            "--patched",
+            "right",
+            "--manifest",
+            "manifest",
+            "--output",
+            "out",
+        ], int(left != right)
     else:
         fmt, _ = image_files(folder, task, int(parts[1]), parts[2])
         action = ["--export", "out"] if parts[3] == "export" else ["--replace", parts[3], "--out", "out"]

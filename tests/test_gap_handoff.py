@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Project-specific gap handoffs must stay bound to their actual source and batch."""
+
 import copy
 
 import helpers as suite
@@ -10,7 +11,7 @@ class HandoffTests(ExchangeFixture):
     def test_repeat_export_refreshes_derived_files(self):
         self.export()
         self.accept()
-        path = self.batch / 'translations.csv'
+        path = self.batch / "translations.csv"
         edited = path.read_bytes()
         self.export()
         self.assertNotEqual(path.read_bytes(), edited)
@@ -23,7 +24,9 @@ class HandoffTests(ExchangeFixture):
         notes = self.root / "项目说明.md"
         notes.write_bytes(b"\xef\xbb\xbf" + "本项目保留原有称谓；两条分支分别核对。\n".encode("utf-8"))
         before = self.master.read_bytes()
-        result = self.export(project_name="游戏 A `DOS/NE`", handoff_notes=notes, include_suspects=True, target_field="translation_draft")
+        result = self.export(
+            project_name="游戏 A `DOS/NE`", handoff_notes=notes, include_suspects=True, target_field="translation_draft"
+        )
         self.assertEqual(result["exported"], 2)
         self.assertEqual(len(result["blocked"]), 1)
         self.assertEqual(result["handoff"], str(self.batch / "HANDOFF.md"))
@@ -32,13 +35,23 @@ class HandoffTests(ExchangeFixture):
         self.assertEqual(set(meta["handoff"]["documents"]), {"HANDOFF.md", "scan.json", "project-notes.md"})
         self.assertEqual((self.batch / "project-notes.md").read_bytes(), notes.read_bytes())
         document = (self.batch / "HANDOFF.md").read_text(encoding="utf-8")
-        for value in (meta["manifest_sha256_at_export"], meta["source_fingerprint"], meta["terminology_fingerprint"],
-                      "translation_draft", "游戏 A `DOS/NE`", "导出 2 条", "缺少终稿 2 条", "疑似项 1 条"):
+        for value in (
+            meta["manifest_sha256_at_export"],
+            meta["source_fingerprint"],
+            meta["terminology_fingerprint"],
+            "translation_draft",
+            "游戏 A `DOS/NE`",
+            "导出 2 条",
+            "缺少终稿 2 条",
+            "疑似项 1 条",
+        ):
             self.assertIn(value, document)
         self.assertIn("full-source-extraction-incomplete", document)
         self.assertNotIn(str(self.root), document)
         self.assertEqual(len(context["full_text"]), 3)
-        self.assertTrue(all(row["decision"] == "pending" for row in gaps.read_csv(self.batch / "translations.csv", meta)))
+        self.assertTrue(
+            all(row["decision"] == "pending" for row in gaps.read_csv(self.batch / "translations.csv", meta))
+        )
         self.assertEqual(self.master.read_bytes(), before)
 
     def test_edited_handoff_documents_do_not_block_valid_import(self):
@@ -48,7 +61,9 @@ class HandoffTests(ExchangeFixture):
         self.accept()
         for name in ("HANDOFF.md", "project-notes.md"):
             (self.batch / name).write_text("Updated explanatory notes\n", encoding="utf-8")
-        self.assertTrue(gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)["applied"])
+        self.assertTrue(
+            gaps.import_batch(self.master, self.batch, self.batch / "translations.csv", self.terms)["applied"]
+        )
 
     def test_notes_are_snapshots_and_project_labels_cannot_override_source_identity(self):
         notes = self.root / "notes.md"
@@ -75,11 +90,30 @@ class HandoffTests(ExchangeFixture):
         configs = {}
         for name in ("translate-pc98-text", "build-pc98-release"):
             context = {"handoff_notes": notes.name} if name == "translate-pc98-text" else {}
-            configs[name] = str(dump(self.root / (name + ".json"), {"format": options.CONFIG_FORMAT,
-                "skill": name, "options": {"gap_project_name": "module default"}, "context": context}))
-        project = dump(self.root / "project.json", {"format": options.PROJECT_FORMAT, "skills": configs,
-            "run_options": {"translation_subagents": False, "skip_second_pass_and_review": True, "allow_runtime_checks": False},
-            "translation_options": {"gap_project_name": "本次游戏", "target_language": "繁體中文"}})
+            configs[name] = str(
+                dump(
+                    self.root / (name + ".json"),
+                    {
+                        "format": options.CONFIG_FORMAT,
+                        "skill": name,
+                        "options": {"gap_project_name": "module default"},
+                        "context": context,
+                    },
+                )
+            )
+        project = dump(
+            self.root / "project.json",
+            {
+                "format": options.PROJECT_FORMAT,
+                "skills": configs,
+                "run_options": {
+                    "translation_subagents": False,
+                    "skip_second_pass_and_review": True,
+                    "allow_runtime_checks": False,
+                },
+                "translation_options": {"gap_project_name": "本次游戏", "target_language": "繁體中文"},
+            },
+        )
         resolved = options.resolve(project)
         for name in configs:
             self.assertEqual(resolved[name]["options"]["gap_project_name"], "本次游戏")
@@ -118,4 +152,5 @@ class HandoffTests(ExchangeFixture):
 
 if __name__ == "__main__":
     import unittest
+
     unittest.main()

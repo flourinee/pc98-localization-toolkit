@@ -10,6 +10,7 @@ from pathlib import Path
 from helpers import ROOT, SKILLS, cli_run, skill, tool
 
 from pc98_toolkit import report_logs as logs
+from pc98_toolkit.errors import AdapterError
 from pc98_toolkit.io import atomic_json, read_json
 
 report_view = tool(SKILLS / "pc98-runtime", "report_view")
@@ -59,7 +60,7 @@ class ReportViews(unittest.TestCase):
         self.assertEqual(logs.view(self.a, "detail", channel="events", filters={"route": "0"})["items"][0]["id"], "n")
         for name in logs.CHANNELS:
             self.assertTrue((self.a / f"{name}.jsonl").is_file())
-        with self.assertRaises(ValueError):
+        with self.assertRaises(AdapterError):
             logs.write_logs({}, self.a)
 
     def test_pagination_diff_and_integrity(self):
@@ -71,7 +72,7 @@ class ReportViews(unittest.TestCase):
         self.assertEqual([x["id"] for x in first["items"] + last["items"]], ["x", "x", "y"])
         self.assertIsNone(last["next"])
         for folder, filters in [(self.a, {"id": "x"}), (self.b, {})]:
-            with self.assertRaises(ValueError):
+            with self.assertRaises(AdapterError):
                 logs.view(folder, "issues", cursor=first["next"], filters=filters)
         with self.assertRaises(ValueError):
             logs.view(self.a, "diff")

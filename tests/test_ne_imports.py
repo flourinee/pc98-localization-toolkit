@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Exercise both public NE import orders in clean interpreters."""
+
 import subprocess
 import sys
 import unittest

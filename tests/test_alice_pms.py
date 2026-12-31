@@ -26,7 +26,7 @@ class PMS(unittest.TestCase):
         self.assertEqual(decode_pms(data).pixels, bytes.fromhex("010002000100020002000100ffff1ce6"))
 
     def test_literals_alpha_and_long_runs(self):
-        pixels = bytes([0xff, 0x7f]) * 300 + bytes([1, 0, 248, 222]) * 150
+        pixels = bytes([0xFF, 0x7F]) * 300 + bytes([1, 0, 248, 222]) * 150
         image = Raster(300, 2, 16, pixels, 10, 20, alpha=b"\xff" * 600)
         self.assertEqual(decode_pms(encode_pms(image, template=stream(b"ab", 1, 1))), image)
         mono = Raster(4, 1, 16, bytes((255, 0, 1, 0)) * 2)
@@ -58,21 +58,31 @@ class PMS(unittest.TestCase):
             self.assertEqual(edited[:6], raw[:6])
             self.assertEqual(edited[8:16], raw[8:16])
             self.assertEqual(edited[44:size], raw[44:size])
-            self.assertEqual(edited[struct.unpack_from("<I", edited, 40)[0]:], b"note")
+            self.assertEqual(edited[struct.unpack_from("<I", edited, 40)[0] :], b"note")
             self.assertEqual(decode_pms(edited), image)
 
     def test_corrupt_records(self):
-        for raw in (b"", bytes(48), stream(b"a", 1, 1, 24), stream(b"", 1, 1),
-                    b"PM\2" + stream(b"xy", 1, 1)[3:],
-                    stream(b"", 1, 1)[:40] + b"\xff" + bytes(10),
-                    stream(bytes.fromhex("010002000300fa"), 2, 2),
-                    stream(bytes.fromhex("0100020003000400fb0500"), 2, 3),
-                    stream(b"a", 1, 1, 8, flags=8), stream(b"a", 1, 1, 8),
-                    stream(b"a", 1, 1, 8, aux=50), stream(bytes(800), 1, 1, 8, aux=48),
-                    stream(b"a", 1, 1, flags=8), stream(b"abcd", 1, 1, flags=8, aux=55),
-                    stream(bytes((255, 0)), 1, 1), stream(bytes((1, 0, 255, 0)), 1, 2),
-                    stream(bytes([251]), 1, 1), stream(bytes([253, 0, 0, 0]), 1, 1),
-                    stream(bytes([249, 5, 0]), 6, 1)):
+        for raw in (
+            b"",
+            bytes(48),
+            stream(b"a", 1, 1, 24),
+            stream(b"", 1, 1),
+            b"PM\2" + stream(b"xy", 1, 1)[3:],
+            stream(b"", 1, 1)[:40] + b"\xff" + bytes(10),
+            stream(bytes.fromhex("010002000300fa"), 2, 2),
+            stream(bytes.fromhex("0100020003000400fb0500"), 2, 3),
+            stream(b"a", 1, 1, 8, flags=8),
+            stream(b"a", 1, 1, 8),
+            stream(b"a", 1, 1, 8, aux=50),
+            stream(bytes(800), 1, 1, 8, aux=48),
+            stream(b"a", 1, 1, flags=8),
+            stream(b"abcd", 1, 1, flags=8, aux=55),
+            stream(bytes((255, 0)), 1, 1),
+            stream(bytes((1, 0, 255, 0)), 1, 2),
+            stream(bytes([251]), 1, 1),
+            stream(bytes([253, 0, 0, 0]), 1, 1),
+            stream(bytes([249, 5, 0]), 6, 1),
+        ):
             with self.assertRaises(ToolkitError):
                 decode_pms(raw)
         with self.assertRaises(ToolkitError):

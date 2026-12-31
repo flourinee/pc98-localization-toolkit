@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Small source-bundle primitives shared by local installation and release tools."""
+
 from __future__ import annotations
 
 import fnmatch
@@ -27,18 +28,61 @@ class SourceGit(TypedDict):
 
 NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 ROOT_FILES = {
-    ".gitignore", ".gitattributes", ".gitmodules", "AGENTS.md", "VERSION", "LICENSE", "NOTICE.md",
-    "THIRD_PARTY_NOTICES.md", "README.md", "README.en.md", "CHANGELOG.md",
-    "requirements.txt", "requirements-dev.txt", "config.example.json",
-    "toolkit.json", "third_party.json", "run-options.example.json",
-    "pyproject.toml", "requirements.in", "requirements-dev.in", "requirements.lock", "requirements-dev.lock",
+    ".gitignore",
+    ".gitattributes",
+    ".gitmodules",
+    "AGENTS.md",
+    "VERSION",
+    "LICENSE",
+    "NOTICE.md",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "requirements.txt",
+    "requirements-dev.txt",
+    "config.example.json",
+    "toolkit.json",
+    "third_party.json",
+    "run-options.example.json",
+    "pyproject.toml",
+    "requirements.in",
+    "requirements-dev.in",
+    "requirements.lock",
+    "requirements-dev.lock",
 }
 SOURCE_DIRS = {".github", "skills", "scripts", "tests", "examples", "docs", "LICENSES", "components"}
 # A populated external checkout stays outside toolkit releases, including non-Git inventories.
 EXTERNAL_COMPONENTS = {"ida-mcp"}
-COMPONENT_TRANSIENT_DIRS = {".git", ".artifacts", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "dist", "build"}
-COMPONENT_ARTIFACT_SUFFIXES = {".exe", ".dll", ".idb", ".i64", ".id0", ".id1", ".id2", ".nam", ".til", ".zip", ".pyc", ".pyo",
-                               ".pyd", ".so", ".o", ".a", ".obj"}
+COMPONENT_TRANSIENT_DIRS = {
+    ".git",
+    ".artifacts",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    "dist",
+    "build",
+}
+COMPONENT_ARTIFACT_SUFFIXES = {
+    ".exe",
+    ".dll",
+    ".idb",
+    ".i64",
+    ".id0",
+    ".id1",
+    ".id2",
+    ".nam",
+    ".til",
+    ".zip",
+    ".pyc",
+    ".pyo",
+    ".pyd",
+    ".so",
+    ".o",
+    ".a",
+    ".obj",
+}
 
 
 def component_source_files(directory: Path) -> Iterator[Path]:
@@ -49,14 +93,19 @@ def component_source_files(directory: Path) -> Iterator[Path]:
             if (Path(parent) / name).is_symlink():
                 raise ValueError("component source cannot follow directory links")
         directories[:] = sorted(
-            name for name in directories
+            name
+            for name in directories
             if name not in COMPONENT_TRANSIENT_DIRS and not name.startswith(".venv") and not name.endswith(".egg-info")
         )
         for name in sorted(names):
             path = Path(parent) / name
             if path.is_symlink():
                 raise ValueError("component source cannot follow file links")
-            if path.suffix.lower() not in COMPONENT_ARTIFACT_SUFFIXES and name not in {".env", "config.local.json"} and not name.startswith(".env."):
+            if (
+                path.suffix.lower() not in COMPONENT_ARTIFACT_SUFFIXES
+                and name not in {".env", "config.local.json"}
+                and not name.startswith(".env.")
+            ):
                 yield path
 
 
@@ -70,8 +119,9 @@ def inventory(folder: Path, *, deployment_source: bool = False) -> dict[str, str
             raise ValueError(f"symbolic links are not source/installation files: {path}")
         if "__pycache__" in path.parts or path.suffix == ".pyc":
             continue
-        if deployment_source and any(fnmatch.fnmatch(part, pattern)
-                                     for part in path.relative_to(folder).parts for pattern in DEPLOY_EXCLUDES):
+        if deployment_source and any(
+            fnmatch.fnmatch(part, pattern) for part in path.relative_to(folder).parts for pattern in DEPLOY_EXCLUDES
+        ):
             continue
         if path.is_file():
             result[path.relative_to(folder).as_posix()] = sha256(path)
@@ -79,20 +129,20 @@ def inventory(folder: Path, *, deployment_source: bool = False) -> dict[str, str
 
 
 def git_command(root: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
-    env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
-    return subprocess.run(['git', '-C', str(root), *args], env=env, capture_output=True, check=True)
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    return subprocess.run(["git", "-C", str(root), *args], env=env, capture_output=True, check=True)
 
 
 def source_git(root: Path) -> SourceGit | None:
     root = Path(root).resolve()
-    if not (root / '.git').exists():
+    if not (root / ".git").exists():
         return None
-    top = git_command(root, 'rev-parse', '--show-toplevel').stdout.decode('utf-8').strip()
+    top = git_command(root, "rev-parse", "--show-toplevel").stdout.decode("utf-8").strip()
     if Path(top).resolve() != root:
-        raise ValueError('source must be the actual Git checkout root')
+        raise ValueError("source must be the actual Git checkout root")
     return {
-        'revision': git_command(root, 'rev-parse', '--verify', 'HEAD').stdout.decode('ascii').strip(),
-        'dirty': bool(git_command(root, 'status', '--porcelain', '--untracked-files=no').stdout),
+        "revision": git_command(root, "rev-parse", "--verify", "HEAD").stdout.decode("ascii").strip(),
+        "dirty": bool(git_command(root, "status", "--porcelain", "--untracked-files=no").stdout),
     }
 
 
@@ -100,46 +150,55 @@ def listed_source_files(root: Path, names: Iterable[str]) -> list[Path]:
     resolved_root = root.resolve()
     result, seen = [], set()
     for name in names:
-        if not name or '\\' in name or ':' in name:
-            raise ValueError('unsafe source inventory path')
-        parts = name.split('/')
-        if any(part in ('', '.', '..') for part in parts) or name in seen:
-            raise ValueError('unsafe/duplicate source inventory path: ' + name)
+        if not name or "\\" in name or ":" in name:
+            raise ValueError("unsafe source inventory path")
+        parts = name.split("/")
+        if any(part in ("", ".", "..") for part in parts) or name in seen:
+            raise ValueError("unsafe/duplicate source inventory path: " + name)
         if len(parts) > 1 and parts[0] == "components" and parts[1].casefold() in EXTERNAL_COMPONENTS:
             raise ValueError("external submodule cannot be bundled: " + name)
         seen.add(name)
         if parts[0] not in SOURCE_DIRS and name not in ROOT_FILES:
-            raise ValueError('unexpected source inventory path: ' + name)
+            raise ValueError("unexpected source inventory path: " + name)
         path = root.joinpath(*parts)
-        if not path.resolve().is_relative_to(resolved_root) or any(p.is_symlink() for p in (path, *path.parents) if p != root):
-            raise ValueError('source inventory cannot follow links: ' + name)
+        if not path.resolve().is_relative_to(resolved_root) or any(
+            p.is_symlink() for p in (path, *path.parents) if p != root
+        ):
+            raise ValueError("source inventory cannot follow links: " + name)
         if not path.is_file():
-            raise ValueError('missing source inventory file: ' + name)
+            raise ValueError("missing source inventory file: " + name)
         result.append(path)
     return sorted(result)
 
 
-def source_files(root: Path, *, source_manifest: str | Path | None = None, require_manifest: bool = False) -> list[Path]:
+def source_files(
+    root: Path, *, source_manifest: str | Path | None = None, require_manifest: bool = False
+) -> list[Path]:
     root = Path(root)
-    if (root / '.git').exists():
+    if (root / ".git").exists():
         # Gitlinks (160000) name commits, not files, even after submodule initialization.
-        records = git_command(root, 'ls-files', '--stage', '-z').stdout.split(b'\0')
-        names = (record.split(b'\t', 1)[1].decode('utf-8') for record in records
-                 if record and not record.startswith(b'160000 '))
+        records = git_command(root, "ls-files", "--stage", "-z").stdout.split(b"\0")
+        names = (
+            record.split(b"\t", 1)[1].decode("utf-8")
+            for record in records
+            if record and not record.startswith(b"160000 ")
+        )
         return listed_source_files(root, names)
-    manifest = Path(source_manifest) if source_manifest else root / 'SOURCE_MANIFEST.json'
+    manifest = Path(source_manifest) if source_manifest else root / "SOURCE_MANIFEST.json"
     if manifest.is_file():
         data = read_json(manifest)
-        if data.get('format') != 'pc98-toolkit-source-v1' or not data.get('files'):
-            raise ValueError('invalid explicit source manifest')
-        files = listed_source_files(root, [entry['path'] for entry in data['files']])
-        for entry in data['files']:
-            path = root / entry['path']
-            if sha256(path) != entry['sha256'] or path.stat().st_size != entry['bytes']:
-                raise ValueError('source manifest hash/size mismatch: ' + entry['path'])
+        if data.get("format") != "pc98-toolkit-source-v1" or not data.get("files"):
+            raise ValueError("invalid explicit source manifest")
+        files = listed_source_files(root, [entry["path"] for entry in data["files"]])
+        for entry in data["files"]:
+            path = root / entry["path"]
+            if sha256(path) != entry["sha256"] or path.stat().st_size != entry["bytes"]:
+                raise ValueError("source manifest hash/size mismatch: " + entry["path"])
         return files
     if require_manifest:
-        raise ValueError('source release requires a Git checkout or an explicit SOURCE_MANIFEST.json (--source-manifest)')
+        raise ValueError(
+            "source release requires a Git checkout or an explicit SOURCE_MANIFEST.json (--source-manifest)"
+        )
     result = []
     for child in sorted(root.iterdir()):
         if child.name == "components":
@@ -147,17 +206,17 @@ def source_files(root: Path, *, source_manifest: str | Path | None = None, requi
                 raise ValueError("source components cannot be a symbolic link")
             candidates = list(component_source_files(child))
         elif child.name in SOURCE_DIRS:
-            candidates = [child, *sorted(child.rglob('*'))]
+            candidates = [child, *sorted(child.rglob("*"))]
         elif child.name in ROOT_FILES:
             candidates = [child]
         else:
             continue
         for path in candidates:
             relative = path.relative_to(root)
-            if '__pycache__' in relative.parts or path.suffix == '.pyc':
+            if "__pycache__" in relative.parts or path.suffix == ".pyc":
                 continue
             if path.is_symlink():
-                raise ValueError(f'source archive cannot follow a link: {relative}')
+                raise ValueError(f"source archive cannot follow a link: {relative}")
             if path.is_file():
                 result.append(path)
     return sorted(result)
@@ -166,9 +225,9 @@ def source_files(root: Path, *, source_manifest: str | Path | None = None, requi
 def native_revision(root: Path) -> SourceGit | None:
     """A binary can be installed only against identifiable, matching source."""
     state = source_git(root)
-    if state is None and (root / 'SOURCE_MANIFEST.json').is_file():
+    if state is None and (root / "SOURCE_MANIFEST.json").is_file():
         source_files(root, require_manifest=True)
-        state = read_json(root / 'SOURCE_MANIFEST.json').get('source_git')
+        state = read_json(root / "SOURCE_MANIFEST.json").get("source_git")
     return state
 
 
@@ -213,7 +272,11 @@ def load_bundle(root: Path) -> dict[str, Any]:
             raise ValueError("invalid source component path")
         directory = root / item["path"]
         provenance = read_json(directory / "UPSTREAM.json")
-        if provenance.get("component") != item["name"] or provenance.get("license") != item.get("license") or not (directory / "LICENSE").is_file():
+        if (
+            provenance.get("component") != item["name"]
+            or provenance.get("license") != item.get("license")
+            or not (directory / "LICENSE").is_file()
+        ):
             raise ValueError("source component provenance/license mismatch")
     if (root / "VERSION").read_text(encoding="ascii").strip() != data["version"]:
         raise ValueError("VERSION and toolkit.json disagree")

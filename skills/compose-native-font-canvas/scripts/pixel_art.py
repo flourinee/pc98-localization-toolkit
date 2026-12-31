@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Lossless RGBA layers and padded, tile-major storage for FontCanvas v2."""
+
 from __future__ import annotations
 
 import base64
@@ -140,8 +141,9 @@ def render(entry, fonts, sources, compose):
             y = integer(layer.get("y", 0), "y", 0, canvas.height)
             if x + tile.width > canvas.width or y + tile.height > canvas.height:
                 raise ValueError(f"{entry['id']}: layer outside canvas")
-            placements.append({"x": x, "y": y, "width": tile.width, "height": tile.height,
-                               "rgba_sha256": digest(tile.tobytes())})
+            placements.append(
+                {"x": x, "y": y, "width": tile.width, "height": tile.height, "rgba_sha256": digest(tile.tobytes())}
+            )
         # A plain copy preserves even the RGB bytes under fully transparent pixels.
         if index == 0:
             canvas.paste(tile, (x, y))
@@ -171,7 +173,7 @@ def read_tiles(raw, entry):
     canvas = Image.new("RGBA", dimensions(entry))
     offset = 0
     for box in tile_boxes(entry):
-        tile = Image.frombytes("RGBA", (tw, th), raw[offset:offset + stride])
+        tile = Image.frombytes("RGBA", (tw, th), raw[offset : offset + stride])
         canvas.paste(tile, box)
         offset += stride
     if len(raw) != offset:
@@ -193,8 +195,10 @@ def mono_rows(canvas, entry):
     pixels = canvas.tobytes()
     rows = []
     for start in range(0, len(pixels), canvas.width * 4):
-        row = pixels[start:start + canvas.width * 4]
-        bits = "".join("1" if a >= alpha and ((299*r + 587*g + 114*b <= 1000*threshold) != invert) else "0"
-                       for r, g, b, a in zip(row[::4], row[1::4], row[2::4], row[3::4], strict=True))
+        row = pixels[start : start + canvas.width * 4]
+        bits = "".join(
+            "1" if a >= alpha and ((299 * r + 587 * g + 114 * b <= 1000 * threshold) != invert) else "0"
+            for r, g, b, a in zip(row[::4], row[1::4], row[2::4], row[3::4], strict=True)
+        )
         rows.append(bits.ljust(width, "0"))
     return rows + ["0" * width] * (-canvas.height % th)

@@ -112,11 +112,28 @@ class ProjectVcsTests(unittest.TestCase):
         self.assertFalse(target.with_name("master.json.bak").exists())
 
     def test_configured_project_init_creates_repository_and_records_state(self):
-        config = dump(self.root / "options.json", {"format": options.CONFIG_FORMAT, "skill": "build-pc98-release",
-            "options": {"enable_project_vcs": True, "project_vcs_backend": "git"}, "context": {}})
+        config = dump(
+            self.root / "options.json",
+            {
+                "format": options.CONFIG_FORMAT,
+                "skill": "build-pc98-release",
+                "options": {"enable_project_vcs": True, "project_vcs_backend": "git"},
+                "context": {},
+            },
+        )
         manifest = self.project / "work/project.json"
-        cli(SKILLS / "build-pc98-release/scripts/project_manifest.py", "init", "--manifest", manifest, "--name", "Synthetic",
-            "--project-root", self.project, "--config", config)
+        cli(
+            SKILLS / "build-pc98-release/scripts/project_manifest.py",
+            "init",
+            "--manifest",
+            manifest,
+            "--name",
+            "Synthetic",
+            "--project-root",
+            self.project,
+            "--config",
+            config,
+        )
         data = json.loads(manifest.read_text())
         self.assertTrue(data["project"]["version_control"]["active"])
         self.assertEqual(data["project"]["version_control"]["backup_policy"], "vcs-only")
@@ -139,25 +156,27 @@ class ProjectVcsTests(unittest.TestCase):
         self.assertTrue((self.project / ".git").is_dir())
 
     def test_svn_initialization_and_history_when_the_backend_is_available(self):
-        svn = shutil.which('svn')
-        if not (svn and shutil.which('svnadmin')):
-            self.assertEqual(vcs.ensure(self.project,True,'svn')['status'],'unavailable')
+        svn = shutil.which("svn")
+        if not (svn and shutil.which("svnadmin")):
+            self.assertEqual(vcs.ensure(self.project, True, "svn")["status"], "unavailable")
             self.assertFalse(self.project.exists())
             return
-        state=vcs.ensure(self.project,True,'svn')
-        target=self.project/'nested/text.txt'
+        state = vcs.ensure(self.project, True, "svn")
+        target = self.project / "nested/text.txt"
         target.parent.mkdir()
-        target.write_text('before',encoding='utf-8')
-        first=vcs.checkpoint(self.project,['nested/text.txt'],'Synthetic baseline','svn')
-        target.write_text('after',encoding='utf-8')
-        second=vcs.checkpoint(self.project,['nested/text.txt'],'Synthetic update','svn')
-        content=vcs.command([svn,'cat','-r',first['revision'],Path(state['repository_store']).as_uri()+'/nested/text.txt']).stdout
-        self.assertEqual(content,'before')
+        target.write_text("before", encoding="utf-8")
+        first = vcs.checkpoint(self.project, ["nested/text.txt"], "Synthetic baseline", "svn")
+        target.write_text("after", encoding="utf-8")
+        second = vcs.checkpoint(self.project, ["nested/text.txt"], "Synthetic update", "svn")
+        content = vcs.command(
+            [svn, "cat", "-r", first["revision"], Path(state["repository_store"]).as_uri() + "/nested/text.txt"]
+        ).stdout
+        self.assertEqual(content, "before")
         target.unlink()
-        third=vcs.checkpoint(self.project,['nested/text.txt'],'Synthetic removal','svn')
-        self.assertGreater(int(third['revision']),int(second['revision']))
-        self.assertTrue((self.project/'.svn').is_dir())
-        self.assertFalse(list(self.project.rglob('*.bak')))
+        third = vcs.checkpoint(self.project, ["nested/text.txt"], "Synthetic removal", "svn")
+        self.assertGreater(int(third["revision"]), int(second["revision"]))
+        self.assertTrue((self.project / ".svn").is_dir())
+        self.assertFalse(list(self.project.rglob("*.bak")))
 
 
 if __name__ == "__main__":

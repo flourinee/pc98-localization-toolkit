@@ -65,7 +65,9 @@ def guide(routes: dict[str, Any], goals: list[dict[str, Any]], save: bytes | Non
             observations = json.dumps(witnesses, ensure_ascii=False, separators=(",", ":"))
             parts.append(
                 f"<details><summary>已观察到的入口条件（{len(witnesses)} 组输入）</summary><code>"
-                + escape(conditions) + "</code><p>初态与到达状态</p><code>" + escape(observations)
+                + escape(conditions)
+                + "</code><p>初态与到达状态</p><code>"
+                + escape(observations)
                 + "</code></details>"
             )
         if not groups:
@@ -80,8 +82,10 @@ def guide(routes: dict[str, Any], goals: list[dict[str, Any]], save: bytes | Non
 def _source_matches(text: str, rule: dict[str, Any]) -> bool:
     term: str = rule["source"]
     mode = rule.get("match", "substring")
-    require(isinstance(term, str) and bool(term) and mode in ("substring", "exact", "boundary"),
-            "invalid speaker source or match mode")
+    require(
+        isinstance(term, str) and bool(term) and mode in ("substring", "exact", "boundary"),
+        "invalid speaker source or match mode",
+    )
     if mode == "substring":
         return term in text
     if mode == "exact":

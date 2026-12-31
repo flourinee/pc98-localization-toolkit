@@ -18,8 +18,8 @@ def integer(value: object) -> int:
 
 
 def physical(segment: int, offset: int, a20_mask: bool) -> int:
-    check_int(segment, "segment", 0, 0xffff)
-    check_int(offset, "offset", 0, 0xffff)
+    check_int(segment, "segment", 0, 0xFFFF)
+    check_int(offset, "offset", 0, 0xFFFF)
     value = (segment << 4) + offset
     return value & 0xFFFFF if a20_mask else value
 

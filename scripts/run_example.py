@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Run the complete synthetic example using only checkout or explicitly installed skills."""
+
 from __future__ import annotations
 
 import argparse
@@ -27,7 +28,12 @@ def load_module(name, path):
 
 
 def command(script, *args):
-    result = subprocess.run([sys.executable, "-X", "utf8", "-B", str(script), *map(str, args)], capture_output=True, text=True, encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, "-X", "utf8", "-B", str(script), *map(str, args)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
     if result.returncode:
         raise RuntimeError(result.stdout + result.stderr)
     return {"tool": script.name, "exit_code": result.returncode}
@@ -44,6 +50,7 @@ def run(output, skills=None):
     from pc98_toolkit.io import atomic_json as write_json
     from pc98_toolkit.io import read_json
     from pc98_toolkit.io import sha256_file as sha256
+
     example = ROOT / "examples" / "minimal-project"
     if any(output.is_relative_to(source) or source.is_relative_to(output) for source in (example, skills)):
         raise ValueError("example output must be separate from its inputs")
@@ -63,11 +70,23 @@ def run(output, skills=None):
     adapter.verify_rebuild(original, adapter.rebuild(original, {}), no_edit=True)
     records = []
     for token in adapter.parse(original):
-        record = {"id": token.metadata["id"], "kind": token.kind, "name": token.name, "offset": token.offset, "length": token.length, "raw_hex": token.raw.hex(), "metadata": dict(token.metadata)}
+        record = {
+            "id": token.metadata["id"],
+            "kind": token.kind,
+            "name": token.name,
+            "offset": token.offset,
+            "length": token.length,
+            "raw_hex": token.raw.hex(),
+            "metadata": dict(token.metadata),
+        }
         if token.kind == "text":
-            record.update(original_text=token.text, codec=token.codec, scene="synthetic-gate", speaker="guard", byte_limit=100)
+            record.update(
+                original_text=token.text, codec=token.codec, scene="synthetic-gate", speaker="guard", byte_limit=100
+            )
         records.append(record)
-    master = text.create({"adapter_id": adapter.adapter_id, "files": [{"file": "SCENE.BIN", "records": records}]}, example / "original")
+    master = text.create(
+        {"adapter_id": adapter.adapter_id, "files": [{"file": "SCENE.BIN", "records": records}]}, example / "original"
+    )
     text.atomic_json(output / "text-manifest.initial.json", master)
     text.export_views(master, output / "text.csv", output / "controls.json")
     translations = read_json(example / "translations.json")
@@ -85,21 +104,44 @@ def run(output, skills=None):
     text.atomic_json(output / "text-manifest.json", master)
     reviews = []
     for _, row in text.text_records(master):
-        reviews.append({
-            "id": row["id"], "source_sha256": text.digest(row["original_text"].encode("utf-8")),
-            "translation_sha256": text.digest(row["translation_final"].encode("utf-8")),
-            "coverage": "full", "first_pass_reviewed": True, "second_pass_reviewed": True,
-            "accuracy": "pass", "terminology": "pass", "voice": "pass",
-            "context_refs": ["synthetic-gate"], "pending_actions": [],
-            "translation_agent": "static-example-translation-fixture",
-            "review_agent": "static-example-review-fixture", "synthetic_fixture": True,
-        })
+        reviews.append(
+            {
+                "id": row["id"],
+                "source_sha256": text.digest(row["original_text"].encode("utf-8")),
+                "translation_sha256": text.digest(row["translation_final"].encode("utf-8")),
+                "coverage": "full",
+                "first_pass_reviewed": True,
+                "second_pass_reviewed": True,
+                "accuracy": "pass",
+                "terminology": "pass",
+                "voice": "pass",
+                "context_refs": ["synthetic-gate"],
+                "pending_actions": [],
+                "translation_agent": "static-example-translation-fixture",
+                "review_agent": "static-example-review-fixture",
+                "synthetic_fixture": True,
+            }
+        )
     write_json(output / "reviews.json", reviews)
     invocations = []
     translate = skills / "translate-pc98-text" / "scripts"
-    invocations.append(command(translate / "prepare_context.py", "--manifest", output / "text-manifest.json", "--out", output / "context.json"))
-    rebuilt = adapter.rebuild(original, {row["offset"]: row["translation_final"] for _, row in text.text_records(master)})
-    fixups = () if original[:6] == rebuilt[:6] else (engine.StructuralFixup("header", original[:6], rebuilt[:6], "synthetic end-reference relocation"),)
+    invocations.append(
+        command(
+            translate / "prepare_context.py",
+            "--manifest",
+            output / "text-manifest.json",
+            "--out",
+            output / "context.json",
+        )
+    )
+    rebuilt = adapter.rebuild(
+        original, {row["offset"]: row["translation_final"] for _, row in text.text_records(master)}
+    )
+    fixups = (
+        ()
+        if original[:6] == rebuilt[:6]
+        else (engine.StructuralFixup("header", original[:6], rebuilt[:6], "synthetic end-reference relocation"),)
+    )
     adapter.verify_rebuild(original, rebuilt, fixups=fixups)
     (output / "SCENE.rebuilt.bin").write_bytes(rebuilt)
     profile = {
@@ -109,26 +151,106 @@ def run(output, skills=None):
         "adapter": {"path": str(example / "adapter.py"), "sha256": sha256(example / "adapter.py")},
         "op_spec": {"path": str(example / "README.md"), "sha256": sha256(example / "README.md")},
         "rebuilt_paths": {"SCENE.BIN": "SCENE.rebuilt.bin"},
-        "fixups": {"SCENE.BIN": [{"record_id": item.record_id, "before_hex": item.before.hex(), "after_hex": item.after.hex(), "reason": item.reason} for item in fixups]},
+        "fixups": {
+            "SCENE.BIN": [
+                {
+                    "record_id": item.record_id,
+                    "before_hex": item.before.hex(),
+                    "after_hex": item.after.hex(),
+                    "reason": item.reason,
+                }
+                for item in fixups
+            ]
+        },
     }
     write_json(output / "op-profile.json", profile)
-    invocations.append(command(text_scripts / "audit_ops.py", "--manifest", output / "text-manifest.json", "--source-root", example / "original",
-                               "--rebuilt-root", output, "--profile", output / "op-profile.json", "--report", output / "op-audit.json"))
-    invocations.append(command(translate / "audit_translation.py", "--manifest", output / "text-manifest.json", "--terminology", example / "terminology.json",
-                               "--ledger", output / "reviews.json", "--encoding", "utf-8", "--op-report", output / "op-audit.json", "--report", output / "translation-audit.json"))
+    invocations.append(
+        command(
+            text_scripts / "audit_ops.py",
+            "--manifest",
+            output / "text-manifest.json",
+            "--source-root",
+            example / "original",
+            "--rebuilt-root",
+            output,
+            "--profile",
+            output / "op-profile.json",
+            "--report",
+            output / "op-audit.json",
+        )
+    )
+    invocations.append(
+        command(
+            translate / "audit_translation.py",
+            "--manifest",
+            output / "text-manifest.json",
+            "--terminology",
+            example / "terminology.json",
+            "--ledger",
+            output / "reviews.json",
+            "--encoding",
+            "utf-8",
+            "--op-report",
+            output / "op-audit.json",
+            "--report",
+            output / "translation-audit.json",
+        )
+    )
     font = skills / "build-pc98-fonts"
-    invocations.append(command(font / "scripts" / "collect_effective_chars.py", "--manifest", output / "text-manifest.json", "--out", output / "required-chars.json"))
-    invocations.append(command(font / "assets" / "common" / "fontmap_tool.py", "build-map", "--chars", output / "required-chars.json", "--profile", example / "font-layout.json", "--out", output / "font-map.json"))
-    invocations.append(command(font / "scripts" / "build_font_interchange.py", "wqy-profile", "--out", output / "font-sources.json"))
-    invocations.append(command(font / "scripts" / "build_font_interchange.py", "build", "--profile", output / "font-sources.json", "--map", output / "font-map.json", "--out-dir", output / "glyphs"))
+    invocations.append(
+        command(
+            font / "scripts" / "collect_effective_chars.py",
+            "--manifest",
+            output / "text-manifest.json",
+            "--out",
+            output / "required-chars.json",
+        )
+    )
+    invocations.append(
+        command(
+            font / "assets" / "common" / "fontmap_tool.py",
+            "build-map",
+            "--chars",
+            output / "required-chars.json",
+            "--profile",
+            example / "font-layout.json",
+            "--out",
+            output / "font-map.json",
+        )
+    )
+    invocations.append(
+        command(font / "scripts" / "build_font_interchange.py", "wqy-profile", "--out", output / "font-sources.json")
+    )
+    invocations.append(
+        command(
+            font / "scripts" / "build_font_interchange.py",
+            "build",
+            "--profile",
+            output / "font-sources.json",
+            "--map",
+            output / "font-map.json",
+            "--out-dir",
+            output / "glyphs",
+        )
+    )
     project = load_module("project_manifest", skills / "build-pc98-release" / "scripts" / "project_manifest.py")
     manifest_path = output / "project.json"
-    graph = {"baseline": [], "extract": ["baseline"], "translate": ["extract"], "font": ["translate"], "pack": ["translate"], "verify": ["font", "pack"]}
+    graph = {
+        "baseline": [],
+        "extract": ["baseline"],
+        "translate": ["extract"],
+        "font": ["translate"],
+        "pack": ["translate"],
+        "verify": ["font", "pack"],
+    }
     data = project.create("Synthetic PX98 example", dependencies=graph)
     artifacts = [
-        ("baseline", original_file, []), ("extract", output / "text-manifest.initial.json", ["baseline"]),
-        ("translate", output / "text-manifest.json", ["extract"]), ("text_manifest", output / "text-manifest.json", ["extract"]),
-        ("font", output / "glyphs" / "glyphs.json", ["translate"]), ("pack", output / "SCENE.rebuilt.bin", ["translate"]),
+        ("baseline", original_file, []),
+        ("extract", output / "text-manifest.initial.json", ["baseline"]),
+        ("translate", output / "text-manifest.json", ["extract"]),
+        ("text_manifest", output / "text-manifest.json", ["extract"]),
+        ("font", output / "glyphs" / "glyphs.json", ["translate"]),
+        ("pack", output / "SCENE.rebuilt.bin", ["translate"]),
         ("op_static_report", output / "op-audit.json", ["text_manifest", "pack"]),
         ("verify", output / "translation-audit.json", ["font", "pack", "op_static_report"]),
     ]

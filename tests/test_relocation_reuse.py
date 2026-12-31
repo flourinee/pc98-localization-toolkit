@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Keep final and no-edit readback independent when reusing source tokens."""
+
 import unittest
 from unittest.mock import patch
 
@@ -31,7 +32,7 @@ class SourceReuse(unittest.TestCase):
 
     def test_reject_wrong_stream_or_control_or_missing_content(self):
         adapter = SpecAdapter(load_spec(SPEC), "page")
-        for changes in ({"other:message:0":"abc"}, {"page:branch:0":"abc"}, {"page:message:0":""}):
+        for changes in ({"other:message:0": "abc"}, {"page:branch:0": "abc"}, {"page:message:0": ""}):
             with self.assertRaisesRegex(ValueError, "mapping"):
                 relocate_by_id(adapter, DATA, changes)
         self.assertEqual(relocate_by_id(adapter, DATA, {})[0], DATA)

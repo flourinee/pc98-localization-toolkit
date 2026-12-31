@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Bind configuration to argparse declarations while leaving command selection to argparse."""
+
 from __future__ import annotations
 
 import argparse
@@ -28,15 +29,14 @@ class ConfiguredParser(argparse.ArgumentParser):
 
 
 def _declarations(parser: argparse.ArgumentParser) -> Sequence[argparse.Action]:
-    if isinstance(parser, ConfiguredParser):
-        return parser.declared_actions
-    # External v1 callers can supply an already constructed vanilla parser.
-    # argparse has no public iterator for previously registered actions.
-    return parser._actions
+    if not isinstance(parser, ConfiguredParser):
+        raise TypeError("configured_args requires ConfiguredParser")
+    return parser.declared_actions
 
 
 def _actions_by_command(
-    parser: argparse.ArgumentParser, command: str | None = None,
+    parser: argparse.ArgumentParser,
+    command: str | None = None,
 ) -> Iterator[tuple[str | None, argparse.Action]]:
     for action in _declarations(parser):
         yield command, action

@@ -36,7 +36,11 @@ class AliceCLI(unittest.TestCase):
 
     def invoke(self, *args, cli=False):
         out = io.StringIO()
-        with patch.object(sys, "argv", list(map(str, [SCRIPT, self.src, *args]))), redirect_stdout(out), redirect_stderr(out):
+        with (
+            patch.object(sys, "argv", list(map(str, [SCRIPT, self.src, *args]))),
+            redirect_stdout(out),
+            redirect_stderr(out),
+        ):
             if cli:
                 runpy.run_path(str(SCRIPT), run_name="__main__")
             else:
@@ -60,9 +64,14 @@ class AliceCLI(unittest.TestCase):
         archive = read_dri(self.out.read_bytes(), allow_empty_table=True)
         self.assertEqual(decode_vsp(archive.payload(1)).pixels, bytes([5]) * 16)
         self.assertEqual(self.src.read_bytes(), raw)
-        for invalid in (("--no-allow-empty-table",), ("--index", -1), ("--replace", self.edits),
-                        ("--replace", self.edits, "--out", self.src), ("--replace", self.edits, "--out", self.out),
-                        ("--replace", self.edits, "--out", self.edits / "x")):
+        for invalid in (
+            ("--no-allow-empty-table",),
+            ("--index", -1),
+            ("--replace", self.edits),
+            ("--replace", self.edits, "--out", self.src),
+            ("--replace", self.edits, "--out", self.out),
+            ("--replace", self.edits, "--out", self.edits / "x"),
+        ):
             with self.assertRaises(SystemExit):
                 self.invoke(*args, *invalid)
 
@@ -75,8 +84,11 @@ class AliceCLI(unittest.TestCase):
         self.assertEqual(read_ald(self.out.read_bytes()).payload(1), b"edited")
 
     def test_standalone(self):
-        for fmt, blob in (("zl", encode_zl(bmp(8))), ("pms", encode_pms(Raster(1, 1, 16, b"ab"))),
-                          ("qnt", encode_qnt(Raster(1, 1, 24, b"", alpha=b"x")))):
+        for fmt, blob in (
+            ("zl", encode_zl(bmp(8))),
+            ("pms", encode_pms(Raster(1, 1, 16, b"ab"))),
+            ("qnt", encode_qnt(Raster(1, 1, 24, b"", alpha=b"x"))),
+        ):
             edit = self.root / fmt
             out = self.root / (fmt + ".out")
             self.src.write_bytes(blob)

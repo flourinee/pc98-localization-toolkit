@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Deterministic JSON, streaming hashes and atomic file replacement."""
+
 from __future__ import annotations
 
 import csv
@@ -28,55 +29,66 @@ def digest(data: bytes | bytearray) -> str:
 
 
 def sha256_file(path: PathLike) -> str:
-    with Path(path).open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
+    with Path(path).open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def read_json(path: PathLike) -> Any:
-    return json.loads(Path(path).read_text(encoding='utf-8-sig'))
+    return json.loads(Path(path).read_text(encoding="utf-8-sig"))
 
 
 def fingerprint(value: Any) -> str:
-    content = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
-    return digest(content.encode('utf-8'))
+    content = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return digest(content.encode("utf-8"))
 
 
 def json_bytes(value: Any) -> bytes:
-    return (json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + '\n').encode('utf-8')
+    return (json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
 
 
 @contextmanager
 def _write_lock(target: Path) -> Iterator[None]:
     """Serialize a local user's toolkit writers. Closing the descriptor releases the OS lock."""
-    user_scope = 'pc98-toolkit-write-locks'
-    if sys.platform != 'win32':
-        user_scope += f'-{os.getuid()}'
+    user_scope = "pc98-toolkit-write-locks"
+    if sys.platform != "win32":
+        user_scope += f"-{os.getuid()}"
     locks = Path(tempfile.gettempdir()) / user_scope
     locks.mkdir(mode=0o700, exist_ok=True)
     entry = target.parent.resolve() / target.name
     key = digest(os.fsencode(os.path.normcase(entry)))
-    with (locks / key).open('a+b') as lock:
+    with (locks / key).open("a+b") as lock:
         lock.seek(0)
-        if sys.platform == 'win32':
+        if sys.platform == "win32":
             import msvcrt
+
             msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
         else:
             import fcntl
+
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
         yield
 
 
-def atomic_write(path: PathLike, payload: bytes, *, expected: str | None = None, backup: bool = False,
-                 overwrite: bool = True, before_replace: Callable[[], None] | None = None) -> None:
+def atomic_write(
+    path: PathLike,
+    payload: bytes,
+    *,
+    expected: str | None = None,
+    backup: bool = False,
+    overwrite: bool = True,
+    before_replace: Callable[[], None] | None = None,
+) -> None:
     """Atomically replace target on the same filesystem."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp_name = tempfile.mkstemp(prefix=f'.{target.name}.', suffix='.tmp', dir=target.parent)
+    fd, temp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=target.parent)
     temporary = Path(temp_name)
     try:
-        with os.fdopen(fd, 'wb') as stream:
+        with os.fdopen(fd, "wb") as stream:
             stream.write(payload)
-        publish_file(temporary, target, overwrite=overwrite, expected=expected, backup=backup, before_replace=before_replace)
+        publish_file(
+            temporary, target, overwrite=overwrite, expected=expected, backup=backup, before_replace=before_replace
+        )
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -99,25 +111,32 @@ def protect_inputs(destination: Path, inputs: Iterable[PathLike]) -> None:
         raise ToolkitError(f"output overlaps an input: {destination}")
 
 
-def publish_file(staged: Path, target: Path, *, overwrite: bool = True,
-                 expected: str | None = None, backup: bool = False,
-                 before_replace: Callable[[], None] | None = None) -> None:
+def publish_file(
+    staged: Path,
+    target: Path,
+    *,
+    overwrite: bool = True,
+    expected: str | None = None,
+    backup: bool = False,
+    before_replace: Callable[[], None] | None = None,
+) -> None:
     """Commit one complete file under the destination's write contract."""
     with _write_lock(target):
         if not overwrite and target.exists():
             raise FileExistsError(target)
         prior = target.read_bytes() if (expected is not None or backup) and target.exists() else None
         if expected is not None and (prior is None or digest(prior) != expected):
-            raise ToolkitError('manifest changed before write')
+            raise ToolkitError("manifest changed before write")
         if before_replace is not None:
             before_replace()
         if backup and prior is not None:
-            atomic_write(target.with_name(target.name + '.bak'), prior)
+            atomic_write(target.with_name(target.name + ".bak"), prior)
         os.replace(staged, target)
 
 
-def publish_directory(staged: Path, destination: Path, *, replace: bool = False,
-                      expected: Mapping[str, str] | None = None) -> None:
+def publish_directory(
+    staged: Path, destination: Path, *, replace: bool = False, expected: Mapping[str, str] | None = None
+) -> None:
     """Publish staged files together. Existing editable outputs may only be reused verbatim."""
     destination = destination.resolve()
     with _write_lock(destination):
@@ -126,10 +145,10 @@ def publish_directory(staged: Path, destination: Path, *, replace: bool = False,
             return
         updates = []
         directories = []
-        for source in sorted(staged.rglob('*')):
+        for source in sorted(staged.rglob("*")):
             target = destination / source.relative_to(staged)
             if target.resolve() != target:
-                raise ToolkitError(f'linked output path: {target}')
+                raise ToolkitError(f"linked output path: {target}")
             if source.is_dir():
                 if not target.exists():
                     directories.append(target)
@@ -139,17 +158,20 @@ def publish_directory(staged: Path, destination: Path, *, replace: bool = False,
             if target.exists():
                 if not target.is_file():
                     raise FileExistsError(target)
-                if expected is not None and sha256_file(target) not in (expected[source.relative_to(staged).as_posix()], sha256_file(source)):
+                if expected is not None and sha256_file(target) not in (
+                    expected[source.relative_to(staged).as_posix()],
+                    sha256_file(source),
+                ):
                     raise ToolkitError(f"modified deployment file: {target}")
                 if not replace:
                     if filecmp.cmp(source, target, shallow=False):
                         continue
-                    raise FileExistsError(f'edited output exists: {target}')
+                    raise FileExistsError(f"edited output exists: {target}")
             updates.append((source, target))
         if not updates and not directories:
             return
         # Only the listed files belong to this publication. Preserve unrelated files.
-        recovery = Path(tempfile.mkdtemp(prefix='.pc98-publish-', dir=destination))
+        recovery = Path(tempfile.mkdtemp(prefix=".pc98-publish-", dir=destination))
         previous: list[tuple[Path, Path]] = []
         installed: list[Path] = []
         created = []
@@ -176,9 +198,18 @@ def publish_directory(staged: Path, destination: Path, *, replace: bool = False,
         shutil.rmtree(recovery)
 
 
-def atomic_json(path: PathLike, value: Any, *, expected: str | None = None, backup: bool = False,
-                overwrite: bool = True, before_replace: Callable[[], None] | None = None) -> None:
-    atomic_write(path, json_bytes(value), expected=expected, backup=backup, overwrite=overwrite, before_replace=before_replace)
+def atomic_json(
+    path: PathLike,
+    value: Any,
+    *,
+    expected: str | None = None,
+    backup: bool = False,
+    overwrite: bool = True,
+    before_replace: Callable[[], None] | None = None,
+) -> None:
+    atomic_write(
+        path, json_bytes(value), expected=expected, backup=backup, overwrite=overwrite, before_replace=before_replace
+    )
 
 
 def publish(output: Path, artifacts: Mapping[str, bytes], *, expected: Mapping[str, str] | None = None) -> None:

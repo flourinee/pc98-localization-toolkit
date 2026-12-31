@@ -29,8 +29,6 @@ def integer(value: Any) -> int:
     return int(str(value).strip(), 0)
 
 
-
-
 def load_terms(path: Path | None) -> list[tuple[str, str]]:
     if path is None:
         return []
@@ -38,7 +36,10 @@ def load_terms(path: Path | None) -> list[tuple[str, str]]:
         reader = csv.DictReader(handle)
         fields = set(reader.fieldnames or [])
         source_field = next((name for name in ("source", "original", "原文", "日文") if name in fields), None)
-        target_field = next((name for name in ("suggested_translation", "approved_translation", "建议译名", "译名") if name in fields), None)
+        target_field = next(
+            (name for name in ("suggested_translation", "approved_translation", "建议译名", "译名") if name in fields),
+            None,
+        )
         if not source_field or not target_field:
             raise AuditError("terminology CSV lacks source and suggested/approved translation columns")
         return [
@@ -101,7 +102,9 @@ def audit_rows(
         if original and not final:
             problems.append({"id": row_id, "kind": "missing_polished_pass"})
             continue
-        if Counter(m.group() for m in pattern.finditer(original)) != Counter(m.group() for m in pattern.finditer(final)):
+        if Counter(m.group() for m in pattern.finditer(original)) != Counter(
+            m.group() for m in pattern.finditer(final)
+        ):
             problems.append({"id": row_id, "kind": "placeholder_mismatch"})
         if [c for c in original if ord(c) < 32 or ord(c) == 127] != [c for c in final if ord(c) < 32 or ord(c) == 127]:
             problems.append({"id": row_id, "kind": "literal_control_sequence_mismatch"})
@@ -120,12 +123,21 @@ def audit_rows(
         raw_limit = row.get("byte_limit")
         byte_limit = "" if raw_limit is None else str(raw_limit).strip()
         if byte_limit and len(encoded) > integer(byte_limit):
-            problems.append({"id": row_id, "kind": "row_byte_limit", "actual": len(encoded), "limit": integer(byte_limit)})
+            problems.append(
+                {"id": row_id, "kind": "row_byte_limit", "actual": len(encoded), "limit": integer(byte_limit)}
+            )
         file_name = str(row["file"]).replace("\\", "/")
         next_offset = integer(row["offset"]) + integer(row["length"])
         visible = visible_controls.get((file_name, next_offset), "")
         if visible and final.endswith(visible):
-            problems.append({"id": row_id, "kind": "literal_control_punctuation_duplicate", "value": visible, "control_offset": next_offset})
+            problems.append(
+                {
+                    "id": row_id,
+                    "kind": "literal_control_punctuation_duplicate",
+                    "value": visible,
+                    "control_offset": next_offset,
+                }
+            )
     if max_total_bytes is not None and total_bytes > max_total_bytes:
         problems.append({"kind": "total_byte_limit", "actual": total_bytes, "limit": max_total_bytes})
     return {"rows": len(rows), "encoded_text_bytes": total_bytes, "problems": problems, "ok": not problems}
@@ -139,7 +151,11 @@ def main() -> int:
     parser.add_argument("--map", type=Path)
     parser.add_argument("--encoding", default="shift_jis")
     parser.add_argument("--first-field", default="translation_first")
-    parser.add_argument("--require-two-pass", action="store_true", help="Legacy explicit two-translation check; not needed for translation plus proofreading")
+    parser.add_argument(
+        "--require-two-pass",
+        action="store_true",
+        help="Legacy explicit two-translation check; not needed for translation plus proofreading",
+    )
     parser.add_argument("--final-field", default="translation_polished")
     parser.add_argument("--placeholder-regex", default=DEFAULT_PLACEHOLDERS)
     parser.add_argument("--max-total-bytes", type=int)

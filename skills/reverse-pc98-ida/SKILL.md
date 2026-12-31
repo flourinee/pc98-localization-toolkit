@@ -1,55 +1,47 @@
 ---
 name: reverse-pc98-ida
-description: "针对 PC-98 引擎进行 IDA 逆向、脱壳、解释器及消费者分析，形成带地址和版本证据的规格；运行对照使用调试技能。"
+description: "对 PC-98 游戏引擎进行 IDA 逆向分析、脱壳、脚本解释器与绘制路径梳理，产出带具体地址和原文件哈希依据的操作码规格；实机对照配合调试模块完成。"
 ---
 
-# Reverse PC-98 Game Engine
+# PC-98 游戏引擎逆向分析
 
+## 使用前准备
 
-## 执行契约
+按[协作流程说明](../pc98-runtime/USAGE.md#agent-首读范围)沿用已确认的项目配置，具体参数见[选项说明](references/options.md)。动手前先核对原始可执行文件与磁盘镜像的哈希、已有的逆向笔记以及尚未查明的操作码列表。
 
-按[首读范围](../pc98-runtime/USAGE.md#agent-首读范围)复用已确认项，按需查[选项](references/options.md)。先看输入身份、现有处理器证据和未知指令清单。
+逆向的目标是**整理出可直接写成解析器和打包器的精确引擎规格**，而不是只扫出一堆字符串或靠猜列出几条疑似指令。
 
-Recover an executable specification of the engine, not merely a list of strings or guessed opcodes.
+如果项目打算直接生成静态脚本解释器，请按[结构化操作码规格说明](../build-pc98-text-toolchain/references/static-interpreter.md)整理出经过代码确认的指令匹配优先级、操作数位宽／正负号／字节序、跳转基址算法、状态变量读写与输出事件，并为每条规则附上对应游戏版本的函数／指令地址；暂时还没摸清内部效果的罕见指令显式标为未决（`unresolved`），随后即可交给文本工具链自动生成解析器、控制流图（CFG）和离线执行器。
 
-需要自动生成静态解释器时，按[结构化 OP 规格](../build-pc98-text-toolchain/references/static-interpreter.md)交接已确认的规则优先级、参数位宽／符号／字节序、跳转基址、状态读写与事件。为每条规则关联版本绑定的地址／分析证据；尚未恢复的语义显式标为未决，再由文本工具链生成解析、CFG 和离线执行器。
+- **如果是 PC-98 Windows 3.x（Win16 NE）程序**：先用 [`build-pc98-ne-toolchain`](../build-pc98-ne-toolchain/SKILL.md) 导出段表、资源目录、入口表、导入符号和段重定位表。切记 Win16 保护模式 `selector` 不是实模式段基址（不能直接左移 4 位算物理地址），涉及 `USER`/`GDI` API、远指针与可移动段时需结合段重定位信息分析；若遇到 Win32 `PE`、DOS 扩展器 `LE`/`LX` 或 OS/2 `NE`，不要套用 DOS 实模式或 Win16 NE 的默认假设。
+- **如果输入是 HDI/FDI 磁盘镜像**：先用 [`build-pc98-disk-toolchain`](../build-pc98-disk-toolchain/SKILL.md) 提取出盘内的可执行文件与脚本封包并核对哈希，再载入 IDA 分析；若要分析 IPL 引导扇区或绕过文件系统的物理扇区加载器，请保留好镜像偏移到物理 CHS 的映射关系，不要把整块磁盘数据区误当成单个 EXE。
 
-PC-98 Windows 3.x／Win16 的 NE 文件先用 [NE 工具链](../build-pc98-ne-toolchain/SKILL.md) 恢复段/资源/入口/导入布局。保护模式 selector 不等于实模式 segment；Win16 的 USER/GDI、远指针和可动段需要对应加载器证据。遇 PE/LE/LX 或 OS/2 NE 不强行沿用 DOS/Windows NE 的解析规则。
+## 标准逆向步骤
 
-需要分析盘内文件而输入为 HDI/FDI 时，先用 [PC-98 磁盘工具链](../build-pc98-disk-toolchain/SKILL.md) 提取并核对文件身份，再交给 IDA。研究引导区或扇区加载器时保留磁盘偏移映射，不把整个 payload 误标成盘内 EXE。
+1. 只读保存原始 EXE、COM、驻留驱动、脚本封包、字库和磁盘镜像并记录 SHA-256，所有脱壳转储与实验补丁都在副本上进行。
+2. 摸清程序整体结构：启动链（`AUTOEXEC.BAT` → 加载器 `COM` → 主程序 `EXE` / overlay 覆盖段）、常规内存分配、屏幕分辨率与图形页模式、取字来源（硬件 CGROM 端口还是自带字库文件）、键盘／鼠标轮询、定时器中断与文件读取入口。
+3. 从剧本文件读入缓冲区的位置一路跟进字节码／文本主分发循环（dispatcher），查清每个首字节分支的判断先后顺序、指令总长度、参数读取方式、修改了哪些全局标志位以及触发了什么绘制或等待动作。
+4. 把可显示正文、算术／条件表达式、控制指令以及“既画标点又带停顿／推进光标”的复合宏区分成独立的记录类别，同时按原文件先后顺序保留它们之间的交错关系。
+5. 写出的解析器必须覆盖脚本从头到尾的每一个字节：遇到暂未查明的字节区间也必须显式记为 `unknown` 记录，绝不能图省事把不认识的控制字节一律吞进正文文本里。
+6. 排查汉化版演出异常时，把“正常原版场景”、“正常的已翻译场景”与“出问题的已翻译场景”放在一起，同时对比解析记录序列和运行时变量状态变化。
+7. 把计时等待、嘴型／眨眼动画计数器与对白绘制分开核实——许多 PC-98 引擎里的句号／换行宏不仅画符号，还会顺带改光标坐标、等按键、清行缓冲或推进动画帧，不能随手替换成普通中文标点字模了事。
+8. 整理完整的重新打包要求：内部跳转偏移、外部剧本索引表、单记录／单段长度字段、结束符、校验和、压缩算法、封包扇区对齐以及整盘剩余容量上限。
+9. 先用“不改任何文本直接重打包与原文件逐字节一致”验证无损读写，再用变长译文配合关键场景实机测试验证跳转重定位无误。
+10. 为关键场景导出原版与重建版的语义事件轨迹，对比控制流、光标坐标、等待、动画、分支、音效触发和变量写入是否一致。
 
-## Approach
+## 关键核查准则
 
-1. Preserve and hash the original program, scripts, font files, and disk image. Work on copies.
-2. Identify the executable model, startup chain, overlays, memory allocation, graphics mode, font source, input, timer, and resource I/O.
-3. Trace the script loader into the bytecode/text dispatcher. Recover token precedence, lengths, parameters, state, and side effects.
-4. Model text, expressions, control instructions, and macro-like punctuation as separate token classes while retaining their original interleaving in a stream manifest.
-5. Implement a parser that covers every byte. Unknown bytes remain explicit records; never silently classify them as text.
-6. Compare a known-good original scene, a known-good translated scene, and the broken translated scene at parser-record level and at runtime state transitions.
-7. Validate timing and animation paths separately from visible dialogue. A macro that draws punctuation can also advance the cursor, wait, branch, or drive an animation counter.
-8. Document packer requirements: pointer updates, lengths, terminators, checksums, compression, archive layout, alignment, and total disk capacity.
-9. Prove the model through byte-identical no-edit round trips, parser-boundary stability, and emulator tests at critical scenes.
-10. Emit semantic event traces for original and rebuilt scenes. Compare control, cursor, wait, animation, branch, audio, and state transitions before accepting a behavioral fix.
+- 笔记里严格标清地址类型：磁盘文件字节偏移、解压后脚本内逻辑偏移，还是运行时实模式 `segment:offset`（或 Win16 `selector:offset`）。
+- 为中文字库挑选自定义双字节码位前，必须先核对脚本分发循环的前导字节判断顺序：哪怕某个码位在 Shift-JIS 表里合法，只要它的首字节或次字节会被脚本解释器优先拦截成操作码或结束符，就绝对不能分配给汉字。
+- “解析再拼回去和原文件一模一样”只能证明没有丢字节，**不能自动证明正文／控制分类正确或指针重定位规则正确**；还必须检查主循环之外的外部索引读取点（如结局表、地图菜单、存档标题回显等）。
+- 如果新发现的反例推翻了早先猜的指针位宽或指令长度，直接修正规格并作废旧报告，不要因为旧模型能过无修改往返测试就将错就错。
 
-## Artifact contract
+动手写提取器或排查汉化剧情错乱前请先阅读 [pc98-engine-method.md](references/pc98-engine-method.md)；需要定义与比对运行时事件日志时见 [event-trace-schema.md](references/event-trace-schema.md)（比对命令本身放在 [`debug-pc98-dosbox-x`](../debug-pc98-dosbox-x/SKILL.md) 中）；涉及最小化原生组件测试或排查未引用废案文本时见 [consumers-and-native-evidence.md](references/consumers-and-native-evidence.md)。
 
-- Distinguish file offsets, logical script offsets, and runtime `segment:offset` addresses.
-- Treat original control bytes as behavioral code. Do not replace a visible punctuation macro with a glyph until all side effects are reproduced.
-- Preserve parser precedence when choosing Chinese font codes. A byte pair that is visually valid but recognized first as an opcode is unsafe.
-- Diagnose missing animation or duplicated lines by comparing control-record sequences and state effects, not only decoded text.
-- Keep rebuilt files within the applicable per-file, archive, and floppy-image limits.
-- A lossless parser/serializer proves preservation, not that its text/metadata classification or pointer semantics are correct. Cross-check actual consumers, including indexed paths outside the visible interpreter loop.
-- Bind source IDs to speaker/object selection, branch conditions, and dynamic substitutions. Trace the display path from its branch conditions.
-- Reconcile old specifications with newer hash-bound counterexamples. Correct disproved assumptions explicitly; do not retain an obsolete pointer/constructor model merely because no-edit tests still pass.
+## 与 IDA 工具及字库／文本模块衔接
 
-Read [references/pc98-engine-method.md](references/pc98-engine-method.md) before implementing an extractor or diagnosing a localized scene. Read [references/event-trace-schema.md](references/event-trace-schema.md) when validating runtime behavior. The comparison tools now belong to [PC-98 debugging](../debug-pc98-dosbox-x/SKILL.md); this module defines their event/state semantics.
+连接和查询已打开的 IDA 数据库时，调用 [`ida-mcp-reverse`](../ida-mcp-reverse/SKILL.md) 的 stdio 服务或命令行工具：先核对目标数据库的输入文件路径与哈希，再固定传入对应的 `instance_id`。查清指令规格后交给 [`build-pc98-text-toolchain`](../build-pc98-text-toolchain/SKILL.md) 落地解析与打包脚本。
 
-For native component harnesses, text-consumer attribution, unused resource strings, or claims about unchanged gameplay, read [references/consumers-and-native-evidence.md](references/consumers-and-native-evidence.md).
+如果需要为游戏内置字库（`font_deployment=embedded`）提供逆向依据，请参照[内置字库取字接口说明](../build-pc98-fonts/references/embedded-fonts.md#取字接口与绘制缓冲)，沿着“脚本字节读入／编码转换 → 取字函数 → 字模点阵缓冲区 → 写显存绘制”逐个调用点查清：走的是图形层还是硬件文本层、单双字节判断范围、点阵行列位序、寄存器保存约定以及字模缓冲区会不会在绘制后被原地描边改写，同时确认 `BSS`／堆／DOS 常规内存够不够放下新增字库或驻留加载代码。不要把某一款引擎的内存段差或 `16×16` 字模布局当成所有 PC-98 游戏的通用默认值。
 
-## IDA 与模块交接
-
-需要新二进制证据时使用 [通用 IDA 技能](../ida-mcp-reverse/SKILL.md) 的上游 stdio 或 CLI 接口。先核对数据库与源文件身份，再用 `instance_id` 指定目标。复用哈希匹配的既有分析；原版、IDB、解包层和地址证据须可追溯。文本实现交给 [文本工具链](../build-pc98-text-toolchain/SKILL.md)，运行比较交给调试模块。
-
-为游戏内置字库提供证据时，沿[取字接口契约](../build-pc98-fonts/references/embedded-fonts.md#取字接口与绘制缓冲)追踪“脚本码／转换→取字→字模缓冲→绘制”，逐调用者记录图形层／硬件文本层、码域／显示模式、字模布局、ABI 和缓冲是否被修改。核对加载时机、缓存生命周期、BSS／堆／栈与实际内存预留，确认追加载荷驻留范围。将这些事实交给字体模块的部署规格，不把某个引擎的地址、段差或 16×16 布局推广为通用默认。
-
-`allow_runtime_checks=false` 时仅进行静态逆向、IDB 分析和既有证据核对；即使 native_probes=true 也不启动原生探针，实际动态验证记为未执行。
+当 `allow_runtime_checks=false` 时，只做静态反汇编、IDB 分析与既有转储核查（即使配置里 `native_probes=true` 也不启动模拟器或动态探针），并在报告中如实注明动态验证未执行。

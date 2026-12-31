@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Reject unstable source identities at all text and legacy exchange boundaries."""
+
 import os
 from copy import deepcopy
 from typing import Any
 from unittest.mock import patch
 
-from helpers import dump, edit_csv, fixture, tm
-from test_coverage_runtime_audits import RuntimeCase
+from helpers import RuntimeCase, dump, edit_csv, fixture, tm
+
+from pc98_toolkit.errors import ToolkitError
 
 
 class TextExchange(RuntimeCase):
@@ -19,16 +21,30 @@ class TextExchange(RuntimeCase):
 
     def test_malformed_master(self):
         change: dict[str, Any]
-        for change in (dict(format="bad"), dict(files=[]), dict(context=1), dict(translation_imports=[None]),
-                       dict(files=[{}]), dict(files=[dict(self.entry, size=True)]), dict(files=[self.entry]*2)):
-            with self.assertRaises(ValueError):
+        for change in (
+            dict(format="bad"),
+            dict(files=[]),
+            dict(context=1),
+            dict(translation_imports=[None]),
+            dict(files=[{}]),
+            dict(files=[dict(self.entry, size=True)]),
+            dict(files=[self.entry] * 2),
+        ):
+            with self.assertRaises(ToolkitError):
                 tm.validate(dict(self.data, **change))
-        for change in (dict(raw_hex=""), dict(raw_hex="zz"*self.row["length"]), dict(parameters=[]),
-                       dict(speaker=1), dict(kind=""), dict(translation_second=None), dict(locked=0),
-                       dict(scope="empty", scope_reason="empty")):
+        for change in (
+            dict(raw_hex=""),
+            dict(raw_hex="zz" * self.row["length"]),
+            dict(parameters=[]),
+            dict(speaker=1),
+            dict(kind=""),
+            dict(translation_second=None),
+            dict(locked=0),
+            dict(scope="empty", scope_reason="empty"),
+        ):
             data = deepcopy(self.data)
             data["files"][0]["records"][1].update(change)
-            with self.assertRaises(ValueError):
+            with self.assertRaises(ToolkitError):
                 tm.validate(data)
         (self.root / self.entry["file"]).write_bytes(b"diff")
         with self.assertRaisesRegex(ValueError, "original file differs"):
@@ -36,6 +52,7 @@ class TextExchange(RuntimeCase):
 
     def test_synthetic_inputs_fail_closed(self):
         from helpers import fixture_font, make_op_report
+
         with patch.object(os, "environ", dict(os.environ, PC98_TEST_FIXTURES=str(self.root))):
             with self.assertRaisesRegex(AssertionError, "licensed font"):
                 fixture_font(self.root, multi=True)
@@ -47,7 +64,7 @@ class TextExchange(RuntimeCase):
         with patch.object(tm, "safe_relative", return_value="../escaped"):
             with self.assertRaisesRegex(ValueError, "escapes"):
                 tm.source_file(self.root, "linked")
-        for change in (dict(size=0), dict(sha256="f"*64)):
+        for change in (dict(size=0), dict(sha256="f" * 64)):
             with self.assertRaisesRegex(ValueError, "declared source"):
                 tm.create(dict(self.data, files=[dict(self.entry, **change)]), self.root)
         self.row["original_text"] = ""
@@ -87,8 +104,11 @@ class TextExchange(RuntimeCase):
 
     def test_override_layers_require_current_identity(self):
         item = dict(id=self.row["id"], translation_final="x", source_sha256="bad")
-        for layer, msg in (({}, "overrides list"), ([dict(item, id="other")], "unknown override"),
-                           ([item], "source fingerprint")):
+        for layer, msg in (
+            ({}, "overrides list"),
+            ([dict(item, id="other")], "unknown override"),
+            ([item], "source fingerprint"),
+        ):
             with self.assertRaisesRegex(ValueError, msg):
                 tm.effective_records(self.data, [dump(self.root / "layer", layer)])
 
@@ -100,6 +120,7 @@ class TextExchange(RuntimeCase):
         def reject(spec, controls, error):
             with self.assertRaisesRegex(ValueError, error):
                 tm.migrate(spec, self.view, controls, self.root)
+
         reject(self.data, ctl, "expected legacy")
         reject(old, dict(ctl, adapter_id="other"), "revisions")
         reject(old, dict(ctl, files=[]), "file set")
@@ -115,8 +136,10 @@ class TextExchange(RuntimeCase):
 
     def test_cli_roundtrip_and_protected_inputs(self):
         parser_data = dump(self.root / "records.json", self.data)
+
         def invoke(action, *args, invalid=False):
             return self.cli("text_manifest", action, *args, expected=2 if invalid else 0)
+
         create = ["--input", parser_data, "--source-root", self.root, "--out"]
         invoke("create", *create, parser_data, invalid=True)
         invoke("create", *create, self.root / self.entry["file"], invalid=True)
@@ -128,8 +151,17 @@ class TextExchange(RuntimeCase):
         invoke("import", *views, "--out", self.view, invalid=True)
         invoke("import", *views, "--out", self.master)
         legacy = dump(self.root / "legacy", dict(self.data, format="pc98-stream-manifest-v1"))
-        migration = ["--manifest", legacy, "--csv", self.view, "--controls", self.controls,
-                     "--source-root", self.root, "--out"]
+        migration = [
+            "--manifest",
+            legacy,
+            "--csv",
+            self.view,
+            "--controls",
+            self.controls,
+            "--source-root",
+            self.root,
+            "--out",
+        ]
         invoke("migrate", *migration, legacy, invalid=True)
         invoke("migrate", *migration, self.root / "result")
         self.assertEqual(tm.load(self.root / "result")["format"], tm.FORMAT)
@@ -139,6 +171,7 @@ class ConsumerEvidence(RuntimeCase):
     def setUp(self):
         super().setUp()
         from helpers import make_op_report
+
         self.data = fixture(self.root)
         self.report = make_op_report(self.root, self.data)
         self.loaded = tm.read_json(self.report)
@@ -148,17 +181,20 @@ class ConsumerEvidence(RuntimeCase):
 
     def test_binding_fingerprint_and_inventory(self):
         from pc98_toolkit import audit_ops as op
+
         source = self.root / "empty"
         source.write_bytes(b"")
         profile = tm.read_json(self.profile)
         change: dict[str, Any]
-        for change, message in ((dict(format="bad"), "versioned"),
-                                (dict(op_spec={"path": "file"}), "SHA-256"),
-                                (dict(op_spec={"path": "empty", "sha256": tm.digest(b"")}), "must not be empty"),
-                                (dict(dependencies="unexpected"), "must be a list"),
-                                (dict(adapter_id="different"), "revision differs"),
-                                (dict(fixups={"unknown": []}), "outside"),
-                                (dict(rebuilt_paths={"unknown": "file"}), "unknown source")):
+        for change, message in (
+            (dict(format="bad"), "versioned"),
+            (dict(op_spec={"path": "file"}), "SHA-256"),
+            (dict(op_spec={"path": "empty", "sha256": tm.digest(b"")}), "must not be empty"),
+            (dict(dependencies="unexpected"), "must be a list"),
+            (dict(adapter_id="different"), "revision differs"),
+            (dict(fixups={"unknown": []}), "outside"),
+            (dict(rebuilt_paths={"unknown": "file"}), "unknown source"),
+        ):
             with self.assertRaisesRegex(ValueError, message):
                 op.audit(self.master, self.root, self.rebuilt, dump(self.profile, dict(profile, **change)))
         with self.assertRaisesRegex(ValueError, "cannot load"):
@@ -177,13 +213,18 @@ class ConsumerEvidence(RuntimeCase):
         from op_test_fixture import FixtureAdapter
 
         from pc98_toolkit import audit_ops as op
+
         entry = self.data["files"][0]
         tokens = FixtureAdapter("utf-8", "f0").parse((self.root / "F0.BIN").read_bytes())
         with self.assertRaisesRegex(ValueError, "count differs"):
             op.source_matches(entry, tokens[:-1])
-        for change, message in ((dict(length=0), "coverage"), (dict(original_text="x"), "decoded"),
-                                (dict(name="x"), "opcode"), (dict(id="x"), "stable"),
-                                (dict(metadata={"id": "other"}), "metadata")):
+        for change, message in (
+            (dict(length=0), "coverage"),
+            (dict(original_text="x"), "decoded"),
+            (dict(name="x"), "opcode"),
+            (dict(id="x"), "stable"),
+            (dict(metadata={"id": "other"}), "metadata"),
+        ):
             candidate = deepcopy(entry)
             candidate["records"][1].update(change)
             with self.assertRaisesRegex(ValueError, message):
@@ -196,6 +237,7 @@ class ConsumerEvidence(RuntimeCase):
             gate = op.validate_report(dump(self.report, dict(self.loaded, **fields)), self.data)
             self.assertFalse(gate["ok"])
             self.assertIn(reason, str(gate["problems"]))
+
         fails("header", format="bad")
         fails("body", inputs={})
         inputs = self.loaded["inputs"]
@@ -209,15 +251,26 @@ class ConsumerEvidence(RuntimeCase):
         fails("checks are incomplete", files=[dict(files[0], ok=False)])
         fails("source/control", files=[dict(files[0], rebuilt_controls=1)])
         fails("stream input set", inputs=[i for i in inputs if i["role"] != "rebuilt"])
-        fails("file/input fingerprints", files=[dict(files[0], rebuilt_sha256="0"*64)])
+        fails("file/input fingerprints", files=[dict(files[0], rebuilt_sha256="0" * 64)])
         fails("incomplete or failed", checks={})
         fails("source/adapter", adapter_id="other")
         fails("override fingerprints", override_sha256=["bad"])
 
     def test_report_cli_relocatable_paths(self):
         from pc98_toolkit import audit_ops as op
-        args = ["audit_ops", "--manifest", self.master, "--source-root", self.root, "--rebuilt-root", self.rebuilt,
-                "--profile", self.profile, "--report"]
+
+        args = [
+            "audit_ops",
+            "--manifest",
+            self.master,
+            "--source-root",
+            self.root,
+            "--rebuilt-root",
+            self.rebuilt,
+            "--profile",
+            self.profile,
+            "--report",
+        ]
         self.cli(*args, self.master, expected=2)
         self.cli(*args, self.report)
         self.assertTrue(op.load_report(self.report)["ok"])

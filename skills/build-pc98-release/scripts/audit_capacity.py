@@ -19,11 +19,7 @@ def allocated(size: int, unit: int) -> int:
 def inventory(root: Path) -> dict[str, int]:
     if not root.is_dir():
         raise ValueError(f"not a directory: {root}")
-    return {
-        path.relative_to(root).as_posix(): path.stat().st_size
-        for path in root.rglob("*")
-        if path.is_file()
-    }
+    return {path.relative_to(root).as_posix(): path.stat().st_size for path in root.rglob("*") if path.is_file()}
 
 
 def main() -> int:
@@ -39,7 +35,9 @@ def main() -> int:
     if args.allocation_unit < 1 or args.fixed_overhead < 0:
         parser.error("allocation unit must be positive and overhead nonnegative")
     try:
-        if args.report and any(args.report.resolve().is_relative_to(root.resolve()) for root in (args.original_root, args.rebuilt_root)):
+        if args.report and any(
+            args.report.resolve().is_relative_to(root.resolve()) for root in (args.original_root, args.rebuilt_root)
+        ):
             raise ValueError("report must be outside both input trees")
         original = inventory(args.original_root)
         rebuilt = inventory(args.rebuilt_root)

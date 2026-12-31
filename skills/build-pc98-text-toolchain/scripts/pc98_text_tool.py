@@ -53,10 +53,18 @@ def parse_hex(value: str, label: str) -> bytes:
 def load_rows(path: Path) -> list[ParsedRow]:
     if path.suffix.lower() == ".json":
         master = tm.load(path)
-        return [ParsedRow(line=i, id=record["id"], file=safe_relative(entry["file"]),
-                          offset=record["offset"], length=record["length"], raw=bytes.fromhex(record["raw_hex"]),
-                          source=tm.row_for(entry, record))
-                for i, (entry, record) in enumerate(tm.text_records(master), 1)]
+        return [
+            ParsedRow(
+                line=i,
+                id=record["id"],
+                file=safe_relative(entry["file"]),
+                offset=record["offset"],
+                length=record["length"],
+                raw=bytes.fromhex(record["raw_hex"]),
+                source=tm.row_for(entry, record),
+            )
+            for i, (entry, record) in enumerate(tm.text_records(master), 1)
+        ]
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
         fields = set(reader.fieldnames or [])
@@ -76,9 +84,7 @@ def load_rows(path: Path) -> list[ParsedRow]:
                 raise ToolError(f"CSV line {line}: invalid offset or length") from exc
             raw = parse_hex(source["raw_hex"] or "", f"CSV line {line} raw_hex")
             if len(raw) != length:
-                raise ToolError(
-                    f"CSV line {line}: length={length}, but raw_hex contains {len(raw)} bytes"
-                )
+                raise ToolError(f"CSV line {line}: length={length}, but raw_hex contains {len(raw)} bytes")
             row_id = (source.get("id") or f"{relative.as_posix()}:0x{offset:X}").strip()
             if row_id in seen_ids:
                 raise ToolError(f"CSV line {line}: duplicate id {row_id!r}")
@@ -157,9 +163,7 @@ def load_reserved(values: list[str], json_path: Path | None) -> list[tuple[str, 
     return [(name, code) for code, name in unique.items()]
 
 
-def collision_messages(
-    encoded: bytes, units: list[bytes], reserved: list[tuple[str, bytes]]
-) -> list[str]:
+def collision_messages(encoded: bytes, units: list[bytes], reserved: list[tuple[str, bytes]]) -> list[str]:
     messages: list[str] = []
     boundaries: set[int] = set()
     cursor = 0
@@ -236,8 +240,6 @@ def command_audit(args: argparse.Namespace) -> int:
     write_report(args.report, report)
     print(json.dumps(report, ensure_ascii=False))
     return 1 if problems else 0
-
-
 
 
 def add_encoding_options(parser: argparse.ArgumentParser) -> None:

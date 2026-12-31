@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Initialize local Git/SVN project history and checkpoint explicit files without backups."""
+
 from __future__ import annotations
 
 import argparse
@@ -40,14 +41,24 @@ def command(
     args: Sequence[str | Path], *, cwd: str | Path | None = None, check: bool = True
 ) -> subprocess.CompletedProcess[str]:
     env = dict(os.environ)
-    if Path(str(args[0])).stem.lower() == 'git':
+    if Path(str(args[0])).stem.lower() == "git":
         for key in (
-            'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR',
-            'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_NAMESPACE',
-            'GIT_LITERAL_PATHSPECS', 'GIT_GLOB_PATHSPECS', 'GIT_NOGLOB_PATHSPECS', 'GIT_ICASE_PATHSPECS',
+            "GIT_DIR",
+            "GIT_WORK_TREE",
+            "GIT_INDEX_FILE",
+            "GIT_COMMON_DIR",
+            "GIT_OBJECT_DIRECTORY",
+            "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+            "GIT_NAMESPACE",
+            "GIT_LITERAL_PATHSPECS",
+            "GIT_GLOB_PATHSPECS",
+            "GIT_NOGLOB_PATHSPECS",
+            "GIT_ICASE_PATHSPECS",
         ):
             env.pop(key, None)
-    result = subprocess.run([str(item) for item in args], cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8")
+    result = subprocess.run(
+        [str(item) for item in args], cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8"
+    )
     if check and result.returncode:
         raise ValueError(f"{Path(str(args[0])).name} failed: " + (result.stderr.strip() or result.stdout.strip()))
     return result
@@ -75,7 +86,12 @@ def ensure(
         raise ValueError("project VCS backend must be auto, git or svn")
     enabled = bool(enabled)
     root = Path(project_root).resolve()
-    result = {"enabled": enabled, "active": False, "project_root": str(root), "backup_policy": "vcs-only" if enabled else "project-policy"}
+    result = {
+        "enabled": enabled,
+        "active": False,
+        "project_root": str(root),
+        "backup_policy": "vcs-only" if enabled else "project-policy",
+    }
     if not enabled:
         return record_state({**result, "status": "disabled"})
     git, svn, svnadmin = (shutil.which(name) for name in ("git", "svn", "svnadmin"))
@@ -87,7 +103,9 @@ def ensure(
         probe = command([git, "-C", probe_root, "rev-parse", "--show-toplevel"], check=False)
         if probe.returncode == 0:
             candidate = Path(probe.stdout.strip()).resolve()
-            ignored = command([git, "-C", candidate, "check-ignore", "--quiet", "--", root.as_posix() + "/"], check=False)
+            ignored = command(
+                [git, "-C", candidate, "check-ignore", "--quiet", "--", root.as_posix() + "/"], check=False
+            )
             if candidate == root or ignored.returncode != 0:
                 git_root = candidate
     if root.is_dir() and svn:
@@ -99,17 +117,28 @@ def ensure(
         raise ValueError("selected VCS conflicts with the existing repository")
     if git_root is not None:
         root.mkdir(parents=True, exist_ok=True)
-        return record_state({**result, "active": True, "status": "reused", "backend": "git", "repository_root": str(git_root), "local_repository": True})
+        return record_state(
+            {
+                **result,
+                "active": True,
+                "status": "reused",
+                "backend": "git",
+                "repository_root": str(git_root),
+                "local_repository": True,
+            }
+        )
     if svn_state is not None:
         root.mkdir(parents=True, exist_ok=True)
-        return record_state({
-            **result,
-            "active": True,
-            "status": "reused",
-            "backend": existing,
-            "repository_root": str(Path(svn_state["root"]).resolve()),
-            "local_repository": urlsplit(svn_state["repository_url"]).scheme == "file",
-        })
+        return record_state(
+            {
+                **result,
+                "active": True,
+                "status": "reused",
+                "backend": existing,
+                "repository_root": str(Path(svn_state["root"]).resolve()),
+                "local_repository": urlsplit(svn_state["repository_url"]).scheme == "file",
+            }
+        )
     if (root / ".git").exists() or (root / ".svn").exists():
         raise ValueError("existing repository metadata could not be read")
     selected = backend if backend != "auto" else "git" if git else "svn" if svn and svnadmin else None
@@ -132,16 +161,20 @@ def ensure(
             command([svnadmin, "create", repository])
             atomic_json(marker, {"project_root": str(root)})
         root.mkdir(parents=True, exist_ok=True)
-        command([svn, "checkout", "--depth", "empty", "--ignore-externals", "--non-interactive", repository.as_uri(), root])
-    return record_state({
-        **result,
-        "active": True,
-        "status": "initialized",
-        "backend": selected,
-        "repository_root": str(root),
-        "repository_store": str(repository),
-        "local_repository": True,
-    })
+        command(
+            [svn, "checkout", "--depth", "empty", "--ignore-externals", "--non-interactive", repository.as_uri(), root]
+        )
+    return record_state(
+        {
+            **result,
+            "active": True,
+            "status": "initialized",
+            "backend": selected,
+            "repository_root": str(root),
+            "repository_store": str(repository),
+            "local_repository": True,
+        }
+    )
 
 
 def checkpoint(
@@ -153,7 +186,12 @@ def checkpoint(
     selected = []
     for value in paths:
         path = (root / value).resolve()
-        if not path.is_relative_to(root) or path == root or path.is_dir() or any(part in (".git", ".svn") for part in path.relative_to(root).parts):
+        if (
+            not path.is_relative_to(root)
+            or path == root
+            or path.is_dir()
+            or any(part in (".git", ".svn") for part in path.relative_to(root).parts)
+        ):
             raise ValueError("checkpoint paths must be explicit files inside the project, not repository metadata")
         selected.append(path)
     if len(selected) != len(set(selected)):
@@ -187,7 +225,7 @@ def checkpoint(
             else:
                 raise ValueError("cannot checkpoint an unknown missing SVN file")
             # Only observe ancestors inside this working copy, never its own status.
-            for parent in path.parents[:len(path.relative_to(root).parts) - 1]:
+            for parent in path.parents[: len(path.relative_to(root).parts) - 1]:
                 status = command([svn, "status", "--xml", "--depth", "empty", "--", parent]).stdout
                 if any(node.get("item") == "added" for node in ET.fromstring(status).iter("wc-status")):
                     targets.add(parent)
@@ -196,7 +234,13 @@ def checkpoint(
         if committed is None:
             raise ValueError("could not read committed SVN revision")
         revision = committed["revision"]
-    return {"ok": True, "backend": state["backend"], "revision": str(revision), "files": [str(path) for path in selected], "backup_created": False}
+    return {
+        "ok": True,
+        "backend": state["backend"],
+        "revision": str(revision),
+        "files": [str(path) for path in selected],
+        "backup_created": False,
+    }
 
 
 def main() -> int:

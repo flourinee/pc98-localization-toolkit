@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Finite-domain route witnesses. Absence of a witness never proves unreachability."""
+
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -33,10 +34,19 @@ def rpn(items: Sequence[Any], params: set[str], variables: set[str]) -> Any:
     return stack[0]
 
 
-def explore(adapter: SpecAdapter, data: bytes, domains: Mapping[str, list[Any]], *,
-            pages: Mapping[str, bytes] | None = None, links: Mapping[str, str] | None = None,
-            entry: int = 0, max_paths: int = 256, max_steps: int = 10000,
-            layout: dict[str, Any] | None = None, text_mode: str = "original") -> dict[str, Any]:
+def explore(
+    adapter: SpecAdapter,
+    data: bytes,
+    domains: Mapping[str, list[Any]],
+    *,
+    pages: Mapping[str, bytes] | None = None,
+    links: Mapping[str, str] | None = None,
+    entry: int = 0,
+    max_paths: int = 256,
+    max_steps: int = 10000,
+    layout: dict[str, Any] | None = None,
+    text_mode: str = "original",
+) -> dict[str, Any]:
     integer(max_paths, 1, 65536, "max_paths")
     samples = dict(domains)
     for var, declaration in adapter.spec.data["state"].items():
@@ -80,26 +90,56 @@ def explore(adapter: SpecAdapter, data: bytes, domains: Mapping[str, list[Any]],
                 edges.setdefault((previous, node), idx)
             previous = node
             if record not in witnesses or witnesses[record]["steps"] > step:
-                witnesses[record] = {"route": idx, "steps": step, "initial": state, "constraint_count": len(constraints)}
+                witnesses[record] = {
+                    "route": idx,
+                    "steps": step,
+                    "initial": state,
+                    "constraint_count": len(constraints),
+                }
             flow = adapter.rules[event["name"]]["semantics"]["flow"]
             if flow["type"] == "branch" and "taken" in event:
-                constraints.append({"record_id": record, "step": step, "condition": deepcopy(flow["condition"]),
-                                    "taken": event["taken"], "state": event["state_after"],
-                                    "parameters": event["parameters"]})
+                constraints.append(
+                    {
+                        "record_id": record,
+                        "step": step,
+                        "condition": deepcopy(flow["condition"]),
+                        "taken": event["taken"],
+                        "state": event["state_after"],
+                        "parameters": event["parameters"],
+                    }
+                )
         drawing = audit_screen(trace["events"], layout) if layout is not None else {"ok": True}
-        routes.append(dict(initial=state, status=trace["status"], state=trace["state"],
-                           ok=trace["ok"] and drawing["ok"], layout=drawing,
-                           decisions=[(e["record_id"], e["taken"]) for e in records if "taken" in e],
-                           constraints=constraints, events=trace["events"]))
+        routes.append(
+            dict(
+                initial=state,
+                status=trace["status"],
+                state=trace["state"],
+                ok=trace["ok"] and drawing["ok"],
+                layout=drawing,
+                decisions=[(e["record_id"], e["taken"]) for e in records if "taken" in e],
+                constraints=constraints,
+                events=trace["events"],
+            )
+        )
     streams = {adapter.stream_id: data, **(pages or {})}
     all_ids = program.record_ids
-    result = {"format": "pc98-routes-v1", "ok": all(r["ok"] for r in routes), "cases": total,
-            "streams": {name: digest(payload) for name,payload in streams.items()},
-            "paths": [{"records": list(path), "routes": group} for path, group in paths.items()],
-            "observed_order": sorted(witnesses, key=lambda k: (witnesses[k]["steps"], witnesses[k]["route"], k)),
-            "variable_access": {r: {k: sorted(v) for k,v in info.items()} for r,info in access.items()},
-            "observed_graph": {"nodes": nodes, "edges": [{"from": a, "to": b, "route": i}
-                                                        for (a,b),i in edges.items()],
-                               "visits": observed, "merged_visits": observed - len(nodes)},
-            "domains": samples, "witnesses": witnesses, "unobserved": sorted(all_ids - witnesses.keys()), "routes": routes}
+    result = {
+        "format": "pc98-routes-v1",
+        "ok": all(r["ok"] for r in routes),
+        "cases": total,
+        "streams": {name: digest(payload) for name, payload in streams.items()},
+        "paths": [{"records": list(path), "routes": group} for path, group in paths.items()],
+        "observed_order": sorted(witnesses, key=lambda k: (witnesses[k]["steps"], witnesses[k]["route"], k)),
+        "variable_access": {r: {k: sorted(v) for k, v in info.items()} for r, info in access.items()},
+        "observed_graph": {
+            "nodes": nodes,
+            "edges": [{"from": a, "to": b, "route": i} for (a, b), i in edges.items()],
+            "visits": observed,
+            "merged_visits": observed - len(nodes),
+        },
+        "domains": samples,
+        "witnesses": witnesses,
+        "unobserved": sorted(all_ids - witnesses.keys()),
+        "routes": routes,
+    }
     return project_routes(result, text_mode)

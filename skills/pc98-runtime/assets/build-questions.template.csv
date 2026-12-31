@@ -30,11 +30,11 @@ translation_options.local_api_key_env: 环境变量名 | null(默认)
 translation_options.local_max_input_chars: 整数 ≥ 1（默认 120000）
 translation_options.local_json_mode: true(默认) | false",
 TRANS-04,【必答】翻译与排版｜涉及翻译或校对,是否允许按需委派翻译或校对子代理？（关闭时由主执行者处理；独立审阅另在 TRANS-05 指定）,run_options.translation_subagents: true(默认) | false,
-TRANS-05,【必答】翻译与排版｜翻译与校对方法,默认一遍纯文本翻译后校对。是否跳过语义校对？若保留校对，是否另要求额外翻译、独立审阅或全文阅读取证？,"run_options.skip_second_pass_and_review: false(默认) | true
+TRANS-05,【必答】翻译与排版｜翻译与校对方法,默认一遍纯文本翻译后由独立审阅者校对。是否跳过语义校对？若保留校对，是否关闭独立审阅，或另要求额外翻译、全文阅读取证？,"run_options.skip_second_pass_and_review: false(默认) | true
 translation_options.require_two_pass: false(默认) | true
-translation_options.require_independent_review: false(默认) | true
+translation_options.require_independent_review: true(默认) | false
 translation_options.require_full_read: false(默认) | true
-（跳过校对与后三项互斥；仅 require_two_pass=true 时启用 polish 阶段）",
+（跳过校对与后三项显式开启互斥；仅 require_two_pass=true 时启用 polish 阶段）",
 TRANS-06,【必答】翻译与排版｜生成新译文前,是否允许在忠实准确的前提下调整呈现顺序、增补合乎语境的俚语或短注，并相应调整控制符（即使不再逐条对应）？,"translation_options.allow_localized_adaptation: true | false | null(默认未答)
 （null 会阻断新译文生成；true 时跨条目与控制改写由项目适配器实现）",
 TRANS-07,【按需】翻译与排版｜内容范围与保留词,哪些分支需按 ID 复核受限范围？哪些笔名、缩写或术语应保留原文？忠实翻译与后续内容编辑是否分离？,项目约定：受限分支／ID、允许保留原文词项及后续编辑要求,

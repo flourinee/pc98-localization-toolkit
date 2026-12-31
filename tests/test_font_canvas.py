@@ -8,14 +8,30 @@ tool = skill("compose-native-font-canvas", "font_canvas")
 
 
 def glyph(rows=("010", "111", "101"), bearing=(0, 0), advance=4):
-    value = {"width": len(rows[0]) if rows else 0, "height": len(rows), "rows": list(rows), "bearing": list(bearing), "advance": advance}
+    value = {
+        "width": len(rows[0]) if rows else 0,
+        "height": len(rows),
+        "rows": list(rows),
+        "bearing": list(bearing),
+        "advance": advance,
+    }
     value["mask_sha256"] = tool.glyph_hash(value)
     return value
 
 
 def entry(**updates):
-    value = {"id": "demo", "text": "A", "font": "synthetic", "width": 8, "height": 8,
-             "tile_width": 4, "tile_height": 4, "align": "left", "valign": "top", "line_height": 4}
+    value = {
+        "id": "demo",
+        "text": "A",
+        "font": "synthetic",
+        "width": 8,
+        "height": 8,
+        "tile_width": 4,
+        "tile_height": 4,
+        "align": "left",
+        "valign": "top",
+        "line_height": 4,
+    }
     value.update(updates)
     return value
 
@@ -87,11 +103,14 @@ class FontCanvasTests(unittest.TestCase):
         source = glyph()
         source["rows"][0] = "111"
         with tempfile.TemporaryDirectory() as tmp:
-            component = dump(Path(tmp) / "component.json", {
-                "format": tool.COMPONENT,
-                "fonts": {"synthetic": {"size_px": 3, "glyphs": {"A": glyph(), "B": source}}},
-                "entries": [{"recipe": entry()}],
-            })
+            component = dump(
+                Path(tmp) / "component.json",
+                {
+                    "format": tool.COMPONENT,
+                    "fonts": {"synthetic": {"size_px": 3, "glyphs": {"A": glyph(), "B": source}}},
+                    "entries": [{"recipe": entry()}],
+                },
+            )
             with self.assertRaisesRegex(ValueError, "hash"):
                 tool.verify(component)
 

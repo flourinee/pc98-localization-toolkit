@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Synthetic bytecode fixtures for source decoding and localized text readback."""
+
 import tempfile
 import unittest
 from dataclasses import replace
@@ -22,8 +23,13 @@ def make_spec(*rules, encoding="cp932"):
 
 
 def message(terminator="5c"):
-    return rule("message", "30", [{"name": "body", "type": "cstring", "terminator_hex": terminator}],
-                kind="text", text={"operand": "body"})
+    return rule(
+        "message",
+        "30",
+        [{"name": "body", "type": "cstring", "terminator_hex": terminator}],
+        kind="text",
+        text={"operand": "body"},
+    )
 
 
 class StringBoundaries(unittest.TestCase):
@@ -53,16 +59,22 @@ class StringBoundaries(unittest.TestCase):
 
 class OperandSplice(unittest.TestCase):
     def test_preserve_noncanonical_tags_and_move_trailing_targets(self):
-        record = rule("choice", "3f", [
-            {"name": "tag", "type": "string", "length": 2},
-            {"name": "size", "type": "u16be"},
-            {"name": "body", "type": "string", "length": {"param": "size"}},
-            {"name": "where", "type": "u16le", "target": {"base": "file"}},
-        ], kind="text", text={"operand": "body"})
+        record = rule(
+            "choice",
+            "3f",
+            [
+                {"name": "tag", "type": "string", "length": 2},
+                {"name": "size", "type": "u16be"},
+                {"name": "body", "type": "string", "length": {"param": "size"}},
+                {"name": "where", "type": "u16le", "target": {"base": "file"}},
+            ],
+            kind="text",
+            text={"operand": "body"},
+        )
         adapter = SpecAdapter(make_spec(record))
         # FA40 and EEEF are two distinct spellings of the same CP932 character.
         old = b"?\xfa\x40\x00\x01A\x00\x00"
-        token, = adapter.parse(old)
+        (token,) = adapter.parse(old)
         self.assertEqual(token.metadata["text_span"], (5, 6))
         self.assertEqual(token.metadata["address_offsets"], {"where": 6})
         new = adapter.rebuild(old, {0: "日本"})
@@ -75,16 +87,21 @@ class OperandSplice(unittest.TestCase):
         text = {"name": "body", "type": "string", "length": {"param": "size"}}
         tag = {"name": "tag", "type": "bytes", "length": {"param": "size"}}
         for fields, source, reason in (
-                ([size, text, tag], b"?\x01AB", "shared length"),
-                ([dict(size, target={"base": "file"}), text], b"?\x01A", "also used as target")):
+            ([size, text, tag], b"?\x01AB", "shared length"),
+            ([dict(size, target={"base": "file"}), text], b"?\x01A", "also used as target"),
+        ):
             adapter = SpecAdapter(make_spec(rule("choice", "3f", fields, kind="text", text={"operand": "body"})))
             with self.assertRaisesRegex(AdapterError, reason):
                 adapter.rebuild(source, {0: "ABC"})
 
 
 def jump():
-    return rule("go", "01", [{"name": "dest", "type": "u8", "target": {"base": "file"}}],
-                flow={"type": "jump", "target": "dest"})
+    return rule(
+        "go",
+        "01",
+        [{"name": "dest", "type": "u8", "target": {"base": "file"}}],
+        flow={"type": "jump", "target": "dest"},
+    )
 
 
 class OperandReferences(unittest.TestCase):
@@ -94,8 +111,13 @@ class OperandReferences(unittest.TestCase):
         previous = target.parse(b"0A\\\0")[-1]
         current = target.parse(b"0AB\\\0")[-1]
         binding = PageBinding({3: previous}, {4: current}, {3: 4})
-        linked = adapter.derive(direct_relocation=True, protected_offsets=[0], output_offsets=[0],
-                                external_links={"caller:go:0": "sub"}, bindings={("caller:go:0", "dest"): binding})
+        linked = adapter.derive(
+            direct_relocation=True,
+            protected_offsets=[0],
+            output_offsets=[0],
+            external_links={"caller:go:0": "sub"},
+            bindings={("caller:go:0", "dest"): binding},
+        )
         self.assertEqual(adapter.bindings, {})
         self.assertEqual(adapter.external_links, {})
         self.assertEqual(adapter.protected_offsets, ())
@@ -129,7 +151,7 @@ class LocalizedReadback(unittest.TestCase):
         original = b"0\x81\x5c\x81\x5c\\"
         self.assertEqual(adapter.parse(original)[0].text, "―")
         self.assertEqual(adapter.rebuild(original, {0: "简"}), original)
-        localized, = adapter.parse_output(original)
+        (localized,) = adapter.parse_output(original)
         self.assertEqual(localized.text, "简")
         self.assertEqual(localized.metadata["parameters"], {"body": "简", "tag": "―"})
         self.assertEqual(adapter.parse(original)[0].text, "―")
@@ -148,8 +170,11 @@ class LocalizedReadback(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "font.json"
             path.write_text('{"简":"f040"}', encoding="utf8")
-            profile = {"encoding": spec.data["encoding"], "adapter_id": spec.data["adapter_id"],
-                       "_paths": {"op_spec": spec.path, "font_map": str(path)}}
+            profile = {
+                "encoding": spec.data["encoding"],
+                "adapter_id": spec.data["adapter_id"],
+                "_paths": {"op_spec": spec.path, "font_map": str(path)},
+            }
             adapter = create_adapter(profile, {"file": "s", "size": 3, "sha256": "", "records": []})
         output = adapter.rebuild(b"0\x01A", {0: "A简"})
         self.assertEqual(output, b"0\x03A\xf0\x40")
@@ -163,8 +188,9 @@ class LocalizedReadback(unittest.TestCase):
         for slot in (b"X", b"AB", b"\x81\x7f"):
             with self.assertRaisesRegex(AdapterError, "Shift-JIS font slot"):
                 SpecAdapter(make_spec(message()), font_map=LoadedFontMap.from_mapping({"简": slot}))
-        adapter = SpecAdapter(make_spec(message(), encoding="utf8"),
-                              font_map=LoadedFontMap.from_mapping({"简": b"\xf0\x40"}))
+        adapter = SpecAdapter(
+            make_spec(message(), encoding="utf8"), font_map=LoadedFontMap.from_mapping({"简": b"\xf0\x40"})
+        )
         with self.assertRaisesRegex(AdapterError, "fallback codec"):
             adapter.parse_output(b"0X\\")
         with self.assertRaisesRegex(AdapterError, "fallback codec"):
@@ -172,8 +198,12 @@ class LocalizedReadback(unittest.TestCase):
 
 
 def glyphs():
-    sjis = rule("dbcs", "81", kind="text", text={"length": 2, "run": "line", "encoding": "ms932",
-                                                  "trail_ranges": [[64, 126], [128, 252]]})
+    sjis = rule(
+        "dbcs",
+        "81",
+        kind="text",
+        text={"length": 2, "run": "line", "encoding": "ms932", "trail_ranges": [[64, 126], [128, 252]]},
+    )
     sjis["match"] = {"ranges": [[129, 159], [224, 252]]}
     ascii_unit = rule("latin", "41", kind="text", text={"length": 1, "run": "line"})
     ascii_unit["match"] = {"ranges": [[65, 90]]}
@@ -186,8 +216,10 @@ class TextRuns(unittest.TestCase):
         adapter = SpecAdapter(make_spec(jump(), end, rule("pause", "50"), *glyphs()), "scene")
         source = b"\x01\x06" + "日本語A".encode("cp932") + b"PB\0"
         records = adapter.parse(source)
-        self.assertEqual([(t.name, t.text) for t in records],
-                         [("go", ""), ("line", "日本"), ("line", "語A"), ("pause", ""), ("line", "B"), ("end", "")])
+        self.assertEqual(
+            [(t.name, t.text) for t in records],
+            [("go", ""), ("line", "日本"), ("line", "語A"), ("pause", ""), ("line", "B"), ("end", "")],
+        )
         self.assertTrue(control_flow(adapter, source)["complete"])
         self.assertTrue(execute(adapter, source)["complete"])
         result, report = relocate_by_id(adapter, source, {"scene:line:0": "ABC", "scene:line:1": "次"})
@@ -204,8 +236,7 @@ class TextRuns(unittest.TestCase):
         adapter = SpecAdapter(make_spec(label, jump(), *glyphs()), protected_offsets=[1])
         source = b"ABCDE0\2Q\\\1\3"
         self.assertEqual([t.text for t in adapter.parse(source)], ["A", "B", "C", "DE", "Q", ""])
-        self.assertEqual([t.text for t in adapter.parse_output(source, protected_offsets=[4])],
-                         ["ABCD", "E", "Q", ""])
+        self.assertEqual([t.text for t in adapter.parse_output(source, protected_offsets=[4])], ["ABCD", "E", "Q", ""])
         with self.assertRaisesRegex(AdapterError, "not a record boundary"):
             adapter.parse("日".encode("cp932"))
         constant = rule("back", "02", flow={"type": "jump", "target": 1})
@@ -225,8 +256,9 @@ class TextRuns(unittest.TestCase):
         adapter = SpecAdapter(make_spec(jump(), *glyphs()), font_map=LoadedFontMap.from_mapping({"简": b"\xf0\x40"}))
         pages = {"caller": b"ABC\1\2", "sub": "日本".encode("cp932") + b"ABC"}
         # Byte 2 lies in both pages. Only 'sub' has an incoming jump at this address.
-        outputs, reports = relocate_pages(adapter, pages, {"caller:line:0": "DD", "sub:line:0": "简A简"},
-                                           {"caller:go:0": "sub"})
+        outputs, reports = relocate_pages(
+            adapter, pages, {"caller:line:0": "DD", "sub:line:0": "简A简"}, {"caller:go:0": "sub"}
+        )
         self.assertEqual(outputs["caller"], b"DD\1\5")
         self.assertEqual(outputs["sub"], b"\xf0\x40A\xf0\x40" + "本ABC".encode("cp932"))
         self.assertEqual(reports["caller"]["links"][0]["target_id"], "sub:line:1")

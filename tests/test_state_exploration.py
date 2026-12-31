@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Finite witnesses preserve real branch reads, unknowns and return contexts."""
+
 import unittest
 from dataclasses import replace
 from typing import Any
 
 from test_relocation import DATA, SPEC, SpecAdapter, execute, load_spec
 
+from pc98_toolkit.errors import AdapterError
 from pc98_toolkit.routes import explore, rpn
 from pc98_toolkit.static_op_spec import expression, validate_spec
 from pc98_toolkit.static_vm import UNKNOWN, evaluate
@@ -17,8 +19,8 @@ class StateExploration(unittest.TestCase):
         self.assertEqual(evaluate(rpn([lookup, 2, {"op": "add"}], set(), {"n"}), {}, {"n": 2}), 7)
         self.assertIs(evaluate(lookup, {}, {"n": UNKNOWN}), UNKNOWN)
         wrong: list[Any]
-        for wrong in ([], [1, True], [{}], [0]*4097, [2**64]):
-            with self.assertRaises(ValueError):
+        for wrong in ([], [1, True], [{}], [0] * 4097, [2**64]):
+            with self.assertRaises(AdapterError):
                 expression({"table": wrong, "index": 0}, set(), set())
         for index in (-1, True, 3, "1"):
             with self.assertRaisesRegex(ValueError, "lookup index"):
@@ -32,13 +34,16 @@ class StateExploration(unittest.TestCase):
         self.assertEqual(graph["visits"], sum(node["visits"] for node in graph["nodes"]))
         self.assertTrue(graph["merged_visits"])
         self.assertTrue(graph["edges"])
-        self.assertEqual(report["observed_order"][:3],
-                         ["stream:set_counter:0", "stream:add_counter:0", "stream:branch:0"])
+        self.assertEqual(
+            report["observed_order"][:3], ["stream:set_counter:0", "stream:add_counter:0", "stream:branch:0"]
+        )
         self.assertEqual(report["variable_access"]["stream:set_counter:0"], {"writes": ["counter"], "reads": []})
-        self.assertEqual(report["variable_access"]["stream:add_counter:0"], {"writes": ["counter"], "reads": ["counter"]})
+        self.assertEqual(
+            report["variable_access"]["stream:add_counter:0"], {"writes": ["counter"], "reads": ["counter"]}
+        )
         witness = report["witnesses"]["stream:message:1"]
         self.assertEqual(witness["constraint_count"], 1)
-        branch, = report["routes"][witness["route"]]["constraints"]
+        (branch,) = report["routes"][witness["route"]]["constraints"]
         self.assertTrue(branch["taken"])
         self.assertEqual(branch["state"]["choice"], True)
         self.assertNotIn("node", execute(adapter, DATA)["events"][0])
@@ -51,8 +56,10 @@ class StateExploration(unittest.TestCase):
         branch["semantics"]["flow"]["condition"] = predicate
         a = SpecAdapter(replace(spec, data=validate_spec(spec.data)))
         report = explore(a, DATA, {"choice": [True, False], "elapsed": [0, 2]})
-        self.assertEqual([r["events"][2]["reads"] for r in report["routes"]],
-                         [["choice"], ["choice"], ["choice", "elapsed"], ["choice", "elapsed"]])
+        self.assertEqual(
+            [r["events"][2]["reads"] for r in report["routes"]],
+            [["choice"], ["choice"], ["choice", "elapsed"], ["choice", "elapsed"]],
+        )
         self.assertEqual(report["routes"][-1]["status"], "evaluation_error")
         self.assertEqual(report["routes"][-1]["constraints"], [])
 

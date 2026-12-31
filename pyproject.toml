@@ -5,11 +5,24 @@ include = ["**/*.py"]
 extend-exclude = ["components/ida-mcp", ".artifacts", ".venv-*"]
 
 [tool.ruff.lint]
-select = ["E9", "E701", "E702", "F", "I", "B023", "B904", "B905", "UP006", "UP007", "UP035"]
+select = ["E4", "E7", "E9", "E501", "F", "I", "Q", "C901", "B023", "B904", "B905", "UP006", "UP007", "UP035"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 20
+
+# Standalone skill scripts and flat entrypoints bootstrap sibling/runtime paths before local imports
+# so deployed skills run directly without requiring pip installation into the host interpreter.
+[tool.ruff.lint.per-file-ignores]
+"components/pc98-native/differential.py" = ["E402"]
+"scripts/*.py" = ["E402"]
+"skills/*/scripts/*.py" = ["E402"]
+"skills/build-pc98-fonts/assets/common/*.py" = ["E402"]
+"tests/*.py" = ["E402"]
 
 [tool.mypy]
 python_version = "3.11"
 strict = true
+enable_error_code = ["possibly-undefined"]
 follow_imports = "silent"
 files = ["skills/pc98-runtime/pc98_toolkit"]
 

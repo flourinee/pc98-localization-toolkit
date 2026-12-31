@@ -48,26 +48,7 @@ def _row(key: str, value: Any, context: Row) -> Row:
     }
 
 
-def channels(report: Mapping[str, Any], **context: Any) -> Iterator[tuple[str, Row]]:
-    """Only inspect known report sections. Never interpret a game's text or metadata as a report."""
-    for key, channel in GROUPS.items():
-        rows = report.get(key)
-        if isinstance(rows, list):
-            for value in rows:
-                entry = _row(key, value, context)
-                if key == "row_status" and entry["kind"] not in ("ready", "excluded"):
-                    yield "issues", entry
-                else:
-                    yield channel, entry
-    for key in ("mechanical", "terminology", "op_static", "review_evidence", "full_read_evidence", "layout", "audit"):
-        nested = report.get(key)
-        if isinstance(nested, dict):
-            yield from channels(nested, **{**context, "section": key})
-    for file in report.get("files", []):
-        if isinstance(file, dict):
-            yield from channels(file, **{**context, "file": file.get("file", "")})
-    for i, route in enumerate(report.get("routes", [])):
-        yield from channels(route, **{**context, "route": i})
+def _extra_report_issues(report: Mapping[str, Any], context: dict[str, Any]) -> Iterator[tuple[str, Row]]:
     if report.get("format") == "pc98-target-impact-v1":
         for target, facts in report["targets"].items():
             yield "changes", _row("target", {"id": target, **facts}, context)
@@ -88,6 +69,29 @@ def channels(report: Mapping[str, Any], **context: Any) -> Iterator[tuple[str, R
         yield "issues", _row("error", report["error"], context)
     elif report.get("ok") is False and report.get("status") not in (None, "skipped_by_request"):
         yield "issues", _row("status", {"status": report["status"]}, context)
+
+
+def channels(report: Mapping[str, Any], **context: Any) -> Iterator[tuple[str, Row]]:
+    """Only inspect known report sections. Never interpret a game's text or metadata as a report."""
+    for key, channel in GROUPS.items():
+        rows = report.get(key)
+        if isinstance(rows, list):
+            for value in rows:
+                entry = _row(key, value, context)
+                if key == "row_status" and entry["kind"] not in ("ready", "excluded"):
+                    yield "issues", entry
+                else:
+                    yield channel, entry
+    for key in ("mechanical", "terminology", "op_static", "review_evidence", "full_read_evidence", "layout", "audit"):
+        nested = report.get(key)
+        if isinstance(nested, dict):
+            yield from channels(nested, **{**context, "section": key})
+    for file in report.get("files", []):
+        if isinstance(file, dict):
+            yield from channels(file, **{**context, "file": file.get("file", "")})
+    for i, route in enumerate(report.get("routes", [])):
+        yield from channels(route, **{**context, "route": i})
+    yield from _extra_report_issues(report, context)
 
 
 def _compact(value: Any) -> str:

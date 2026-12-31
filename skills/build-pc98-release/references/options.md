@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | `font_deployment` | `"emulator"` | emulator / embedded | 字库部署方式：emulator 生成项目选择的模拟器字体；embedded 生成游戏自带点阵资源并由项目适配器接入加载/取字。 | 技能工作流 / pc98_options.py execution_plan / project_manifest.py 的 font_embedded 阶段 |
 | `build_both_emulator_fonts` | `false` | boolean | 仅适用于 emulator。true 同时构建 NP2 与 DOSBox-X 字库，false 使用项目指定的单个目标。 | 字库工作流 / project_manifest.py 的 font_np2、font_dosbox_x 阶段 |
-| `translation_subagents` | `true` | boolean | 允许执行者按任务需要使用翻译或校对子代理；false 由主执行者工作，不自动要求独立审校。 | 翻译执行计划 / 共享翻译交接 / audit_translation.py |
+| `translation_subagents` | `true` | boolean | 允许执行者按任务需要使用翻译或校对子代理；false 由主执行者工作，独立审校需配合本地模型初翻、外部审阅者或显式关闭。 | 翻译执行计划 / 共享翻译交接 / audit_translation.py |
 | `skip_second_pass_and_review` | `false` | boolean | 仅在用户另行选择时跳过语义校对（保留旧键名）；一次翻译仍须完成全部四项质量要求并执行静态检查，不生成已审校声明。 | 翻译工作流 / audit_translation.py / 项目阶段选择 |
 | `allow_runtime_checks` | `true` | boolean | 允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。 | 动态验证工作流 / run_probe.py 启动条件 / 项目阶段选择 |
 | `build_music` | `false` | boolean | 本次是否构建音乐；关闭时不启动重建，既有音频的静态验收仍可执行。 | 音乐工作流 reconstruct 条件 / 项目 music_rebuild、audio_verify 阶段 |
@@ -45,7 +45,7 @@
 | `project_vcs_backend` | `"auto"` | auto / git / svn | auto 复用已有仓库或优先 Git；新建 SVN 需 svn 和 svnadmin，使用本地仓库。 | project_vcs.py / project_manifest.py init |
 | `text_csv_layout` | `"full"` | full / minimal | minimal 保留 id、offset、一次译文、兼容的二次译文字段和最终文本五列；未做额外翻译时不新增二次字段值，身份/冲突指纹与采用决定在配套文件。 | text_manifest.py export/import / translation_gaps.py export / 交接说明 |
 | `require_two_pass` | `false` | boolean | 仅在明确要求额外翻译时启用，默认一遍翻译加校对。 | 审校契约 / audit_translation.py / 项目工作流 |
-| `require_independent_review` | `false` | boolean | 要求实际审阅者与翻译者不同；允许子代理本身不产生此要求。 | 审校契约 / audit_translation.py / 项目工作流 |
+| `require_independent_review` | `true` | boolean | 要求实际审阅者与翻译者不同；默认开启，跳过校对时不生效。 | 审校契约 / audit_translation.py / 项目工作流 |
 | `require_full_read` | `false` | boolean | 要求当前全文及完整术语表的阅读记录；默认按任务需要组织上下文。 | 审校契约 / audit_translation.py / 项目工作流 |
 | `allow_localized_adaptation` | `null` | boolean \| null | 翻译前询问开发者是否允许在准确反映原意的基础上重排文本／语序、增补俚语或短注释并相应调整控制符，允许原文与译文不逐条对应。null 表示尚未询问；true/false 为开发者明确选择。结构调整由项目适配器实现。 | 翻译前开发者契约 / 执行计划 / 共享交接 / 项目适配器构建 |
 

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Driver-independent loop planning, PCM playback and volume dispatch."""
+
 from __future__ import annotations
 
 import struct
@@ -23,6 +24,7 @@ def _count(value: Any, minimum: int = 0) -> int:
 @dataclass(frozen=True)
 class Loop:
     """Half-open interval, in ticks before conversion and frames afterwards."""
+
     start: int
     end_exclusive: int
 
@@ -101,7 +103,7 @@ def frame_loop(ticks: Loop, rate: int, timers: Sequence[Sequence[float]]) -> Loo
 
 
 def _samples(frame: bytes, width: int) -> list[int]:
-    return [int.from_bytes(frame[i:i+width], "little", signed=width != 1) for i in range(0, len(frame), width)]
+    return [int.from_bytes(frame[i : i + width], "little", signed=width != 1) for i in range(0, len(frame), width)]
 
 
 def smooth_repeat(pcm: bytes, loop: Loop, channels: int, width: int, blend: int = 512) -> bytes:
@@ -116,16 +118,16 @@ def smooth_repeat(pcm: bytes, loop: Loop, channels: int, width: int, blend: int 
     for i in range(size):
         a = (loop.end_exclusive - size + i) * stride
         b = (loop.start - size + i) * stride
-        left, right = _samples(pcm[a:a+stride], width), _samples(pcm[b:b+stride], width)
+        left, right = _samples(pcm[a : a + stride], width), _samples(pcm[b : b + stride], width)
         for channel, (x, y) in enumerate(zip(left, right, strict=True)):
             value = round(x + (y - x) * (i + 1) / size)
             offset = a + channel * width
-            result[offset:offset+width] = value.to_bytes(width, "little", signed=width != 1)
+            result[offset : offset + width] = value.to_bytes(width, "little", signed=width != 1)
     return bytes(result)
 
 
 def _chunks(data: bytes) -> Iterator[tuple[bytes, int, int]]:
-    if data[:4] != b"RIFF" or data[8:12] != b"WAVE" or int.from_bytes(data[4:8], "little") != len(data)-8:
+    if data[:4] != b"RIFF" or data[8:12] != b"WAVE" or int.from_bytes(data[4:8], "little") != len(data) - 8:
         raise ValueError("invalid WAV container")
     offset = 12
     while offset < len(data):
@@ -152,9 +154,9 @@ def _read_loop(data: bytes, frames: int, stride: int) -> Loop | None:
         if result is not None or end - start < 60:
             raise ValueError("duplicate or truncated smpl")
         count, extra, _, mode, first, last, fraction, plays = struct.unpack_from("<8I", data, start + 28)
-        if count != 1 or extra != end-start-60 or mode or fraction or plays or last >= frames:
+        if count != 1 or extra != end - start - 60 or mode or fraction or plays or last >= frames:
             raise ValueError("expected one whole-frame forward infinite smpl loop")
-        result = Loop(first, last+1)
+        result = Loop(first, last + 1)
     if not found_pcm:
         raise ValueError("missing PCM data")
     return result
@@ -179,13 +181,33 @@ def write_loop(source: Path, destination: Path, loop: Loop | None) -> None:
         output = bytearray(data[:12])
         for name, start, end in _chunks(data):
             if name != b"smpl":
-                output.extend(data[start-8:end + end % 2])
+                output.extend(data[start - 8 : end + end % 2])
         if loop is not None:
             if len(output) % 2:
                 output.append(0)
-            output.extend(struct.pack("<4s16I", b"smpl", 60, 0, 0, round(1e9/rate), 60, 0, 0, 0, 1, 0,
-                                      0, 0, loop.start, loop.end_exclusive-1, 0, 0))
-        struct.pack_into("<I", output, 4, len(output)-8)
+            output.extend(
+                struct.pack(
+                    "<4s16I",
+                    b"smpl",
+                    60,
+                    0,
+                    0,
+                    round(1e9 / rate),
+                    60,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    loop.start,
+                    loop.end_exclusive - 1,
+                    0,
+                    0,
+                )
+            )
+        struct.pack_into("<I", output, 4, len(output) - 8)
         data = bytes(output)
     if destination.resolve() == source.resolve():
         raise ValueError("loop output overlaps source")
@@ -211,8 +233,13 @@ def audit_loop(path: Path, track: dict[str, Any]) -> dict[str, Any] | None:
         last = _samples(wav.readframes(1), width)
         wav.setpos(loop.start)
         first = _samples(wav.readframes(1), width)
-    result: dict[str, Any] = dict(intro_frames=loop.start, loop_frames=loop.length, tail_frames=tail,
-                                  seam_delta=[b-a for a, b in zip(last, first, strict=True)], timing="unverified")
+    result: dict[str, Any] = dict(
+        intro_frames=loop.start,
+        loop_frames=loop.length,
+        tail_frames=tail,
+        seam_delta=[b - a for a, b in zip(last, first, strict=True)],
+        timing="unverified",
+    )
     if "channel_intro_period_ticks" in spec or "loop_ticks" in spec or "timers" in spec:
         channels = spec["channel_intro_period_ticks"]
         if set(channels) != set(track["active_channels"]):
@@ -250,6 +277,13 @@ def check_volume(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not isinstance(writes, list) or any(_count(v) > 255 for v in writes):
             raise ValueError("invalid register writes")
         if bool(writes) != immediate:
-            issues.append(dict(tick=tick, channel=event["channel"], expected_immediate=immediate,
-                               writes=writes, unexpected_zero=not immediate and 0 in writes))
+            issues.append(
+                dict(
+                    tick=tick,
+                    channel=event["channel"],
+                    expected_immediate=immediate,
+                    writes=writes,
+                    unexpected_zero=not immediate and 0 in writes,
+                )
+            )
     return issues

@@ -101,8 +101,7 @@ def mode1_payloads(block: bytes, first_sector: int) -> bytes:
             if str(error) in ("bad Mode 1 sector", "bad EDC"):
                 raise AdapterError(str(error)) from error
             raise
-    return b"".join(raw_payload(block[i:i + 2352], first_sector + i // 2352)
-                    for i in range(0, len(block), 2352))
+    return b"".join(raw_payload(block[i : i + 2352], first_sector + i // 2352) for i in range(0, len(block), 2352))
 
 
 def both(data: bytes | bytearray, at: int, width: int) -> int:
@@ -172,9 +171,7 @@ def extract_iso(
     return files
 
 
-def inspect_raw(
-    raw: bytes, sheet: str, sub: bytes | None = None, *, lbn_origin: str = "track"
-) -> dict[str, Any]:
+def inspect_raw(raw: bytes, sheet: str, sub: bytes | None = None, *, lbn_origin: str = "track") -> dict[str, Any]:
     require(lbn_origin in ("track", "disc"), "expected track or disc LBN origin")
     require(
         len(raw) % 2352 == 0 and (sub is None or len(sub) == len(raw) // 2352 * 96), "track/subchannel length mismatch"

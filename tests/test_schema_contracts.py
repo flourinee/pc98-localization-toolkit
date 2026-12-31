@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Public schemas and runtime loaders agree on core manifest contracts."""
+
 import copy
 import json
 import sys
@@ -11,15 +12,16 @@ from typing import Any
 from jsonschema import Draft202012Validator
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'skills/pc98-runtime'))
+sys.path.insert(0, str(ROOT / "skills/pc98-runtime"))
 from pc98_toolkit import contracts, options
 from pc98_toolkit import project_manifest as project
 from pc98_toolkit import text_manifest as text
+from pc98_toolkit.errors import ToolkitError
 
 
 class SchemaContractTests(unittest.TestCase):
     def schema(self, skill, name):
-        schema = json.loads((ROOT / 'skills' / skill / 'assets' / name).read_text(encoding='utf-8'))
+        schema = json.loads((ROOT / "skills" / skill / "assets" / name).read_text(encoding="utf-8"))
         Draft202012Validator.check_schema(schema)
         return Draft202012Validator(schema)
 
@@ -29,7 +31,7 @@ class SchemaContractTests(unittest.TestCase):
             path = Path(folder) / "manifest.json"
             raw = json.dumps(data).encode()
             path.write_bytes(raw)
-            with self.assertRaises(ValueError):
+            with self.assertRaises(ToolkitError):
                 loader(path)
             self.assertEqual(path.read_bytes(), raw)
 
@@ -69,9 +71,11 @@ class SchemaContractTests(unittest.TestCase):
         manifest = self.schema("build-pc98-release", "project-manifest.schema.json").schema
         fields = manifest["properties"]
         for shape, contract in (
-            (master, contracts.TextManifest), (file, contracts.TextFile),
+            (master, contracts.TextManifest),
+            (file, contracts.TextFile),
             (file["properties"]["records"]["items"], contracts.TextRecord),
-            (manifest, contracts.ProjectManifest), (fields["project"], contracts.ProjectInfo),
+            (manifest, contracts.ProjectManifest),
+            (fields["project"], contracts.ProjectInfo),
             (fields["project"]["properties"]["run_options"], contracts.RunOptions),
             (fields["stages"]["additionalProperties"], contracts.Stage),
             (fields["artifacts"]["additionalProperties"], contracts.Artifact),
@@ -86,28 +90,33 @@ class SchemaContractTests(unittest.TestCase):
     def test_project_nested_objects_and_archived_artifacts(self):
         schema = self.schema("build-pc98-release", "project-manifest.schema.json")
         valid: Any = project.create("fixture", "font")
-        artifact = dict(path="input", bytes=0, sha256="a"*64, sources=[], source_hashes={})
+        artifact = dict(path="input", bytes=0, sha256="a" * 64, sources=[], source_hashes={})
         valid["artifacts"]["input"] = artifact
         valid["artifact_history"] = [{"role": "input", "entry": dict(artifact)}]
         valid["project"].update(translation_options={"local_model": None}, version_control={"backend": "git"})
         schema.validate(valid)
         project.validate_shape(valid)
         cases: list[tuple[tuple[Any, ...], str, Any]] = [
-            ((), "artifacs", {}), ((), "artifact_history", {}),
-            (("project",), "created_utc", False), (("project",), "completion_scope", None),
-            (("project",), "version_control", []), (("project",), "omitted_checks", [0]),
+            ((), "artifacs", {}),
+            ((), "artifact_history", {}),
+            (("project",), "created_utc", False),
+            (("project",), "completion_scope", None),
+            (("project",), "version_control", []),
+            (("project",), "omitted_checks", [0]),
             (("stages",), "", valid["stages"]["baseline"]),
             (("stages", "baseline"), "input_hashes", {"": None}),
             (("stages", "baseline"), "update_utc", None),
             (("stages", "baseline"), "updated_utc", False),
             (("stages", "baseline"), "invalidated_reason", 1),
             (("stages", "baseline"), "legacy_status", "done"),
-            (("artifacts",), "", artifact), (("artifacts", "input"), "registered_utc", 0),
+            (("artifacts",), "", artifact),
+            (("artifacts", "input"), "registered_utc", 0),
             (("artifacts", "input"), "source_hashes", {"": None}),
-            (("artifact_history", 0), "role", False), (("artifact_history", 0), "old", {}),
+            (("artifact_history", 0), "role", False),
+            (("artifact_history", 0), "old", {}),
             (("artifact_history", 0), "entry", None),
             (("artifact_history", 0, "entry"), "bytes", True),
-            (("artifact_history", 0, "entry"), "sha", "a"*64),
+            (("artifact_history", 0, "entry"), "sha", "a" * 64),
         ]
         for path, key, value in cases:
             with self.subTest(path=path, key=key):
@@ -146,7 +155,7 @@ class SchemaContractTests(unittest.TestCase):
             if mutate == "gap":
                 data["files"][0]["records"][0]["offset"] += 1
             else:
-                data["files"][0]["sha256"] = "0"*64
+                data["files"][0]["sha256"] = "0" * 64
             schema.validate(data)
             with self.assertRaisesRegex(ValueError, "coverage"):
                 text.validate(data)
@@ -179,28 +188,28 @@ class SchemaContractTests(unittest.TestCase):
                 self.assert_rejected(schema, text.load, data)
 
     def test_project_shapes_match_and_legacy_workflow_default_survives(self):
-        schema = self.schema('build-pc98-release', 'project-manifest.schema.json')
-        valid: Any = project.create('fixture', 'font')
-        valid['artifacts']['input'] = dict(path='input.bin', bytes=1, sha256='a' * 64, sources=[], source_hashes={})
+        schema = self.schema("build-pc98-release", "project-manifest.schema.json")
+        valid: Any = project.create("fixture", "font")
+        valid["artifacts"]["input"] = dict(path="input.bin", bytes=1, sha256="a" * 64, sources=[], source_hashes={})
         cases = [valid]
         legacy_default = copy.deepcopy(valid)
-        del legacy_default['project']['workflow']
+        del legacy_default["project"]["workflow"]
         cases.append(legacy_default)
         value: object
-        for field, value in [('stages', {}), ('project', None), ('artifacts', [])]:
+        for field, value in [("stages", {}), ("project", None), ("artifacts", [])]:
             data = copy.deepcopy(valid)
             data[field] = value
             cases.append(data)
         data = copy.deepcopy(valid)
-        del data['project']['name']
+        del data["project"]["name"]
         cases.append(data)
         data = copy.deepcopy(valid)
-        data['project']['workflow'] = 'misspelled'
+        data["project"]["workflow"] = "misspelled"
         cases.append(data)
         invalid = copy.deepcopy(valid)
-        invalid['stages']['baseline']['status'] = 'typo'
+        invalid["stages"]["baseline"]["status"] = "typo"
         cases.append(invalid)
-        invalid_fields: dict[str, Any] = {"bytes": -1, "sources": [3], "sha256": "f"*63}
+        invalid_fields: dict[str, Any] = {"bytes": -1, "sources": [3], "sha256": "f" * 63}
         for key, invalid_value in invalid_fields.items():
             invalid = copy.deepcopy(valid)
             invalid["artifacts"]["input"][key] = invalid_value
@@ -232,28 +241,47 @@ class SchemaContractTests(unittest.TestCase):
         self.assertTrue(any(row.get("parameters") for row in master["files"][0]["records"]))
 
     def test_text_shapes_match_and_second_pass_remains_optional(self):
-        schema = self.schema('build-pc98-text-toolchain', 'text-manifest.schema.json')
+        schema = self.schema("build-pc98-text-toolchain", "text-manifest.schema.json")
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            (root / 'text.bin').write_bytes(b'A')
-            valid: Any = text.create({'adapter_id': 'fixture', 'files': [{'file': 'text.bin', 'records': [
-                {'id': 'line', 'kind': 'text', 'offset': 0, 'length': 1, 'raw_hex': '41', 'original_text': 'A'}]}]}, root)
+            (root / "text.bin").write_bytes(b"A")
+            valid: Any = text.create(
+                {
+                    "adapter_id": "fixture",
+                    "files": [
+                        {
+                            "file": "text.bin",
+                            "records": [
+                                {
+                                    "id": "line",
+                                    "kind": "text",
+                                    "offset": 0,
+                                    "length": 1,
+                                    "raw_hex": "41",
+                                    "original_text": "A",
+                                }
+                            ],
+                        }
+                    ],
+                },
+                root,
+            )
             cases = [valid]
             legacy = copy.deepcopy(valid)
-            del legacy['files'][0]['records'][0]['translation_second']
+            del legacy["files"][0]["records"][0]["translation_second"]
             cases.append(legacy)
-            for key in ('original_text', 'translation_draft', 'translation_final', 'notes', 'scope', 'raw_hex'):
+            for key in ("original_text", "translation_draft", "translation_final", "notes", "scope", "raw_hex"):
                 data = copy.deepcopy(valid)
-                del data['files'][0]['records'][0][key]
+                del data["files"][0]["records"][0][key]
                 cases.append(data)
             data = copy.deepcopy(valid)
-            data['files'][0]['records'][0]['scope'] = 'invalid'
+            data["files"][0]["records"][0]["scope"] = "invalid"
             cases.append(data)
             data = copy.deepcopy(valid)
-            data['adapter_id'] = 'unknown'
+            data["adapter_id"] = "unknown"
             cases.append(data)
             data = copy.deepcopy(valid)
-            data['files'][0]['records'][0]['translation_final'] = 17
+            data["files"][0]["records"][0]["translation_final"] = 17
             cases.append(data)
             for data in cases:
                 with self.subTest(data=data):
@@ -266,5 +294,5 @@ class SchemaContractTests(unittest.TestCase):
             self.assertTrue(schema.is_valid(valid))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

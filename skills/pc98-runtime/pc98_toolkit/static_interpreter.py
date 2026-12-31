@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Build, decode, graph and execute an evidence-bound static opcode interpreter."""
+
 from __future__ import annotations
 
 import json
@@ -38,35 +39,50 @@ def build(spec_path: str | Path, output: Path, *, expected_sha256: str | None = 
     source = relative(spec.path, output)
     # All paths are Python literals. OP data is read as JSON, never interpolated as code.
     generated = (
-        '# SPDX-License-Identifier: GPL-2.0-only\n'
+        "# SPDX-License-Identifier: GPL-2.0-only\n"
         '"""Generated static interpreter; regenerate after changing its bound inputs."""\n'
-        'from pathlib import Path\nimport sys\n\n'
+        "from pathlib import Path\nimport sys\n\n"
         'if "pc98_toolkit" not in sys.modules:\n'
-        f'    sys.path.insert(0, str((Path(__file__).parent / {runtime!r}).resolve()))\n'
-        'from pc98_toolkit.static_adapter import create_adapter as _create_adapter\n'
-        'from pc98_toolkit.static_interpreter import main\n\n'
-        'from pc98_toolkit.static_op_spec import FORMAT\n\n'
-        f'if FORMAT != {FORMAT!r}:\n'
+        f"    sys.path.insert(0, str((Path(__file__).parent / {runtime!r}).resolve()))\n"
+        "from pc98_toolkit.static_adapter import create_adapter as _create_adapter\n"
+        "from pc98_toolkit.static_interpreter import main\n\n"
+        "from pc98_toolkit.static_op_spec import FORMAT\n\n"
+        f"if FORMAT != {FORMAT!r}:\n"
         '    raise ValueError("incompatible OP specification format")\n\n'
-        'def create_adapter(profile, file_entry):\n'
-        '    adapter = _create_adapter(profile, file_entry)\n'
+        "def create_adapter(profile, file_entry):\n"
+        "    adapter = _create_adapter(profile, file_entry)\n"
         f'    if adapter.spec.inputs[0]["sha256"] != {spec.inputs[0]["sha256"]!r}:\n'
         '        raise ValueError("generated interpreter spec differs from profile")\n'
-        '    return adapter\n\n'
+        "    return adapter\n\n"
         'if __name__ == "__main__":\n'
-        f'    raise SystemExit(main(default_spec=(Path(__file__).parent / {source!r}).resolve(),\n'
-        f'                          expected_spec_sha256={spec.inputs[0]["sha256"]!r}))\n'
+        f"    raise SystemExit(main(default_spec=(Path(__file__).parent / {source!r}).resolve(),\n"
+        f"                          expected_spec_sha256={spec.inputs[0]['sha256']!r}))\n"
     ).encode("utf-8")
-    profile = {"format": "pc98-op-audit-profile-v1", "adapter_id": spec.data["adapter_id"],
-               "encoding": spec.data["encoding"], "adapter": {"path": "adapter.py", "sha256": digest(generated)},
-               "op_spec": {"path": source, "sha256": spec.inputs[0]["sha256"]},
-               "dependencies": [{"path": relative(item["path"], output), "sha256": item["sha256"]}
-                                for item in inputs if item["role"] != "op_spec"], "fixups": {}}
+    profile = {
+        "format": "pc98-op-audit-profile-v1",
+        "adapter_id": spec.data["adapter_id"],
+        "encoding": spec.data["encoding"],
+        "adapter": {"path": "adapter.py", "sha256": digest(generated)},
+        "op_spec": {"path": source, "sha256": spec.inputs[0]["sha256"]},
+        "dependencies": [
+            {"path": relative(item["path"], output), "sha256": item["sha256"]}
+            for item in inputs
+            if item["role"] != "op_spec"
+        ],
+        "fixups": {},
+    }
     profile_bytes = json_bytes(profile)
-    receipt = {"format": "pc98-static-interpreter-build-v1", "ok": True,
-               "adapter_id": spec.data["adapter_id"], "semantics_complete": spec.semantics_complete,
-               "inputs": inputs, "outputs": [{"path": "adapter.py", "sha256": digest(generated)},
-                                               {"path": "op-profile.json", "sha256": digest(profile_bytes)}]}
+    receipt = {
+        "format": "pc98-static-interpreter-build-v1",
+        "ok": True,
+        "adapter_id": spec.data["adapter_id"],
+        "semantics_complete": spec.semantics_complete,
+        "inputs": inputs,
+        "outputs": [
+            {"path": "adapter.py", "sha256": digest(generated)},
+            {"path": "op-profile.json", "sha256": digest(profile_bytes)},
+        ],
+    }
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".pc98-interpreter-", dir=output.parent) as temporary:
         staging = Path(temporary) / "bundle"
@@ -78,24 +94,41 @@ def build(spec_path: str | Path, output: Path, *, expected_sha256: str | None = 
     return receipt
 
 
-def decode(adapter: SpecAdapter, data: bytes, file_name: str, *, pages: dict[str, bytes] | None = None,
-           links: dict[str,str] | None = None) -> dict[str, Any]:
+def decode(
+    adapter: SpecAdapter,
+    data: bytes,
+    file_name: str,
+    *,
+    pages: dict[str, bytes] | None = None,
+    links: dict[str, str] | None = None,
+) -> dict[str, Any]:
     """Export all records together so an external entry cannot be joined to its predecessor."""
     require(file_name not in (pages or {}), "duplicate stream")
     sources = {file_name: data, **(pages or {})}
     _, records, _ = read_pages(adapter, sources, links or {}, output=True)
     unknown = {name: [t.offset for t in tokens if t.kind == "unknown"] for name, tokens in records.items()}
     complete = not any(unknown.values())
-    return {"format": "pc98-stream-manifest-v1", "adapter_id": adapter.adapter_id,
-            "ok": complete, "decode_complete": complete, "unknown_offsets": unknown if pages else unknown[file_name],
-            "semantics_complete": adapter.spec.semantics_complete,
-            "lossless_decode": all(b"".join(t.raw for t in records[k]) == raw for k,raw in sources.items()),
-            "files": [{"file": k, "size": len(raw), "sha256": digest(raw),
-                       "records": [token_record(token) for token in records[k]]} for k,raw in sources.items()]}
+    return {
+        "format": "pc98-stream-manifest-v1",
+        "adapter_id": adapter.adapter_id,
+        "ok": complete,
+        "decode_complete": complete,
+        "unknown_offsets": unknown if pages else unknown[file_name],
+        "semantics_complete": adapter.spec.semantics_complete,
+        "lossless_decode": all(b"".join(t.raw for t in records[k]) == raw for k, raw in sources.items()),
+        "files": [
+            {
+                "file": k,
+                "size": len(raw),
+                "sha256": digest(raw),
+                "records": [token_record(token) for token in records[k]],
+            }
+            for k, raw in sources.items()
+        ],
+    }
 
 
-def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
-         expected_spec_sha256: str | None = None) -> int:
+def _interpreter_parser(default_spec: Path | None) -> ConfiguredParser:
     parser = ConfiguredParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
     for command in ("build", "decode", "cfg", "run", "relocate", "explore"):
@@ -110,8 +143,9 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
         child.add_argument("--output", type=Path, required=True)
         child.add_argument("--file-name", help="Source-relative stream name used in stable record IDs")
         if command in ("run", "explore"):
-            child.add_argument("--text-mode", choices=TEXT_MODES,
-                               help="Render text after execution, leaving checks on original bytes")
+            child.add_argument(
+                "--text-mode", choices=TEXT_MODES, help="Render text after execution, leaving checks on original bytes"
+            )
         if command in ("explore", "cfg", "run", "decode"):
             child.add_argument("--plan", type=Path, required=command == "explore")
         if command == "relocate":
@@ -122,25 +156,69 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
             child.add_argument("--state", type=Path, help="JSON object with declared initial state overrides")
             child.add_argument("--max-steps", type=int, default=10000)
             child.add_argument("--max-call-depth", type=int, default=128)
+    return parser
+
+
+def _load_plan_pages(args: Any, inputs: list[dict[str, str]]) -> tuple[dict[str, bytes], dict[str, Any]]:
+    pages: dict[str, bytes] = {}
+    plan: dict[str, Any] = {}
+    if getattr(args, "plan", None):
+        plan_bytes = args.plan.read_bytes()
+        plan = json.loads(plan_bytes)
+        inputs.append({"role": "plan", "path": str(args.plan.resolve()), "sha256": digest(plan_bytes)})
+        require(
+            isinstance(plan, dict)
+            and isinstance(plan.get("pages", {}), dict)
+            and all(isinstance(p, str) for p in plan.get("pages", {}).values()),
+            "invalid pages",
+        )
+        require(
+            isinstance(plan.get("domains", {}), dict) and isinstance(plan.get("links", {}), dict),
+            "invalid domains or links",
+        )
+        for name, path in plan.pop("pages", {}).items():
+            page = (args.plan.parent / path).resolve()
+            pages[name] = page.read_bytes()
+            inputs.append({"role": "page", "path": str(page), "sha256": digest(pages[name])})
+        protect_inputs(args.output, [i["path"] for i in inputs])
+        if args.command != "explore":
+            require(plan.keys() <= {"links"}, "decode/cfg/run plans accept pages and links only")
+    return pages, plan
+
+
+def main(
+    argv: Sequence[str] | None = None, *, default_spec: Path | None = None, expected_spec_sha256: str | None = None
+) -> int:
+    parser = _interpreter_parser(default_spec)
     args = configured_args(parser, "build-pc98-text-toolchain", "static_interpreter.py", argv)
     try:
         if args.command == "build":
             result = build(args.spec, args.out_dir, expected_sha256=expected_spec_sha256)
         else:
-            report_logs.preflight(args,args.output)
+            report_logs.preflight(args, args.output)
             spec = load_spec(args.spec)
             if expected_spec_sha256 is not None:
                 require(spec.inputs[0]["sha256"] == expected_spec_sha256, "generated interpreter spec changed")
             data = args.input.read_bytes()
             file_name = args.file_name or args.input.name
             parts = PurePosixPath(file_name)
-            require(file_name and not parts.is_absolute() and ".." not in parts.parts
-                    and ":" not in file_name and "\\" not in file_name, "file-name must be source-relative")
-            inputs = [*spec.inputs,
-                      {"role": "consumer_stream", "path": str(args.input.resolve()), "sha256": digest(data)}]
+            require(
+                file_name
+                and not parts.is_absolute()
+                and ".." not in parts.parts
+                and ":" not in file_name
+                and "\\" not in file_name,
+                "file-name must be source-relative",
+            )
+            inputs = [
+                *spec.inputs,
+                {"role": "consumer_stream", "path": str(args.input.resolve()), "sha256": digest(data)},
+            ]
             font_map = None
             if args.font_map:
-                inputs.append({"role": "font_map", "path": str(args.font_map.resolve()), "sha256": sha256_file(args.font_map)})
+                inputs.append(
+                    {"role": "font_map", "path": str(args.font_map.resolve()), "sha256": sha256_file(args.font_map)}
+                )
                 font_map = load_map(args.font_map)
             adapter = SpecAdapter(spec, file_name, font_map=font_map)
             initial = None
@@ -148,51 +226,59 @@ def main(argv: Sequence[str] | None = None, *, default_spec: Path | None = None,
                 state_hash = sha256_file(args.state)
                 initial = read_json(args.state)
                 inputs.append({"role": "initial_state", "path": str(args.state.resolve()), "sha256": state_hash})
-            require(args.output.resolve() not in {Path(item["path"]) for item in inputs}, "output must differ from all inputs")
-            pages: dict[str, bytes] = {}
-            plan: dict[str, Any] = {}
-            if getattr(args, "plan", None):
-                plan_bytes = args.plan.read_bytes()
-                plan = json.loads(plan_bytes)
-                inputs.append({"role":"plan", "path": str(args.plan.resolve()), "sha256":digest(plan_bytes)})
-                require(isinstance(plan, dict) and isinstance(plan.get("pages",{}),dict)
-                        and all(isinstance(p,str) for p in plan.get("pages",{}).values()), "invalid pages")
-                require(isinstance(plan.get("domains",{}),dict) and isinstance(plan.get("links",{}),dict),
-                        "invalid domains or links")
-                for name, path in plan.pop("pages", {}).items():
-                    page = (args.plan.parent / path).resolve()
-                    pages[name] = page.read_bytes()
-                    inputs.append({"role":"page", "path":str(page), "sha256":digest(pages[name])})
-                protect_inputs(args.output, [i["path"] for i in inputs])
-                if args.command != "explore":
-                    require(plan.keys() <= {"links"}, "decode/cfg/run plans accept pages and links only")
+            require(
+                args.output.resolve() not in {Path(item["path"]) for item in inputs},
+                "output must differ from all inputs",
+            )
+            pages, plan = _load_plan_pages(args, inputs)
             if args.command == "explore":
                 from .routes import explore
-                require(plan.keys() <= {"domains","entry","links","max_paths","max_steps","layout","text_mode"}, "invalid plan")
+
+                require(
+                    plan.keys() <= {"domains", "entry", "links", "max_paths", "max_steps", "layout", "text_mode"},
+                    "invalid plan",
+                )
                 if args.text_mode:
                     plan["text_mode"] = args.text_mode
                 result = explore(adapter, data, pages=pages, **{"domains": {}, **plan})
             elif args.command == "relocate":
                 from .relocation import rebuild_directory
+
                 result = rebuild_directory(adapter, data, args.edits, args.output, inputs)
             elif args.command == "decode":
                 result = decode(adapter, data, file_name, pages=pages, **plan)
             elif args.command == "cfg":
                 result = control_flow(adapter, data, args.entry, pages=pages, **plan)
             else:
-                result = execute(adapter, data, entry=args.entry, initial_state=initial,
-                                 max_steps=args.max_steps, max_call_depth=args.max_call_depth,
-                                 text_mode=args.text_mode or "original", pages=pages, **plan)
+                result = execute(
+                    adapter,
+                    data,
+                    entry=args.entry,
+                    initial_state=initial,
+                    max_steps=args.max_steps,
+                    max_call_depth=args.max_call_depth,
+                    text_mode=args.text_mode or "original",
+                    pages=pages,
+                    **plan,
+                )
             if args.command != "relocate":
                 result.update(adapter_id=adapter.adapter_id, inputs=inputs)
                 atomic_json(args.output, result)
         if args.command != "build" and (args.log_dir or args.summary):
-            source = args.output/"relocation.json" if args.command == "relocate" else args.output
-            report_logs.emit(result,args,source)
+            source = args.output / "relocation.json" if args.command == "relocate" else args.output
+            report_logs.emit(result, args, source)
             return 0 if result["ok"] else 1
-        print(json.dumps({"ok": result["ok"], "command": args.command,
-                          "output": str(args.out_dir if args.command == "build" else args.output),
-                          "status": result.get("status")}, ensure_ascii=False))
+        print(
+            json.dumps(
+                {
+                    "ok": result["ok"],
+                    "command": args.command,
+                    "output": str(args.out_dir if args.command == "build" else args.output),
+                    "status": result.get("status"),
+                },
+                ensure_ascii=False,
+            )
+        )
         return 0 if result["ok"] else 1
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.error(str(error))

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Opt-in in-process tests. Normal test_*.py discovery remains authoritative."""
+
 import unittest
 
 # Use a class when its module also contains process or service integration tests.

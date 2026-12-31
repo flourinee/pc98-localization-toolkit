@@ -37,8 +37,10 @@ class DiskTests(unittest.TestCase):
                 raw = corrupt_link(raw, facts, last + 1, bad)
                 fs = disk.open_volume(parse_image(raw, "hdi"))
                 before = bytes(fs.data)
-                with patch.object(fs, "get_fat", wraps=fs.get_fat) as lookup, \
-                        patch.object(struct, "iter_unpack", wraps=struct.iter_unpack) as unpack:
+                with (
+                    patch.object(fs, "get_fat", wraps=fs.get_fat) as lookup,
+                    patch.object(struct, "iter_unpack", wraps=struct.iter_unpack) as unpack,
+                ):
                     info = fs.info()
                 if bits == 12:
                     self.assertEqual([call.args[0] for call in lookup.call_args_list], list(range(2, last + 1)))
@@ -66,7 +68,7 @@ class DiskTests(unittest.TestCase):
         chain = fs.find("HELLO.TXT")["clusters"]
         for i, cluster in enumerate(chain):
             at = fs.cluster_offset(cluster)
-            self.assertEqual(fs.data[at + int(i == 0):at + fs.cluster_bytes], bytes(fs.cluster_bytes - int(i == 0)))
+            self.assertEqual(fs.data[at + int(i == 0) : at + fs.cluster_bytes], bytes(fs.cluster_bytes - int(i == 0)))
         fs.replace("HELLO.TXT", b"", "resize-chain")
         self.assertEqual(fs.find("HELLO.TXT")["start_cluster"], 0)
         self.assertTrue(all(fs.get_fat(c) == 0 for c in chain))
@@ -121,7 +123,7 @@ class DiskTests(unittest.TestCase):
         raw, facts = fat_image(kind="hdi", bits=16)
         changed = bytearray(raw)
         table = 4096 + facts["physical"]
-        changed[table + 5 * 32:table + 6 * 32] = changed[table:table + 32]
+        changed[table + 5 * 32 : table + 6 * 32] = changed[table : table + 32]
         struct.pack_into("<H", changed, table + 5 * 32 + 10, facts["cylinders"] - 1)
         image = parse_image(changed, "hdi")
         with self.assertRaisesRegex(DiskError, "slot explicitly"):
@@ -144,7 +146,9 @@ class DiskTests(unittest.TestCase):
         with self.assertRaisesRegex(DiskError, "extra clusters"):
             disk.pack(image, fs, self.root / "work", self.root / "denied")
         self.assertFalse((self.root / "denied").exists())
-        result = disk.pack(image, disk.open_volume(image), self.root / "work", self.root / "grown", allocation_policy="resize-chain")
+        result = disk.pack(
+            image, disk.open_volume(image), self.root / "work", self.root / "grown", allocation_policy="resize-chain"
+        )
         rebuilt = parse_image((self.root / "grown/rebuilt.fdi").read_bytes(), "fdi")
         verified = disk.open_volume(rebuilt)
         self.assertEqual(verified.find("HELLO.TXT")["clusters"], [2, 4, 8, 9])
@@ -152,8 +156,10 @@ class DiskTests(unittest.TestCase):
         for path in ("SUB/日本.TXT", "LONGNA~1.TXT"):
             self.assertEqual(verified.contents(verified.find(path)), facts["files"][path])
         orphan = facts["data_start"] + 5 * facts["logical"]
-        self.assertEqual(rebuilt.disk[orphan:orphan + facts["logical"]], image.disk[orphan:orphan + facts["logical"]])
-        self.assertEqual(rebuilt.disk[:facts["fat_start"]], image.disk[:facts["fat_start"]])
+        self.assertEqual(
+            rebuilt.disk[orphan : orphan + facts["logical"]], image.disk[orphan : orphan + facts["logical"]]
+        )
+        self.assertEqual(rebuilt.disk[: facts["fat_start"]], image.disk[: facts["fat_start"]])
         self.assertTrue(result["unrelated_bytes_preserved"])
 
     def test_shrink_preserves_metadata_and_releases_clusters_only_when_requested(self):
@@ -170,7 +176,12 @@ class DiskTests(unittest.TestCase):
         image, fs, facts = self.open()
         disk.extract(image, fs, self.root / "work")
         (self.root / "new.txt").write_bytes(b"NEW-FILE")
-        plan = self.changes(image, mkdir=["GAME", "GAME/UI"], add=[{"path": "GAME/UI/NEW.TXT", "source": "new.txt"}], delete=["LONGNA~1.TXT"])
+        plan = self.changes(
+            image,
+            mkdir=["GAME", "GAME/UI"],
+            add=[{"path": "GAME/UI/NEW.TXT", "source": "new.txt"}],
+            delete=["LONGNA~1.TXT"],
+        )
         with self.assertRaisesRegex(DiskError, "allow_structure_changes"):
             disk.pack(image, fs, self.root / "work", self.root / "denied", changes=plan)
         disk.pack(image, fs, self.root / "work", self.root / "packed", changes=plan, allow_structure_changes=True)
@@ -202,13 +213,18 @@ class DiskTests(unittest.TestCase):
 
     def test_fat16_rejects_a_divergent_copy(self):
         raw, facts = fat_image(kind="hdi", bits=16)
-        damaged = corrupt_link(raw, facts, 2, 0xfff7, copies=(1,))
+        damaged = corrupt_link(raw, facts, 2, 0xFFF7, copies=(1,))
         with self.assertRaises(DiskError):
             disk.open_volume(parse_image(damaged, "hdi"))
 
     def test_bad_fat_copies_cycles_crosslinks_and_truncation_rejected(self):
         raw, facts = fat_image()
-        for damaged in (corrupt_link(raw, facts, 2, 2), corrupt_link(raw, facts, 2, 0), corrupt_link(raw, facts, 2, 0xFF7), corrupt_link(raw, facts, 2, 0xFFF, copies=(1,))):
+        for damaged in (
+            corrupt_link(raw, facts, 2, 2),
+            corrupt_link(raw, facts, 2, 0),
+            corrupt_link(raw, facts, 2, 0xFF7),
+            corrupt_link(raw, facts, 2, 0xFFF, copies=(1,)),
+        ):
             with self.assertRaises(DiskError):
                 disk.open_volume(parse_image(damaged, "fdi"))
         changed = bytearray(raw)
@@ -221,7 +237,7 @@ class DiskTests(unittest.TestCase):
     def test_stable_id_exports_handle_windows_reserved_names(self):
         raw, facts = fat_image()
         changed = bytearray(raw)
-        changed[4096 + facts["root_start"]:4096 + facts["root_start"] + 11] = b"CON     TXT"
+        changed[4096 + facts["root_start"] : 4096 + facts["root_start"] + 11] = b"CON     TXT"
         image = parse_image(changed, "fdi")
         fs = disk.open_volume(image)
         with self.assertRaisesRegex(DiskError, "export_layout=ids"):
@@ -289,31 +305,50 @@ class DiskTests(unittest.TestCase):
 
     def test_pack_cannot_replace_workspace_parent_or_publish_ambiguous_cp932_name(self):
         image, fs, _ = self.open()
-        output = self.root / 'export'
-        workspace = output / 'editable'
+        output = self.root / "export"
+        workspace = output / "editable"
         disk.extract(image, fs, workspace)
         with self.assertRaises(DiskError):
             disk.pack(image, fs, workspace, output)
-        self.assertTrue((workspace / 'manifest.json').is_file())
-        with self.assertRaisesRegex(DiskError, 'round-trip'):
-            fs.add('〜.TXT', b'data')
-        self.assertFalse((output / 'rebuilt.fdi').exists())
+        self.assertTrue((workspace / "manifest.json").is_file())
+        with self.assertRaisesRegex(DiskError, "round-trip"):
+            fs.add("〜.TXT", b"data")
+        self.assertFalse((output / "rebuilt.fdi").exists())
 
     def test_disk_cli_configuration_and_installed_standalone_skill(self):
         import install
 
         from helpers import cli, dump, options
+
         image, fs, _ = self.open()
         image_path = self.root / "original.fdi"
         image_path.write_bytes(image.raw)
         target = self.root / "installed"
         result = install.install(ROOT, target, ["build-pc98-disk-toolchain"])
         self.assertEqual(result["skills"], ["build-pc98-disk-toolchain"])
-        config = dump(self.root / "config.json", {"format": options.CONFIG_FORMAT, "skill": "build-pc98-disk-toolchain",
-                      "options": {"no_edit": True, "allow_runtime_checks": False}, "context": {}})
+        config = dump(
+            self.root / "config.json",
+            {
+                "format": options.CONFIG_FORMAT,
+                "skill": "build-pc98-disk-toolchain",
+                "options": {"no_edit": True, "allow_runtime_checks": False},
+                "context": {},
+            },
+        )
         tool = target / "build-pc98-disk-toolchain/scripts/pc98_disk.py"
         cli(tool, "extract", "--image", image_path, "--out-dir", self.root / "cli-work", "--config", config)
-        cli(tool, "pack", "--image", image_path, "--workspace", self.root / "cli-work", "--out-dir", self.root / "cli-out", "--config", config)
+        cli(
+            tool,
+            "pack",
+            "--image",
+            image_path,
+            "--workspace",
+            self.root / "cli-work",
+            "--out-dir",
+            self.root / "cli-out",
+            "--config",
+            config,
+        )
         self.assertEqual((self.root / "cli-out/rebuilt.fdi").read_bytes(), image.raw)
         self.assertEqual(image_path.read_bytes(), image.raw)
         install.uninstall(target)
@@ -325,7 +360,7 @@ class DiskTests(unittest.TestCase):
         label[:11] = b"1234567" + "表".encode("cp932") + b"  "
         label[11] = 8
         at = 4096 + facts["root_start"] + 5 * 32
-        data[at:at + 32] = label
+        data[at : at + 32] = label
         image = parse_image(data, "fdi")
         fs = disk.open_volume(image)
         self.assertEqual(fs.info()["files"], 4)

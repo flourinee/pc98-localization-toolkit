@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/pc98-runtime"))
+from pc98_toolkit.errors import AdapterError, ToolkitError
 from pc98_toolkit.io import digest
 from pc98_toolkit.relocation import Pointer, migrate_table, relocate
 from pc98_toolkit.static_adapter import SpecAdapter
@@ -64,9 +65,9 @@ class RelocationTests(unittest.TestCase):
         fields = [Pointer(2, 2, 10, 4, big=True), Pointer(4, 1, base=5, signed=True)]
         self.assertEqual(migrate_table(src, fields, {18: 22, 4: 6}), b"XX\x00\x03\x01")
         for bad in (Pointer(-1, 2), Pointer(1, 2, unit=0), Pointer(1, 2, unit=2), Pointer(2, 1)):
-            with self.assertRaises(ValueError):
+            with self.assertRaises(AdapterError):
                 migrate_table(bytes(3), [bad], {} if bad.offset == 2 else {0: 1})
-        with self.assertRaises(ValueError):
+        with self.assertRaises(ToolkitError):
             migrate_table(src, fields, {18: 22, 4: 900})
 
     def test_cli(self):

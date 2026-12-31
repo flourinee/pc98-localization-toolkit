@@ -87,9 +87,7 @@ def collect_csv(path: Path, collector: CharacterCollector, fields: Sequence[str]
         header = list(reader.fieldnames or [])
         selected = [field for field in fields if field in header]
         if not selected:
-            raise FontToolError(
-                f"CSV {path} has none of the requested target fields: {', '.join(fields)}"
-            )
+            raise FontToolError(f"CSV {path} has none of the requested target fields: {', '.join(fields)}")
         for row_number, row in enumerate(reader, start=2):
             identity = row.get("id") or row.get("index") or f"row{row_number}"
             for field in selected:

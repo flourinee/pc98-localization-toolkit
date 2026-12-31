@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Inspect, export or replace one physical AliceSoft resource. Never use embedded paths."""
+
 import argparse
 import json
 import sys
@@ -34,6 +35,7 @@ def process(args: argparse.Namespace) -> dict[str, Any]:
         return read_dri(data, allow_empty_table=args.allow_empty_table)
 
     summary: dict[str, Any] = dict(archive=args.archive, index=args.index, format=args.format, sha256=digest(raw))
+    source: Archive | None = None
     if args.archive:
         source = archive(raw)
         if args.index is None:
@@ -45,6 +47,7 @@ def process(args: argparse.Namespace) -> dict[str, Any]:
         require(args.index is None, "--index requires --archive")
 
     kind = args.format
+    image: Any = None
     if kind in DECODERS:
         image = DECODERS[kind](raw)
         summary.update(width=image.width, height=image.height, x=image.x, y=image.y, depth=image.depth, bank=image.bank)
@@ -71,7 +74,7 @@ def process(args: argparse.Namespace) -> dict[str, Any]:
             require(decode_zl(result) == edits["image.bmp"], "BMP verification failed")
         else:
             result = edits["payload.bin"]
-        if args.archive:
+        if source is not None:
             result = source.rebuild_checked([(args.index, result)], archive)
         atomic_write(args.out, result, overwrite=False)
         summary["result_sha256"] = digest(result)

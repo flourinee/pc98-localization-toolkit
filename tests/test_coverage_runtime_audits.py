@@ -2,40 +2,13 @@
 """Exercise public module entry points as well as their typed validation boundaries."""
 
 import json
-import runpy
-import sys
-import tempfile
-import unittest
-import warnings
-from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
-from pathlib import Path
 from typing import Any
-from unittest.mock import patch
 
-from helpers import dump, review
+from helpers import RuntimeCase, dump, review
 
 from pc98_toolkit import audit_localization as audit
 from pc98_toolkit import audit_review_ledger as ledger
 from pc98_toolkit import text_structure as ts
-
-
-class RuntimeCase(unittest.TestCase):
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.root = Path(folder.name)
-
-    def cli(self, module, *args, expected=0):
-        """Run the same parser, error handling and exit path as python -m."""
-        name = "pc98_toolkit." + module
-        out, err = StringIO(), StringIO()
-        with patch.object(sys, "argv", [name, *map(str, args)]), warnings.catch_warnings():
-            warnings.filterwarnings("ignore", message=".*found in sys.modules.*", category=RuntimeWarning)
-            with redirect_stdout(out), redirect_stderr(err), self.assertRaises(SystemExit) as exit_info:
-                runpy.run_module(name, run_name="__main__")
-        self.assertEqual(exit_info.exception.code, expected, err.getvalue() + out.getvalue())
-        return err.getvalue() if expected == 2 else out.getvalue()
 
 
 class StructureTests(RuntimeCase):
@@ -52,8 +25,12 @@ class StructureTests(RuntimeCase):
         with self.assertRaisesRegex(ValueError, "symbols"):
             ts.find_spans("text", symbols=[""])
         kwargs: dict[str, Any]
-        for kwargs in (dict(record_id=""), dict(spans={}), dict(spans=[{"unknown": 1}]),
-                       dict(spans=[{"start": 0, "end": 1, "kind": ""}])):
+        for kwargs in (
+            dict(record_id=""),
+            dict(spans={}),
+            dict(spans=[{"unknown": 1}]),
+            dict(spans=[{"start": 0, "end": 1, "kind": ""}]),
+        ):
             with self.assertRaises(ValueError):
                 ts.split_text("A", **kwargs)
         with self.assertRaisesRegex(ValueError, "unsupported"):
@@ -87,22 +64,54 @@ class StructureTests(RuntimeCase):
 
 class LocalizationTests(RuntimeCase):
     def test_visible_controls_and_filters(self):
-        data = {"files": [None, {"records": 0}, {"name": "p\\b", "controls": [
-            None, {"kind": "text"}, {"offset": 1}, {"offset": 2, "rendered_text": "。"}]}]}
+        data = {
+            "files": [
+                None,
+                {"records": 0},
+                {
+                    "name": "p\\b",
+                    "controls": [None, {"kind": "text"}, {"offset": 1}, {"offset": 2, "rendered_text": "。"}],
+                },
+            ]
+        }
         control = dump(self.root / "controls", data)
         self.assertEqual(audit.load_visible_controls(control), {("p/b", 2): "。"})
         terms = self.root / "terms.csv"
         terms.write_text("日文,译名\n日,day\n,ignored\nfoo,\n", encoding="utf-8-sig")
         self.assertEqual(audit.load_terms(terms), [("日", "day")])
-        rows: list[dict[str, Any]] = [dict(file="p/b", original_text="日{var}\n", offset=0, length=2, byte_limit="0x2",
-                     translation_polished="A。。"), dict(id="empty", original_text="text")]
-        result = audit.audit_rows(rows, terms=[*audit.load_terms(terms), ("absent", "ok")], controls=audit.load_visible_controls(control),
-                                  max_total_bytes=4, require_two_pass=True)
+        rows: list[dict[str, Any]] = [
+            dict(
+                file="p/b",
+                original_text="日{var}\n",
+                offset=0,
+                length=2,
+                byte_limit="0x2",
+                translation_polished="A。。",
+            ),
+            dict(id="empty", original_text="text"),
+        ]
+        result = audit.audit_rows(
+            rows,
+            terms=[*audit.load_terms(terms), ("absent", "ok")],
+            controls=audit.load_visible_controls(control),
+            max_total_bytes=4,
+            require_two_pass=True,
+        )
         self.assertEqual(result["encoded_text_bytes"], 5)
-        self.assertEqual({p["kind"] for p in result["problems"]}, {
-            "literal_control_sequence_mismatch", "placeholder_mismatch", "missing_first_pass",
-            "missing_polished_pass", "terminology", "duplicate_punctuation", "literal_control_punctuation_duplicate",
-            "row_byte_limit", "total_byte_limit"})
+        self.assertEqual(
+            {p["kind"] for p in result["problems"]},
+            {
+                "literal_control_sequence_mismatch",
+                "placeholder_mismatch",
+                "missing_first_pass",
+                "missing_polished_pass",
+                "terminology",
+                "duplicate_punctuation",
+                "literal_control_punctuation_duplicate",
+                "row_byte_limit",
+                "total_byte_limit",
+            },
+        )
         terms.write_text("bad\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "terminology"):
             audit.load_terms(terms)
@@ -121,17 +130,34 @@ class LedgerTests(RuntimeCase):
     def test_malformed_and_noneditable(self):
         row = dict(id="r", original_text="a", translation_final="b")
         rec = review(row)
-        broken = ledger.validate_review(dict(rec, source_sha256="no", accuracy="maybe", coverage=None,
-                                             first_pass_reviewed=1, pending_actions=[None]))
-        self.assertEqual(set(broken), {"invalid_source_sha256", "invalid_accuracy", "invalid_coverage",
-                                       "invalid_first_pass_reviewed", "invalid_pending_actions"})
-        rows = [dict(row, id=""), {"id": "x"}, dict(row, scope="typo"),
-                dict(row, scope="structural", scope_reason="fixed"),
-                dict(row, id="r2", translation_final="")]
+        broken = ledger.validate_review(
+            dict(
+                rec, source_sha256="no", accuracy="maybe", coverage=None, first_pass_reviewed=1, pending_actions=[None]
+            )
+        )
+        self.assertEqual(
+            set(broken),
+            {
+                "invalid_source_sha256",
+                "invalid_accuracy",
+                "invalid_coverage",
+                "invalid_first_pass_reviewed",
+                "invalid_pending_actions",
+            },
+        )
+        rows = [
+            dict(row, id=""),
+            {"id": "x"},
+            dict(row, scope="typo"),
+            dict(row, scope="structural", scope_reason="fixed"),
+            dict(row, id="r2", translation_final=""),
+        ]
         result = ledger.audit(rows, [rec, {}, review(rows[-1])])
         self.assertEqual(result["status_counts"], {"excluded": 1, "missing_translation": 1})
-        self.assertEqual({i["kind"] for i in result["problems"]},
-                         {"missing_id", "invalid_text_fields", "invalid_scope", "missing_review_id"})
+        self.assertEqual(
+            {i["kind"] for i in result["problems"]},
+            {"missing_id", "invalid_text_fields", "invalid_scope", "missing_review_id"},
+        )
 
     def test_ledger_module_cli(self):
         src, target, records = (self.root / i for i in ("corpus.csv", "report.json", "review.jsonl"))
@@ -141,8 +167,12 @@ class LedgerTests(RuntimeCase):
         self.assertEqual(ledger.load_ledger(records), [{}])
         with self.assertRaises(ValueError):
             ledger.load_ledger(target, b'{"reviews":1}')
-        for data, msg in (("a,a\n", "duplicate"), ("a,b\n", "missing CSV"),
-                          (header + "r,a\n", "width"), (header + "r,a,b,c\n", "width")):
+        for data, msg in (
+            ("a,a\n", "duplicate"),
+            ("a,b\n", "missing CSV"),
+            (header + "r,a\n", "width"),
+            (header + "r,a,b,c\n", "width"),
+        ):
             src.write_text(data, encoding="utf-8")
             self.assertIn(msg, self.cli(*args, expected=2))
         src.write_text(header + "r,a,b\n", encoding="utf-8")

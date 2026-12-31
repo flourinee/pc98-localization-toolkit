@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: GPL-2.0-only
-import argparse
 import importlib
 import struct
 import sysconfig
@@ -35,8 +34,9 @@ class AuditRegression(unittest.TestCase):
             rows = tool.load_rows(dump(self.root / "master.json", master))
             _, issues = tool.audit_rows(rows, "translation_final", mapped, "cp932", [])
             self.assertEqual(bool(issues), text != "汉")
-            result = audit_localization.audit_rows([rows[0]["source"]], final_field="translation_final",
-                                                   mapping=mapped, encoding="cp932")
+            result = audit_localization.audit_rows(
+                [rows[0]["source"]], final_field="translation_final", mapping=mapped, encoding="cp932"
+            )
             self.assertEqual(result["ok"], text == "汉")
 
     def test_multiline_roundtrip_and_unsafe_scalars(self):
@@ -73,8 +73,10 @@ class AuditRegression(unittest.TestCase):
         for n in (4095, 4096, 8191):
             left = bytes(n) + b"12345"
             right = bytes(n) + b"ab"
-            self.assertEqual(difference_runs(left, right, 7), [
-                dict(offset=n + 7, length=5, original_hex="31 32 33 34 35", candidate_hex="61 62")])
+            self.assertEqual(
+                difference_runs(left, right, 7),
+                [dict(offset=n + 7, length=5, original_hex="31 32 33 34 35", candidate_hex="61 62")],
+            )
         with self.assertRaises(ToolkitError):
             check_int(True, "number")
 
@@ -88,8 +90,11 @@ class AuditRegression(unittest.TestCase):
 
     def test_dos_switches_and_relative_bitmap(self):
         probe = skill("debug-pc98-dosbox-x", "run_probe")
-        config = probe.config_text(dict(mode="bmp", font_target="PROBEFNT.BMP", entry=Path("GAME.EXE"),
-                                        args=["/S", "A B"], cycles=1000, plan={}))
+        config = probe.config_text(
+            dict(
+                mode="bmp", font_target="PROBEFNT.BMP", entry=Path("GAME.EXE"), args=["/S", "A B"], cycles=1000, plan={}
+            )
+        )
         self.assertIn('GAME.EXE /S "A B"\n', config)
         self.assertIn("pc-98 anex86 font=PROBEFNT.BMP\n", config)
 
@@ -97,23 +102,29 @@ class AuditRegression(unittest.TestCase):
         self.assertEqual(split_text("A{name}<end>B", symbols=["{", "<"])["plain_text"], "AB")
 
     def test_config_unknown_context_and_list_precedence(self):
-        config = dump(self.root / "bad.json", dict(format=options.CONFIG_FORMAT, skill="rebuild-pc98-images",
-                                                   context={"typo": "path"}))
+        config = dump(
+            self.root / "bad.json",
+            dict(format=options.CONFIG_FORMAT, skill="rebuild-pc98-images", context={"typo": "path"}),
+        )
         with self.assertRaises(ToolkitError):
             options.resolve(config)
-        parser = argparse.ArgumentParser()
+        parser = options.ConfiguredParser()
         parser.add_argument("--item", action="append", default=["old"])
         args = options.configured_args(parser, "example", "example.py", ["--item", "a", "--item", "b"])
         self.assertEqual(args.item, ["a", "b"])
 
     def test_cold_loading_checks_api_without_hashing_binary(self):
-        info = dict(format="pc98-native-v1", api=native.API, filename=native.FILENAME,
-                    platform=sysconfig.get_platform())
+        info = dict(
+            format="pc98-native-v1", api=native.API, filename=native.FILENAME, platform=sysconfig.get_platform()
+        )
         dump(self.root / native.MANIFEST, info)
         native._extension.cache_clear()
         self.addCleanup(native._extension.cache_clear)
-        with patch.object(native, "PACKAGE", self.root), patch.object(native, "sha256_file") as hash_file, \
-                patch.object(importlib, "import_module") as load:
+        with (
+            patch.object(native, "PACKAGE", self.root),
+            patch.object(native, "sha256_file") as hash_file,
+            patch.object(importlib, "import_module") as load,
+        ):
             load.return_value.__file__ = str(self.root / native.FILENAME)
             load.return_value.API_VERSION = native.API
             self.assertIs(native._extension(), load.return_value)

@@ -8,5 +8,10 @@ from pc98_toolkit.font_sources import file_item, load_profile, profile_inputs, s
 from pc98_toolkit.io import sha256_file
 
 __all__ = [
-    "file_item", "load_profile", "profile_inputs", "sha", "sha256_file", "wqy_profile",
+    "file_item",
+    "load_profile",
+    "profile_inputs",
+    "sha",
+    "sha256_file",
+    "wqy_profile",
 ]

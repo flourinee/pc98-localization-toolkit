@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/pc98-runtime"))
+from pc98_toolkit.errors import AdapterError
 from pc98_toolkit.layout import Window, audit_screen, reflow
 
 
@@ -23,9 +24,9 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(reflow("甲乙{name}D\n\n", w, {}, {"name": "丙丁"}), "甲乙\n{name}D\n\n")
         self.assertEqual(reflow("ABCD", w, {"A": 24}, {}), "ABCD")
         for text in ("{missing}", "……", "甲。"):
-            with self.assertRaises(ValueError):
+            with self.assertRaises(AdapterError):
                 reflow(text, Window(16, 16), {}, {})
-        with self.assertRaises(ValueError):
+        with self.assertRaises(AdapterError):
             Window(-1, 1)
 
     def test_screens(self):
@@ -53,7 +54,7 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual([(x["char"], x["y"]) for x in result["problems"]], [("文", 32)])
         self.assertEqual(result["screens"][0]["draws"][1]["x"], 16)
         self.assertTrue(audit_screen([output("甲")], config)["ok"])
-        with self.assertRaises(ValueError):
+        with self.assertRaises(AdapterError):
             audit_screen([op("unknown")], config)
-        with self.assertRaises(ValueError):
+        with self.assertRaises(AdapterError):
             audit_screen([], config, limit=1)

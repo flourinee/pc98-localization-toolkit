@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Plan FAT allocations and grow a terminal HDI volume without renumbering clusters."""
+
 from __future__ import annotations
 
 import struct
@@ -65,16 +66,23 @@ def allocation_requirements(
     free_clusters = fs.info()["free_clusters"]
     extra_clusters = max(0, delta - free_clusters)
     usable_required = fs.max_cluster - 1 + extra_clusters
-    return {"net_cluster_change": delta, "available_clusters": free_clusters,
-            "extra_clusters": extra_clusters, "required_usable_clusters": usable_required,
-            "root_entries": root_count, "needs_growth": bool(extra_clusters or root_count != fs.root_count)}
+    return {
+        "net_cluster_change": delta,
+        "available_clusters": free_clusters,
+        "extra_clusters": extra_clusters,
+        "required_usable_clusters": usable_required,
+        "root_entries": root_count,
+        "needs_growth": bool(extra_clusters or root_count != fs.root_count),
+    }
 
 
 def terminal_mode(image: Image, fs: FatVolume) -> str | None:
     if image.format != "hdi":
         raise DiskError("grow-hdi only supports HDI; FDI geometry stays fixed")
     if fs.offset + fs.limit != image.disk_size:
-        raise DiskError("automatic growth requires a volume ending at the HDI boundary; other partitions/gaps are not moved")
+        raise DiskError(
+            "automatic growth requires a volume ending at the HDI boundary; other partitions/gaps are not moved"
+        )
     if fs.region["kind"] == "unpartitioned":
         return None
     if fs.region["kind"] != "ipl1":
@@ -108,7 +116,10 @@ def grow_to_fit(
     mode = terminal_mode(image, fs)
     required = requirements["required_usable_clusters"]
     if required > fs.reserved_value - 2:
-        raise DiskError(f"growth exceeds FAT{fs.bits} usable cluster range; use a larger verified template, not an implicit FAT conversion")
+        raise DiskError(
+            f"growth exceeds FAT{fs.bits} usable cluster range; "
+            "use a larger verified template, not an implicit FAT conversion"
+        )
     root_count = requirements["root_entries"]
     root_sectors = ceil_div(root_count * 32, fs.bps)
     reserved_bytes = fs.fat_start - fs.offset
@@ -153,41 +164,49 @@ def grow_to_fit(
         raise DiskError("grown FAT layout exceeds BPB fields")
     old_total16 = u16(image.disk, fs.offset + 19)
     if old_total16 and total > 0xFFFF:
-        boot = image.disk[fs.offset:fs.offset + reserved_bytes]
-        jump = (2 + struct.unpack_from("<b", boot, 1)[0] if boot[0] == 0xEB else
-                3 + struct.unpack_from("<h", boot, 1)[0])
+        boot = image.disk[fs.offset : fs.offset + reserved_bytes]
+        jump = 2 + struct.unpack_from("<b", boot, 1)[0] if boot[0] == 0xEB else 3 + struct.unpack_from("<h", boot, 1)[0]
         if jump < 36:
             raise DiskError("boot code overlaps the 32-bit BPB total field; a project boot adapter is required")
 
     data = bytearray(disk_bytes)
-    data[:fs.offset + reserved_bytes] = image.disk[:fs.offset + reserved_bytes]
+    data[: fs.offset + reserved_bytes] = image.disk[: fs.offset + reserved_bytes]
     relocations = []
 
     def preserve(label: str, source: int, target: int, length: int) -> None:
-        content = image.disk[source:source + length]
-        data[target:target + length] = content
+        content = image.disk[source : source + length]
+        data[target : target + length] = content
         # HDI physical addresses start at the disk payload, independently of BPB sector size.
         source_lba, source_in_sector = divmod(source, image.sector_size)
         target_lba, target_in_sector = divmod(target, image.sector_size)
-        relocations.append({"region": label, "source_offset": source, "target_offset": target,
-                            "source_lba": source_lba, "source_in_sector": source_in_sector,
-                            "target_lba": target_lba, "target_in_sector": target_in_sector,
-                            "bytes": length, "sha256": sha(content)})
+        relocations.append(
+            {
+                "region": label,
+                "source_offset": source,
+                "target_offset": target,
+                "source_lba": source_lba,
+                "source_in_sector": source_in_sector,
+                "target_lba": target_lba,
+                "target_in_sector": target_in_sector,
+                "bytes": length,
+                "sha256": sha(content),
+            }
+        )
 
     fat = bytearray(fat_bytes)
-    fat[:fs.fat_bytes] = image.disk[fs.fat_start:fs.fat_start + fs.fat_bytes]
+    fat[: fs.fat_bytes] = image.disk[fs.fat_start : fs.fat_start + fs.fat_bytes]
     # Old FAT padding is not evidence of allocations in the newly added data area.
     for cluster in range(fs.cluster_count + 2, clusters + 2):
         write_fat_value(fat, fs.bits, cluster, 0)
     for copy in range(fs.copies):
         pos = fs.fat_start + copy * fat_bytes
-        data[pos:pos + fat_bytes] = fat
+        data[pos : pos + fat_bytes] = fat
     preserve("root-directory", fs.root_start, root_start, fs.data_start - fs.root_start)
     if root_count > fs.root_count:
-        data[root_start + fs.root_count * 32:root_start + root_count * 32] = bytes((root_count - fs.root_count) * 32)
+        data[root_start + fs.root_count * 32 : root_start + root_count * 32] = bytes((root_count - fs.root_count) * 32)
         # Newly exposed padding becomes directory slots; only the old declared slots stay immutable.
         relocations[-1]["bytes"] = fs.root_count * 32
-        relocations[-1]["sha256"] = sha(image.disk[fs.root_start:fs.root_start + fs.root_count * 32])
+        relocations[-1]["sha256"] = sha(image.disk[fs.root_start : fs.root_start + fs.root_count * 32])
     preserve("existing-data-clusters", fs.data_start, data_start, fs.cluster_count * fs.cluster_bytes)
     preserve("volume-tail", old_cluster_end, data_start + clusters * fs.cluster_bytes, len(tail))
     bpb_fields = [17, 22]
@@ -203,8 +222,11 @@ def grow_to_fit(
     partition_field = None
     if mode:
         partition_field = image.sector_size + fs.region["index"] * 32 + 12
-        chs = ((image.sectors - 1, image.heads - 1, cylinders - 1) if mode == "chs-inclusive" else
-               (0, 0, cylinders - 1 if mode == "cylinder-inclusive" else cylinders))
+        chs = (
+            (image.sectors - 1, image.heads - 1, cylinders - 1)
+            if mode == "chs-inclusive"
+            else (0, 0, cylinders - 1 if mode == "cylinder-inclusive" else cylinders)
+        )
         struct.pack_into("<BBH", data, partition_field, *chs)
     header = bytearray(image.header)
     struct.pack_into("<I", header, 12, declared)
@@ -213,12 +235,32 @@ def grow_to_fit(
     region = select_volume(grown, fs.region.get("index"), mode or "auto")
     verified = FatVolume(grown.disk, region, fs.encoding)
     moved = [item["region"] for item in relocations if item["bytes"] and item["source_offset"] != item["target_offset"]]
-    return grown, verified, {"changed": True, "requirements": requirements, "old_disk_bytes": image.disk_size,
-        "new_disk_bytes": grown.disk_size, "old_volume_bytes": fs.total_bytes, "new_volume_bytes": verified.total_bytes,
-        "old_cylinders": image.cylinders, "new_cylinders": cylinders, "fat_type": f"FAT{fs.bits}",
-        "old_fat_bytes": fs.fat_bytes, "new_fat_bytes": fat_bytes, "old_root_entries": fs.root_count,
-        "new_root_entries": root_count, "cluster_numbers_preserved": True, "partition_end_mode": mode,
-        "physical_sector_bytes": image.sector_size, "physical_addresses_changed": bool(moved),
-        "moved_regions": moved, "cluster_data_moved": verified.data_start != fs.data_start,
-        "relocations": relocations, "bpb_field_offsets": bpb_fields, "partition_end_field_offset": partition_field,
-        "alignment_padding_bytes": disk_bytes - preserved_end}
+    return (
+        grown,
+        verified,
+        {
+            "changed": True,
+            "requirements": requirements,
+            "old_disk_bytes": image.disk_size,
+            "new_disk_bytes": grown.disk_size,
+            "old_volume_bytes": fs.total_bytes,
+            "new_volume_bytes": verified.total_bytes,
+            "old_cylinders": image.cylinders,
+            "new_cylinders": cylinders,
+            "fat_type": f"FAT{fs.bits}",
+            "old_fat_bytes": fs.fat_bytes,
+            "new_fat_bytes": fat_bytes,
+            "old_root_entries": fs.root_count,
+            "new_root_entries": root_count,
+            "cluster_numbers_preserved": True,
+            "partition_end_mode": mode,
+            "physical_sector_bytes": image.sector_size,
+            "physical_addresses_changed": bool(moved),
+            "moved_regions": moved,
+            "cluster_data_moved": verified.data_start != fs.data_start,
+            "relocations": relocations,
+            "bpb_field_offsets": bpb_fields,
+            "partition_end_field_offset": partition_field,
+            "alignment_padding_bytes": disk_bytes - preserved_end,
+        },
+    )

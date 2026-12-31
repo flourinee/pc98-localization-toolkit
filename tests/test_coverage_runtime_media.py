@@ -6,12 +6,12 @@ import wave
 from typing import Any
 from unittest.mock import Mock, patch
 
-from helpers import dump
-from test_coverage_runtime_audits import RuntimeCase
+from helpers import RuntimeCase, dump
 
 from pc98_toolkit import font_codec as fc
 from pc98_toolkit import font_sources, music
 from pc98_toolkit import graphics as gfx
+from pc98_toolkit.errors import ToolkitError
 
 
 class Fonts(RuntimeCase):
@@ -22,27 +22,34 @@ class Fonts(RuntimeCase):
         self.assertTrue(fc.requires_mapping("a", policy="all"))
         self.assertFalse(fc.requires_mapping("\n", policy="all"))
         self.assertTrue(fc.requires_mapping("🙂", policy="unencodable"))
-        bad_cases = (lambda: fc.sjis_codec("unknown-codec"),
-                     lambda: fc.validate_scalar("aa"),
-                     lambda: fc.requires_mapping("ab"),
-                     lambda: fc.requires_mapping("a", policy="unsupported"),
-                     lambda: fc.jis_to_sjis(0x20, 0x7e),
-                     lambda: fc.sjis_to_jis(0xf0, 0x40),
-                     lambda: fc.sjis_to_jis(0xe0, 0x7f))
+        bad_cases = (
+            lambda: fc.sjis_codec("unknown-codec"),
+            lambda: fc.validate_scalar("aa"),
+            lambda: fc.requires_mapping("ab"),
+            lambda: fc.requires_mapping("a", policy="unsupported"),
+            lambda: fc.jis_to_sjis(0x20, 0x7E),
+            lambda: fc.sjis_to_jis(0xF0, 0x40),
+            lambda: fc.sjis_to_jis(0xE0, 0x7F),
+        )
         for call in bad_cases:
             with self.assertRaises(ValueError):
                 call()
 
     def test_all_jis_rows_and_columns(self):
-        for row in range(0x21, 0x7f):
-            for column in range(0x21, 0x7f):
+        for row in range(0x21, 0x7F):
+            for column in range(0x21, 0x7F):
                 code = fc.jis_to_sjis(row, column)
                 self.assertEqual(fc.sjis_to_jis(*code), (row, column))
 
     def test_mapping_identity_and_replacement(self):
         invalid: dict[str, Any]
-        for invalid in ({}, {"entries": []}, {"entries": [3]}, {"entries": [{"char": "a"}]},
-                        {"a": "85ab", "b": "85ab"}):
+        for invalid in (
+            {},
+            {"entries": []},
+            {"entries": [3]},
+            {"entries": [{"char": "a"}]},
+            {"a": "85ab", "b": "85ab"},
+        ):
             with self.assertRaises(fc.MappingError):
                 fc.load_map(dump(self.root / "map", invalid))
         mapping = fc.load_map(dump(self.root / "ok", {"entries": [{"character": "汉", "encoded_hex": "85ab"}]}))
@@ -66,9 +73,15 @@ class Fonts(RuntimeCase):
         src = dict(path=font.name, sha256=font_sources.sha(font), id="tiny", font_size=8, license="test")
         profile = dict(format="pc98-font-sources-v1", sources=[src], default_source="tiny")
         invalid: dict[str, Any]
-        for invalid in ({"sources": []}, {"sources": [src, src]}, {"sources": [dict(src, font_size=0)]},
-                        {"sources": [dict(src, render_mode="other")]}, {"default_source": "missing"},
-                        {"glyph_sources": {"ab": "tiny"}}, {"sources": [dict(src, sha256="0"*64)]}):
+        for invalid in (
+            {"sources": []},
+            {"sources": [src, src]},
+            {"sources": [dict(src, font_size=0)]},
+            {"sources": [dict(src, render_mode="other")]},
+            {"default_source": "missing"},
+            {"glyph_sources": {"ab": "tiny"}},
+            {"sources": [dict(src, sha256="0" * 64)]},
+        ):
             with self.assertRaises(ValueError):
                 font_sources.load_profile(dump(self.root / "bad", {**profile, **invalid}))
         with self.assertRaisesRegex(ValueError, "distribution"):
@@ -77,9 +90,9 @@ class Fonts(RuntimeCase):
 
 class Graphics(RuntimeCase):
     def test_planar_high_bit_padding_and_native_dispatch(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(ToolkitError):
             gfx.decode_planar(b"")
-        raw = bytearray(4*0x8000)
+        raw = bytearray(4 * 0x8000)
         raw[0], raw[0x8000], raw[0x18000], raw[32000] = 128, 64, 128, 255
         with patch.object(gfx, "resolve", return_value=None):
             self.assertEqual(gfx.decode_planar(raw), b"\x09\x02" + bytes(255998))
@@ -90,9 +103,13 @@ class Graphics(RuntimeCase):
 
     def test_frame_geometry_and_packed_palette(self):
         a = ((1, 2, 3), (4, 5, 6))
-        for frame in (gfx.Frame(1, 2, b"x", a), gfx.Frame(1, 1, b"\0", ((256, 1, 2),)),
-                      gfx.Frame(1, 1, b"\x02", a), gfx.Frame(1, 1, b"\x01", a, 2)):
-            with self.assertRaises(ValueError):
+        for frame in (
+            gfx.Frame(1, 2, b"x", a),
+            gfx.Frame(1, 1, b"\0", ((256, 1, 2),)),
+            gfx.Frame(1, 1, b"\x02", a),
+            gfx.Frame(1, 1, b"\x01", a, 2),
+        ):
+            with self.assertRaises(ToolkitError):
                 frame.validate()
         left = gfx.Frame(1, 1, b"\0", a, 0).validate()
         right = gfx.Frame(1, 1, b"\1", a, 0).validate()
@@ -101,7 +118,7 @@ class Graphics(RuntimeCase):
         fn = Mock(return_value=[(1, [0, 0, 0, 0])] * 2)
         with patch.object(gfx, "resolve", return_value=fn):
             report = gfx.compare_frames(left, right)
-        fn.assert_called_once_with(left.indices, right.indices, 1, 1, [0, 0x040506ff], [0, 0x040506ff])
+        fn.assert_called_once_with(left.indices, right.indices, 1, 1, [0, 0x040506FF], [0, 0x040506FF])
         self.assertFalse(report["identical"])
         self.assertEqual(report["visible_rgba"]["count"], 1)
 
@@ -120,10 +137,15 @@ class Graphics(RuntimeCase):
 class Music(RuntimeCase):
     def test_riff_structure(self):
         def riff(parts):
-            return b"RIFF" + struct.pack("<I", len(parts)+4) + b"WAVE" + parts
-        for raw, error in ((b"", "container"), (riff(b"x"), "header"),
-                           (riff(b"data\x01\0\0\0"), "truncated WAV"),
-                           (riff(b""), "missing PCM"), (riff(b"smpl\0\0\0\0"), "smpl")):
+            return b"RIFF" + struct.pack("<I", len(parts) + 4) + b"WAVE" + parts
+
+        for raw, error in (
+            (b"", "container"),
+            (riff(b"x"), "header"),
+            (riff(b"data\x01\0\0\0"), "truncated WAV"),
+            (riff(b""), "missing PCM"),
+            (riff(b"smpl\0\0\0\0"), "smpl"),
+        ):
             with self.assertRaisesRegex(ValueError, error):
                 music._read_loop(raw, 1, 1)
 

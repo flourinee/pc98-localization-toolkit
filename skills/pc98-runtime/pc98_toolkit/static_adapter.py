@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Generate an EngineAdapter from ordered, recovered opcode rules."""
+
 from __future__ import annotations
 
 import codecs
@@ -32,7 +33,12 @@ def in_ranges(value: int, ranges: list[list[int]]) -> bool:
 def _string_end(data: bytes, start: int, terminator: bytes, encoding: str) -> int:
     """A trail byte (e.g. the 5C in CP932 815C) cannot start a delimiter."""
     if not is_sjis_trail(terminator[0]) or codecs.lookup(encoding).name not in {
-            "cp932", "shift_jis", "shift_jis_2004", "shift_jisx0213", "ascii"}:
+        "cp932",
+        "shift_jis",
+        "shift_jis_2004",
+        "shift_jisx0213",
+        "ascii",
+    }:
         return data.find(terminator, start)
     cursor = start
     while cursor < len(data):
@@ -43,13 +49,22 @@ def _string_end(data: bytes, start: int, terminator: bytes, encoding: str) -> in
 
 
 class SpecAdapter(EngineAdapter):
-    def __init__(self, spec: LoadedSpec, stream_id: str = "stream", *, direct_relocation: bool = False,
-                 protected_offsets: Sequence[int] = (), external_links: Mapping[str, str] | None = None,
-                 font_map: LoadedFontMap | None = None) -> None:
+    def __init__(
+        self,
+        spec: LoadedSpec,
+        stream_id: str = "stream",
+        *,
+        direct_relocation: bool = False,
+        protected_offsets: Sequence[int] = (),
+        external_links: Mapping[str, str] | None = None,
+        font_map: LoadedFontMap | None = None,
+    ) -> None:
         if font_map is not None:
             for code in font_map.bytes_to_char:
-                require(len(code) == 2 and is_sjis_lead(code[0]) and is_sjis_trail(code[1]),
-                        f"expected a two-byte Shift-JIS font slot, got {code.hex()}")
+                require(
+                    len(code) == 2 and is_sjis_lead(code[0]) and is_sjis_trail(code[1]),
+                    f"expected a two-byte Shift-JIS font slot, got {code.hex()}",
+                )
         self.font_map = font_map
         self._read_map: LoadedFontMap | None = None
         self.protected_offsets: Sequence[int] = tuple(protected_offsets)
@@ -73,10 +88,12 @@ class SpecAdapter(EngineAdapter):
             else:
                 for byte in {b for lo, hi in match["ranges"] for b in range(lo, hi + 1)}:
                     self.matchers.setdefault(byte, []).append((rule, None))
-        self.address_rules = {rule["name"] for rule in self.rules.values()
-                              if any("target" in operand for operand in rule["operands"])
-                              or (rule["semantics"] is not None and
-                                  rule["semantics"]["flow"]["type"] in ("jump", "branch", "call"))}
+        self.address_rules = {
+            rule["name"]
+            for rule in self.rules.values()
+            if any("target" in operand for operand in rule["operands"])
+            or (rule["semantics"] is not None and rule["semantics"]["flow"]["type"] in ("jump", "branch", "call"))
+        }
 
         self.text_runs: dict[str, str] = {}
         for rule in spec.data["rules"]:
@@ -86,10 +103,16 @@ class SpecAdapter(EngineAdapter):
                 virtual = self.rules.setdefault(group, {**rule, "name": group, "evidence": []})
                 virtual["evidence"] = list(dict.fromkeys([*virtual["evidence"], *rule["evidence"]]))
 
-    def derive(self, *, stream_id: str | None = None, direct_relocation: bool | None = None,
-               protected_offsets: Sequence[int] | None = None, external_links: Mapping[str, str] | None = None,
-               output_offsets: Sequence[int] | None = None,
-               bindings: Mapping[tuple[str, str], PageBinding] | None = None) -> SpecAdapter:
+    def derive(
+        self,
+        *,
+        stream_id: str | None = None,
+        direct_relocation: bool | None = None,
+        protected_offsets: Sequence[int] | None = None,
+        external_links: Mapping[str, str] | None = None,
+        output_offsets: Sequence[int] | None = None,
+        bindings: Mapping[tuple[str, str], PageBinding] | None = None,
+    ) -> SpecAdapter:
         """Share the validated rule tables without changing the caller's page settings."""
         result = copy(self)
         if stream_id is not None:
@@ -151,14 +174,26 @@ class SpecAdapter(EngineAdapter):
                 records.append(first)
                 continue
             text = [first.text]
-            while (index < len(units) and units[index].offset not in boundaries
-                   and self.text_runs.get(units[index].name) == group):
+            while (
+                index < len(units)
+                and units[index].offset not in boundaries
+                and self.text_runs.get(units[index].name) == group
+            ):
                 text.append(units[index].text)
                 index += 1
             start, end = first.offset, units[index - 1].offset + units[index - 1].length
-            records.append(Token("text", start, end - start, data[start:end], name=group,
-                                 text="".join(text), codec=first.codec,
-                                 metadata={**first.metadata, "id": self._identity(group, counts), "opcode": ""}))
+            records.append(
+                Token(
+                    "text",
+                    start,
+                    end - start,
+                    data[start:end],
+                    name=group,
+                    text="".join(text),
+                    codec=first.codec,
+                    metadata={**first.metadata, "id": self._identity(group, counts), "opcode": ""},
+                )
+            )
         return records
 
     def _decode_text(self, value: bytes, codec: str) -> str:
@@ -173,8 +208,14 @@ class SpecAdapter(EngineAdapter):
                     return self._decode(rule, len(prefix) if prefix is not None else 1, data, offset, state)
                 except (UnicodeError, OverflowError, MappingError) as error:
                     raise AdapterError(f"{rule['name']} at 0x{offset:X}: {error}") from error
-        return Token("unknown", offset, 1, data[offset:offset + 1], name="unknown",
-                     metadata={"id": self._identity("unknown", state)})
+        return Token(
+            "unknown",
+            offset,
+            1,
+            data[offset : offset + 1],
+            name="unknown",
+            metadata={"id": self._identity("unknown", state)},
+        )
 
     def _identity(self, rule: str, state: dict[str, Any]) -> str:
         count = state.get(rule, 0)
@@ -186,9 +227,12 @@ class SpecAdapter(EngineAdapter):
         parameters: dict[str, Any] = {}
         locations: dict[str, int] = {}
         integer_offsets: dict[str, int] = {}
-        metadata: dict[str, Any] = {"id": self._identity(rule["name"], state),
-                                    "opcode": data[offset:offset + prefix_size].hex(),
-                                    "parameters": parameters, "address_offsets": locations}
+        metadata: dict[str, Any] = {
+            "id": self._identity(rule["name"], state),
+            "opcode": data[offset : offset + prefix_size].hex(),
+            "parameters": parameters,
+            "address_offsets": locations,
+        }
         text, codec = "", ""
         unit = rule.get("text", {})
         if "length" in unit:
@@ -196,8 +240,10 @@ class SpecAdapter(EngineAdapter):
             require(cursor <= len(data), f"truncated text unit at 0x{offset:X}")
             raw = data[offset:cursor]
             if "trail_ranges" in unit:
-                require(all(in_ranges(byte, unit["trail_ranges"]) for byte in raw[1:]),
-                        f"invalid text trail byte at 0x{offset:X}")
+                require(
+                    all(in_ranges(byte, unit["trail_ranges"]) for byte in raw[1:]),
+                    f"invalid text trail byte at 0x{offset:X}",
+                )
             codec = unit.get("encoding", self.encoding)
             text = self._decode_text(raw, codec)
         for operand in rule["operands"]:
@@ -208,7 +254,7 @@ class SpecAdapter(EngineAdapter):
                 size, order, signed = INTEGER_TYPES[kind]
                 require(cursor + size <= len(data), f"truncated {key} at 0x{offset:X}")
                 integer_offsets[key] = cursor - offset
-                parameters[key] = int.from_bytes(data[cursor:cursor + size], order, signed=signed)
+                parameters[key] = int.from_bytes(data[cursor : cursor + size], order, signed=signed)
                 cursor += size
             else:
                 if kind == "cstring":
@@ -230,11 +276,22 @@ class SpecAdapter(EngineAdapter):
                     if isinstance(operand.get("length"), dict):
                         metadata["length_offset"] = integer_offsets[operand["length"]["param"]]
                 else:
-                    parameters[key] = value.hex() if kind == "bytes" else value.decode(
-                        operand.get("encoding", self.encoding), errors="strict")
+                    parameters[key] = (
+                        value.hex()
+                        if kind == "bytes"
+                        else value.decode(operand.get("encoding", self.encoding), errors="strict")
+                    )
                 cursor = stop
-        return Token(rule["kind"], offset, cursor - offset, data[offset:cursor], name=rule["name"],
-                     text=text, codec=codec, metadata=metadata)
+        return Token(
+            rule["kind"],
+            offset,
+            cursor - offset,
+            data[offset:cursor],
+            name=rule["name"],
+            text=text,
+            codec=codec,
+            metadata=metadata,
+        )
 
     def encode_text(self, text: str, token: Token) -> bytes:
         if self.font_map is None:
@@ -255,18 +312,22 @@ class SpecAdapter(EngineAdapter):
         operand = fields[rule["text"]["operand"]]
         if operand["type"] == "cstring":
             terminator = bytes.fromhex(operand["terminator_hex"])
-            require(_string_end(value + terminator, 0, terminator, token.codec) == len(value),
-                    "encoded text collides with string terminator")
+            require(
+                _string_end(value + terminator, 0, terminator, token.codec) == len(value),
+                "encoded text collides with string terminator",
+            )
         elif isinstance(operand["length"], dict):
             length = operand["length"]
             count = fields[length["param"]]
-            require(sum(item.get("length") == length for item in rule["operands"]) == 1,
-                    "shared length fields require a project encoder")
+            require(
+                sum(item.get("length") == length for item in rule["operands"]) == 1,
+                "shared length fields require a project encoder",
+            )
             require("target" not in count, "length field also used as target requires a project encoder")
             size, order, signed = INTEGER_TYPES[count["type"]]
             where = token.metadata["length_offset"]
             try:
-                output[where:where + size] = len(value).to_bytes(size, order, signed=signed)
+                output[where : where + size] = len(value).to_bytes(size, order, signed=signed)
             except OverflowError as error:
                 raise AdapterError("encoded length exceeds operand width") from error
         else:
@@ -282,8 +343,9 @@ class SpecAdapter(EngineAdapter):
         destination: int = base + target.get("addend", 0) + token.metadata["parameters"][operand_name]
         return destination
 
-    def references(self, data: bytes, *, tokens: Sequence[Token] | None = None,
-                   rebuilt: bool = False) -> list[Reference]:
+    def references(
+        self, data: bytes, *, tokens: Sequence[Token] | None = None, rebuilt: bool = False
+    ) -> list[Reference]:
         if tokens is None:
             tokens = self.parse_output(data) if rebuilt else self.parse(data)
         by_offset = {token.offset: token for token in tokens if token.kind != "unknown"}
@@ -296,15 +358,27 @@ class SpecAdapter(EngineAdapter):
                     target = self.target(token, operand["name"])
                     binding = self.bindings.get((token.metadata["id"], operand["name"]))
                     flow = (self.rules[token.name]["semantics"] or {}).get("flow", {})
-                    require(binding is not None or token.metadata["id"] not in self.external_links
-                            or flow.get("target") != operand["name"], "unbound cross-page reference")
+                    require(
+                        binding is not None
+                        or token.metadata["id"] not in self.external_links
+                        or flow.get("target") != operand["name"],
+                        "unbound cross-page reference",
+                    )
                     destinations: Mapping[int, Token] = by_offset
                     if binding is not None:
                         destinations = binding.after if rebuilt else binding.before
-                    require(target in destinations and destinations[target].kind != "unknown",
-                            f"target 0x{target:X} is not a known instruction boundary")
-                    result.append(Reference(token.metadata["id"], operand["name"],
-                                            destinations[target].metadata["id"], base=operand["target"]["base"]))
+                    require(
+                        target in destinations and destinations[target].kind != "unknown",
+                        f"target 0x{target:X} is not a known instruction boundary",
+                    )
+                    result.append(
+                        Reference(
+                            token.metadata["id"],
+                            operand["name"],
+                            destinations[target].metadata["id"],
+                            base=operand["target"]["base"],
+                        )
+                    )
         return result
 
     def reference_target_ids(self, data: bytes, *, tokens: Sequence[Token] | None = None) -> set[str]:
@@ -323,31 +397,47 @@ class SpecAdapter(EngineAdapter):
     def audited_text_bytes(self, token: Token, raw: bytes, current: Token | None) -> bytes:
         return checked_text_bytes(self, token, raw, current)
 
-    def validate_fixup(self, original: bytes, rebuilt: bytes, before: Token,
-                       after: Token, fixup: StructuralFixup) -> None:
+    def validate_fixup(
+        self, original: bytes, rebuilt: bytes, before: Token, after: Token, fixup: StructuralFixup
+    ) -> None:
         # verify_fields compares every byte before the parent checks these receipts.
-        require(fixup.reason == "direct-address" and bool(before.metadata["address_offsets"]),
-                "unverified relocation type")
+        require(
+            fixup.reason == "direct-address" and bool(before.metadata["address_offsets"]), "unverified relocation type"
+        )
 
-    def verify_rebuild(self, original: bytes, rebuilt: bytes, *, no_edit: bool = False,
-                       fixups: tuple[StructuralFixup, ...] = (),
-                       source_tokens: Sequence[Token] | None = None,
-                       target_tokens: Sequence[Token] | None = None) -> None:
+    def verify_rebuild(
+        self,
+        original: bytes,
+        rebuilt: bytes,
+        *,
+        no_edit: bool = False,
+        fixups: tuple[StructuralFixup, ...] = (),
+        source_tokens: Sequence[Token] | None = None,
+        target_tokens: Sequence[Token] | None = None,
+    ) -> None:
         require(self.spec.semantics_complete, "incomplete OP semantics cannot certify a generated adapter")
         before = self.parse(original) if source_tokens is None else source_tokens
         after = target_tokens
         if after is None:
             after = self.parse(rebuilt) if no_edit else self.parse_output(rebuilt)
-        require(not any(t.kind == "unknown" for t in (*before, *after)), "unknown bytes prevent generated OP acceptance")
+        require(
+            not any(t.kind == "unknown" for t in (*before, *after)), "unknown bytes prevent generated OP acceptance"
+        )
         if any(token.name in self.address_rules for token in (*before, *after)):
+
             def layout(tokens: Sequence[Token]) -> list[tuple[str, str, int, int]]:
                 return [(t.metadata["id"], t.kind, t.offset, t.length) for t in tokens]
+
             if self.direct_relocation or fixups:
                 verify_fields(self, before, after, no_edit=no_edit)
             else:
-                require(layout(before) == layout(after), "address-bearing stream layout changed; project relocation is required")
-        super().verify_rebuild(original, rebuilt, no_edit=no_edit, fixups=fixups,
-                               source_tokens=before, target_tokens=after)
+                require(
+                    layout(before) == layout(after),
+                    "address-bearing stream layout changed; project relocation is required",
+                )
+        super().verify_rebuild(
+            original, rebuilt, no_edit=no_edit, fixups=fixups, source_tokens=before, target_tokens=after
+        )
 
 
 def create_adapter(profile: dict[str, Any], file_entry: TextFile) -> SpecAdapter:
@@ -355,5 +445,9 @@ def create_adapter(profile: dict[str, Any], file_entry: TextFile) -> SpecAdapter
     require(spec.data["adapter_id"] == profile["adapter_id"], "generated adapter revision differs from profile")
     require(spec.data["encoding"] == profile["encoding"], "generated adapter encoding differs from profile")
     path = profile["_paths"].get("font_map")
-    return SpecAdapter(spec, file_entry["file"], direct_relocation=profile.get("relocation") == "direct-v1",
-                       font_map=load_map(Path(path)) if path is not None else None)
+    return SpecAdapter(
+        spec,
+        file_entry["file"],
+        direct_relocation=profile.get("relocation") == "direct-v1",
+        font_map=load_map(Path(path)) if path is not None else None,
+    )

@@ -7,32 +7,32 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](requirements.txt)
 [![License: GPL-2.0-only](https://img.shields.io/badge/license-GPL--2.0--only-blue)](LICENSE)
 
-[English](README.en.md) · [快速开始](#快速开始) · [按任务选技能与精简下载](docs/skill-selection.md) · [安装与更新技能](#安装与更新技能) · [功能索引](#十个专用模块) · [更新日志](CHANGELOG.md)
+[English](README.en.md) · [快速开始](#快速开始) · [小项目快速流程](docs/workflows-0.5.md#小项目快速流程) · [按任务选技能与精简下载](docs/skill-selection.md) · [安装与更新技能](#安装与更新技能) · [功能索引](#十个专用模块) · [更新日志](CHANGELOG.md)
 
-为 **PC-98 DOS 与 Windows 3.x（Win16）游戏汉化**提供 14 个 Agent 技能和一套 Python 命令行工具。你可以提取剧本、校对译文、预览排版，再用同一份终稿分别构建 DOS 和 Win16 资源。工具会重新解析输出，检查控制指令、跳转目标和容量限制。
+面向 **PC-98 DOS 与 Windows 3.x（Win16）游戏汉化**的 14 个 Agent 技能与一套 Python 命令行工具。你可以提取游戏剧本、翻译并校对文本、在窗口中预览排版，再用同一份译文终稿分别生成 DOS 和 Win16 资源。重新打包后，工具会再次解析输出文件，检查控制指令、跳转地址和容量是否正常。
 
 **[v0.5.0 发布页](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.0)** · [下载源码 ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.0/pc98-localization-toolkit-0.5.0.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.0/SHA256SUMS) · [从旧版迁移](docs/migration.md)
 
 ## 0.5.0 新功能
 
-当前源码提供[九条离线示例命令](docs/workflows-0.5.md)。在原 CSV 上滑动读取上下文、预检模型预算、按类型查看日志，或先预览改稿影响再构建。虚拟机可按需显示原句、地址或占位符。核听默认由人完成。
+仓库附带[九条离线示例命令](docs/workflows-0.5.md)：支持在现有 CSV 上按滑动窗口读取上下文、调用本地模型前预估开销、按分类查看精简日志，以及在正式构建前预览改稿影响范围。静态脚本执行器可按需显示原句、偏移地址或占位符；语音核听默认交由人工完成。标准 FAT 镜像项目也可以直接参考[小项目快速流程](docs/workflows-0.5.md#小项目快速流程)。
 
 [分类日志](skills/pc98-runtime/report-views.md) · [CSV 窗口](skills/translate-pc98-text/references/csv-window.md) · [批量登记](skills/build-pc98-release/references/batch-registration.md) · [增量构建](skills/build-pc98-release/references/build-impact.md) · [人工核听](skills/rebuild-pc98-music/references/human-listening.md)
 
-[多页脚本构建](skills/build-pc98-release/references/production.md#从主清单联合构建多页)直接使用文本主清单、按目标生效的覆盖译文和中文字槽。构建器按目标页回填调用地址，每个目标单独生成可登记的 OP 审计报告。
+[多页脚本构建](skills/build-pc98-release/references/production.md#从主清单联合构建多页)直接读取文本主清单、按目标生效的覆盖译文和自定义中文字库码位，跨页调用会跟随目标页上的新记录位置更新地址，并为每个目标单独生成静态校验报告。
 
 ## 快速开始
 
-准备 Python 3.11 或更高版本。下面的合成示例使用仓库自带的脚本、译文和字体。装好依赖后可离线运行，无需游戏原盘、IDA、模拟器或 C++ 编译器。
+准备 Python 3.11 或更高版本。下面的示例全部使用仓库自带的合成脚本、译文和字体，装好依赖后即可离线运行，不需要游戏原盘、IDA、模拟器或 C++ 编译器。
 
-当前分支 **cpp20** · 已解压源码包可跳过克隆步骤，直接进入解压目录。
+当前分支 **cpp20** · 如果下载的是源码压缩包，解压后进入目录即可跳过 `git clone`。
 
 ```sh
 git clone --branch cpp20 https://github.com/flourinee/pc98-localization-toolkit.git
 cd pc98-localization-toolkit
 ```
 
-在源码根目录创建虚拟环境，按当前系统选择一组命令。
+在仓库根目录创建并激活虚拟环境：
 
 **Windows PowerShell**
 
@@ -48,7 +48,7 @@ python3 -m venv .venv
 . .venv/bin/activate
 ```
 
-安装[运行依赖](requirements.txt)，检查环境，运行[最小汉化项目](examples/minimal-project/README.md)。
+安装[运行依赖](requirements.txt)，检查本机环境，然后运行[最小汉化示例](examples/minimal-project/README.md)：
 
 ```sh
 python -m pip install -r requirements.txt
@@ -56,13 +56,13 @@ python scripts/doctor.py
 python scripts/run_example.py --out .artifacts/example
 ```
 
-打开 `.artifacts/example/example-report.json`。以下三项均为 `true` 时，示例通过。
+打开 `.artifacts/example/example-report.json`，以下三个字段都为 `true` 即表示运行成功：
 
-| 字段 | 验证内容 |
+| 字段 | 检查内容 |
 |---|---|
-| `ok` | 构建、翻译审计和字形生成等步骤通过 |
-| `no_edit_identity` | 不改译文时，重建文件与输入逐字节一致 |
-| `semantic_reference_preserved` | 文字长度改变后，引用仍指向原来的逻辑目标 |
+| `ok` | 脚本重建、翻译检查和字形生成全部通过 |
+| `no_edit_identity` | 不修改译文直接重新打包时，输出与原文件逐字节完全一致 |
+| `semantic_reference_preserved` | 译文长度变化后，跳转与引用依然指向原来的目标记录 |
 
 ## 构建与排版示例
 
@@ -76,22 +76,22 @@ flowchart LR
     E --> F["差分发布"]
 ```
 
-### 验证变长译文和分支
+### 验证变长译文和分支路线
 
-[双目标示例](examples/production/plan.json) 把 `NO` 改成 `LONG`。脚本从 26 字节变为 28 字节，分支目标从 12 移到 14，子程序调用目标从 23 移到 25。下面先构建两个目标，再对刚生成的 DOS 流运行两条路线。
+[双目标示例](examples/production/plan.json)把 `NO` 改成更长的 `LONG`：脚本从 26 字节增长到 28 字节，分支跳转地址从 12 移到 14，子程序调用地址从 23 移到 25。下面先同时构建 DOS 和 Win16 两个目标，再对新生成的 DOS 脚本跑完两条分支路线：
 
 ```sh
 python skills/build-pc98-release/scripts/production.py build --plan examples/production/plan.json --out .artifacts/targets
 python skills/build-pc98-text-toolchain/scripts/static_interpreter.py explore --spec examples/static-interpreter/op-spec.json --input .artifacts/targets/dos/stream.bin --file-name SCENE.BIN --plan examples/production/routes.json --output .artifacts/routes.json
 ```
 
-- 打开 `.artifacts/targets/targets.json` 查看两份构建的长度与哈希。各自的 `relocation.json` 列出记录位置和地址修正。
-- 打开 `.artifacts/routes.json` 查看 `choice` 为真和假时的文字、状态及绘制位置。取值为 `true` 时显示 `YES`，为 `false` 时显示 `LONG`。两条路线都应以 `halted` 结束，`unobserved` 应为空。
-- 示例的两个目标共用同一份合成脚本，分别设置 28 和 32 字节的容量。实际游戏需要提供经过核对的操作码规格、文件布局和窗口参数。[重定位规则](skills/build-pc98-text-toolchain/references/static-interpreter.md) · [路径与状态分析](skills/build-pc98-text-toolchain/references/state-exploration.md)
+- 打开 `.artifacts/targets/targets.json` 查看两份输出文件的长度与哈希；各目标目录下的 `relocation.json` 列出了每条记录的新旧偏移和地址修正明细。
+- 打开 `.artifacts/routes.json` 查看分支变量 `choice` 取 `true` 和 `false` 时的显示文本、状态变化与绘制坐标：`true` 显示 `YES`，`false` 显示 `LONG`，两条路线都以 `halted` 正常结束，`unobserved` 为空。
+- 示例里的两个目标共用同一段合成脚本，分别设了 28 字节和 32 字节上限。用于真实游戏时，需要先根据逆向结果整理好操作码规格、文件布局和文本框尺寸。详见[重定位规则](skills/build-pc98-text-toolchain/references/static-interpreter.md)与[路径与状态分析](skills/build-pc98-text-toolchain/references/state-exploration.md)。
 
 ### 打开排版编辑器
 
-用快速开始生成的主清单试排三条中文译文。将下面的示例窗口保存为 `.artifacts/windows.json`，尺寸单位为像素。
+可以用快速开始生成的文本主清单试排三条中文译文。先把下面的窗口配置保存为 `.artifacts/windows.json`（宽高单位为像素）：
 
 ```json
 {"initial": "body", "windows": {"body": {"width": 416, "height": 64}}}
@@ -101,27 +101,27 @@ python skills/build-pc98-text-toolchain/scripts/static_interpreter.py explore --
 python skills/build-pc98-text-toolchain/scripts/layout_editor.py --manifest .artifacts/example/text-manifest.json --profile .artifacts/windows.json --out .artifacts/edition
 ```
 
-编辑器使用 Tk。按 `Ctrl+Enter` 确认当前条目，按 `Ctrl+S` 导出到独立目录。无图形界面时给命令加上 `--export`。导出的 `reviewed.json` 可供对应项目的构建计划读取。两个示例的记录 ID 不同，请分别使用各自的译表。
+编辑器基于 Tk：按 `Ctrl+Enter` 确认当前行，按 `Ctrl+S` 导出到新目录；在无图形界面的环境下可加上 `--export` 直接导出。生成的 `reviewed.json` 可直接填入对应项目的构建计划。注意上面两个示例的记录 ID 不同，不要混用译文表。
 
-[编辑器操作与姓名样本](skills/build-pc98-text-toolchain/references/layout-editor.md) · [整屏审计、存档迁移、差分包和光盘命令](skills/build-pc98-release/references/production.md)
+[编辑器操作与姓名样本](skills/build-pc98-text-toolchain/references/layout-editor.md) · [整屏检查、存档迁移、差分补丁与光盘工具](skills/build-pc98-release/references/production.md)
 
 ## 选择分支
 
-| 分支 | 用途 |
+| 分支 | 适用场景 |
 |---|---|
-| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | 默认分支，适合日常使用。v0.5.0 源码包来自此分支，可选装 C++20 扩展。 |
-| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | 纯 Python 发行分支，共享相同的汉化工作流，无 C++ 构建任务。 |
-| [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | C++26 试验分支。支持 `<meta>` 时，通过静态反射获取字段名并解码参数元组。 |
+| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | 默认分支，适合日常使用。v0.5.0 源码包由此分支打包，可按需编译 C++20 加速扩展。 |
+| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | 纯 Python 分支，汉化流程与命令行完全相同，不包含 C++ 源码和编译步骤。 |
+| [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | C++26 试验分支，在支持 `<meta>` 静态反射的编译器上自动生成结构体字段读写代码。 |
 
 ## 安装与更新技能
 
-只做文本提取或排版可选 `--skill build-pc98-text-toolchain`。翻译校对可选 `--skill translate-pc98-text`，安装器会自动补齐依赖。已有完整安装时，先看[组合、缩减和稀疏下载说明](docs/skill-selection.md)。
+如果只做脚本提取和排版，可以只装 `--skill build-pc98-text-toolchain`；只做翻译与校对可选 `--skill translate-pc98-text`，安装器会自动带上所需依赖。想按需组合或减少下载体积，请看[按任务选择技能与精简下载](docs/skill-selection.md)。
 
-只运行上面的示例可以跳过安装。安装器默认部署 14 个技能和共享运行库 `pc98-runtime`，目标为 `$CODEX_HOME/skills`，未设置 `CODEX_HOME` 时使用 `~/.codex/skills`。每次安装只更新一个目录。如果还使用 `~/.agents/skills`，请为该目录单独执行安装和验证，在每条 `scripts/install.py` 命令后加上 `--target "$HOME/.agents/skills"`。
+仅在仓库里跑示例不需要安装技能。默认安装会把全部 14 个技能和共享运行库 `pc98-runtime` 部署到 `$CODEX_HOME/skills`（未设置 `CODEX_HOME` 时为 `~/.codex/skills`）。每次运行只更新一个目标目录；如果同时使用 `~/.agents/skills`，请在每条 `scripts/install.py` 命令后加上 `--target "$HOME/.agents/skills"` 再执行一遍。
 
 ### 纯 Python 安装
 
-以下命令适用于首次安装或移除原生扩展。**要保留加速，请按[原生扩展更新步骤](#安装或更新-c20-扩展)操作。** 预览中的 `remove_native` 表示本次安装是否会移除现有扩展。
+以下命令适合首次安装，或从已有安装中移除原生扩展。**如果你之前装过 C++20 扩展并希望保留加速，请改用下一节的[原生扩展更新步骤](#安装或更新-c20-扩展)。** 预览输出里的 `remove_native` 字段会提示本次安装是否会移除现有扩展。
 
 ```sh
 python scripts/install.py install --dry-run
@@ -131,7 +131,7 @@ python scripts/install.py verify
 
 ### 安装或更新 C++20 扩展
 
-使用已提交且工作区干净的 Git 检出，准备 CMake 3.25+、Ninja、支持 C++20 的编译器和匹配当前 CPython 的开发头文件（CI 当前验证平台为 Linux x64 GCC 与 Windows x64 MSYS2 UCRT64 MinGW-w64，CPython 3.11／3.13）。Windows 上使用 MinGW-w64 时，请把对应编译器的 `bin` 目录放在当前终端的 `PATH` 前端，让 CTest 加载同一套运行库。
+请在工作区干净、变更已提交的 Git 仓库中构建，准备好 CMake 3.25+、Ninja、支持 C++20 的编译器，以及与当前 Python 版本匹配的开发头文件（CI 目前在 Linux x64 GCC 和 Windows x64 MSYS2 UCRT64 MinGW-w64 上测试 CPython 3.11 与 3.13）。Windows 下使用 MinGW-w64 时，请把所用编译器的 `bin` 目录放到当前终端 `PATH` 最前面，确保测试进程加载匹配的运行库。
 
 ```sh
 python -m pip install -r components/pc98-native/requirements-build.txt
@@ -142,136 +142,136 @@ python scripts/install.py install --native-manifest .artifacts/native/package/na
 python scripts/install.py verify
 ```
 
-原生清单绑定源码提交、平台和 Python ABI。切换编译器或解释器时，可按[构建与性能说明](docs/cpp-migration.md)选择新的构建目录。
+编译生成的原生清单会记录对应的 Git 提交、平台和 Python ABI。切换编译器或 Python 版本时，可参考[构建与性能说明](docs/cpp-migration.md)指定独立的构建目录。
 
-0.5.0 继续使用原生 API 2。升级后请重建扩展，在新进程中运行**安装目录**里的工具。通过 `PC98_BACKEND` 选择后端。
+0.5.0 继续沿用原生接口版本 2。升级代码后请重新编译扩展，并在新进程中运行**安装目录**下的脚本。可通过环境变量 `PC98_BACKEND` 切换后端：
 
 | 值 | 行为 |
 |---|---|
-| `auto`（默认） | 有兼容扩展时加速 LZSS 压缩、四平面显存解码、索引图比较、PCM 统计、MODE1/2352 校验与提取、QNT、四平面 VSP 和 PMS16。PMS8 仍需手动选择原生模式。 |
-| `python` | 跳过扩展加载，使用 Python 实现。 |
-| `native` | 上述四项以及 LZSS 解压、位图校验、二进制差异区间比较、批量重定位均使用原生实现。缺少所需能力时报错。 |
+| `auto`（默认） | 检测到兼容扩展时，自动加速 LZSS 压缩、四平面显存解码、索引图比较、PCM 统计、MODE1/2352 扇区校验与提取、QNT、四平面 VSP 和 PMS16；PMS8 默认仍走 Python。 |
+| `python` | 不加载原生扩展，全部使用 Python 实现。 |
+| `native` | 强制使用原生扩展（除上述功能外还包括 LZSS 解压、位图校验、二进制差异区间比较和批量重定位），缺少扩展或能力不匹配时直接报错。 |
 
-### 确认安装结果
+### 核对安装状态
 
-`verify` 返回 `"ok": true` 和 `"changed_skills": []` 表示已部署文件与安装回执一致。安装了扩展时，它还会核对二进制哈希、能力清单并执行原生自检。用同一组安装参数再次执行 `--dry-run`，`"updated_components": []` 表示当前目标已是所选版本。
+`verify` 输出 `"ok": true` 且 `"changed_skills": []`，说明已部署文件与安装回执完全一致；如果安装了原生扩展，还会同时校验二进制哈希并运行自检。用相同参数再跑一次 `--dry-run`，若 `"updated_components": []`，说明目标目录已经是当前版本。
 
-安装器用临时目录完成替换与回滚，回执记录源码提交和文件哈希。开发与版本恢复使用 Git。使用 `--replace` 前先将需要保留的本地修改纳入仓库。指定其他目标、运行已安装副本的示例及卸载步骤见[安装指南](docs/installation.md)。
+安装器通过临时目录完成原子替换与失败回滚，并在回执中记录源码提交号和文件哈希。日常修改与版本回退请直接使用 Git；传入 `--replace` 覆盖非受管目录前，请先把需要保留的本地改动提交进仓库。自定义安装路径、测试已安装副本和卸载方法见[安装指南](docs/installation.md)。
 
 ## 十个专用模块
 
 | 技能 | 主要用途 |
 |---|---|
-| [build-pc98-disk-toolchain](skills/build-pc98-disk-toolchain/SKILL.md) | 提取和回写 HDI/FDI，按需扩容 HDI 末尾的 FAT12/16 卷，[迁移镜像内存档](skills/build-pc98-disk-toolchain/references/commands.md) |
-| [build-pc98-ne-toolchain](skills/build-pc98-ne-toolchain/SKILL.md) | 检查 Win16 NE 资源、字符串和重定位，按计划[扩展段并验证补丁](skills/build-pc98-ne-toolchain/references/extend.md) |
-| [reverse-pc98-ida](skills/reverse-pc98-ida/SKILL.md) | 分析加载器、脚本解释器和资源读取路径，记录操作码证据 |
-| [build-pc98-text-toolchain](skills/build-pc98-text-toolchain/SKILL.md) | 建立文本主清单，编辑排版，重定位引用并[检查路径和状态](skills/build-pc98-text-toolchain/references/state-exploration.md) |
-| [rebuild-pc98-music](skills/rebuild-pc98-music/SKILL.md) | 核对驱动事件、音量包络、循环与音频文件 |
-| [rebuild-pc98-images](skills/rebuild-pc98-images/SKILL.md) | 处理 [DRI、ALD、VSP、PMS、QNT 与 ZL](skills/rebuild-pc98-images/references/alicesoft-formats.md)，比较像素和调色板 |
-| [translate-pc98-text](skills/translate-pc98-text/SKILL.md) | 管理术语与上下文，翻译校对，按偏移或[语义锚点回插控制符](skills/localize-game-text-two-pass/references/text-structure-roundtrip.md) |
-| [build-pc98-fonts](skills/build-pc98-fonts/SKILL.md) | 分配稳定码位，构建多来源点阵字库，用同一套字模生成 [Win16 双码表 TTF](skills/build-pc98-fonts/scripts/build_win16_ttf.py) |
-| [debug-pc98-dosbox-x](skills/debug-pc98-dosbox-x/SKILL.md) | 用 [Unicorn](skills/debug-pc98-dosbox-x/references/x86-probe.md) 执行有界探针，对照 DOSBox-X 与 NP21/W 的事件和画面 |
-| [build-pc98-release](skills/build-pc98-release/SKILL.md) | [多目标构建](skills/build-pc98-release/references/production.md)、存档迁移、差分安装与还原、光盘、语音和攻略 |
+| [build-pc98-disk-toolchain](skills/build-pc98-disk-toolchain/SKILL.md) | 提取和重打包 HDI/FDI 镜像，按需扩容 HDI 末尾的 FAT12/16 分区，[迁移镜像内的存档](skills/build-pc98-disk-toolchain/references/commands.md) |
+| [build-pc98-ne-toolchain](skills/build-pc98-ne-toolchain/SKILL.md) | 分析 Win16 NE 资源、字符串与重定位表，按计划[扩展段并检查代码补丁](skills/build-pc98-ne-toolchain/references/extend.md) |
+| [reverse-pc98-ida](skills/reverse-pc98-ida/SKILL.md) | 逆向分析加载器、脚本解释器和资源读取逻辑，整理带地址证据的指令规格 |
+| [build-pc98-text-toolchain](skills/build-pc98-text-toolchain/SKILL.md) | 生成文本主清单、可视化编辑排版、重定位跳转地址并[追踪分支路径与变量状态](skills/build-pc98-text-toolchain/references/state-exploration.md) |
+| [rebuild-pc98-music](skills/rebuild-pc98-music/SKILL.md) | 核查音乐驱动寄存器事件、音量包络、循环接缝与音频成品 |
+| [rebuild-pc98-images](skills/rebuild-pc98-images/SKILL.md) | 解码与写回 [DRI、ALD、VSP、PMS、QNT 与 ZL](skills/rebuild-pc98-images/references/alicesoft-formats.md) 图像，逐像素比对调色板和透明色 |
+| [translate-pc98-text](skills/translate-pc98-text/SKILL.md) | 维护术语表与场景上下文，执行一遍翻译和独立校对，按偏移或[句内锚点还原控制符](skills/localize-game-text-two-pass/references/text-structure-roundtrip.md) |
+| [build-pc98-fonts](skills/build-pc98-fonts/SKILL.md) | 分配无冲突的自定义码表，构建多来源点阵字库，并用同一套字模生成 [Win16 双码表 TTF](skills/build-pc98-fonts/scripts/build_win16_ttf.py) |
+| [debug-pc98-dosbox-x](skills/debug-pc98-dosbox-x/SKILL.md) | 用 [Unicorn](skills/debug-pc98-dosbox-x/references/x86-probe.md) 离线模拟 16 位代码片段，并在隔离环境中对比 DOSBox-X 与 NP21/W 的画面和事件 |
+| [build-pc98-release](skills/build-pc98-release/SKILL.md) | 统筹[多目标构建](skills/build-pc98-release/references/production.md)、存档迁移、差分补丁安装与还原、光盘镜像、语音核对及路线攻略 |
 
-四个共享技能分别是 [`ida-mcp-reverse`](skills/ida-mcp-reverse/SKILL.md)、[`localize-game-text-two-pass`](skills/localize-game-text-two-pass/SKILL.md)、[`game-compression-codecs`](skills/game-compression-codecs/SKILL.md)、[`compose-native-font-canvas`](skills/compose-native-font-canvas/SKILL.md)。公共运行库 `pc98-runtime` 提供 `pc98_toolkit` 包，并保留原有脚本入口。
+另外四个通用支撑技能分别是 [`ida-mcp-reverse`](skills/ida-mcp-reverse/SKILL.md)、[`localize-game-text-two-pass`](skills/localize-game-text-two-pass/SKILL.md)、[`game-compression-codecs`](skills/game-compression-codecs/SKILL.md) 和 [`compose-native-font-canvas`](skills/compose-native-font-canvas/SKILL.md)。共享运行库 `pc98-runtime` 提供 `pc98_toolkit` Python 包，同时兼容各技能原有的独立脚本入口。
 
-在本地浏览器打开 [FontCanvas 离线画板](skills/compose-native-font-canvas/assets/canvas-board.html)，可以直接画图、导入图片、调透明度并导出 PNG 或字块。用 [v2 配方](skills/compose-native-font-canvas/references/recipe-and-output.md) 将像素画和点阵文字分层合成，按需另存 1bpp。
+在浏览器中直接打开本地 [FontCanvas 离线画板](skills/compose-native-font-canvas/assets/canvas-board.html)，无需联网即可手绘像素、导入图片、调整透明度并导出 PNG 或字块。配合 [v2 合成配方](skills/compose-native-font-canvas/references/recipe-and-output.md)，还能把像素画与原生点阵文字分层叠合，再按引擎字格切出 RGBA 或 1bpp 字块。
 
-## 运行契约与选项
+## 工作流程与常用配置
 
-翻译从文本工具链已验收的[全游戏提取交接](skills/build-pc98-text-toolchain/references/full-extraction-gate.md)开始。
+正式开翻前，应先由文本提取模块完成[全游戏原文提取核查](skills/build-pc98-text-toolchain/references/full-extraction-gate.md)，避免边翻边漏。
 
-开工前与作者确定本次构建方式，已有会话决定可直接沿用。见[首步问题与配置](skills/pc98-runtime/USAGE.md#技能的第一步)和[各技能选项](docs/run-options.md)。
+开始新项目时先和项目负责人确认构建范围与运行开关（同一会话里已经定好的选项直接沿用），详见[开工前确认问题与配置说明](skills/pc98-runtime/USAGE.md#技能的第一步)以及[运行选项总表](docs/run-options.md)。
 
-正文分离后翻译一次，校对后回插结构，再对最终消费者字节做 OP 验收。各阶段依据如下。
+日常翻译采用“分离控制符 → 一遍纯文本翻译 → 独立校对（默认 `require_independent_review=true`） → 还原内嵌控制符 → 重建脚本并做静态校验”的流程：
 
-- 译者与校对者按同一份[质量与取舍契约](skills/localize-game-text-two-pass/references/translation-quality.md)工作。日译中例句和按项目启用的段内排版分别见[语言差异](skills/localize-game-text-two-pass/references/japanese-chinese-localization.md)和[排版约定](skills/localize-game-text-two-pass/references/project-paragraph-reflow.md)。
-- PC-98 批次用 `restore_text_structure.py` 恢复最终文本。可用 `--anchors` 将句尾等待、姓名等控制项放到明确位置。字段、偏移和回导条件见[结构回插契约](skills/localize-game-text-two-pass/references/text-structure-roundtrip.md)。
-- 作者对 `allow_localized_adaptation` 的选择决定是否允许跨条目调整。见[项目适配器的映射和交付要求](skills/translate-pc98-text/references/translation-contract.md#localized-adaptation)。
-- 忠实翻译与后续内容编辑分离，项目声明注明来源，问题单独记录，见 [忠实翻译与后续复核](skills/localize-game-text-two-pass/references/faithfulness-and-content-notes.md)；遇到受限内容或范围争议时按实际分支与完整语义单元逐 ID 审核，见 [分支细化审核](skills/localize-game-text-two-pass/references/restricted-content-scope-review.md)。
+- 译者与校对者共用同一套[翻译质量与取舍标准](skills/localize-game-text-two-pass/references/translation-quality.md)。日译中常见语序和句式处理见[中日语言差异说明](skills/localize-game-text-two-pass/references/japanese-chinese-localization.md)，按需启用的段内重排见[段落排版约定](skills/localize-game-text-two-pass/references/project-paragraph-reflow.md)。
+- 校对定稿后，用 `restore_text_structure.py` 把停顿、换行、姓名宏等内嵌控制符放回译文；需要把句尾等待或标签挂在特定词句旁时，可启用 `--anchors`。字段格式与校验条件见[控制符分离与还原说明](skills/localize-game-text-two-pass/references/text-structure-roundtrip.md)。
+- `allow_localized_adaptation` 用来记录负责人是否允许跨句调整语序、拆合句子或改动控制指令；若涉及跨条目改动，由项目适配器按[映射与变更说明](skills/translate-pc98-text/references/translation-contract.md#localized-adaptation)处理。
+- 忠实翻译与后续内容删改分开进行，项目说明需标清来源，疑问单独记账，见[忠实翻译与后续复核](skills/localize-game-text-two-pass/references/faithfulness-and-content-notes.md)；遇到受限内容或排除范围争议时，按实际剧情分支和完整语义单元逐条核对，见[分支范围审核](skills/localize-game-text-two-pass/references/restricted-content-scope-review.md)。
 
-### 本地模型与补译
+### 本地模型与漏译补译
 
-翻译和发行模块共用 `translation_options`。可选择 `agent` 或兼容 OpenAI 接口的本地服务（`local-openai`）。
+翻译和发行模块共用 `translation_options`，支持由 Agent 直接翻译（`agent`）或调用兼容 OpenAI 接口的本地模型服务（`local-openai`）：
 
-1. 扫描漏译，导出带源指纹的补译批次。[项目交接文件](skills/translate-pc98-text/references/project-gap-handoff.md) `HANDOFF.md` 记录范围、审校设置和回写步骤。
-2. 使用[本地模型](skills/translate-pc98-text/references/gap-exchange-and-local-model.md)时，`local_model.py` 生成候选 CSV、`structures.json` 和 `plain-review.json`。新候选保持 `pending`，重跑时复用请求与响应指纹匹配的已完成批次。
-3. 校对并回插结构后，检查冲突并回写已接受的行。选择 `text_csv_layout=minimal` 时，随[五列 CSV](skills/build-pc98-text-toolchain/references/minimal-csv.md)一并保留身份和采用决定文件。
-4. 对最终编码字节执行 [OP 静态验收](skills/build-pc98-text-toolchain/references/op-static-audit.md)，让翻译审计、打包和发行使用同一份报告。
+1. 扫描未完成或疑似漏译的行，导出带原文哈希的补译批次。自动生成的 `HANDOFF.md` 会写明本批范围、审校要求和导回步骤，详见[单项目补译交接](skills/translate-pc98-text/references/project-gap-handoff.md)。
+2. 使用[本地模型](skills/translate-pc98-text/references/gap-exchange-and-local-model.md)时，`local_model.py` 会生成候选译文 CSV、`structures.json` 和 `plain-review.json`。模型新生成的候选行默认保持 `pending`，重跑时若请求与响应指纹未变，可直接复用已完成批次。
+3. 完成校对并还原控制符后，先检查基线冲突，再把标为 `accept` 的行写回主清单。若选用 `text_csv_layout=minimal`，请把配套指纹文件与 `decisions.json` 随[五列精简 CSV](skills/build-pc98-text-toolchain/references/minimal-csv.md) 一起保存。
+4. 对重建出的最终脚本运行 [OP 静态校验](skills/build-pc98-text-toolchain/references/op-static-audit.md)，让翻译审计、资源打包和发行检查共用同一份校验报告。
 
-### 按项目选择工具
+### 按项目特点选用工具
 
-- [字库部署](skills/build-pc98-fonts/references/embedded-fonts.md)通过 `run_options.font_deployment` 选择模拟器字体（默认 `emulator`）或游戏内置点阵（`embedded`）。后者需要项目适配器接入加载和取字接口，与双模拟器外部字库构建互斥。
-- [Win16 NE 工具链](skills/build-pc98-ne-toolchain/SKILL.md)处理 Windows 3.x 的段、远指针、GDI 字体与资源。用 `ne_tool.py` 扫描字符串候选，核对重定位并[审计代码补丁](skills/build-pc98-ne-toolchain/references/ne-code-patch-audit.md)。
-- [HDI 动态扩容](skills/build-pc98-disk-toolchain/references/hdi-growth.md)根据变更清单分配簇，按需扩大末尾 FAT12/16 卷及镜像，并保留原有簇号。
-- [工程版本管理](skills/build-pc98-release/references/project-version-control.md)默认关闭。设置 `enable_project_vcs=true` 后，可用 `project_vcs_backend` 指定 `auto`、`git` 或 `svn`，用提交记录工程变更。
+- [字库部署方式](skills/build-pc98-fonts/references/embedded-fonts.md)通过 `run_options.font_deployment` 切换：默认 `emulator` 生成模拟器外挂字库；设为 `embedded` 时改由项目适配器把点阵写进游戏自带字库并接入取字代码，此时不再同时生成双模拟器外部字库。
+- [Win16 NE 工具链](skills/build-pc98-ne-toolchain/SKILL.md)针对 Windows 3.x 可执行文件处理段表、远指针、GDI 字体和字符串资源，可用 `ne_tool.py` 扫描内嵌字符串候选、核查重定位表并[检查二进制补丁](skills/build-pc98-ne-toolchain/references/ne-code-patch-audit.md)。
+- [HDI 动态扩容](skills/build-pc98-disk-toolchain/references/hdi-growth.md)可根据文件变更计划自动分配簇，并在空间不足时扩大 HDI 镜像末尾的 FAT12/16 分区，同时保持原有簇号不变。
+- [工程版本管理](skills/build-pc98-release/references/project-version-control.md)默认关闭；设置 `enable_project_vcs=true` 后，可通过 `project_vcs_backend` 选择 `auto`、`git` 或 `svn`，用版本提交替代零散的旧文件备份。
 
 ## 配置外部工具
 
-将 [config.example.json](config.example.json) 复制为 Git 忽略的 `config.local.json`，填写本机的工具路径后运行以下命令。
+把 [config.example.json](config.example.json) 复制为已被 Git 忽略的 `config.local.json`，填入本机工具路径后运行检查：
 
 ```sh
 python scripts/doctor.py --config config.local.json
 ```
 
-`doctor.py` 检查 Python 依赖、配置路径及 PATH 中的程序。
+`doctor.py` 会核对 Python 依赖、配置文件中的路径以及 `PATH` 里的可执行程序。
 
-逆向分析与实机验证按项目需要准备 IDA、DOSBox-X、游戏输入及适配器。[上游 IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) 通过可选 Git 子模块固定到 [v5.2.0](https://github.com/Captain-AI-Hub/IDA-MCP/releases/tag/v5.2.0)，支持按 `instance_id` 区分多个数据库。普通安装无需拉取子模块。发行包保留逆向技能，排除上游源码。使用 `python scripts/doctor.py --check-ida` 查看运行环境与实例，详见[子模块与多实例配置](docs/ida-mcp.md)。
+逆向分析与模拟器实测按项目需要自备 IDA、DOSBox-X、原始游戏文件和项目适配器。可选的[上游 IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) 通过 Git 子模块固定在 [v5.2.0](https://github.com/Captain-AI-Hub/IDA-MCP/releases/tag/v5.2.0)，支持按 `instance_id` 同时连接多个数据库。日常安装技能不必拉取该子模块，源码发行包也不会打包上游子模块代码。运行 `python scripts/doctor.py --check-ida` 可查看当前连接状态，配置细节见[子模块与多实例说明](docs/ida-mcp.md)。
 
-合成测试验证工具行为，实机解码、运行时序、自然路线通关和分发授权由具体项目证据确认。
+仓库自带的合成测试用于保证工具本身工作正常；真实游戏的解码准确性、时序表现、全流程通关验证和分发授权仍需在具体项目中实测确认。
 
 ## 开发与测试
 
-测试和夹具位于仓库的 `tests/`。先用 `python -m pip install -r requirements-dev.txt` 安装[开发依赖](requirements-dev.txt)，再按需要选择一层检查。
+测试与合成夹具都在 `tests/` 目录下。先运行 `python -m pip install -r requirements-dev.txt` 安装[开发依赖](requirements-dev.txt)，再按需要选择检查级别：
 
-| 检查 | 命令 | 范围 |
+| 级别 | 命令 | 检查范围 |
 |---|---|---|
-| 快速 | `python scripts/check.py --tier fast` | 进程内解析器、数据契约、编解码和小型夹具 |
-| 集成 | `python scripts/check.py --tier integration` | 全部测试、仓库结构、工具自检、临时安装与卸载、示例 |
-| 完整验收 | `python scripts/check.py --tier full` | 集成检查及覆盖率、Ruff、mypy、依赖、源码示例、原生构建与差分、临时发行包构建与校验 |
+| 快速 | `python scripts/check.py --tier fast` | 进程内解析器、配置校验、编解码与小型夹具单元测试 |
+| 集成 | `python scripts/check.py --tier integration` | 全量单元测试、仓库结构校验、工具自检、临时安装与卸载、合成示例 |
+| 完整验收 | `python scripts/check.py --tier full` | 集成检查 + 分支覆盖率、Ruff、mypy、依赖锁检查、独立示例、C++20 扩展编译与一致性比对、临时源码包构建校验 |
 
-集成与完整验收默认最多使用 4 个测试进程，可用 `--jobs 1` 串行复现。各层报告在 `.artifacts/checks/<层名>/report.json`，包含实际耗时。完整验收需要已提交的源码及 [C++20 构建环境](docs/cpp-migration.md)。临时扩展和 ZIP 验证后自动清理。原有 `python scripts/check.py` 与 `--coverage` 用法保留。
+集成和完整验收默认最多并发 4 个测试进程，排查问题时可加 `--jobs 1` 串行运行。各级别报告保存在 `.artifacts/checks/<级别>/report.json` 中并记录耗时。运行 `full` 需要工作区变更已提交且配好 [C++20 编译环境](docs/cpp-migration.md)，测试过程中生成的临时扩展和压缩包会在校验后自动清理。原有的 `python scripts/check.py` 与 `--coverage` 参数继续可用。
 
-[cpp20 持续集成工作流](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml?query=branch%3Acpp20) 包含 Windows 和 Linux 上的 Python 3.11、3.13 检查。复核发布版本时，可用 `--require-full` 检查 Python 可执行行和分支是否还有缺口。跨环境的 SVN 和原生差分数据通过 `--merge-coverage` 合并。详见[开发与覆盖率说明](docs/development.md)。
+[cpp20 持续集成工作流](https://github.com/flourinee/pc98-localization-toolkit/actions/workflows/ci.yml?query=branch%3Acpp20) 会在 Windows 和 Linux 上分别测试 Python 3.11 与 3.13。发版前可加 `--require-full` 检查是否还有未覆盖的 Python 代码行或分支；跨平台产生的 SVN 与原生扩展覆盖率可通过 `--merge-coverage` 合并，详见[开发与覆盖率说明](docs/development.md)。
 
 ## 版本与发行
 
-[v0.5.0](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.0) 从 `cpp20` 打标签。发布说明和 `SOURCE_MANIFEST.json` 均注明源码提交。下载发布附件中的 ZIP 和 `SHA256SUMS`，放在同一目录，例如 `dist/`，然后从源码根目录运行以下命令。
+[v0.5.0](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.0) 基于 `cpp20` 分支打标签，发布说明与压缩包内的 `SOURCE_MANIFEST.json` 都记录了对应的源码提交。把发布页附件里的 ZIP 和 `SHA256SUMS` 放进同一目录（如 `dist/`），即可在仓库根目录校验完整性：
 
 ```sh
 python scripts/build_release.py --verify-dir dist
 ```
 
-发布附件含逐文件清单 `SOURCE_MANIFEST.json`。GitHub 自动生成的源码归档没有这份清单，解压后可运行 `python scripts/validate.py` 检查仓库结构。
+发布页附件自带逐文件哈希清单 `SOURCE_MANIFEST.json`；GitHub 自动生成的源码包不含该清单，解压后可运行 `python scripts/validate.py` 校验目录结构。
 
 [架构与数据流](docs/architecture.md) · [安装与卸载](docs/installation.md) · [构建与发行流程](docs/releasing.md) · [许可证与分发说明](NOTICE.md)
 
 ## 开源致谢
 
-感谢以下开源项目的作者与维护者提供源码、字体、实现参考和测试支持。
+感谢以下开源项目的作者与维护者提供源码、字体、格式参考和测试工具支持：
 
 | 项目 | 在本工具集中的用途 |
 |---|---|
-| [Captain-AI-Hub/IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) | 为逆向技能提供可选的 stdio 服务、命令行和多实例管理。 |
-| [AmusementClub/Wenquanyi-Bitmap-Song-TTF](https://github.com/AmusementClub/Wenquanyi-Bitmap-Song-TTF) 与文泉驿原作者 | 提供转换后的点阵宋体 TTF、对应 PCF 和转换说明，用于字库构建及验证；原作者名单见 [WQY_AUTHORS.txt](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/WQY_AUTHORS.txt)。 |
+| [Captain-AI-Hub/IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) | 为逆向技能提供可选的 stdio 服务、命令行工具与多数据库实例管理。 |
+| [AmusementClub/Wenquanyi-Bitmap-Song-TTF](https://github.com/AmusementClub/Wenquanyi-Bitmap-Song-TTF) 与文泉驿原作者 | 提供转换后的点阵宋体 TTF、对应 PCF 与转换说明，用于字库构建及测试；原作者名单见 [WQY_AUTHORS.txt](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/WQY_AUTHORS.txt)。 |
 | [scott0107000/BoutiqueBitmap9x9](https://github.com/scott0107000/BoutiqueBitmap9x9) | 提供未修改的 1.93 版字体，作为多来源字库回归测试素材；同时感谢其上游 M+、BestTen-DOT 和 Fusion Pixel 的贡献者，完整署名与许可见 [上游声明](tests/fixtures/fonts/boutique9/OFL-BoutiqueBitmap9x9.txt)。 |
-| [joncampbell123/dosbox-x](https://github.com/joncampbell123/dosbox-x) | 可选的 PC-98 运行验证环境，也是 HDI/FDI、IPL1 与 FAT 字段语义的源码参考；所依据的版本见 [格式说明](skills/build-pc98-disk-toolchain/references/formats.md)。 |
-| [python-pillow/Pillow](https://github.com/python-pillow/Pillow)、[fonttools/fonttools](https://github.com/fonttools/fonttools) | 图像处理、字体读取、原生点阵画布和字形构建。 |
-| [yaml/pyyaml](https://github.com/yaml/pyyaml) | 技能元数据与 YAML 配置校验。 |
-| [imageio/imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg)、[FFmpeg/FFmpeg](https://github.com/FFmpeg/FFmpeg) | 音频解码与成品验证；测试通过 imageio-ffmpeg 提供独立安装的 FFmpeg。 |
-| [Unicorn](https://github.com/unicorn-engine/unicorn) | COM、MZ 和 Win16 NE 的离线 x86 执行与端口观测。 |
-| [nathanhi/pyfatfs](https://github.com/nathanhi/pyfatfs) | 在磁盘扩容回归测试中独立读回 FAT 文件，核验重建结果。 |
-| [pybind11](https://github.com/pybind/pybind11) | 在 Python 和 可选原生计算核心之间传递缓冲区与计算结果。 |
-| [astral-sh/ruff](https://github.com/astral-sh/ruff)、[python/mypy](https://github.com/python/mypy)、[coveragepy/coveragepy](https://github.com/coveragepy/coveragepy)、[python-jsonschema/jsonschema](https://github.com/python-jsonschema/jsonschema)、[astral-sh/uv](https://github.com/astral-sh/uv) | 静态诊断、分组类型检查、分支覆盖率统计、Schema 契约测试与跨平台依赖锁定。 |
+| [joncampbell123/dosbox-x](https://github.com/joncampbell123/dosbox-x) | 可选的 PC-98 实机模拟验证环境，也是 HDI/FDI、IPL1 与 FAT 字段定义的源码参考；所依据的版本见 [格式说明](skills/build-pc98-disk-toolchain/references/formats.md)。 |
+| [python-pillow/Pillow](https://github.com/python-pillow/Pillow)、[fonttools/fonttools](https://github.com/fonttools/fonttools) | 图像读写、字体解析、点阵画布合成与字形生成。 |
+| [yaml/pyyaml](https://github.com/yaml/pyyaml) | 技能元数据与 YAML 配置解析校验。 |
+| [imageio/imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg)、[FFmpeg/FFmpeg](https://github.com/FFmpeg/FFmpeg) | 音频解码与成品检查；测试环境通过 imageio-ffmpeg 获取独立 FFmpeg 可执行文件。 |
+| [Unicorn](https://github.com/unicorn-engine/unicorn) | COM、MZ 和 Win16 NE 代码片段的离线 x86 模拟执行与端口读写追踪。 |
+| [nathanhi/pyfatfs](https://github.com/nathanhi/pyfatfs) | 在磁盘扩容回归测试中作为独立 FAT 实现读回文件，交叉核对打包结果。 |
+| [pybind11](https://github.com/pybind/pybind11) | 连接 Python 与可选的 C++20 原生加速扩展。 |
+| [astral-sh/ruff](https://github.com/astral-sh/ruff)、[python/mypy](https://github.com/python/mypy)、[coveragepy/coveragepy](https://github.com/coveragepy/coveragepy)、[python-jsonschema/jsonschema](https://github.com/python-jsonschema/jsonschema)、[astral-sh/uv](https://github.com/astral-sh/uv) | 代码格式与静态检查、类型检查、分支覆盖率统计、JSON Schema 校验与跨平台依赖锁定。 |
 
-字体转换链中的 [pcf2bdf](https://github.com/ganaware/pcf2bdf) 和 [Bits’N’Picas](https://github.com/kreativekorp/bitsnpicas) 亦由 WQY 转换项目在其 [上游说明](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/AMUSEMENTCLUB_README.md) 中记录。
+文泉驿转换项目也在其[上游说明](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/AMUSEMENTCLUB_README.md)中致谢了字体转换流程用到的 [pcf2bdf](https://github.com/ganaware/pcf2bdf) 和 [Bits’N’Picas](https://github.com/kreativekorp/bitsnpicas)。
 
-以上项目保留各自的署名与许可。随仓库分发的第三方文件及来源哈希见 [第三方声明](THIRD_PARTY_NOTICES.md) 与 [third_party.json](third_party.json)；Python 依赖版本见 [运行依赖](requirements.txt)和[测试依赖](requirements-dev.txt)。
+以上项目均保留各自的署名与许可证。随仓库分发的第三方文件及哈希清单见 [第三方声明](THIRD_PARTY_NOTICES.md) 与 [third_party.json](third_party.json)；Python 依赖版本见 [运行依赖](requirements.txt)和[开发依赖](requirements-dev.txt)。
 
 ## 许可
 
-项目代码、技能说明、原创文档与合成示例：**GPL-2.0-only**，见 [LICENSE](LICENSE) 和 [NOTICE.md](NOTICE.md)。
+仓库原创代码、技能说明、文档与合成示例采用 **GPL-2.0-only** 许可，详见 [LICENSE](LICENSE) 和 [NOTICE.md](NOTICE.md)。
 
-可选的 IDA-MCP 子模块沿用[上游许可](https://github.com/Captain-AI-Hub/IDA-MCP/blob/v5.2.0/LICENSE)。
+可选的 IDA-MCP 子模块沿用其[上游许可](https://github.com/Captain-AI-Hub/IDA-MCP/blob/v5.2.0/LICENSE)。
 
-WQY 字体：GPL-2.0-only WITH Font-exception-2.0。第二测试字体保留完整的上游复合声明，其中包含 OFL-1.1 来源。详见 [第三方声明](THIRD_PARTY_NOTICES.md) 与 [来源哈希](third_party.json)。根许可证不替换字体许可。
+文泉驿字体采用 `GPL-2.0-only WITH Font-exception-2.0`；第二测试字体保留完整的上游复合许可声明（含 OFL-1.1 来源），详见 [第三方声明](THIRD_PARTY_NOTICES.md) 与 [third_party.json](third_party.json)。仓库根目录的许可证不覆盖第三方字体自带的许可条款。

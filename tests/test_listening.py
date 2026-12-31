@@ -8,6 +8,7 @@ from pathlib import Path
 
 from helpers import SKILLS, cli_run, skill
 
+from pc98_toolkit.errors import AdapterError
 from pc98_toolkit.io import atomic_json, read_json, sha256_file
 from pc98_toolkit.listening import HumanReview
 
@@ -67,7 +68,7 @@ class Listening(unittest.TestCase):
             self.answer(job, decision="other"),
         ):
             before = f.read_bytes()
-            with self.assertRaises(ValueError):
+            with self.assertRaises(AdapterError):
                 q.record(f, bad)
             self.assertEqual(f.read_bytes(), before)
         q.record(f, response)

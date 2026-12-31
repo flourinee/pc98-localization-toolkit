@@ -34,26 +34,41 @@ def main() -> int:
     if args.common_root:
         sys.path.insert(0, str(args.common_root.resolve()))
     from build_font_interchange import publish, render
+
     font_path = args.font or (
-        skill_root
-        / "assets"
-        / "common"
-        / "FONT_SOURCE_AND_LICENSES"
-        / "WenQuanYi Bitmap Song 15px.ttf"
+        skill_root / "assets" / "common" / "FONT_SOURCE_AND_LICENSES" / "WenQuanYi Bitmap Song 15px.ttf"
     )
     try:
         protect_inputs(args.out_dir, [args.map, font_path])
         font_hash = sha256_file(font_path)
         if font_hash != EXPECTED_FONT_HASH.lower():
             raise ValueError(f"unexpected WQY font hash {font_hash}")
-        source = dict(id="wqy", path=str(font_path.resolve()), sha256=font_hash, font_size=args.font_size,
-                      threshold=args.threshold, render_mode=args.render_mode, x_offset=args.x_offset,
-                      y_offset=args.y_offset, license="GPL-2.0-only WITH Font-exception-2.0")
-        result, binary, atlas = render({"sources": [source], "default_source": "wqy"}, skill_root,
-                                       args.map, max(1, args.columns), fixed_columns=True)
-        entries = [dict(index=i, unicode=f"U+{ord(item['char']):04X}",
-                        **{k: item[k] for k in ("char", "code", "offset", "length", "sha256")})
-                   for i, item in enumerate(result["entries"])]
+        source = dict(
+            id="wqy",
+            path=str(font_path.resolve()),
+            sha256=font_hash,
+            font_size=args.font_size,
+            threshold=args.threshold,
+            render_mode=args.render_mode,
+            x_offset=args.x_offset,
+            y_offset=args.y_offset,
+            license="GPL-2.0-only WITH Font-exception-2.0",
+        )
+        result, binary, atlas = render(
+            {"sources": [source], "default_source": "wqy"},
+            skill_root,
+            args.map,
+            max(1, args.columns),
+            fixed_columns=True,
+        )
+        entries = [
+            dict(
+                index=i,
+                unicode=f"U+{ord(item['char']):04X}",
+                **{k: item[k] for k in ("char", "code", "offset", "length", "sha256")},
+            )
+            for i, item in enumerate(result["entries"])
+        ]
         manifest = {
             "format": FORMAT,
             "license": "GPL-2.0-only WITH Font-exception-2.0",

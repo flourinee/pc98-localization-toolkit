@@ -9,6 +9,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 from helpers import SKILLS, cli_run, fixture_font, skill
 
+from pc98_toolkit.errors import AdapterError
+
 
 class Win16Font(unittest.TestCase):
     def test_interchange(self):
@@ -46,5 +48,5 @@ class Win16Font(unittest.TestCase):
                     self.assertEqual(image.tobytes(), masks[entry["offset"] : entry["offset"] + 32])
             invalid: dict[str, Any]
             for invalid in ({"entries": []}, {"stride": 1}, {"entries": [report["entries"][0]]}):
-                with self.assertRaises(ValueError):
+                with self.assertRaises(AdapterError):
                     tool.build(report | invalid, masks, "Test")
