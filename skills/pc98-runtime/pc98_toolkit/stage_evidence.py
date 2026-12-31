@@ -45,11 +45,6 @@ def named(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
-def independent(record: dict[str, Any]) -> bool:
-    left, right = record.get("translation_agent"), record.get("review_agent")
-    return named(left) and named(right) and str(left).strip().casefold() != str(right).strip().casefold()
-
-
 class StageChecks:
     def __init__(self, data: ProjectManifest, manifest: Path):
         self.artifacts = data["artifacts"]
@@ -145,7 +140,7 @@ class StageChecks:
             by_id = {r["id"]: r for r in records}
             for row in self.rows:
                 if row["scope"] == "editable":
-                    require(independent(by_id[row["id"]]), f"{row['id']} 需要另一位审校者")
+                    require(ledger.independent(by_id[row["id"]]), f"{row['id']} 需要另一位审校者")
         terms = read_json(self.path("terminology"))
         require(audit_terms(terms, self.rows)["ok"], "请处理术语冲突或为例外注明原因")
         if self.options.get("require_full_read"):

@@ -20,6 +20,7 @@ import re
 import tempfile
 
 import gap_handoff
+import gap_shards
 from pc98_options import ConfiguredParser, configured_args, read_json
 from pc98_toolkit.audit_localization import DEFAULT_PLACEHOLDERS
 from pc98_toolkit.contracts import TextFile, TextManifest, TextRecord
@@ -80,6 +81,9 @@ def export_batch(
     handoff_notes: Path | None = None,
     handoff_options: dict[str, Any] | None = None,
     csv_layout: str = "full",
+    shards: int | None = None,
+    by_scene: bool = False,
+    owners: Sequence[str] = (),
 ) -> dict[str, Any]:
     if target_field not in tm.TRANSLATION_FIELDS:
         raise ValueError("unsupported writeback field")
@@ -125,7 +129,7 @@ def export_batch(
         )
     context = make_context(data, terms, overrides)
     context_bytes = json_bytes(context)
-    meta = {
+    meta: dict[str, Any] = {
         "format": FORMAT,
         "csv_layout": csv_layout,
         "source_fingerprint": tm.fingerprint(source_projection(data)),
@@ -137,7 +141,13 @@ def export_batch(
         "records": snapshots,
     }
     documents["scan.json"] = json_bytes(report)
-    documents["HANDOFF.md"] = gap_handoff.render(handoff, meta, context, report)
+    if shards is not None or by_scene:
+        meta["shards"] = gap_shards.plan(rows, context, shards, owners)
+        documents["HANDOFF.md"] = gap_shards.handoff(meta, handoff["settings"], gap_handoff.QUALITY_CONTRACT)
+    else:
+        if owners:
+            raise ValueError("--owner 需要配合 --shards 或 --by-scene")
+        documents["HANDOFF.md"] = gap_handoff.render(handoff, meta, context, report)
     handoff["documents"] = {name: tm.digest(content) for name, content in documents.items()}
     meta["handoff"] = handoff
     meta["batch_id"] = tm.fingerprint(meta)
@@ -156,12 +166,18 @@ def export_batch(
         (staged / "full-context.json").write_bytes(context_bytes)
         for name, content in documents.items():
             (staged / name).write_bytes(content)
-        write_csv(staged / "translations.csv", rows, meta)
-        publish_directory(staged, out_dir, replace=True)
+        if "shards" in meta:
+            gap_shards.publish(staged, meta, rows, write_csv)
+        else:
+            write_csv(staged / "translations.csv", rows, meta)
+        if out_dir.exists() and ("shards" in meta or any(out_dir.glob("shard-*/assignment.json"))):
+            raise ValueError("分片工作目录已存在，请换一个新目录以保留他人的改稿")
+        publish_directory(staged, out_dir, replace="shards" not in meta)
     return {
         "ok": True,
         "batch_id": meta["batch_id"],
         "exported": len(rows),
+        "shards": [{"folder": g["folder"], "owner": g["owner"], "rows": len(g["ids"])} for g in meta.get("shards", [])],
         "missing": len(report["missing"]),
         "blocked": [r for r in report["missing"] + report["suspects"] if r["blocked"]],
         "out_dir": str(out_dir),
@@ -171,7 +187,14 @@ def export_batch(
 
 
 def load_batch(folder: Path) -> tuple[dict[str, Any], dict[str, Any]]:
-    folder = Path(folder)
+    folder = Path(folder).resolve()
+    if (folder / "assignment.json").is_file():
+        meta, context = _load_root(folder.parent)
+        return gap_shards.load_part(folder, meta), context
+    return _load_root(folder)
+
+
+def _load_root(folder: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     meta = read_json(folder / "batch.json")
     if meta.get("format") != FORMAT or meta.get("batch_id") != tm.fingerprint(
         {k: v for k, v in meta.items() if k != "batch_id"}
@@ -394,6 +417,8 @@ def import_batch(
     data = tm.validate(json.loads(raw.decode("utf-8-sig")))
     before = tm.digest(raw)
     meta, _ = load_batch(folder)
+    if "shards" in meta:
+        raise ValueError("请从批次根目录运行 merge，不能单片写回")
     rows = read_csv(csv_path, meta)
     result, report = merge(
         data, meta, rows, overrides=overrides, terminology=read_json(terminology), placeholder_regex=placeholder_regex
@@ -407,6 +432,70 @@ def import_batch(
     return report
 
 
+def merge_shards(
+    manifest: Path,
+    folder: Path,
+    terminology: Path,
+    *,
+    overrides: Sequence[str | Path] = (),
+    placeholder_regex: str | None = None,
+    check: bool = False,
+    ledger_out: Path | None = None,
+    options: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """All participants return to one coordinator. Never import individual shards in a loop."""
+    folder = folder.resolve()
+    raw = manifest.read_bytes()
+    before = tm.digest(raw)
+    data = tm.validate(json.loads(raw.decode("utf-8-sig")))
+    meta, _ = _load_root(folder)
+    settings = meta["handoff"]["settings"]
+    for key in (
+        "require_independent_review",
+        "skip_second_pass_and_review",
+        "require_full_read",
+        "require_two_pass",
+        "allow_localized_adaptation",
+    ):
+        if options and key in options and options[key] != settings.get(key, key == "require_independent_review"):
+            raise ValueError(f"{key} 与导出时不同，请核对分片使用的配置")
+    captured = gap_shards.inputs(folder, meta, terminology, overrides)
+    rows, reviews = gap_shards.collect(folder, meta, read_csv)
+    terms = validate_terms(read_json(terminology))
+    result, report = merge(
+        data,
+        meta,
+        rows,
+        overrides=overrides,
+        terminology=terms,
+        placeholder_regex=placeholder_regex or settings.get("placeholder_regex"),
+    )
+    report.update(applied=False, check_only=check, before_sha256=before, shards=len(meta["shards"]))
+    if result is None:
+        return report
+    report.update(gap_shards.check_result(result, meta, rows, reviews, terms, overrides))
+    if not report["ok"]:
+        return report
+
+    def finish() -> None:
+        if captured != gap_shards.inputs(folder, meta, terminology, overrides):
+            raise ValueError("检查期间有分片、术语或上下文被修改，请重新汇总")
+        if ledger_out and not check:
+            gap_shards.write_ledger(ledger_out, reviews)
+
+    if not check and report["changed_ids"]:
+        history = result["translation_imports"][-1]
+        history["assignments"] = meta["shards"]
+        history["reviews_sha256"] = tm.fingerprint(reviews)
+        atomic_write(manifest, json_bytes(result), expected=before, before_replace=finish)
+        report.update(applied=True, after_sha256=tm.digest(manifest.read_bytes()))
+    else:
+        if sha256_file(manifest) != before:
+            raise ValueError("检查期间主清单已变化，请重新汇总")
+        finish()
+    return report
+
+
 def review_context(
     manifest: Path, folder: Path, csv_path: Path, terminology: Path, out: Path, overrides: Sequence[str | Path] = ()
 ) -> dict[str, Any]:
@@ -415,6 +504,8 @@ def review_context(
     data = tm.load(manifest)
     terms = validate_terms(read_json(terminology))
     meta, _ = load_batch(folder)
+    if "shards" in meta:
+        raise ValueError("请从批次根目录运行 merge，不能单片写回")
     rows = read_csv(csv_path, meta)
     current = bind_current(data, meta, overrides, terms)
     snapshots = {row["fixed"]["id"]: row for row in meta["records"]}
@@ -457,7 +548,7 @@ def review_context(
 def main() -> int:
     parser = ConfiguredParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("scan", "export", "import", "review-context"):
+    for name in ("scan", "export", "import", "merge", "review-context"):
         p = sub.add_parser(name)
         p.add_argument("--manifest", type=Path, required=True)
         p.add_argument("--overrides", type=Path, action="append", default=[])
@@ -465,6 +556,9 @@ def main() -> int:
             p.add_argument("--terminology", type=Path, required=True)
         if name == "export":
             p.add_argument("--out-dir", type=Path, required=True)
+            p.add_argument("--shards", type=int, help="最多分几份，同一文件中的同一场景不拆开")
+            p.add_argument("--by-scene", action="store_true", help="每个场景一份，未标场景时按文件分")
+            p.add_argument("--owner", action="append", default=[], help="依次指定各片译者，可重复传入")
             p.add_argument("--include-suspects", action=argparse.BooleanOptionalAction, default=False)
             p.add_argument("--target-field", choices=list(tm.TRANSLATION_FIELDS), default="translation_final")
             p.add_argument("--csv-layout", choices=["full", "minimal"], default="full")
@@ -475,7 +569,10 @@ def main() -> int:
         if name in ("import", "review-context"):
             p.add_argument("--batch", type=Path, required=True)
             p.add_argument("--csv", type=Path, required=True)
-        if name == "import":
+        if name == "merge":
+            p.add_argument("--batch", type=Path, required=True, help="分片批次根目录")
+            p.add_argument("--ledger-out", type=Path, help="把本批审校记录汇总到新文件")
+        if name in ("import", "merge"):
             p.add_argument("--check", action="store_true")
             p.add_argument("--placeholder-regex")
         if name == "review-context":
@@ -496,6 +593,20 @@ def main() -> int:
                 handoff_notes=a.handoff_notes,
                 handoff_options=a.pc98_options,
                 csv_layout=a.csv_layout,
+                shards=a.shards,
+                by_scene=a.by_scene,
+                owners=a.owner,
+            )
+        elif a.command == "merge":
+            result = merge_shards(
+                a.manifest,
+                a.batch,
+                a.terminology,
+                overrides=a.overrides,
+                placeholder_regex=a.placeholder_regex,
+                check=a.check,
+                ledger_out=a.ledger_out,
+                options=a.pc98_options,
             )
         elif a.command == "import":
             result = import_batch(
