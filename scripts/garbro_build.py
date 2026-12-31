@@ -12,6 +12,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -26,6 +27,7 @@ SUPPORTED = sys.platform == "win32"
 SKILL = "rebuild-pc98-images"
 MODULE = "components/garbro"
 LOCK = Path(__file__).with_name("garbro.lock.json")
+PYTHON_LOCK = LOCK.with_name("garbro-python.lock")
 PROJECTS = ("GameRes", "ArcFormats", "Legacy", "Net20")
 LIBRARIES = ("GameRes.dll", "ArcFormats.dll", "ArcLegacy.dll", "Net20.dll")
 BUILD_ERRORS = (
@@ -264,6 +266,39 @@ def probe(skills: Path, directory: Path) -> None:
             raise ValueError("GARbro 读取自检未通过")
 
 
+def _install_worker_packages(work: Path, payload: Path) -> None:
+    # Keep interop wheels private. Never install packages into the calling environment.
+    packages = work / "packages-python"
+    _command(
+        [
+            sys.executable,
+            "-I",
+            "-B",
+            "-m",
+            "pip",
+            "--isolated",
+            "--disable-pip-version-check",
+            "install",
+            "--no-input",
+            "--no-cache-dir",
+            "--no-compile",
+            "--only-binary=:all:",
+            "--no-deps",
+            "--require-hashes",
+            "--target",
+            packages,
+            "-r",
+            PYTHON_LOCK,
+        ],
+        work,
+        180,
+    )
+    shutil.copytree(
+        packages, payload / "python", ignore=shutil.ignore_patterns("Scripts", "bin", "__pycache__", "*.pyc")
+    )
+    shutil.copyfile(PYTHON_LOCK, payload / PYTHON_LOCK.name)
+
+
 def build(source: Path, work: Path, lock: dict[str, Any]) -> tuple[Path, dict[str, Any]]:
     compiler, framework = _compiler()
     root = work / "source"
@@ -283,12 +318,20 @@ def build(source: Path, work: Path, lock: dict[str, Any]) -> tuple[Path, dict[st
         item = Path(spec["member"])
         shutil.copyfile(root / "packages" / (spec["id"] + "." + spec["version"]) / item, payload / item.name)
     shutil.copyfile(LOCK, payload / LOCK.name)
+    _install_worker_packages(work, payload)
     probe(source / "skills", payload)
     return payload, {"source": origin, "framework": framework, "compiler": str(compiler)}
 
 
 def recipe() -> str:
-    return hashlib.sha256((sha256(Path(__file__)) + sha256(LOCK)).encode()).hexdigest()
+    key = (
+        sha256(Path(__file__)),
+        sha256(LOCK),
+        sha256(PYTHON_LOCK),
+        sys.implementation.cache_tag,
+        sysconfig.get_platform(),
+    )
+    return hashlib.sha256(json.dumps(key).encode()).hexdigest()
 
 
 def prepare(

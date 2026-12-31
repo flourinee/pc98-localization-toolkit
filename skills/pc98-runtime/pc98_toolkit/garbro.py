@@ -170,6 +170,11 @@ def read(
     with tempfile.TemporaryDirectory(prefix=".pc98-garbro-", dir=out_dir.parent) as temp:
         work = Path(temp).resolve()
         tools = _prepare(directory, reader, work)
+        bundled = reader.resolve().parents[1] / "garbro"
+        package_dir = directory if (directory / "garbro-python.lock").is_file() else bundled
+        private = package_dir / "python"
+        if private.is_dir():
+            tools["garbro-python.lock"] = sha256_file(package_dir / "garbro-python.lock")
         snapshot = work / "input" / source.name
         snapshot.parent.mkdir()
         shutil.copyfile(source, snapshot)
@@ -188,6 +193,7 @@ def read(
                 mode,
                 str(snapshot),
                 str(max_bytes),
+                str(private) if private.is_dir() else "",
             ],
             work,
             timeout,

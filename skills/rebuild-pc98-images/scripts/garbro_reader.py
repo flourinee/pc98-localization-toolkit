@@ -132,7 +132,9 @@ def write_json(writer: TextIO, row: dict[str, Any]) -> None:
 
 if __name__ == "__main__":
     try:
-        mode, source, budget = sys.argv[1:]
+        mode, source, budget, private = sys.argv[1:]
+        if private:
+            sys.path.insert(0, private)
         reader = Reader(int(budget))
         with Path("result.jsonl").open("x", encoding="utf8") as writer:
             reader.run(mode, source, writer)
