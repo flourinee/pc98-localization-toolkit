@@ -11,11 +11,13 @@
 
 面向 **PC-98 DOS 与 Windows 3.x（Win16）游戏汉化**的 14 个 Agent 技能与一套 Python 命令行工具。你可以提取游戏剧本、翻译并校对文本、在窗口中预览排版，再用同一份译文终稿分别生成 DOS 和 Win16 资源。重新打包后，工具会再次解析输出文件，检查控制指令、跳转地址和容量是否正常。
 
-**[v0.5.2 发布页](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.2)** · [下载 cpp20 源码 ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.2/pc98-localization-toolkit-0.5.2.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.2/SHA256SUMS) · [从旧版迁移](docs/migration.md)
+**[v0.5.3 发布页](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.3)** · [下载 cpp20 源码 ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.3/pc98-localization-toolkit-0.5.3.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.3/SHA256SUMS) · [从旧版迁移](docs/migration.md)
 
-## 0.5.2 新功能
+## 0.5.3 新功能
 
-Windows 用户可以用 [GARbro](#garbro) 查看封包目录、按编号导出资源、生成 PNG 并核对 ALD。v0.5.2 发布包需要自备 DLL。当前分支已支持安装时自动编译。
+Windows 安装图像技能时会自动编译 [GARbro](#garbro)，不用再单独下载 DLL。安装器优先使用本地子模块，首次构建时可能联网补齐源码和依赖。再次安装时，校验通过的同版本文件可以离线复用。
+
+编译失败会说明原因并继续安装基础技能。必须用到 GARbro 时加 `--garbro required`，只想离线安装基础功能时加 `--garbro off`。[从 0.5.2 升级](docs/migration.md#updating-to-053)
 
 ## 开始汉化
 
@@ -37,7 +39,7 @@ Windows 用户可以用 [GARbro](#garbro) 查看封包目录、按编号导出�
 
 准备 Python 3.11 或更高版本。下面的示例全部使用仓库自带的合成脚本、译文和字体，装好依赖后即可离线运行，不需要游戏原盘、IDA、模拟器或 C++ 编译器。
 
-当前分支 **main**。要构建 C++26 反射扩展，请克隆本分支。发布页的 v0.5.2 源码包来自 `cpp20`，也可直接用 Python 运行。
+当前分支 **main**。要构建 C++26 反射扩展，请克隆本分支。发布页的 v0.5.3 源码包来自 `cpp20`，也可直接用 Python 运行。
 
 ```sh
 git clone --branch main https://github.com/flourinee/pc98-localization-toolkit.git
@@ -121,11 +123,13 @@ python skills/build-pc98-text-toolchain/scripts/layout_editor.py --manifest .art
 
 | 分支 | 适用场景 |
 |---|---|
-| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | 默认分支，适合日常使用。v0.5.2 源码包由此分支打包，可按需编译 C++20 加速扩展。 |
+| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | 默认分支，适合日常使用。v0.5.3 源码包由此分支打包，可按需编译 C++20 加速扩展。 |
 | [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | 纯 Python 分支，提供相同的汉化命令，不包含 C++ 源码或编译步骤。 |
 | [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | C++26 试验分支，在支持 `<meta>` 静态反射的编译器上自动生成结构体字段读写代码。 |
 
 ## 安装与更新技能
+
+在 Windows 上，包含图像技能的安装可能访问 GitHub 和 NuGet。可用 [GARbro 安装选项](#garbro) 控制这一步。预览命令不会联网。
 
 如果只做脚本提取和排版，可以只装 `--skill build-pc98-text-toolchain`；只做翻译与校对可选 `--skill translate-pc98-text`，安装器会自动带上所需依赖。想按需组合或减少下载体积，请看[按任务选择技能与精简下载](docs/skill-selection.md)。
 
@@ -156,7 +160,7 @@ python scripts/install.py verify
 
 编译生成的原生清单会记录对应的 Git 提交、平台和 Python ABI。切换编译器或 Python 版本时，可参考[构建与性能说明](docs/cpp-migration.md)指定独立的构建目录。
 
-0.5.2 继续沿用原生接口版本 2。升级代码后请重新编译扩展，并在新进程中运行**安装目录**下的脚本。可通过环境变量 `PC98_BACKEND` 切换后端：
+0.5.3 继续沿用原生接口版本 2。升级代码后请重新编译扩展，并在新进程中运行**安装目录**下的脚本。可通过环境变量 `PC98_BACKEND` 切换后端：
 
 | 值 | 行为 |
 |---|---|
@@ -238,9 +242,9 @@ python scripts/doctor.py --config config.local.json
 
 ## GARbro
 
-**可选，限 Windows。** 已知格式可以直接使用[内置图像工具](skills/rebuild-pc98-images/references/alicesoft-formats.md)。想看看陌生封包里有什么，或用另一套读取器复核 ALD 时，再用 GARbro。此功能从 v0.5.2 开始提供。
+**可选，限 Windows。** 已知格式可以直接使用[内置图像工具](skills/rebuild-pc98-images/references/alicesoft-formats.md)。需要查看陌生封包、导出图片或交叉核对 ALD 时，可以使用 GARbro。原件保持只读。
 
-**1. 安装并自检。** 当前分支在 Windows 安装图像技能时会自动编译 GARbro。安装器优先读已检出的子模块，缺少源码时从 GitHub 获取固定提交，缺少的依赖从 NuGet 获取。自动编译需要 Visual Studio 生成工具中的 MSBuild 和 .NET Framework 4.7 至 4.8.1 的目标包。使用时由 .NET Framework 自带的 csc.exe 临时编译读取程序，无需编译 C++ 扩展。
+**1. 安装并自检。** 全量安装和单独安装图像技能都会触发自动构建。安装器优先读已检出的子模块，缺少源码时从 GitHub 获取固定提交，缺少的依赖从 NuGet 获取。自动编译需要 Visual Studio 生成工具中的 MSBuild 和 .NET Framework 4.7 至 4.8.1 的目标包。使用时由 .NET Framework 自带的 csc.exe 临时编译读取程序，无需编译 C++ 扩展。
 
 下面用独立目录试装。编译失败会提示原因，基础技能仍可使用。希望失败就停止时加 `--garbro required`。离线安装基础功能时加 `--garbro off`。详见[安装说明](docs/installation.md#garbro)。
 
@@ -250,6 +254,8 @@ python scripts/install.py install --target $skills --skill rebuild-pc98-images
 python scripts/check_garbro.py --skills-dir $skills
 $tool = Join-Path $skills 'rebuild-pc98-images/scripts/garbro.py'
 ```
+
+查看安装结果中的 `garbro.status`。`built` 表示新编译成功，`reused` 表示沿用已验证的文件，`unavailable` 会附上失败原因。要使用自动安装的 DLL，请省略 `--garbro-dir`，并清除旧的 `garbro_directory` 设置。
 
 **2. 再读自己的文件。** 替换示例路径，先运行 `list`，打开 `work/catalog/manifest.json` 查看条目编号。下面假设第 0 项是图片，每次运行都要用新的输出目录。
 
@@ -283,7 +289,7 @@ python $tool verify-ald $archive --out-dir work/check
 
 ## 版本与发行
 
-[v0.5.2](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.2) 基于 `cpp20` 分支打标签，发布说明与压缩包内的 `SOURCE_MANIFEST.json` 都记录了对应的源码提交。把发布页附件里的 ZIP 和 `SHA256SUMS` 放进同一目录（如 `dist/`），即可在仓库根目录校验完整性：
+[v0.5.3](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.3) 基于 `cpp20` 分支打标签，发布说明与压缩包内的 `SOURCE_MANIFEST.json` 都记录了对应的源码提交。把发布页附件里的 ZIP 和 `SHA256SUMS` 放进同一目录（如 `dist/`），即可在仓库根目录校验完整性：
 
 ```sh
 python scripts/build_release.py --verify-dir dist

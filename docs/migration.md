@@ -20,9 +20,13 @@ The public repository normalizes shared dependencies into one skills directory. 
 
 Machine-specific IDA settings and absolute personal paths have been replaced by local configuration. Historical CINEMA references remain optional project evidence with their original version and coverage limits.
 
-## Installing from the branch after 0.5.2
+## Updating to 0.5.3
 
-On Windows, installing the image skill can now [build GARbro automatically](installation.md#garbro). Existing `garbro_directory` settings and explicit `--garbro-dir` arguments still take precedence. Clear an obsolete path to use the libraries under the installed skill. For offline installation without GARbro, pass `--garbro off`.
+On Windows, the installer now [builds GARbro](installation.md#garbro) whenever the image skill is selected, including a full installation. Existing project manifests need no changes. To use the managed DLLs, clear any obsolete `garbro_directory` setting and omit `--garbro-dir`. Both still override the installed libraries.
+
+Use `--dry-run` for a preview without network access. A first build can fetch the pinned source from GitHub and packages from NuGet. A verified installation with the same build recipe can be reused offline. Use `--garbro required` when you need the reader to work before the installer replaces an older copy. Use `--garbro off` to omit managed libraries or remove them on update.
+
+To keep native acceleration, rebuild the optional C++ extension from the new commit and supply `--native-manifest` as described in the [installation guide](installation.md).
 
 ## Updating to 0.5.2
 

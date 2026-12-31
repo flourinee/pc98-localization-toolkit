@@ -11,11 +11,13 @@
 
 Localize **PC-98 DOS and Windows 3.x (Win16) games** with 14 agent skills and a Python CLI. Extract game scripts, translate and proofread dialogue, preview text layout, and build both DOS and Win16 game files from a single reviewed translation table. After repacking, the toolkit re-parses the rebuilt binaries to verify opcodes, jump targets, and size limits.
 
-**[v0.5.2 release](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.2)** · [cpp20 source ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.2/pc98-localization-toolkit-0.5.2.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.2/SHA256SUMS) · [Upgrade guide](docs/migration.md)
+**[v0.5.3 release](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.3)** · [cpp20 source ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.3/pc98-localization-toolkit-0.5.3.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.3/SHA256SUMS) · [Upgrade guide](docs/migration.md)
 
-## New in 0.5.2
+## New in 0.5.3
 
-On Windows, [GARbro](#garbro) can list archive entries, extract selected files, export PNGs and cross-check ALD payloads. The v0.5.2 ZIP uses external DLLs. The current branch can build them during installation.
+On Windows, installing the image skill now builds [GARbro](#garbro) automatically. No separate DLL download is needed. The installer uses the pinned submodule when available and can fetch missing source and dependencies on the first run. It reuses verified files offline.
+
+If the optional build fails, the installer explains why and installs the base skills. Use `--garbro required` to stop on failure, or `--garbro off` for an offline base installation. [Upgrading from 0.5.2](docs/migration.md#updating-to-053)
 
 ## Start a localization project
 
@@ -35,7 +37,7 @@ The [offline walkthrough](docs/workflows-0.5.md) demonstrates sliding context wi
 
 Install Python 3.11 or newer. The bundled examples ship synthetic scripts, translations, and licensed bitmap fonts, so they run completely offline without a game disc, IDA, an emulator, or a C++ compiler.
 
-Current branch **main**. Clone this branch to build the C++26 reflection extension. The v0.5.2 release ZIP comes from `cpp20` and also runs with Python alone.
+Current branch **main**. Clone this branch to build the C++26 reflection extension. The v0.5.3 release ZIP comes from `cpp20` and also runs with Python alone.
 
 ```sh
 git clone --branch main https://github.com/flourinee/pc98-localization-toolkit.git
@@ -119,11 +121,13 @@ The Tk editor confirms the current row with `Ctrl+Enter` and exports to a fresh 
 
 | Branch | Purpose |
 |---|---|
-| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | Recommended branch for daily work and the source for v0.5.2. Includes the optional C++20 native accelerator. |
+| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | Recommended branch for daily work and the source for v0.5.3. Includes the optional C++20 native accelerator. |
 | [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | Python-only branch with the same localization commands and no C++ source or build steps. |
 | [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | Experimental C++26 branch using `<meta>` static reflection for record field names and tuple conversion. |
 
 ## Install or update skills
+
+Windows installations that include image support may access GitHub and NuGet. Use [the GARbro options](#garbro) to control this step. A dry run stays offline.
 
 To install only script extraction and layout tools, pass `--skill build-pc98-text-toolchain`. For translation and proofreading, pass `--skill translate-pc98-text`; required dependencies are added automatically. See [task presets, smaller installs, and sparse checkouts](docs/skill-selection.md#english-quick-guide).
 
@@ -154,7 +158,7 @@ python scripts/install.py verify
 
 The native manifest ties the compiled extension to the exact Git commit, platform, and Python ABI. See [build options and benchmarks](docs/cpp-migration.md) when switching compilers or Python versions.
 
-Version 0.5.2 uses native API version 2. After pulling updates, rebuild the extension and invoke the **installed** tools in a fresh Python process. Control backend selection via `PC98_BACKEND`:
+Version 0.5.3 uses native API version 2. After pulling updates, rebuild the extension and invoke the **installed** tools in a fresh Python process. Control backend selection via `PC98_BACKEND`:
 
 | Value | Behavior |
 |---|---|
@@ -233,9 +237,9 @@ Bundled synthetic tests verify toolkit behavior; each game project still needs i
 
 ## GARbro
 
-**Optional, Windows only.** Use the [built-in image tools](skills/rebuild-pc98-images/references/alicesoft-formats.md) for known formats. GARbro can inspect unfamiliar archives and independently check ALD files. This feature is available from v0.5.2.
+**Optional, Windows only.** Use [the built-in tools](skills/rebuild-pc98-images/references/alicesoft-formats.md) for known formats. GARbro lets you list archive entries, export resources and PNGs, and cross-check ALD payloads. Original files stay read-only.
 
-**1. Install and test.** With the current branch on Windows, installing the image skill also builds GARbro by default. The installer uses the pinned submodule when available. Otherwise it fetches that revision from GitHub into a temporary folder. Missing packages come from NuGet. Automatic builds need Visual Studio Build Tools with MSBuild and a .NET Framework 4.7–4.8.1 targeting pack. The bridge uses the .NET Framework compiler at runtime. No C++ extension is needed.
+**1. Install and test.** Both full installations and image-only installations build GARbro by default. The installer uses the pinned submodule when available. Otherwise it fetches that revision from GitHub into a temporary folder. Missing packages come from NuGet. Automatic builds need Visual Studio Build Tools with MSBuild and a .NET Framework 4.7–4.8.1 targeting pack. The bridge uses the .NET Framework compiler at runtime. No C++ extension is needed.
 
 The example below uses an isolated target. If setup fails, the installer reports the reason and keeps the base skills usable. Use `--garbro required` to stop on failure or `--garbro off` to omit the libraries. See [installation details](docs/installation.md#garbro).
 
@@ -245,6 +249,8 @@ python scripts/install.py install --target $skills --skill rebuild-pc98-images
 python scripts/check_garbro.py --skills-dir $skills
 $tool = Join-Path $skills 'rebuild-pc98-images/scripts/garbro.py'
 ```
+
+In the installer output, `garbro.status` shows `built` for a new build, `reused` for an existing one, or `unavailable` with the reason for a failed build. To use the managed DLLs, omit `--garbro-dir` and clear any old `garbro_directory` setting.
 
 **2. Inspect your archive.** Set the path, run `list`, then look up entry numbers in `work/catalog/manifest.json`. The following example assumes that entry 0 is an image. Use a new output directory for each run.
 
@@ -278,7 +284,7 @@ The [main CI workflow](https://github.com/flourinee/pc98-localization-toolkit/ac
 
 ## Versions and releases
 
-[v0.5.2](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.2) is tagged on `cpp20`. Both the release notes and `SOURCE_MANIFEST.json` record the exact Git commit. Place the release ZIP and `SHA256SUMS` together in a folder such as `dist/` and verify them from the repository root:
+[v0.5.3](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.3) is tagged on `cpp20`. Both the release notes and `SOURCE_MANIFEST.json` record the exact Git commit. Place the release ZIP and `SHA256SUMS` together in a folder such as `dist/` and verify them from the repository root:
 
 ```sh
 python scripts/build_release.py --verify-dir dist
