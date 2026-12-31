@@ -16,7 +16,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(skills: Path, directory: Path, root: Path) -> None:
+def run(skills: Path, directory: Path | None, root: Path) -> None:
     sys.path.insert(0, str(skills / "pc98-runtime"))
     from pc98_toolkit.formats.archives import read_ald
     from pc98_toolkit.formats.qnt import encode_qnt
@@ -30,7 +30,7 @@ def run(skills: Path, directory: Path, root: Path) -> None:
             {
                 "format": "pc98-skill-options-v1",
                 "skill": "rebuild-pc98-images",
-                "options": {"garbro_directory": str(directory)},
+                "options": {"garbro_directory": str(directory)} if directory else {},
             }
         )
     )
@@ -107,8 +107,8 @@ def run(skills: Path, directory: Path, root: Path) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--garbro-dir", required=True, type=Path)
+    parser.add_argument("--garbro-dir", type=Path, help="Omit to exercise installer-managed libraries")
     parser.add_argument("--skills-dir", default=ROOT / "skills", type=Path)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="pc98-garbro-check-") as path:
-        run(args.skills_dir.resolve(), args.garbro_dir.resolve(), Path(path))
+        run(args.skills_dir.resolve(), args.garbro_dir.resolve() if args.garbro_dir else None, Path(path))

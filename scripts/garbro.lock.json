@@ -1,0 +1,48 @@
+{
+  "revision": "b09ee4570ccb1daf6ac56710ee8934dc0b8baeb0",
+  "source_sha256": "660f084659a7d5398e4183e12bbc20be0469d95721f046fcd76fbf1d267e54ea",
+  "packages": [
+    {
+      "id": "NAudio",
+      "version": "1.10.0",
+      "member": "lib/net35/NAudio.dll",
+      "sha256": "e4a80eed41dad794695f9c114432de4667d20bdfa80825aa94d159708cf29217"
+    },
+    {
+      "id": "NVorbis",
+      "version": "0.10.4",
+      "member": "lib/net45/NVorbis.dll",
+      "sha256": "e99a2e00959a3607ba0c59cb1c3af7e6e7f8bece8a7f5d913e9e1a86e11e8e50"
+    },
+    {
+      "id": "SharpZipLib",
+      "version": "1.3.3",
+      "member": "lib/net45/ICSharpCode.SharpZipLib.dll",
+      "sha256": "1d61104ca87d2adc20ff3225d3bf5d0221fea1bd92856140a8b806e9780832be"
+    },
+    {
+      "id": "System.Buffers",
+      "version": "4.5.1",
+      "member": "lib/netstandard1.1/System.Buffers.dll",
+      "sha256": "c30b3dd2c7e2f4cee4b823d692fd42118309b42ab1f5007f923d329a5b0d6b12"
+    },
+    {
+      "id": "System.Memory",
+      "version": "4.5.4",
+      "member": "lib/netstandard1.1/System.Memory.dll",
+      "sha256": "dec0847f33b8823e4260672d97d657411461c00ada3107ec7bbcb32a845eeb91"
+    },
+    {
+      "id": "System.Runtime.CompilerServices.Unsafe",
+      "version": "4.6.0",
+      "member": "lib/netstandard1.0/System.Runtime.CompilerServices.Unsafe.dll",
+      "sha256": "1538d078cbafaa72b1a6856c561fce950db534c699885b4e76fed5759f88bf76"
+    },
+    {
+      "id": "System.ValueTuple",
+      "version": "4.5.0",
+      "member": "lib/netstandard1.0/System.ValueTuple.dll",
+      "sha256": "9e21fa9767d4e76bc0cee065c1d40cc34384a114bfec4d70e6c981168a926802"
+    }
+  ]
+}

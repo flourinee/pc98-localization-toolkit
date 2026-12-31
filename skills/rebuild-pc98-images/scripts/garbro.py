@@ -21,7 +21,7 @@ def main() -> int:
         help="列目录、导出封包条目、单图转 PNG 或核对 ALD",
     )
     parser.add_argument("source", type=Path)
-    parser.add_argument("--garbro-dir", type=Path, required=True, help="含 GameRes.dll 和插件的可信目录")
+    parser.add_argument("--garbro-dir", type=Path, help="含 GameRes.dll 和插件的可信目录，默认使用安装器准备的 DLL")
     parser.add_argument("--out-dir", type=Path, required=True, help="新目录，存放 manifest.json 和导出文件")
     select = parser.add_mutually_exclusive_group()
     select.add_argument("--index", type=int, action="append", help="从 0 开始的条目编号，可重复指定")
@@ -37,7 +37,7 @@ def main() -> int:
         result = garbro.read(
             args.source,
             args.out_dir,
-            args.garbro_dir,
+            args.garbro_dir or Path(__file__).resolve().parents[1] / "garbro",
             Path(__file__).with_name("GarbroReader.cs"),
             mode="png" if args.png else args.command,
             indices=args.index or (),

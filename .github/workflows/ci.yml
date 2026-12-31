@@ -47,6 +47,18 @@ jobs:
         run: python scripts/build_release.py --out dist
       - name: Verify release
         run: python scripts/build_release.py --verify-dir dist
+      - name: Build GARbro and exercise the installed reader
+        if: runner.os == 'Windows' && matrix.python == '3.11'
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP "GARbro skills"
+          python scripts/install.py install --skill rebuild-pc98-images --target $target --garbro required
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/install.py verify --target $target
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/check_garbro.py --skills-dir $target
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/install.py uninstall --target $target
       - name: Retain reports
         if: always()
         uses: actions/upload-artifact@v7
