@@ -124,6 +124,40 @@ class StaticInterpreterTests(unittest.TestCase):
                 # A single successful path does not prove the entire graph.
                 self.assertTrue(execute(self.adapter(), data, initial_state={"choice": False})["ok"])
 
+    def test_triage_counts_one_first_failure_per_file_and_separates_bad_operands(self):
+        folder = self.root / "scripts"
+        (folder / "sub").mkdir(parents=True)
+        (folder / "A.BIN").write_bytes(b"\x10\xff\xff\xab\xff\xab")
+        (folder / "sub/B.BIN").write_bytes(b"\xff\xab\x10")
+        (folder / "C.BIN").write_bytes(b"\x10")
+        (folder / "D.BIN").write_bytes(self.data)
+        (folder / "notes.txt").write_bytes(b"\xff\xab")
+        report = self.root / "triage.json"
+        args = (
+            "triage",
+            "--spec",
+            self.path,
+            "--input-dir",
+            folder,
+            "--glob",
+            "**/*.BIN",
+            "--prefix-bytes",
+            2,
+            "--samples",
+            1,
+            "--output",
+        )
+        self.cli(*args, report, expected=1)
+        result = read_json(report)
+        self.assertEqual((result["checked"], result["decoded"]), (4, 1))
+        common, broken = result["groups"]
+        self.assertEqual((common["prefix"], common["count"]), ("FFAB", 2))
+        self.assertEqual(common["samples"], [{"file": "A.BIN", "offset": 2, "hex_offset": "0x2"}])
+        self.assertEqual((broken["kind"], broken["prefix"]), ("invalid_operand", "10"))
+        self.assertEqual(len(result["problems"]), 3)
+        self.cli(*args, folder / "D.BIN", expected=2)
+        self.assertEqual((folder / "D.BIN").read_bytes(), self.data)
+
     def test_unknown_bytes_remain_explicit_and_cannot_certify_op_audit(self):
         adapter = self.adapter()
         data = b"\xff\x00"

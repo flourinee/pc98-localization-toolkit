@@ -13,6 +13,7 @@ from typing import Any
 from . import report_logs
 from .font_codec import load_map
 from .io import atomic_json, digest, json_bytes, protect_inputs, publish_directory, read_json, sha256_file
+from .op_triage import triage
 from .options import ConfiguredParser, configured_args
 from .page_graph import read_pages
 from .static_adapter import SpecAdapter
@@ -131,13 +132,20 @@ def decode(
 def _interpreter_parser(default_spec: Path | None) -> ConfiguredParser:
     parser = ConfiguredParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
-    for command in ("build", "decode", "cfg", "run", "relocate", "explore"):
+    for command in ("build", "decode", "cfg", "run", "relocate", "explore", "triage"):
         child = subparsers.add_parser(command)
         child.add_argument("--spec", type=Path, default=default_spec, required=default_spec is None)
         if command == "build":
             child.add_argument("--out-dir", type=Path, required=True)
             continue
         report_logs.add_log_options(child)
+        if command == "triage":
+            child.add_argument("--input-dir", type=Path, required=True, help="递归扫描脚本目录")
+            child.add_argument("--glob", default="**/*", help="相对文件名匹配规则，例如 **/*.BIN")
+            child.add_argument("--prefix-bytes", type=int, default=1)
+            child.add_argument("--samples", type=int, default=3, help="每组最多列出几个样本")
+            child.add_argument("--output", type=Path, required=True)
+            continue
         child.add_argument("--font-map", type=Path, help="Decode localized streams or encode edits with this map")
         child.add_argument("--input", type=Path, required=True)
         child.add_argument("--output", type=Path, required=True)
@@ -199,6 +207,28 @@ def main(
             spec = load_spec(args.spec)
             if expected_spec_sha256 is not None:
                 require(spec.inputs[0]["sha256"] == expected_spec_sha256, "generated interpreter spec changed")
+            if args.command == "triage":
+                require(
+                    not args.log_dir or not args.log_dir.resolve().is_relative_to(args.input_dir.resolve()),
+                    "请把日志写在脚本目录外",
+                )
+                result = triage(spec, args.input_dir, args.output, args.glob, args.prefix_bytes, args.samples)
+                atomic_json(args.output, result)
+                if args.log_dir or args.summary:
+                    report_logs.emit(result, args, args.output)
+                else:
+                    print(
+                        json.dumps(
+                            {
+                                "checked": result["checked"],
+                                "decoded": result["decoded"],
+                                "top": result["groups"][:5],
+                                "output": str(args.output),
+                            },
+                            ensure_ascii=False,
+                        )
+                    )
+                return 0 if result["ok"] else 1
             data = args.input.read_bytes()
             file_name = args.file_name or args.input.name
             parts = PurePosixPath(file_name)
