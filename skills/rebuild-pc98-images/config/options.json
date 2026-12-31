@@ -2,6 +2,14 @@
   "format": "pc98-option-catalog-v1",
   "skill": "rebuild-pc98-images",
   "options": {
+    "garbro_directory": {
+      "type": "string",
+      "path": true,
+      "nullable": true,
+      "default": null,
+      "description": "用户指定的可信 GARbro 目录，仅运行 garbro.py 时读取。",
+      "used_by": "garbro.py → --garbro-dir"
+    },
     "extract_cg": {
       "type": "boolean",
       "default": false,
@@ -52,6 +60,10 @@
     }
   },
   "tools": {
+    "garbro.py": {
+      "arguments": {"garbro_dir": "garbro_directory"},
+      "context": {}
+    },
     "indexed_compare.py": {
       "arguments": {
         "previews": "previews",
