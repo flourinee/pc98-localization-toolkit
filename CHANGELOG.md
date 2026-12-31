@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Check stage-specific evidence when completing or reopening projects. Use the trust-ai preset to retain the previous mandatory checks. Review independence remains a separate setting.
+- Add poc, standard, release and trust-ai presets. Shorten the 14 skill entry points and link to task-specific instructions.
+- Group first decode failures across script directories. Export whole scenes to assigned translators and check terminology, ownership and review records before merging.
+
 - Enable `require_independent_review` by default across project, translation and release option catalogs and `audit_translation.py`. Projects that intentionally use single-actor self-review should set `require_independent_review: false` (or pass `--no-require-independent-review`); setting `skip_second_pass_and_review: true` automatically disables the default review requirement unless a review method is also explicitly requested.
 
 - Check cached script records against the exact input and rebuilt bytes. Reject edits outside text records. Compare packed script readback with expected consumer units and an optional independent engine reader, preserving message boundaries.

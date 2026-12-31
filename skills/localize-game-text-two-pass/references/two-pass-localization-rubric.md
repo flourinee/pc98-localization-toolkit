@@ -41,7 +41,7 @@ Adjust word order, diction, connectives, rhythm, and punctuation for natural Chi
 
 ### Requirement 3: language differences, syntax, and coherence
 
-Follow the [Japanese/Chinese localization guidance](../SKILL.md#日译中的语言差异与润色): account for differences between Chinese and Japanese and use the target language's strengths to improve localization and polish. Consider word order, sentence patterns, omission, modifier attachment, information organization, tone, and rhythm in context. Choose natural target-language constructions, collocations, and transitions rather than copying source structures or applying one conversion template.
+Follow the [Japanese/Chinese localization guidance](japanese-chinese-localization.md): account for differences between Chinese and Japanese and use the target language's strengths to improve localization and polish. Consider word order, sentence patterns, omission, modifier attachment, information organization, tone, and rhythm in context. Choose natural target-language constructions, collocations, and transitions rather than copying source structures or applying one conversion template.
 
 Within requirement 3, avoid mechanically carrying Japanese predicate-final ordering (SOV) into Chinese, mechanical passive constructions, and disconnected fragments that break semantic coherence. Identify semantic roles, focus, and clause relationships before choosing natural Chinese syntax. Retain meaningful passive voice and source-supported pauses or short sentences; do not join text across structural or branch boundaries merely to make it longer.
 
