@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
+import json
+import sys
+import unittest
 from contextlib import redirect_stdout
 from io import StringIO
-import json
 from pathlib import Path
-import sys
 from types import SimpleNamespace
-import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -30,9 +30,12 @@ class OptionalCapabilities(unittest.TestCase):
             self.assertFalse(doctor.inspect(require_unicorn=True)["ok"])
             self.assertTrue(doctor.inspect(require_tk=True)["ok"])
             stub.uc_arch_supported = lambda arch: arch == 4
-            with patch.object(sys, "argv", ["doctor", "--require-tk", "--require-unicorn"]), \
-                    redirect_stdout(StringIO()) as output:
+            with (
+                patch.object(sys, "argv", ["doctor", "--require-tk", "--require-unicorn"]),
+                redirect_stdout(StringIO()) as output,
+            ):
                 self.assertEqual(doctor.main(), 0)
-            self.assertEqual(json.loads(output.getvalue())["optional_capabilities"],
-                             {"tk": {"available": True, "version": "8.6"},
-                              "unicorn": {"available": True, "version": "2"}})
+            self.assertEqual(
+                json.loads(output.getvalue())["optional_capabilities"],
+                {"tk": {"available": True, "version": "8.6"}, "unicorn": {"available": True, "version": "2"}},
+            )

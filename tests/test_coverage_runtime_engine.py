@@ -1,33 +1,39 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Malformed backends, VM transitions and bounded CLI execution."""
 
+import json
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
 from io import StringIO
-import json
 from unittest.mock import patch
 
-from helpers import ROOT
-from test_coverage_runtime_audits import RuntimeCase
-from pc98_toolkit.engine_adapter import DemoAdapter, AdapterError, Reference, Token, self_test, StructuralFixup
-from pc98_toolkit import static_vm as vm, static_op_spec as op, static_interpreter as cli
+from helpers import ROOT, RuntimeCase
+
+from pc98_toolkit import static_interpreter as cli
+from pc98_toolkit import static_op_spec as op
+from pc98_toolkit import static_vm as vm
+from pc98_toolkit.engine_adapter import AdapterError, DemoAdapter, Reference, StructuralFixup, Token, self_test
 from pc98_toolkit.static_adapter import SpecAdapter
 
 
 class AdapterEdges(RuntimeCase):
     def test_decoder_progress_and_boundaries(self):
         adapter = DemoAdapter()
-        for bad, message in ((Token("control", 0, 0, b""), "progress"),
-                             (Token("control", 0, 1, b"xx"), "length"),
-                             (Token("control", 0, 1, b"y"), "bytes"),
-                             (Token("control", 1, 1, b"x"), "coverage gap")):
+        for bad, message in (
+            (Token("control", 0, 0, b""), "progress"),
+            (Token("control", 0, 1, b"xx"), "length"),
+            (Token("control", 0, 1, b"y"), "bytes"),
+            (Token("control", 1, 1, b"x"), "coverage gap"),
+        ):
             with patch.object(adapter, "decode_next", return_value=bad), self.assertRaisesRegex(AdapterError, message):
                 adapter.parse(b"x")
+
         # A third-party token can supply its own validator. The final stream bound must still hold.
         class CustomToken(Token):
             def validate(self, source):
                 if self.raw != source:
                     raise ValueError("bad signature")
+
         with patch.object(adapter, "decode_next", return_value=CustomToken("control", 0, 2, b"x")):
             with self.assertRaisesRegex(AdapterError, "parser ended"):
                 adapter.parse(b"x")
@@ -40,10 +46,12 @@ class AdapterEdges(RuntimeCase):
     def test_consumers_cannot_redefine_controls(self):
         adapter = DemoAdapter()
         control = Token("control", 0, 1, b"\0", "end", metadata={"id": "c1", "opcode": "end"})
-        for after, error in ((replace(control, name="skip"), "kind/order"),
-                             (replace(control, metadata={"id": "other"}), "identity"),
-                             (replace(control, metadata={"id": "c1"}), "opcode"),
-                             (replace(control, metadata={**control.metadata, "wait": 3}), "semantics")):
+        for after, error in (
+            (replace(control, name="skip"), "kind/order"),
+            (replace(control, metadata={"id": "other"}), "identity"),
+            (replace(control, metadata={"id": "c1"}), "opcode"),
+            (replace(control, metadata={**control.metadata, "wait": 3}), "semantics"),
+        ):
             with self.assertRaisesRegex(AdapterError, error):
                 adapter.verify_rebuild(b"\0", b"\0", source_tokens=[control], target_tokens=[after])
         unknown = replace(control, kind="unknown")
@@ -73,10 +81,20 @@ class AdapterEdges(RuntimeCase):
         self.assertFalse(report["checks"]["encoded_text"])
 
     def test_legacy_override_and_selftest(self):
-        class Legacy(DemoAdapter):
-            def verify_rebuild(self, original, rebuilt, *, no_edit=False, fixups=(), **kwargs):
-                super().verify_rebuild(original, rebuilt, no_edit=no_edit, fixups=fixups)
-        self.assertTrue(Legacy().audit_rebuild(b"abc", b"abc", {})["ok"])
+        class CustomVerifier(DemoAdapter):
+            def verify_rebuild(
+                self, original, rebuilt, *, no_edit=False, fixups=(), source_tokens=None, target_tokens=None
+            ):
+                super().verify_rebuild(
+                    original,
+                    rebuilt,
+                    no_edit=no_edit,
+                    fixups=fixups,
+                    source_tokens=source_tokens,
+                    target_tokens=target_tokens,
+                )
+
+        self.assertTrue(CustomVerifier().audit_rebuild(b"abc", b"abc", {})["ok"])
         with patch.object(DemoAdapter, "encode_text", lambda self, text, token: text.encode()):
             with self.assertRaisesRegex(AssertionError, "collision"):
                 self_test()
@@ -97,8 +115,11 @@ class StaticExecution(RuntimeCase):
         with self.assertRaisesRegex(AdapterError, "changed"):
             cli.build(self.path, self.root, expected_sha256="stale")
         with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
-            cli.main(["decode", "--input", str(self.scene), "--output", str(self.root / "a")],
-                     default_spec=self.path, expected_spec_sha256="stale")
+            cli.main(
+                ["decode", "--input", str(self.scene), "--output", str(self.root / "a")],
+                default_spec=self.path,
+                expected_spec_sha256="stale",
+            )
 
     def test_cli_paths(self):
         self.cli("static_interpreter", "build", "--spec", self.path, "--out-dir", self.root / "built")
@@ -111,12 +132,22 @@ class StaticExecution(RuntimeCase):
         self.cli("static_interpreter", "run", *args, expected=1)
         self.cli("static_interpreter", "cfg", *args, "--file-name", "../file", expected=2)
         with redirect_stdout(StringIO()):
-            self.assertEqual(0, cli.main(["decode", *map(str, args)],
-                                         expected_spec_sha256=self.spec.inputs[0]["sha256"]))
+            self.assertEqual(
+                0, cli.main(["decode", *map(str, args)], expected_spec_sha256=self.spec.inputs[0]["sha256"])
+            )
 
     def test_byte_range_and_invalid_effect(self):
-        self.spec.data["rules"].append(dict(name="letters", kind="text", match={"ranges": [[65, 90]]},
-            text={"length": 1}, operands=[], evidence=["fixture"], semantics={"effects": [], "flow": {"type": "next"}}))
+        self.spec.data["rules"].append(
+            dict(
+                name="letters",
+                kind="text",
+                match={"ranges": [[65, 90]]},
+                text={"length": 1},
+                operands=[],
+                evidence=["fixture"],
+                semantics={"effects": [], "flow": {"type": "next"}},
+            )
+        )
         adapter = SpecAdapter(replace(self.spec, data=op.validate_spec(self.spec.data)))
         self.assertEqual(adapter.rebuild(b"A", {0: "B"}), b"B")
         self.assertEqual(adapter.references(b"\xff"), [])
@@ -129,9 +160,11 @@ class StaticExecution(RuntimeCase):
         self.assertTrue(vm.evaluate({"op": "and", "args": [True, True]}, {}, {}))
         self.assertIs(vm.evaluate({"op": "or", "args": [False, {"var": "x"}]}, {}, {"x": vm.UNKNOWN}), vm.UNKNOWN)
         semantics = self.spec.data["rules"][0]["semantics"]
-        for flow, expect in (({"type": "return"}, "unresolved_return"),
-                             ({"type": "unresolved", "reason": "unrecovered"}, "unresolved_semantics"),
-                             ({"type": "jump", "target": {"op": "div", "args": [1, 0]}}, "target_evaluation")):
+        for flow, expect in (
+            ({"type": "return"}, "unresolved_return"),
+            ({"type": "unresolved", "reason": "unrecovered"}, "unresolved_semantics"),
+            ({"type": "jump", "target": {"op": "div", "args": [1, 0]}}, "target_evaluation"),
+        ):
             semantics["flow"] = flow
             adapter = SpecAdapter(replace(self.spec, data=op.validate_spec(self.spec.data)))
             graph = vm.control_flow(adapter, b"\0", entry=1)

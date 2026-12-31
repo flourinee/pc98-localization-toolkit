@@ -8,7 +8,6 @@ import csv
 import json
 from pathlib import Path
 
-
 REQUIRED = {"file", "offset", "original_text"}
 ADDED = (
     "batch_id",
@@ -79,9 +78,7 @@ def main() -> int:
             parser.error("character bible must be a JSON object keyed by speaker")
         character_bible = {str(key): str(value) for key, value in data.items()}
 
-    row_by_id = {
-        str(row.get("id") or f"{row.get('file')}:{row.get('offset')}"): row for row in rows
-    }
+    row_by_id = {str(row.get("id") or f"{row.get('file')}:{row.get('offset')}"): row for row in rows}
     groups: dict[str, list[tuple[int, dict[str, str]]]] = {}
     group_order: list[str] = []
     for original_index, row in enumerate(rows):
@@ -93,12 +90,7 @@ def main() -> int:
 
     ordered: list[dict[str, str]] = []
     for group in group_order:
-        siblings = [
-            row
-            for _, row in sorted(
-                groups[group], key=lambda pair: (integer(pair[1]["offset"]), pair[0])
-            )
-        ]
+        siblings = [row for _, row in sorted(groups[group], key=lambda pair: (integer(pair[1]["offset"]), pair[0]))]
         for position, row in enumerate(siblings):
             before = siblings[max(0, position - args.window) : position]
             after = siblings[position + 1 : position + 1 + args.window]

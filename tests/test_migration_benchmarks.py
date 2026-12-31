@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Exercise benchmark protocol, tiny fixtures, real CLI output and negative evidence."""
+
 import contextlib
 import io
 import json
 import os
-from pathlib import Path
 import runpy
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from helpers import ROOT
@@ -17,8 +18,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import benchmark_entries as entries
 import benchmark_workflows as workflows
 import install
+
 import migration_cases
 from migration_fixtures import prepare
+
 from pc98_toolkit import disc, native
 
 
@@ -70,24 +73,46 @@ class Benchmarks(unittest.TestCase):
         manifest.write_text('{"api": 2}')
         with patch.object(install, "install", stage), patch.object(install, "verify", return_value={"ok": True}):
             cli = ["bench", "--manifest", str(manifest), "--out", str(self.out)]
-            with patch.object(workflows, "measure", return_value={"results": {}}), \
-                    patch.object(sys, "argv", [*cli, "disc-22-0-track"]):
+            with (
+                patch.object(workflows, "measure", return_value={"results": {}}),
+                patch.object(sys, "argv", [*cli, "disc-22-0-track"]),
+            ):
                 workflows.main()
             self.assertEqual(json.loads(self.out.read_bytes())["extension"], {"api": 2})
+
             def child(args, check):
                 Path(args[-1]).write_text("{}")
 
-            with patch.object(entries.subprocess, "run", child), patch("bundle.source_git", return_value=None), \
-                    patch.object(sys, "argv", [*cli, "--quick", "guide-1-2-1"]):
+            with (
+                patch("subprocess.run", child),
+                patch("bundle.source_git", return_value=None),
+                patch.object(sys, "argv", [*cli, "--quick", "guide-1-2-1"]),
+            ):
                 entries.main()
             self.assertEqual(json.loads(self.out.read_bytes())["extension"], {"api": 2})
 
     def test_small_entries(self):
         self.launch(entries, "fields-16")
         self.assertIn("fields-16", json.loads(self.out.read_bytes())["cases"])
-        self.launch(entries, "--worker", str(ROOT / "skills"), "disc-24-64", "terms-8-64", "guide-1-8-3",
-                    "glyph-1", "fat-12", "fat-16", "encoding-2", "vm-5", "archive-8-batch", "archive-8-single",
-                    "pms8-16-stripe-decode", "pms16-16-random-encode", "vsp-16-flat-encode", "qnt-16-alpha-decode")
+        self.launch(
+            entries,
+            "--worker",
+            str(ROOT / "skills"),
+            "disc-24-64",
+            "terms-8-64",
+            "guide-1-8-3",
+            "glyph-1",
+            "fat-12",
+            "fat-16",
+            "encoding-2",
+            "vm-5",
+            "archive-8-batch",
+            "archive-8-single",
+            "pms8-16-stripe-decode",
+            "pms16-16-random-encode",
+            "vsp-16-flat-encode",
+            "qnt-16-alpha-decode",
+        )
         rows = json.loads(self.out.read_bytes())
         self.assertEqual(rows["archive-8-single"]["output"], rows["archive-8-batch"]["output"])
         self.assertEqual(len(entries.measure("fields-16", ["python"], False)["results"]["python"]["ms"]), 11)
@@ -95,9 +120,9 @@ class Benchmarks(unittest.TestCase):
             migration_cases.workload("missing-1")
         with patch.object(disc, "mode1_payloads", create=True) as unused:
             unused.return_value = bytes(2048)
-            self.assertEqual(len(migration_cases.workload("disc-22-32")[1]()), 2048)
+            self.assertEqual(migration_cases.workload("disc-22-32")[1](), bytes(2048))
         with patch("lzss_toolkit.compress", return_value=b"x"), patch("lzss_toolkit.decompress", return_value=b"y"):
-            self.assertEqual(migration_cases.workload("lzss-4")[1](), [b"y"]*4)
+            self.assertEqual(migration_cases.workload("lzss-4")[1](), [b"y"] * 4)
 
     def test_invalid_install_and_drift(self):
         with patch.object(install, "install"), patch.object(install, "verify", return_value={"ok": False}):

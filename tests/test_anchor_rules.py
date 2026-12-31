@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-only
-import unittest
-from typing import Any
-from helpers import skill, SKILLS, cli_run, dump
-from pathlib import Path
 import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+
+from helpers import SKILLS, cli_run, dump, skill
 
 tool = skill("localize-game-text-two-pass", "text_structure")
 

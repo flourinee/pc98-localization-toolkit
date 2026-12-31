@@ -3,15 +3,16 @@
 
 from __future__ import annotations
 
+import re
 from copy import deepcopy
 from dataclasses import dataclass
 from importlib.util import cache_from_source
 from pathlib import Path
-import re
 from tempfile import TemporaryDirectory
 from typing import Any
 
-from . import audit_ops, static_interpreter, text_manifest as tm
+from . import audit_ops, static_interpreter
+from . import text_manifest as tm
 from .contracts import TextManifest
 from .errors import require
 from .font_codec import load_map

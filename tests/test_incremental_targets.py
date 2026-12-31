@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
 
 from test_relocation import DATA, SPEC, digest
+
 from pc98_toolkit import relocation, targets
+from pc98_toolkit.errors import ToolkitError
 from pc98_toolkit.io import atomic_json, read_json, sha256_file
 
 
@@ -55,7 +57,7 @@ class TargetImpact(unittest.TestCase):
             with self.assertRaises((OSError, ValueError)):
                 targets.save_impact(self.plan, self.previous, output)
         for output in (self.previous, self.previous / "sub", self.root):
-            with self.assertRaises(ValueError):
+            with self.assertRaises(ToolkitError):
                 targets.build_targets(self.plan, output, baseline=self.previous)
 
     def test_mapped_identity_change_rebuilds_even_when_target_text_matches(self):

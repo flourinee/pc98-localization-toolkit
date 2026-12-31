@@ -4,20 +4,19 @@
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
+import sys
 import tempfile
 import zipfile
 from pathlib import Path
 
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit import options as runtime_options  # noqa: F401 - legacy import
-from pc98_toolkit.font_package import ReleaseError, copy_file, copy_options_runtime as _copy_runtime
+from pc98_toolkit.font_package import ReleaseError, copy_file
+from pc98_toolkit.font_package import copy_options_runtime as _copy_runtime
 from pc98_toolkit.io import CLI_ERRORS, publish_file
-
 
 TTF_HASH = "F6CEE919184896FBCB2DD9CA3F9EC51E697665C56215D13941D5837C4C12C42D"
 PCF_HASH = "B06542A4A5E75E64FF7D1E2A4335F47F75761BBA4D3EDFAA9369DFE2E4FDEF4B"
@@ -74,8 +73,7 @@ def verify_assets(skill_root: Path) -> dict[str, object]:
     actual_pcf = sha256(pcf)
     if actual_ttf != TTF_HASH or actual_pcf != PCF_HASH:
         raise ReleaseError(
-            "source font hash mismatch: "
-            f"TTF={actual_ttf} (expected {TTF_HASH}), PCF={actual_pcf} (expected {PCF_HASH})"
+            f"source font hash mismatch: TTF={actual_ttf} (expected {TTF_HASH}), PCF={actual_pcf} (expected {PCF_HASH})"
         )
     return {
         "skill_root": str(skill_root),
@@ -107,7 +105,7 @@ def stage_release(skill_root: Path, root: Path, interchange_dir: Path | None) ->
     copy_file(Path(__file__).resolve(), root / "source" / "package_gpl_release.py")
     for name in ("build_wqy_interchange.py", "build_font_interchange.py"):
         copy_file(skill_root / "scripts" / name, root / "source" / name)
-    copy_options_runtime(root / 'source', skill_root)
+    copy_options_runtime(root / "source", skill_root)
     adapter_source = skill_root / "scripts" / "font_container_adapter.py"
     copy_file(adapter_source, root / "source" / "font_container_adapter.py")
     if interchange_dir is not None:
@@ -135,30 +133,41 @@ def stage_release(skill_root: Path, root: Path, interchange_dir: Path | None) ->
             raise ReleaseError("glyph interchange binary hash disagrees with its manifest")
         for name in sorted(expected):
             copy_file(interchange_dir / name, root / "dist" / name)
-    building = """# Building and using the GPL source package
-
-License expression: GPL-2.0-only WITH Font-exception-2.0 for the font and derived glyphs; GPL-2.0-only for the bundled project Python tools.
-
-The package intentionally contains no original game bitmap, executable, script, disk image, or translated data. Supply any game template locally and do not redistribute a mixed output unless you have rights to the whole file.
-
-Example map workflow from this release root:
-
-```powershell
-python source/common/fontmap_tool.py collect --csv <translation.csv> --out required_chars.json
-python source/common/fontmap_tool.py build-map --chars required_chars.json --profile <GAME_FONT_LAYOUT.json> --out font_map.json
-python source/common/fontmap_tool.py render --template <USER_OWNED_TEMPLATE.BMP> --map font_map.json --font "source/fonts/WenQuanYi Bitmap Song 15px.ttf" --font-size 18 --scale 1 --render-mode native-mask --out <LOCAL_OUTPUT.BMP>
-```
-
-Use `--help` on each subcommand for the exact options in this source revision. Preserve NOTICE, AUTHORS, both license files, corresponding source, and modification notices when redistributing.
-"""
-    building += """
-
-Build an optional neutral WQY interchange. This is not a game's native font container:
-
-```powershell
-python source/build_wqy_interchange.py --map <font_map.json> --font "source/fonts/WenQuanYi Bitmap Song 15px.ttf" --common-root source --out-dir interchange
-```
-"""
+    building = "\n".join(
+        [
+            "# Building and using the GPL source package",
+            "",
+            "License expression: GPL-2.0-only WITH Font-exception-2.0 for the font and derived glyphs; "
+            "GPL-2.0-only for the bundled project Python tools.",
+            "",
+            "The package intentionally contains no original game bitmap, executable, script, disk image, "
+            "or translated data. Supply any game template locally and do not redistribute a mixed output "
+            "unless you have rights to the whole file.",
+            "",
+            "Example map workflow from this release root:",
+            "",
+            "```powershell",
+            "python source/common/fontmap_tool.py collect --csv <translation.csv> --out required_chars.json",
+            "python source/common/fontmap_tool.py build-map --chars required_chars.json "
+            "--profile <GAME_FONT_LAYOUT.json> --out font_map.json",
+            "python source/common/fontmap_tool.py render --template <USER_OWNED_TEMPLATE.BMP> --map font_map.json "
+            '--font "source/fonts/WenQuanYi Bitmap Song 15px.ttf" --font-size 18 --scale 1 '
+            "--render-mode native-mask --out <LOCAL_OUTPUT.BMP>",
+            "```",
+            "",
+            "Use `--help` on each subcommand for the exact options in this source revision. Preserve NOTICE, "
+            "AUTHORS, both license files, corresponding source, and modification notices when redistributing.",
+            "",
+            "",
+            "Build an optional neutral WQY interchange. This is not a game's native font container:",
+            "",
+            "```powershell",
+            "python source/build_wqy_interchange.py --map <font_map.json> "
+            '--font "source/fonts/WenQuanYi Bitmap Song 15px.ttf" --common-root source --out-dir interchange',
+            "```",
+            "",
+        ]
+    )
     (root / "BUILDING.md").write_text(building, encoding="utf-8", newline="\n")
 
 
@@ -173,7 +182,7 @@ def write_sums(root: Path) -> None:
 
 def deterministic_zip(root: Path, output: Path, *, force: bool = False) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='.font-release-', dir=output.parent) as temp:
+    with tempfile.TemporaryDirectory(prefix=".font-release-", dir=output.parent) as temp:
         staged = Path(temp) / output.name
         _write_zip(root, staged)
         publish_file(staged, output, overwrite=force)
@@ -193,7 +202,7 @@ def _write_zip(root: Path, output: Path) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument("command", choices=("verify", "package"))
     parser.add_argument("--skill-root", type=Path, default=Path(__file__).resolve().parents[2] / "build-pc98-fonts")
     parser.add_argument("--out", type=Path)
@@ -203,39 +212,51 @@ def main() -> int:
     parser.add_argument("--map", type=Path)
     parser.add_argument("--release-root", type=Path)
     args = configured_args(parser, "build-pc98-release", "package_gpl_release.py")
+    if args.pc98_options and not args.release_root:
+        source_mode = args.pc98_options["font_sources"]
+        if source_mode == "none" or (source_mode == "profile") != bool(args.profile):
+            parser.error("font_sources must match this source-package operation (wqy or profile)")
     try:
         if args.release_root:
             root = args.release_root.resolve()
-            if args.command != 'package' or args.out is None:
-                raise ReleaseError('--release-root requires package --out')
+            if args.command != "package" or args.out is None:
+                raise ReleaseError("--release-root requires package --out")
             if args.out.resolve().is_relative_to(root):
-                raise ReleaseError('repacked ZIP must be outside release root')
-            lines = (root / 'SHA256SUMS').read_text(encoding='utf-8').splitlines()
+                raise ReleaseError("repacked ZIP must be outside release root")
+            lines = (root / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
             expected = {}
             for line in lines:
-                value, name = line.split('  ', 1)
+                value, name = line.split("  ", 1)
                 target = (root / name).resolve()
                 if not target.is_relative_to(root) or name in expected:
-                    raise ReleaseError('unsafe/duplicate checksum entry')
+                    raise ReleaseError("unsafe/duplicate checksum entry")
                 expected[name] = value
                 if sha256(target) != value:
-                    raise ReleaseError('release checksum mismatch: ' + name)
-            actual = {p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file() and p.name != 'SHA256SUMS' and '__pycache__' not in p.parts and p.suffix != '.pyc'}
+                    raise ReleaseError("release checksum mismatch: " + name)
+            actual = {
+                p.relative_to(root).as_posix()
+                for p in root.rglob("*")
+                if p.is_file() and p.name != "SHA256SUMS" and "__pycache__" not in p.parts and p.suffix != ".pyc"
+            }
             if actual != set(expected):
-                raise ReleaseError('release contents differ from SHA256SUMS')
+                raise ReleaseError("release contents differ from SHA256SUMS")
             # Rebuild a clean staging tree so local Python caches cannot enter the ZIP.
-            with tempfile.TemporaryDirectory(prefix='pc98-font-repack-') as temp:
+            with tempfile.TemporaryDirectory(prefix="pc98-font-repack-") as temp:
                 staged = Path(temp) / root.name
                 for name in sorted(expected):
                     copy_file(root / name, staged / name)
-                copy_file(root / 'SHA256SUMS', staged / 'SHA256SUMS')
+                copy_file(root / "SHA256SUMS", staged / "SHA256SUMS")
                 deterministic_zip(staged, args.out.resolve(), force=args.force)
-            print(json.dumps({'ok': True, 'output_sha256': sha256(args.out)}, indent=2))
+            print(json.dumps({"ok": True, "output_sha256": sha256(args.out)}, indent=2))
             return 0
+        profile: dict[str, object] | None = None
         if args.profile:
             from pc98_toolkit.font_sources import load_profile, profile_inputs
+
             profile = load_profile(args.profile, distribution=True)
-            report: dict[str, object] = {'ok': True, 'sources': len(profile['sources'])}
+            sources = profile["sources"]
+            assert isinstance(sources, list)
+            report: dict[str, object] = {"ok": True, "sources": len(sources)}
         else:
             report = verify_assets(args.skill_root.resolve())
         if args.command == "package":
@@ -246,19 +267,24 @@ def main() -> int:
             if args.interchange_dir:
                 roots.append(args.interchange_dir.resolve())
             inputs = {p.resolve() for p in (args.profile, args.map) if p}
-            if args.profile:
+            if args.profile and profile is not None:
+                from pc98_toolkit.font_sources import profile_inputs
+
                 inputs.update(profile_inputs(profile, args.profile.parent))
             if output in inputs or any(output.is_relative_to(folder) for folder in roots):
-                raise ReleaseError('ZIP output must be separate from release inputs')
+                raise ReleaseError("ZIP output must be separate from release inputs")
             with tempfile.TemporaryDirectory(prefix="pc98-wqy-gpl-") as temporary:
                 root = Path(temporary) / ("pc98-font-sources" if args.profile else "pc98-wqy-common-gpl")
                 root.mkdir()
                 interchange_dir = args.interchange_dir.resolve() if args.interchange_dir else None
                 if interchange_dir is not None and not interchange_dir.is_dir():
                     raise ReleaseError(f"interchange directory does not exist: {interchange_dir}")
-                if args.profile:
+                if args.profile and profile is not None:
                     from package_font_sources import stage
-                    report.update(stage(args.profile, args.skill_root.resolve(), root, args.map, interchange_dir, profile=profile))
+
+                    report.update(
+                        stage(args.profile, args.skill_root.resolve(), root, args.map, interchange_dir, profile=profile)
+                    )
                 else:
                     stage_release(args.skill_root.resolve(), root, interchange_dir)
                 write_sums(root)

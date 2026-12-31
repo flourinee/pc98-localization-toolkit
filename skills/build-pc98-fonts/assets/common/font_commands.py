@@ -5,7 +5,6 @@ import argparse
 import json
 from pathlib import Path
 
-
 from common.pc98_font import (  # noqa: E402
     Bmp1Image,
     FontMap,
@@ -22,10 +21,9 @@ from common.pc98_font import (  # noqa: E402
     write_json,
 )
 
-
-from .collector import (CharacterCollector, _target_fields, collect_csv, collect_json,
-                       load_required_chars, parse_targets)
+from .collector import CharacterCollector, _target_fields, collect_csv, collect_json, load_required_chars, parse_targets
 from .glyph_render import render_glyph_mask
+
 
 def command_collect(args: argparse.Namespace) -> int:
     collector = CharacterCollector(args.encoding, args.selection)
@@ -66,8 +64,7 @@ def command_collect(args: argparse.Namespace) -> int:
     write_json(args.out, data)
     summary = data["summary"]
     print(
-        f"collected {summary['characters']} characters "
-        f"({summary['cjk']} CJK, {summary['other']} other) -> {args.out}"
+        f"collected {summary['characters']} characters ({summary['cjk']} CJK, {summary['other']} other) -> {args.out}"
     )
     return 0
 
@@ -83,8 +80,10 @@ def command_build_map(args: argparse.Namespace) -> int:
         raise FontToolError("targets are not in required characters: " + " ".join(sorted(unknown)))
     existing = load_font_map(args.existing) if args.existing else None
     layout = existing.layout if existing is not None and args.profile is None else load_layout(args.profile)
-    donor_policy = existing.donor_policy if existing is not None and args.donor_policy is None else (
-        args.donor_policy or "assigned-cjk"
+    donor_policy = (
+        existing.donor_policy
+        if existing is not None and args.donor_policy is None
+        else (args.donor_policy or "assigned-cjk")
     )
     font_map, added = build_font_map(
         characters,
@@ -106,7 +105,7 @@ def command_build_map(args: argparse.Namespace) -> int:
 
 def _read_text_argument(args: argparse.Namespace) -> str:
     if args.text_value is not None:
-        return args.text_value
+        return str(args.text_value)
     try:
         return Path(args.input).read_bytes().decode("utf-8-sig")
     except OSError as exc:
@@ -226,9 +225,7 @@ def command_verify(args: argparse.Namespace) -> int:
             try:
                 from PIL import ImageFont
             except ImportError as exc:
-                raise FontToolError(
-                    "source-mask verification requires Pillow (python -m pip install Pillow)"
-                ) from exc
+                raise FontToolError("source-mask verification requires Pillow (python -m pip install Pillow)") from exc
             try:
                 font = ImageFont.truetype(
                     args.source_font,

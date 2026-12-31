@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import inspect
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -18,6 +17,7 @@ from .io import digest
 @dataclass(frozen=True)
 class Reference:
     """A consumer-confirmed reference, independent of relocated numeric addresses."""
+
     record_id: str
     field: str
     target_id: str
@@ -133,9 +133,7 @@ class EngineAdapter(ABC):
         while cursor < len(data):
             token = self.decode_next(data, cursor, state)
             if token.offset != cursor:
-                raise AdapterError(
-                    f"coverage gap: expected token at 0x{cursor:X}, got 0x{token.offset:X}"
-                )
+                raise AdapterError(f"coverage gap: expected token at 0x{cursor:X}, got 0x{token.offset:X}")
             token.validate(data)
             tokens.append(token)
             cursor += token.length
@@ -167,30 +165,57 @@ class EngineAdapter(ABC):
         return self.finalize(original, bytes(output), tokens)
 
     def control_signature(self, data: bytes) -> list[tuple[str, str, bytes]]:
-        return [
-            (token.kind, token.name, token.raw)
-            for token in self.parse(data)
-            if token.kind != "text"
-        ]
+        return [(token.kind, token.name, token.raw) for token in self.parse(data) if token.kind != "text"]
 
-    def references(self, data: bytes, *, tokens: Sequence[Token] | None = None) -> list[Reference]:
+    def references(
+        self, data: bytes, *, tokens: Sequence[Token] | None = None, rebuilt: bool = False
+    ) -> list[Reference]:
         """Override for every indexed/aliased consumer, using stable semantic targets."""
         return []
 
     def reference_target_ids(self, data: bytes, *, tokens: Sequence[Token] | None = None) -> set[str]:
         """Override for external targets only with hash-bound consumer evidence."""
         tokens = self.parse(data) if tokens is None else tokens
-        return {token.metadata['id'] for token in tokens if isinstance(token.metadata.get('id'), str)}
+        return {token.metadata["id"] for token in tokens if isinstance(token.metadata.get("id"), str)}
 
-    def validate_fixup(self, original: bytes, rebuilt: bytes, before: Token,
-                       after: Token, fixup: StructuralFixup) -> None:
+    def validate_fixup(
+        self, original: bytes, rebuilt: bytes, before: Token, after: Token, fixup: StructuralFixup
+    ) -> None:
         """Prove address/length/checksum corrections from inputs; never a blanket allow."""
         raise AdapterError("structural fixups require an engine-specific validator")
 
-    def verify_rebuild(self, original: bytes, rebuilt: bytes, *, no_edit: bool = False,
-                       fixups: tuple[StructuralFixup, ...] = (),
-                       source_tokens: Sequence[Token] | None = None,
-                       target_tokens: Sequence[Token] | None = None) -> None:
+    def _verify_references(
+        self,
+        original: bytes,
+        rebuilt: bytes,
+        source_tokens: Sequence[Token],
+        target_tokens: Sequence[Token],
+        *,
+        no_edit: bool,
+    ) -> None:
+        old_refs = self.references(original, tokens=source_tokens, rebuilt=False)
+        new_refs = self.references(rebuilt, tokens=target_tokens, rebuilt=not no_edit)
+        for stream, refs, tokens in ((original, old_refs, source_tokens), (rebuilt, new_refs, target_tokens)):
+            if len({(r.record_id, r.field) for r in refs}) != len(refs):
+                raise AdapterError("duplicate semantic reference identity")
+            if any(not r.target_id or not r.record_id or not r.field for r in refs):
+                raise AdapterError("incomplete semantic reference")
+            targets = self.reference_target_ids(stream, tokens=tokens) if refs else set()
+            if any(r.target_id not in targets for r in refs):
+                raise AdapterError("reference target has no validated record identity")
+        if {(r.record_id, r.field): r for r in old_refs} != {(r.record_id, r.field): r for r in new_refs}:
+            raise AdapterError("reference no longer reaches the same semantic target")
+
+    def verify_rebuild(
+        self,
+        original: bytes,
+        rebuilt: bytes,
+        *,
+        no_edit: bool = False,
+        fixups: tuple[StructuralFixup, ...] = (),
+        source_tokens: Sequence[Token] | None = None,
+        target_tokens: Sequence[Token] | None = None,
+    ) -> None:
         if no_edit and original != rebuilt:
             raise AdapterError("no-edit rebuild is not byte-identical")
         source_tokens = self.parse(original) if source_tokens is None else source_tokens
@@ -226,66 +251,19 @@ class EngineAdapter(ABC):
             used.add(identity)
         if used != set(declarations):
             raise AdapterError("unused fixup declaration")
-        # External v1 adapters may implement only the original data argument.
-        def kwargs(method: Any, tokens: Sequence[Token]) -> dict[str, Any]:
-            return {"tokens": tokens} if "tokens" in inspect.signature(method).parameters else {}
-
-        old_refs = self.references(original, **kwargs(self.references, source_tokens))
-        output_args = kwargs(self.references, target_tokens)
-        if "rebuilt" in inspect.signature(self.references).parameters:
-            output_args["rebuilt"] = not no_edit
-        new_refs = self.references(rebuilt, **output_args)
-        for stream, refs, tokens in ((original, old_refs, source_tokens), (rebuilt, new_refs, target_tokens)):
-            if len({(r.record_id, r.field) for r in refs}) != len(refs):
-                raise AdapterError("duplicate semantic reference identity")
-            if any(not r.target_id or not r.record_id or not r.field for r in refs):
-                raise AdapterError("incomplete semantic reference")
-            targets = self.reference_target_ids(stream, **kwargs(self.reference_target_ids, tokens)) if refs else set()
-            if any(r.target_id not in targets for r in refs):
-                raise AdapterError("reference target has no validated record identity")
-        if {(r.record_id, r.field): r for r in old_refs} != {(r.record_id, r.field): r for r in new_refs}:
-            raise AdapterError("reference no longer reaches the same semantic target")
+        self._verify_references(original, rebuilt, source_tokens, target_tokens, no_edit=no_edit)
 
     def protected_text_controls(self, text: str, token: Token) -> tuple[str, ...]:
         """Retain literal C0/DEL controls; override to include proved inline op syntax."""
         return tuple(char for char in text if ord(char) < 32 or ord(char) == 127)
 
-    def audit_rebuild(self, original: bytes, rebuilt: bytes, translations: Mapping[int, str], *,
-                      fixups: tuple[StructuralFixup, ...] = (), source_tokens: list[Token] | None = None,
-                      target_tokens: list[Token] | None = None) -> dict[str, Any]:
-        """Verify actual text consumption and the complete original control sequence."""
-        errors: list[dict[str, Any]] = []
-        checks = {"encoded_text": False, "controls": False, "no_edit_roundtrip": False}
-        try:
-            source_tokens = self.parse(original) if source_tokens is None else source_tokens
-            target_tokens = self.parse_output(rebuilt) if target_tokens is None else target_tokens
-            _validate_layout(original, source_tokens)
-            _validate_layout(rebuilt, target_tokens)
-        except (AdapterError, UnicodeError) as error:
-            return {"ok": False, "checks": checks, "problems": [{"check": "parse", "error": str(error)}]}
-        def verify(stream: bytes, tokens: Sequence[Token], *, no_edit: bool = False,
-                   declarations: tuple[StructuralFixup, ...] = ()) -> None:
-            extra: dict[str, Any] = {}
-            if "source_tokens" in inspect.signature(self.verify_rebuild).parameters:
-                extra.update(source_tokens=source_tokens, target_tokens=tokens)
-            self.verify_rebuild(original, stream, no_edit=no_edit, fixups=declarations, **extra)
-
-        try:
-            no_edit = (self.rebuild(original, {}, tokens=source_tokens)
-                       if type(self).rebuild is EngineAdapter.rebuild else self.rebuild(original, {}))
-            verify(no_edit, self.parse(no_edit), no_edit=True)
-            checks["no_edit_roundtrip"] = True
-        except (AdapterError, UnicodeError) as error:
-            errors.append({"check": "no_edit_roundtrip", "error": str(error)})
-        try:
-            verify(rebuilt, target_tokens, declarations=fixups)
-            checks["controls"] = True
-        except (AdapterError, UnicodeError) as error:
-            errors.append({"check": "controls", "error": str(error)})
-        text_offsets = {token.offset for token in source_tokens if token.kind == "text"}
-        if any(offset not in text_offsets for offset in translations):
-            errors.append({"check": "encoded_text", "error": "translation keys must identify original text tokens"})
-            return {"ok": False, "checks": checks, "problems": errors}
+    def _expected_runs(
+        self,
+        source_tokens: Sequence[Token],
+        target_tokens: Sequence[Token],
+        translations: Mapping[int, str],
+        fixups: tuple[StructuralFixup, ...],
+    ) -> tuple[list[dict[str, Any]], int, dict[str, Any] | None]:
         declarations = {item.record_id: item for item in fixups}
         by_offset = {t.offset: t for t in target_tokens}
         runs: list[dict[str, Any]] = []
@@ -310,17 +288,24 @@ class EngineAdapter(ABC):
                     runs[-1]["length"] += len(raw)
                     runs[-1]["source_offsets"].append(token.offset)
                 else:
-                    runs.append({
-                        "kind": token.kind, "offset": cursor, "length": len(raw), "raw": raw,
-                        "text": text if token.kind == "text" else "", "source_offsets": [token.offset],
-                    })
+                    runs.append(
+                        {
+                            "kind": token.kind,
+                            "offset": cursor,
+                            "length": len(raw),
+                            "raw": raw,
+                            "text": text if token.kind == "text" else "",
+                            "source_offsets": [token.offset],
+                        }
+                    )
                 cursor += len(raw)
             except (AdapterError, UnicodeError) as error:
-                errors.append({"check": "encoded_text", "source_offset": token.offset, "error": str(error)})
-                return {"ok": False, "checks": checks, "problems": errors}
-        if cursor != len(rebuilt):
-            errors.append({"check": "encoded_text", "error": "rebuilt size differs from encoded record/fixup layout",
-                           "expected": cursor, "actual": len(rebuilt)})
+                return [], 0, {"check": "encoded_text", "source_offset": token.offset, "error": str(error)}
+        return runs, cursor, None
+
+    def _check_run_boundaries(
+        self, runs: Sequence[dict[str, Any]], target_tokens: Sequence[Token], errors: list[dict[str, Any]]
+    ) -> None:
         index = 0
         for run in runs:
             start, stop = run["offset"], run["offset"] + run["length"]
@@ -334,14 +319,76 @@ class EngineAdapter(ABC):
                 continue
             if run["kind"] == "text":
                 if any(token.kind != "text" for token in observed):
-                    errors.append({**location, "error": "encoded text was interpreted as an OP or other non-text record",
-                                   "parsed_kinds": [token.kind for token in observed]})
+                    errors.append(
+                        {
+                            **location,
+                            "error": "encoded text was interpreted as an OP or other non-text record",
+                            "parsed_kinds": [token.kind for token in observed],
+                        }
+                    )
                 elif b"".join(token.raw for token in observed) != run["raw"]:
-                    errors.append({**location, "error": "final encoded text bytes differ from the selected translation/encoder"})
+                    errors.append(
+                        {**location, "error": "final encoded text bytes differ from the selected translation/encoder"}
+                    )
                 elif "".join(token.text for token in observed) != run["text"]:
                     errors.append({**location, "error": "encoded text decodes differently under the actual parser"})
             elif len(observed) != 1 or observed[0].kind != run["kind"]:
                 errors.append({**location, "error": "original non-text record lost its intended boundary"})
+
+    def audit_rebuild(
+        self,
+        original: bytes,
+        rebuilt: bytes,
+        translations: Mapping[int, str],
+        *,
+        fixups: tuple[StructuralFixup, ...] = (),
+        source_tokens: list[Token] | None = None,
+        target_tokens: list[Token] | None = None,
+    ) -> dict[str, Any]:
+        """Verify actual text consumption and the complete original control sequence."""
+        errors: list[dict[str, Any]] = []
+        checks = {"encoded_text": False, "controls": False, "no_edit_roundtrip": False}
+        try:
+            source_tokens = self.parse(original) if source_tokens is None else source_tokens
+            target_tokens = self.parse_output(rebuilt) if target_tokens is None else target_tokens
+            _validate_layout(original, source_tokens)
+            _validate_layout(rebuilt, target_tokens)
+        except (AdapterError, UnicodeError) as error:
+            return {"ok": False, "checks": checks, "problems": [{"check": "parse", "error": str(error)}]}
+
+        try:
+            no_edit = self.rebuild(original, {}, tokens=source_tokens)
+            self.verify_rebuild(
+                original, no_edit, no_edit=True, source_tokens=source_tokens, target_tokens=self.parse(no_edit)
+            )
+            checks["no_edit_roundtrip"] = True
+        except (AdapterError, UnicodeError) as error:
+            errors.append({"check": "no_edit_roundtrip", "error": str(error)})
+        try:
+            self.verify_rebuild(
+                original, rebuilt, fixups=fixups, source_tokens=source_tokens, target_tokens=target_tokens
+            )
+            checks["controls"] = True
+        except (AdapterError, UnicodeError) as error:
+            errors.append({"check": "controls", "error": str(error)})
+        text_offsets = {token.offset for token in source_tokens if token.kind == "text"}
+        if any(offset not in text_offsets for offset in translations):
+            errors.append({"check": "encoded_text", "error": "translation keys must identify original text tokens"})
+            return {"ok": False, "checks": checks, "problems": errors}
+        runs, cursor, run_error = self._expected_runs(source_tokens, target_tokens, translations, fixups)
+        if run_error is not None:
+            errors.append(run_error)
+            return {"ok": False, "checks": checks, "problems": errors}
+        if cursor != len(rebuilt):
+            errors.append(
+                {
+                    "check": "encoded_text",
+                    "error": "rebuilt size differs from encoded record/fixup layout",
+                    "expected": cursor,
+                    "actual": len(rebuilt),
+                }
+            )
+        self._check_run_boundaries(runs, target_tokens, errors)
         checks["encoded_text"] = not any(item["check"] == "encoded_text" for item in errors)
         return {
             "ok": all(checks.values()),

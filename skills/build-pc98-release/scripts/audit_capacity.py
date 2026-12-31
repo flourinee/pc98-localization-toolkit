@@ -3,13 +3,12 @@
 
 from __future__ import annotations
 
-import argparse
 import json
+import sys
 from pathlib import Path
 
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.io import CLI_ERRORS
 
 
@@ -20,15 +19,11 @@ def allocated(size: int, unit: int) -> int:
 def inventory(root: Path) -> dict[str, int]:
     if not root.is_dir():
         raise ValueError(f"not a directory: {root}")
-    return {
-        path.relative_to(root).as_posix(): path.stat().st_size
-        for path in root.rglob("*")
-        if path.is_file()
-    }
+    return {path.relative_to(root).as_posix(): path.stat().st_size for path in root.rglob("*") if path.is_file()}
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument("--original-root", type=Path, required=True)
     parser.add_argument("--rebuilt-root", type=Path, required=True)
     parser.add_argument("--allocation-unit", type=int, default=1)
@@ -40,7 +35,9 @@ def main() -> int:
     if args.allocation_unit < 1 or args.fixed_overhead < 0:
         parser.error("allocation unit must be positive and overhead nonnegative")
     try:
-        if args.report and any(args.report.resolve().is_relative_to(root.resolve()) for root in (args.original_root, args.rebuilt_root)):
+        if args.report and any(
+            args.report.resolve().is_relative_to(root.resolve()) for root in (args.original_root, args.rebuilt_root)
+        ):
             raise ValueError("report must be outside both input trees")
         original = inventory(args.original_root)
         rebuilt = inventory(args.rebuilt_root)

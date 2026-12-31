@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import unittest
+
 from test_relocation import DATA, SPEC, SpecAdapter, load_spec
+
 from pc98_toolkit.relocation import inspect_baseline, relocate_by_id
 
 

@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Independent 4-plane VSP rectangles. X coordinates in the API are pixels."""
+
 import struct
 from itertools import groupby
 
 from ..errors import ToolkitError
-from .raster import Raster, Stream, transform
 from . import pms
+from .raster import Raster, Stream, transform
 
 
-def _column(src: Stream, height: int, prior: list[bytearray],
-            current: list[bytearray]) -> bytearray:
+def _column(src: Stream, height: int, prior: list[bytearray], current: list[bytearray]) -> bytearray:
     out = bytearray()
     invert = False
     while len(out) < height:
@@ -27,7 +27,7 @@ def _column(src: Stream, height: int, prior: list[bytearray],
                 columns, index = (prior, len(current)) if op == 0 else (current, op - 3)
                 if index >= len(columns):
                     raise ToolkitError("VSP copy requires external decoder state")
-                run = columns[index][len(out):len(out) + n]
+                run = columns[index][len(out) : len(out) + n]
                 out += bytes(v ^ 255 for v in run) if invert and op else run
         else:
             out.append(src.byte() if op == 7 else op)
@@ -52,7 +52,7 @@ def decode_vsp(raw: bytes) -> Raster:
             raise ToolkitError("invalid VSP palette")
         palette.extend((red * 17, green * 17, blue * 17))
     width, height = (right - x) * 8, bottom - y
-    decoded = transform("vsp_decode", raw[src.pos:], width, height)
+    decoded = transform("vsp_decode", raw[src.pos :], width, height)
     if decoded is not None:
         return Raster(width, height, 4, decoded, x * 8, y, bytes(palette), bank=bank)
     pixels = bytearray(width * height)
@@ -83,13 +83,19 @@ def _encode_template(image: Raster, template: bytes | None, original: Raster | N
             return template
         header = struct.pack("<4H", image.x, image.y, image.x + image.width - 1, image.y + image.height - 1)
         return header + template[8:32] + image.palette + pms._encode(image.pixels, image.width, 1)
-    if (image.depth != 4 or image.x % 8 or image.width % 8
-            or image.x + image.width > 640 or image.y + image.height > 480):
+    if (
+        image.depth != 4
+        or image.x % 8
+        or image.width % 8
+        or image.x + image.width > 640
+        or image.y + image.height > 480
+    ):
         raise ToolkitError("unsupported VSP geometry or pixel format")
     if template is not None and (original if original is not None else decode_vsp(template)) == image:
         return template
-    out = bytearray(struct.pack("<4HBB", image.x // 8, image.y, (image.x + image.width) // 8,
-                                image.y + image.height, 0, image.bank))
+    out = bytearray(
+        struct.pack("<4HBB", image.x // 8, image.y, (image.x + image.width) // 8, image.y + image.height, 0, image.bank)
+    )
     for r, g, b in struct.iter_unpack("BBB", image.palette):
         out.extend((b // 17, r // 17, g // 17))
     encoded = transform("vsp_encode", image.pixels, image.width, image.height)
@@ -99,8 +105,10 @@ def _encode_template(image: Raster, template: bytes | None, original: Raster | N
     for x in range(0, image.width, 8):
         current: list[bytes] = []
         for plane in range(4):
-            column = bytes(sum(((image.pixels[p + bit] >> plane) & 1) << (7 - bit) for bit in range(8))
-                      for p in range(x, len(image.pixels), image.width))
+            column = bytes(
+                sum(((image.pixels[p + bit] >> plane) & 1) << (7 - bit) for bit in range(8))
+                for p in range(x, len(image.pixels), image.width)
+            )
             copies = [prior[plane], *current]
             current.append(column)
             if len(column) >= 2 and column in copies:

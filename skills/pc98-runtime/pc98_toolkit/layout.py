@@ -4,13 +4,13 @@
 from __future__ import annotations
 
 import codecs
+import re
+import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import product
 from math import prod
-import re
 from typing import Any
-import unicodedata
 
 from .errors import require
 
@@ -65,14 +65,22 @@ def advance(char: str, window: Window, widths: Mapping[str, int]) -> int:
 
 
 def inline_pattern(controls: Sequence[str]) -> str:
-    require(isinstance(controls, (list, tuple))
-            and all(isinstance(c, str) and c and "\r" not in c and "\n" not in c for c in controls),
-            "invalid inline controls")
+    require(
+        isinstance(controls, (list, tuple))
+        and all(isinstance(c, str) and c and "\r" not in c and "\n" not in c for c in controls),
+        "invalid inline controls",
+    )
     return "|".join(map(re.escape, sorted(controls, key=len, reverse=True))) or r"(?!)"
 
 
-def reflow(text: str, window: Window, widths: Mapping[str, int], samples: Mapping[str, str],
-           *, inline_controls: Sequence[str] = ()) -> str:
+def reflow(
+    text: str,
+    window: Window,
+    widths: Mapping[str, int],
+    samples: Mapping[str, str],
+    *,
+    inline_controls: Sequence[str] = (),
+) -> str:
     """Keep original hard breaks and attach zero-width controls to the preceding glyph."""
     token = re.compile(rf"({inline_pattern(inline_controls)})|{SLOTS.pattern}|……|——|.")
     output: list[str] = []

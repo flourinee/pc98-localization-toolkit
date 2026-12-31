@@ -4,22 +4,21 @@
 
 from __future__ import annotations
 
-import argparse
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
+
 _base = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_base if (_base / "pc98_toolkit").is_dir() else _base.parent / "pc98-runtime"))
-from pc98_options import configured_args
-from pc98_toolkit.io import CLI_ERRORS, protect_inputs, sha256_file, digest
-
+from pc98_options import ConfiguredParser, configured_args
+from pc98_toolkit.io import CLI_ERRORS, digest, protect_inputs, sha256_file
 
 FORMAT = "pc98-wqy-glyph-interchange-v1"
 EXPECTED_FONT_HASH = "F6CEE919184896FBCB2DD9CA3F9EC51E697665C56215D13941D5837C4C12C42D"
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument("--map", type=Path, required=True)
     parser.add_argument("--font", type=Path)
     parser.add_argument("--common-root", type=Path)
@@ -34,27 +33,42 @@ def main() -> int:
     skill_root = Path(__file__).resolve().parents[1]
     if args.common_root:
         sys.path.insert(0, str(args.common_root.resolve()))
-    from build_font_interchange import render, publish
+    from build_font_interchange import publish, render
+
     font_path = args.font or (
-        skill_root
-        / "assets"
-        / "common"
-        / "FONT_SOURCE_AND_LICENSES"
-        / "WenQuanYi Bitmap Song 15px.ttf"
+        skill_root / "assets" / "common" / "FONT_SOURCE_AND_LICENSES" / "WenQuanYi Bitmap Song 15px.ttf"
     )
     try:
         protect_inputs(args.out_dir, [args.map, font_path])
         font_hash = sha256_file(font_path)
         if font_hash != EXPECTED_FONT_HASH.lower():
             raise ValueError(f"unexpected WQY font hash {font_hash}")
-        source = dict(id="wqy", path=str(font_path.resolve()), sha256=font_hash, font_size=args.font_size,
-                      threshold=args.threshold, render_mode=args.render_mode, x_offset=args.x_offset,
-                      y_offset=args.y_offset, license="GPL-2.0-only WITH Font-exception-2.0")
-        result, binary, atlas = render({"sources": [source], "default_source": "wqy"}, skill_root,
-                                       args.map, max(1, args.columns), fixed_columns=True)
-        entries = [dict(index=i, unicode=f"U+{ord(item['char']):04X}",
-                        **{k: item[k] for k in ("char", "code", "offset", "length", "sha256")})
-                   for i, item in enumerate(result["entries"])]
+        source = dict(
+            id="wqy",
+            path=str(font_path.resolve()),
+            sha256=font_hash,
+            font_size=args.font_size,
+            threshold=args.threshold,
+            render_mode=args.render_mode,
+            x_offset=args.x_offset,
+            y_offset=args.y_offset,
+            license="GPL-2.0-only WITH Font-exception-2.0",
+        )
+        result, binary, atlas = render(
+            {"sources": [source], "default_source": "wqy"},
+            skill_root,
+            args.map,
+            max(1, args.columns),
+            fixed_columns=True,
+        )
+        entries = [
+            dict(
+                index=i,
+                unicode=f"U+{ord(item['char']):04X}",
+                **{k: item[k] for k in ("char", "code", "offset", "length", "sha256")},
+            )
+            for i, item in enumerate(result["entries"])
+        ]
         manifest = {
             "format": FORMAT,
             "license": "GPL-2.0-only WITH Font-exception-2.0",

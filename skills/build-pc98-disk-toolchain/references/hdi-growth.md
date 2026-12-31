@@ -50,6 +50,10 @@ python scripts/pc98_disk.py verify --image work/grown/rebuilt.hdi --partition-in
 
 report.json 包含 capacity_policy、growth、原／新容量、FAT 表长度、根目录容量、BPB／分区字段位置及原区域的 source_offset、target_offset、bytes、sha256。搬移验证先证明原区域完整，再执行声明的文件修改。preservation_mode=declared-layout-relocations 表示按映射保留，不表示所有原文件偏移未变。
 
+`growth.physical_addresses_changed` 表示扩容时至少一个非空保留区域的物理地址发生变化，`moved_regions` 列出这些区域。单独查看 `cluster_data_moved` 可判断原数据簇是否整体搬移。仅扩大容量时可能没有区域搬移，也可能仅卷尾搬移。未扩容时两个标记均为 false，列表为空。
+
+`growth.relocations` 各项的 `source_lba`、`target_lba` 从磁盘数据起点按零基物理扇区计数，不含 HDI 头。字节偏移等于 LBA 乘以 `growth.physical_sector_bytes` 加上对应的 `source_in_sector` 或 `target_in_sector`。例如原簇 2 从 LBA 213 移到 215 时，簇号仍是 2，读取旧 LBA 的加载器需要单独核验。这些标记只描述扩容布局，文件增删、簇链调整和硬编码地址引用仍须按实际消费者验证。
+
 工具重新解析容器与 FAT，比较目标文件集合、内容、目录、簇链及未声明写入区域。仓库 tests/test_hdi_growth.py 使用独立 PyFat 读取器只读验证完整文件，覆盖 FAT12/FAT16、三种 IPL1 结束模式、不同物理／逻辑扇区、每簇多扇区、16/32 位总扇区字段、根目录与子目录扩展、上限拒绝和确定性输出。开发测试依赖在 requirements-dev.txt，运行工具仍只需标准库。
 
 证明特定游戏正常启动和运行，需要最终 `rebuilt.hdi` 在匹配的 NP2/DOSBox-X 与 DOS/Windows 客体中的引导、文件访问及正常路线证据，并记录镜像哈希。

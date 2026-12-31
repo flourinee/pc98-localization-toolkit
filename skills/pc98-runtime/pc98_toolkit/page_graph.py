@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+
 from .address_fields import PageBinding
 from .engine_adapter import Token
 from .errors import require

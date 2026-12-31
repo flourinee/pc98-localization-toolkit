@@ -158,7 +158,7 @@
   },
   "require_independent_review": {
     "type": "boolean",
-    "default": false
+    "default": true
   },
   "require_full_read": {
     "type": "boolean",

@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """B8. Time complete commands in clean processes, including publication, separately from public APIs."""
+
 from __future__ import annotations
 
 import argparse
 import hashlib
 import os
-from pathlib import Path
 import platform
 import shutil
 import statistics
@@ -13,14 +13,15 @@ import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 from typing import Any
 
-from benchmark_native import peak_bytes
-from bundle import ROOT, read_json, source_git, write_json, sha256
 import install
+from benchmark_native import peak_bytes
+from bundle import ROOT, read_json, sha256, source_git, write_json
 
 sys.path.insert(0, str(ROOT / "tests"))
-from migration_fixtures import prepare, SEED
+from migration_fixtures import SEED, prepare
 
 # Use the actual entry point and runtime. Do not import the development runtime into the child.
 COMMAND = """
@@ -42,6 +43,7 @@ def fingerprint(folder: Path) -> dict[str, str]:
 
 def invoke(root, skills, command, code, backend):
     import inspect
+
     script, *params = command
     out = root / "out"
     if out.is_dir():
@@ -73,7 +75,7 @@ def measure(root, skills, case, modes, quick):
     expected = None
     warmup, count = (0, 1) if quick else (3, 5)
     for i in range(warmup + count):
-        for mode in (modes if i % 2 == 0 else modes[::-1]):
+        for mode in modes if i % 2 == 0 else modes[::-1]:
             elapsed, memory, used, result = invoke(root, skills, command, code, mode)
             if expected is None:
                 expected = result
@@ -91,17 +93,22 @@ def measure(root, skills, case, modes, quick):
 
 def cases(group):
     if group == "disc":
-        return [f"disc-{n}-{start}-{origin}" for n in (512, 4096) for start, origin in
-                [(0, "track"), (10, "track"), (10, "disc")]]
+        return [
+            f"disc-{n}-{start}-{origin}"
+            for n in (512, 4096)
+            for start, origin in [(0, "track"), (10, "track"), (10, "disc")]
+        ]
     if group in ("qnt", "vsp", "pms8", "pms16"):
         patterns = ("random", "alpha") if group == "qnt" else ("flat", "stripe", "random")
-        return [f"{group}-{w}-{pat}-{op}" for w in (320, 640) for pat in patterns
-                for op in ("export", "original", "edited")]
+        return [
+            f"{group}-{w}-{pat}-{op}" for w in (320, 640) for pat in patterns for op in ("export", "original", "edited")
+        ]
     if group == "binary":
         return ["diff-0-spread", "diff-512-pack", "diff-512-spread", "ne-0-pack", "ne-101-pack"]
     if group == "pages":
         return [f"build-{link}-{edit}-1024" for link in ("fan", "even") for edit in ("keep", "edit")] + [
-            f"migrate-{n}" for n in (16, 256, 4096, 32768)]
+            f"migrate-{n}" for n in (16, 256, 4096, 32768)
+        ]
     return [group]
 
 
@@ -113,8 +120,16 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     modes = ["python", "native", "auto"] if args.manifest else ["python"]
-    report: dict[str, Any] = dict(generator=1, seed=SEED, source=source_git(ROOT), python=sys.version,
-                                  cpu=platform.processor(), platform=platform.platform(), quick=args.quick, cases={})
+    report: dict[str, Any] = dict(
+        generator=1,
+        seed=SEED,
+        source=source_git(ROOT),
+        python=sys.version,
+        cpu=platform.processor(),
+        platform=platform.platform(),
+        quick=args.quick,
+        cases={},
+    )
     with tempfile.TemporaryDirectory(prefix="pc98-b8-") as tmp:
         skills = ROOT / "skills"
         if args.manifest:
@@ -128,8 +143,11 @@ def main():
                 with tempfile.TemporaryDirectory(dir=tmp) as folder:
                     row = measure(Path(folder), skills, case, modes, args.quick)
                     report["cases"][case] = row
-                    print(case, {mode: (round(v["median_ms"], 2), v["used"]) for mode, v in row["results"].items()},
-                          flush=True)
+                    print(
+                        case,
+                        {mode: (round(v["median_ms"], 2), v["used"]) for mode, v in row["results"].items()},
+                        flush=True,
+                    )
                     write_json(args.out, report)
 
 

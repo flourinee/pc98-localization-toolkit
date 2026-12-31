@@ -1,22 +1,23 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Synthetic PCM and driver events only."""
-from itertools import islice
+
 import json
-from pathlib import Path
 import struct
 import subprocess
 import sys
 import tempfile
 import unittest
-from typing import Any
 import wave
+from itertools import islice
+from pathlib import Path
+from typing import Any
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
 sys.path.insert(0, str(SKILLS / "pc98-runtime"))
 sys.path.insert(0, str(SKILLS / "rebuild-pc98-music/scripts"))
 import audit_audio
-from pc98_toolkit.music import (Loop, common_loop, frame_loop, read_loop, smooth_repeat,
-                                volume_update, write_loop)
+
+from pc98_toolkit.music import Loop, common_loop, frame_loop, read_loop, smooth_repeat, volume_update, write_loop
 
 
 class MusicTests(unittest.TestCase):
@@ -34,13 +35,23 @@ class MusicTests(unittest.TestCase):
         write_loop(self.original, self.path, self.loop)
         evidence = self.root / "events"
         evidence.write_bytes(b"test")
-        self.track: dict[str, Any] = dict(path=self.path.name, sha256=audit_audio.sha(self.path), ending="loop",
-                          expected_duration_seconds=12/8000, tail_seconds=2/8000,
-                          ending_evidence=dict(path=evidence.name, sha256=audit_audio.sha(evidence)),
-                          active_channels=["a", "b"], loops_per_channel={"a": 3, "b": 2},
-                          loop=dict(start=3, end_exclusive=10, loop_ticks=[2, 8],
-                                    channel_intro_period_ticks={"a": [0, 2], "b": [2, 3]},
-                                    timers=[[0, 1.5/8000], [4, 1/8000]]))
+        self.track: dict[str, Any] = dict(
+            path=self.path.name,
+            sha256=audit_audio.sha(self.path),
+            ending="loop",
+            expected_duration_seconds=12 / 8000,
+            tail_seconds=2 / 8000,
+            ending_evidence=dict(path=evidence.name, sha256=audit_audio.sha(evidence)),
+            active_channels=["a", "b"],
+            loops_per_channel={"a": 3, "b": 2},
+            loop=dict(
+                start=3,
+                end_exclusive=10,
+                loop_ticks=[2, 8],
+                channel_intro_period_ticks={"a": [0, 2], "b": [2, 3]},
+                timers=[[0, 1.5 / 8000], [4, 1 / 8000]],
+            ),
+        )
 
     def test_periods_and_timer_carry(self):
         self.assertEqual(common_loop({"a": (0, 2), "b": (2, 3)}, 14), Loop(8, 14))
@@ -65,7 +76,7 @@ class MusicTests(unittest.TestCase):
                 write_loop(self.original, self.root / "bad.wav", Loop(0, end))
         data = bytearray(self.original.read_bytes())
         data.extend(b"JUNK" + struct.pack("<I", 3) + b"abc\0")
-        struct.pack_into("<I", data, 4, len(data)-8)
+        struct.pack_into("<I", data, 4, len(data) - 8)
         self.original.write_bytes(data)
         copy = self.root / "copy.wav"
         write_loop(self.original, copy, None)
@@ -80,16 +91,16 @@ class MusicTests(unittest.TestCase):
         self.assertEqual(list(self.loop.queue(12, 1)), [(0, 12, False)])
         self.assertEqual(list(self.loop.queue(12, 1, 2)), [(2, 12, False)])
         for passes in (1, 2, 3, 5):
-            expected = list(range(3)) + list(range(3, 10))*passes + [10, 11]
-            for elapsed in range(len(expected)+2):
+            expected = list(range(3)) + list(range(3, 10)) * passes + [10, 11]
+            for elapsed in range(len(expected) + 2):
                 spans = list(self.loop.queue(12, passes, elapsed))
                 if elapsed == 0:
                     self.assertEqual(len(spans), passes)
-                self.assertEqual([i for a,b,_ in spans for i in range(a,b)], expected[elapsed:])
+                self.assertEqual([i for a, b, _ in spans for i in range(a, b)], expected[elapsed:])
                 if spans:
                     self.assertFalse(spans[-1][2])
                     self.assertTrue(all(s[2] for s in spans[:-1]))
-        self.assertEqual(list(islice(self.loop.queue(12), 3)), [(0,10,True),(3,10,True),(3,10,True)])
+        self.assertEqual(list(islice(self.loop.queue(12), 3)), [(0, 10, True), (3, 10, True), (3, 10, True)])
         self.assertEqual(self.loop.position(710, 12), 3)
         with self.assertRaises(ValueError):
             self.loop.position(0, 12, 0)
@@ -105,14 +116,17 @@ class MusicTests(unittest.TestCase):
 
     def test_stereo_seam_and_invalid_pcm(self):
         for width in (1, 2, 3, 4):
-            pcm = b"".join(v.to_bytes(width, "little", signed=width != 1)
-                           for i in range(12) for v in (i, 255-i if width == 1 else -i))
+            pcm = b"".join(
+                v.to_bytes(width, "little", signed=width != 1)
+                for i in range(12)
+                for v in (i, 255 - i if width == 1 else -i)
+            )
             repeat = smooth_repeat(pcm, self.loop, 2, width)
             stride = width * 2
-            self.assertEqual(repeat[9*stride:10*stride], pcm[2*stride:3*stride])
-            self.assertEqual(repeat[10*stride:], pcm[10*stride:])
+            self.assertEqual(repeat[9 * stride : 10 * stride], pcm[2 * stride : 3 * stride])
+            self.assertEqual(repeat[10 * stride :], pcm[10 * stride :])
         data = bytearray(self.original.read_bytes())
-        struct.pack_into("<I", data, 40, len(self.pcm)-1)
+        struct.pack_into("<I", data, 40, len(self.pcm) - 1)
         self.original.write_bytes(data)
         with self.assertRaises(ValueError):
             write_loop(self.original, self.root / "partial.wav", self.loop)
@@ -121,18 +135,28 @@ class MusicTests(unittest.TestCase):
         report = audit_audio.audit_track(self.track, self.root)
         self.assertEqual(report["status"], "verified", report)
         self.assertNotIn("runtime_playback", report)
-        self.assertEqual(report["loop"], dict(intro_frames=3, loop_frames=7, tail_frames=2,
-                                             seam_delta=[-6], timing="periods_and_frames"))
+        self.assertEqual(
+            report["loop"],
+            dict(intro_frames=3, loop_frames=7, tail_frames=2, seam_delta=[-6], timing="periods_and_frames"),
+        )
         changes: dict[str, Any]
-        for changes in (dict(start=2), dict(end_exclusive=11), dict(loop_ticks=[1,8]),
-                        dict(timers=[[0, 1/8000]]), dict(channel_intro_period_ticks={"a":[0,1]})):
+        for changes in (
+            dict(start=2),
+            dict(end_exclusive=11),
+            dict(loop_ticks=[1, 8]),
+            dict(timers=[[0, 1 / 8000]]),
+            dict(channel_intro_period_ticks={"a": [0, 1]}),
+        ):
             track = dict(self.track, loop={**self.track["loop"], **changes})
             self.assertEqual(audit_audio.audit_track(track, self.root)["status"], "failed")
-        for changes in (dict(tail_seconds=0), dict(ending="natural", loop=None),
-                        dict(path=self.original.name, sha256=audit_audio.sha(self.original))):
+        for changes in (
+            dict(tail_seconds=0),
+            dict(ending="natural", loop=None),
+            dict(path=self.original.name, sha256=audit_audio.sha(self.original)),
+        ):
             self.assertEqual(audit_audio.audit_track(dict(self.track, **changes), self.root)["status"], "failed")
         bad = bytearray(self.path.read_bytes())
-        struct.pack_into("<I", bad, len(bad)-12, 12)
+        struct.pack_into("<I", bad, len(bad) - 12, 12)
         self.path.write_bytes(bad)
         with self.assertRaises(ValueError):
             read_loop(self.path)
@@ -166,8 +190,9 @@ class MusicTests(unittest.TestCase):
         for writes, code in (([], 0), ([0], 1)):
             event["writes"] = writes
             plan.write_text(json.dumps(dict(format="pc98-audio-validation-v1", tracks=[self.track])), encoding="utf8")
-            run = subprocess.run([sys.executable, "-B", audit_audio.__file__, "--plan", plan, "--report", report],
-                                 capture_output=True)
+            run = subprocess.run(
+                [sys.executable, "-B", audit_audio.__file__, "--plan", plan, "--report", report], capture_output=True
+            )
             self.assertEqual(run.returncode, code, run.stderr)
             result = json.loads(report.read_bytes())
             self.assertEqual(result["ok"], not writes)

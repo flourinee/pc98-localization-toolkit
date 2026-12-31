@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Complete source/translation/terminology snapshots for faithful review."""
-from typing import Any
+
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 
@@ -30,22 +31,24 @@ def make_context(data, terminology, overrides=(), candidates=None):
     full = []
     for row in rows:
         item = stored[row["id"]]
-        full.append({
-            "id": row["id"],
-            "file": row["file"],
-            "original_text": row["original_text"],
-            "translation_draft": item["translation_draft"],
-            "translation_final": item["translation_final"],
-            "translation_second": item.get("translation_second", ""),
-            "effective_text": row["effective_text"],
-            "reviewed_text": proposed.get(row["id"], row["effective_text"]),
-            "candidate_supplied": row["id"] in proposed,
-            "speaker": row.get("speaker", ""),
-            "scene": row.get("scene", ""),
-            "scope": row["scope"],
-            "metadata": dict(row.get("metadata", {})),
-            "source_fields": {k: v for k, v in item.items() if k not in (*tm.EDITABLE, "raw_hex")},
-        })
+        full.append(
+            {
+                "id": row["id"],
+                "file": row["file"],
+                "original_text": row["original_text"],
+                "translation_draft": item["translation_draft"],
+                "translation_final": item["translation_final"],
+                "translation_second": item.get("translation_second", ""),
+                "effective_text": row["effective_text"],
+                "reviewed_text": proposed.get(row["id"], row["effective_text"]),
+                "candidate_supplied": row["id"] in proposed,
+                "speaker": row.get("speaker", ""),
+                "scene": row.get("scene", ""),
+                "scope": row["scope"],
+                "metadata": dict(row.get("metadata", {})),
+                "source_fields": {k: v for k, v in item.items() if k not in (*tm.EDITABLE, "raw_hex")},
+            }
+        )
     result = {
         "format": CONTEXT_FORMAT,
         "source_manifest": source,
@@ -63,7 +66,9 @@ def make_context(data, terminology, overrides=(), candidates=None):
 def validate_context(snapshot, data=None, terminology=None):
     if not isinstance(snapshot, dict) or snapshot.get("format") != CONTEXT_FORMAT:
         raise ValueError("expected a complete review-context snapshot")
-    if snapshot.get("snapshot_fingerprint") != tm.fingerprint({k: v for k, v in snapshot.items() if k != "snapshot_fingerprint"}):
+    if snapshot.get("snapshot_fingerprint") != tm.fingerprint(
+        {k: v for k, v in snapshot.items() if k != "snapshot_fingerprint"}
+    ):
         raise ValueError("review-context fingerprint differs")
     source = snapshot["source_manifest"]
     if tm.fingerprint(source) != snapshot["source_fingerprint"]:
@@ -99,7 +104,11 @@ def audit_full_read(data, terminology, records, ledger_path):
     for identifier in rows:
         review = by_id.get(identifier, {})
         reference = review.get("full_read_context")
-        if review.get("full_text_read") is not True or review.get("terminology_read") is not True or not isinstance(reference, dict):
+        if (
+            review.get("full_text_read") is not True
+            or review.get("terminology_read") is not True
+            or not isinstance(reference, dict)
+        ):
             missing.append(identifier)
             continue
         try:

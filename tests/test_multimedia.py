@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import unittest
-from tempfile import TemporaryDirectory
-from pathlib import Path
 import wave
-from test_relocation import digest, DATA, SPEC, SpecAdapter, load_spec, relocate
-from pc98_toolkit.multimedia import interval_score, cues, verify_clips, move_windows
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from test_relocation import DATA, SPEC, SpecAdapter, digest, load_spec, relocate
+
+from pc98_toolkit.errors import AdapterError
+from pc98_toolkit.multimedia import cues, interval_score, move_windows, verify_clips
 
 
 class Media(unittest.TestCase):
@@ -15,12 +18,12 @@ class Media(unittest.TestCase):
             dict(stream="A", offset=i, original=i, replacement=r, evidence="cue") for i, r in enumerate([None, 5])
         ]
         self.assertEqual([r["decision"] for r in cues(events, choices)], ["silent", "substitute", "fallback", "stop"])
-        with self.assertRaises(ValueError):
+        with self.assertRaises(AdapterError):
             cues(events[:1], choices)
         _, report = relocate(SpecAdapter(load_spec(SPEC)), DATA, {7: "LONG"})
         window = dict(page="stream", start=7, stop=11)
         self.assertEqual(move_windows([window], {"stream": report})[0]["stop"], 13)
-        with self.assertRaises(ValueError):
+        with self.assertRaises(AdapterError):
             move_windows([dict(window, stop=9)], {"stream": report})
 
     def test_pcm(self):

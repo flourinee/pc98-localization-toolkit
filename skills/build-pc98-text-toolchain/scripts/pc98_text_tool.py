@@ -6,20 +6,17 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import sys
 from collections import defaultdict
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TypedDict
-from collections.abc import Iterable, Mapping
 
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args
-
-
+from pc98_options import ConfiguredParser, configured_args
+from pc98_toolkit import text_manifest as tm
 from pc98_toolkit.binary import check_int, safe_relative_posix
 from pc98_toolkit.font_codec import LoadedFontMap, MappingError, encode_mapped_text, load_map
-from pc98_toolkit import text_manifest as tm
-
 
 REQUIRED_FIELDS = {"file", "offset", "length", "raw_hex", "original_text"}
 
@@ -56,10 +53,18 @@ def parse_hex(value: str, label: str) -> bytes:
 def load_rows(path: Path) -> list[ParsedRow]:
     if path.suffix.lower() == ".json":
         master = tm.load(path)
-        return [ParsedRow(line=i, id=record["id"], file=safe_relative(entry["file"]),
-                          offset=record["offset"], length=record["length"], raw=bytes.fromhex(record["raw_hex"]),
-                          source=tm.row_for(entry, record))
-                for i, (entry, record) in enumerate(tm.text_records(master), 1)]
+        return [
+            ParsedRow(
+                line=i,
+                id=record["id"],
+                file=safe_relative(entry["file"]),
+                offset=record["offset"],
+                length=record["length"],
+                raw=bytes.fromhex(record["raw_hex"]),
+                source=tm.row_for(entry, record),
+            )
+            for i, (entry, record) in enumerate(tm.text_records(master), 1)
+        ]
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
         fields = set(reader.fieldnames or [])
@@ -79,9 +84,7 @@ def load_rows(path: Path) -> list[ParsedRow]:
                 raise ToolError(f"CSV line {line}: invalid offset or length") from exc
             raw = parse_hex(source["raw_hex"] or "", f"CSV line {line} raw_hex")
             if len(raw) != length:
-                raise ToolError(
-                    f"CSV line {line}: length={length}, but raw_hex contains {len(raw)} bytes"
-                )
+                raise ToolError(f"CSV line {line}: length={length}, but raw_hex contains {len(raw)} bytes")
             row_id = (source.get("id") or f"{relative.as_posix()}:0x{offset:X}").strip()
             if row_id in seen_ids:
                 raise ToolError(f"CSV line {line}: duplicate id {row_id!r}")
@@ -160,9 +163,7 @@ def load_reserved(values: list[str], json_path: Path | None) -> list[tuple[str, 
     return [(name, code) for code, name in unique.items()]
 
 
-def collision_messages(
-    encoded: bytes, units: list[bytes], reserved: list[tuple[str, bytes]]
-) -> list[str]:
+def collision_messages(encoded: bytes, units: list[bytes], reserved: list[tuple[str, bytes]]) -> list[str]:
     messages: list[str] = []
     boundaries: set[int] = set()
     cursor = 0
@@ -241,8 +242,6 @@ def command_audit(args: argparse.Namespace) -> int:
     return 1 if problems else 0
 
 
-
-
 def add_encoding_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--field", default="translation_final")
     parser.add_argument("--map", type=Path)
@@ -253,7 +252,7 @@ def add_encoding_options(parser: argparse.ArgumentParser) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     validate = subparsers.add_parser("validate", help="validate CSV structure and source spans")

@@ -1,18 +1,19 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Checks for native manifests, benchmark protocol and coverage accounting."""
-from contextlib import redirect_stdout
+
 import ctypes
 import io
 import json
 import os
-from pathlib import Path
 import runpy
 import subprocess
 import sys
 import tempfile
-from types import SimpleNamespace
 import unittest
-from unittest.mock import patch, Mock
+from contextlib import redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from helpers import ROOT
 
@@ -21,6 +22,7 @@ import benchmark_native as bench
 import build_native
 import check_native
 import coverage_native as cov
+
 from pc98_toolkit import native
 from pc98_toolkit.io import sha256_file
 
@@ -55,10 +57,12 @@ class NativeCommands(unittest.TestCase):
         library.write_bytes(b"synthetic extension identity")
         package = SimpleNamespace(__file__=str(library), API_VERSION=native.API)
         pybind = SimpleNamespace(__version__="fixture", get_cmake_dir=lambda: str(self.tmp))
-        with patch.dict(sys.modules, {"_pc98_native": package, "pybind11": pybind}), \
-                patch.object(build_native, "native_revision", return_value={}), \
-                patch.object(subprocess, "run") as run, \
-                patch.object(sys, "argv", ["build", "--out", str(self.tmp)]):
+        with (
+            patch.dict(sys.modules, {"_pc98_native": package, "pybind11": pybind}),
+            patch.object(build_native, "native_revision", return_value={}),
+            patch.object(subprocess, "run") as run,
+            patch.object(sys, "argv", ["build", "--out", str(self.tmp)]),
+        ):
             meta.write_text("wrong.so\nfixture\n1\n", encoding="utf8")
             with self.assertRaisesRegex(ValueError, "expected"):
                 build_native.main()
@@ -77,8 +81,7 @@ class NativeCommands(unittest.TestCase):
 
     def test_coverage_enforces_every_unit(self):
         source = self.tmp / "input.cpp"
-        metrics = {"lines": {"count": 1000000, "covered": 999999},
-                   "branches": {"count": 0, "covered": 0}}
+        metrics = {"lines": {"count": 1000000, "covered": 999999}, "branches": {"count": 0, "covered": 0}}
         report = {"data": [{"files": [{"filename": str(source)}], "totals": metrics}]}
         with self.assertRaisesRegex(ValueError, "Missing"):
             cov.require_full(report, [self.tmp / "other.cpp"])
@@ -95,8 +98,11 @@ class NativeCommands(unittest.TestCase):
         meta = self.tmp / "build/extension.txt"
         meta.write_text(f"{binary}\nClang\n?\n", encoding="utf8")
         pybind = SimpleNamespace(get_cmake_dir=lambda: str(self.tmp))
-        with patch.dict(sys.modules, {"pybind11": pybind}), patch.object(subprocess, "run") as run, \
-                patch.object(subprocess, "check_output", return_value=json.dumps(report)):
+        with (
+            patch.dict(sys.modules, {"pybind11": pybind}),
+            patch.object(subprocess, "run") as run,
+            patch.object(subprocess, "check_output", return_value=json.dumps(report)),
+        ):
             with self.assertRaisesRegex(ValueError, "probe"):
                 cov.collect(self.tmp, "-19")
             meta.write_text(f"{binary}\nClang\n1\n", encoding="utf8")
@@ -107,14 +113,19 @@ class NativeCommands(unittest.TestCase):
             self.assertIn(cov.COMPONENT / "bindings.cpp", files)
             self.assertEqual(run.call_args.args[0][0], "llvm-cov-19")
         dest = self.tmp / "coverage.json"
-        with patch.object(sys, "argv", ["cov", "--report", str(dest)]), \
-                patch.object(cov, "collect", return_value=(report, [source])):
+        with (
+            patch.object(sys, "argv", ["cov", "--report", str(dest)]),
+            patch.object(cov, "collect", return_value=(report, [source])),
+        ):
             cov.main()
         self.assertEqual(json.loads(dest.read_text("utf8")), report)
-        with patch.dict(sys.modules, {"pybind11": pybind}), patch.object(subprocess, "run"), \
-                patch.object(subprocess, "check_output", return_value=json.dumps(report)), \
-                patch.object(Path, "read_text", return_value=f"{binary}\nClang\n0\n"), \
-                patch.object(Path, "glob", return_value=[source]):
+        with (
+            patch.dict(sys.modules, {"pybind11": pybind}),
+            patch.object(subprocess, "run"),
+            patch.object(subprocess, "check_output", return_value=json.dumps(report)),
+            patch.object(Path, "read_text", return_value=f"{binary}\nClang\n0\n"),
+            patch.object(Path, "glob", return_value=[source]),
+        ):
             self.run_command("coverage_native", "--suffix=-19", "--report", dest)
 
     def test_benchmark_backends_and_digest(self):
@@ -122,26 +133,34 @@ class NativeCommands(unittest.TestCase):
         for case in bench.CASES:
             bench.prepare(fixture, case, True)
             self.assertIsNotNone(bench.workload(ROOT / "skills", case, fixture, True)())
-        with patch.object(native, "_extension"), patch.object(os, "environ", dict(os.environ, PC98_BACKEND="native")), \
-                patch.object(native, "used_capabilities", return_value=set()), \
-                patch.object(bench, "workload", return_value=lambda: b"bytes"), \
-                self.assertRaisesRegex(RuntimeError, "unexpected backend"):
+        with (
+            patch.object(native, "_extension"),
+            patch.object(os, "environ", dict(os.environ, PC98_BACKEND="native")),
+            patch.object(native, "used_capabilities", return_value=set()),
+            patch.object(bench, "workload", return_value=lambda: b"bytes"),
+            self.assertRaisesRegex(RuntimeError, "unexpected backend"),
+        ):
             bench.worker(SimpleNamespace(worker="diff", input=fixture, quick=True, skills_dir=ROOT / "skills"))
         with patch.object(native, "used_capabilities", return_value=set()):
             self.run_command("benchmark_native", "--quick", "--worker", "relocate", "--input", fixture)
         report = self.tmp / "bench.json"
         a = json.dumps([42, 128, "a", []])
         b = json.dumps([42, 128, "b", []])
-        with patch.object(subprocess, "check_output", side_effect=[a, b]), \
-                self.assertRaisesRegex(ValueError, "mismatch"):
+        with (
+            patch.object(subprocess, "check_output", side_effect=[a, b]),
+            self.assertRaisesRegex(ValueError, "mismatch"),
+        ):
             self.run_command("benchmark_native", "--case", "vram", "--compare", "--quick", "--report", report)
         with patch.object(subprocess, "check_output", return_value=a):
             self.run_command("benchmark_native", "--case", "relocate", "--compare", "--report", report)
         self.assertEqual(json.loads(report.read_text("utf8"))["cases"]["relocate"]["output"], "a")
 
     def test_peak_measurement(self):
-        with patch.object(sys, "platform", "win32"), patch.object(ctypes, "windll", create=True) as dll, \
-                patch.object(ctypes, "WinError", create=True, return_value=OSError("counter")):
+        with (
+            patch.object(sys, "platform", "win32"),
+            patch.object(ctypes, "windll", create=True) as dll,
+            patch.object(ctypes, "WinError", create=True, return_value=OSError("counter")),
+        ):
             dll.psapi.GetProcessMemoryInfo.return_value = False
             with self.assertRaisesRegex(OSError, "counter"):
                 bench.peak_bytes()
@@ -164,8 +183,11 @@ class NativeCommands(unittest.TestCase):
         installer = Mock()
         installer.install.return_value = {"updated_components": [], "remove_native": True}
         installer.verify.return_value = {"ok": True}
-        with patch.object(check_native, "install", installer), patch.object(subprocess, "run"), \
-                self.assertRaisesRegex(RuntimeError, "not exercised"):
+        with (
+            patch.object(check_native, "install", installer),
+            patch.object(subprocess, "run"),
+            self.assertRaisesRegex(RuntimeError, "not exercised"),
+        ):
             check_native.check(manifest, None)
 
         def simulate(root, target, *args, native_manifest=None, dry_run=False):

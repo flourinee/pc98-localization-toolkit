@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
 from __future__ import annotations
 
+import struct
 from collections.abc import Iterator
 from pathlib import PurePosixPath
-import struct
 
 from . import native
 from .errors import ToolkitError

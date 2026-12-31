@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -27,10 +27,11 @@ class InstallationInventory(unittest.TestCase):
             root = Path(directory)
             (root / "scripts").mkdir()
             (root / "scripts" / "command.py").touch()
-            with patch.object(check_quality, "ROOT", root), patch(
-                "subprocess.run", return_value=subprocess.CompletedProcess([], 0)
-            ) as run:
+            with (
+                patch.object(check_quality, "ROOT", root),
+                patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0)) as run,
+            ):
                 self.assertEqual(check_quality.main(), 0)
-                groups = [c.args[0] for c in run.call_args_list[2:]]
+                groups = [c.args[0] for c in run.call_args_list if "--check-untyped-defs" in c.args[0]]
                 self.assertEqual(len(groups), 1)
                 self.assertEqual(Path(groups[0][-1]), Path("scripts/command.py"))

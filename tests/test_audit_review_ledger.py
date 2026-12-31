@@ -6,8 +6,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from typing import Any
 from pathlib import Path
+from typing import Any
 
 from helpers import skill
 
@@ -21,11 +21,19 @@ def row(row_id="dialogue:1", **updates):
 
 
 def review(current, **updates):
-    result = {"id": current["id"], "source_sha256": tool.text_hash(current["original_text"]),
-              "translation_sha256": tool.text_hash(current["translation_final"]), "coverage": "full",
-              "first_pass_reviewed": True, "second_pass_reviewed": True,
-              "accuracy": "pass", "terminology": "pass", "voice": "pass",
-              "context_refs": ["scene:1/consumer:2"], "pending_actions": []}
+    result = {
+        "id": current["id"],
+        "source_sha256": tool.text_hash(current["original_text"]),
+        "translation_sha256": tool.text_hash(current["translation_final"]),
+        "coverage": "full",
+        "first_pass_reviewed": True,
+        "second_pass_reviewed": True,
+        "accuracy": "pass",
+        "terminology": "pass",
+        "voice": "pass",
+        "context_refs": ["scene:1/consumer:2"],
+        "pending_actions": [],
+    }
     result.update(updates)
     return result
 
@@ -44,7 +52,13 @@ class ReviewLedgerTests(unittest.TestCase):
 
     def test_current_two_pass_review_and_reasoned_exclusion(self):
         current = row()
-        structural = row("condition:1", original_text="F1=3", translation_final="", scope="structural", scope_reason="event expression")
+        structural = row(
+            "condition:1",
+            original_text="F1=3",
+            translation_final="",
+            scope="structural",
+            scope_reason="event expression",
+        )
         result = tool.audit([current, structural], [review(current)])
         self.assertTrue(result["coverage_complete"])
         self.assertEqual(result["editable_rows"], 1)
@@ -67,7 +81,11 @@ class ReviewLedgerTests(unittest.TestCase):
     def test_full_read_with_findings_or_pending_actions_is_not_ready(self):
         current = row()
         update: dict[str, Any]
-        for update in ({"accuracy": "needs_work"}, {"terminology": "pending"}, {"pending_actions": ["confirm speaker"]}):
+        for update in (
+            {"accuracy": "needs_work"},
+            {"terminology": "pending"},
+            {"pending_actions": ["confirm speaker"]},
+        ):
             with self.subTest(update=update):
                 result = tool.audit([current], [review(current, **update)])
                 self.assertTrue(result["integrity_ok"])
@@ -77,8 +95,12 @@ class ReviewLedgerTests(unittest.TestCase):
     def test_exact_fingerprints_detect_changed_translation_source_and_controls(self):
         original = row()
         update: dict[str, Any]
-        for update in ({"translation_final": "你好。\x1f%01"}, {"original_text": "こんばんは。\x1f%01"},
-                       {"translation_final": "早上好。␟%01"}, {"translation_final": original["translation_final"] + " "}):
+        for update in (
+            {"translation_final": "你好。\x1f%01"},
+            {"original_text": "こんばんは。\x1f%01"},
+            {"translation_final": "早上好。␟%01"},
+            {"translation_final": original["translation_final"] + " "},
+        ):
             with self.subTest(update=update):
                 result = tool.audit([row(**update)], [review(original)])
                 self.assertFalse(result["integrity_ok"])
@@ -86,20 +108,30 @@ class ReviewLedgerTests(unittest.TestCase):
 
     def test_duplicate_and_unknown_ids_rejected(self):
         current = row()
-        for rows, records in (([current, current], [review(current)]),
-                              ([current], [review(current), review(current)]),
-                              ([current], [review(row("unknown"))])):
+        for rows, records in (
+            ([current, current], [review(current)]),
+            ([current], [review(current), review(current)]),
+            ([current], [review(row("unknown"))]),
+        ):
             with self.subTest(rows=rows, records=records):
                 self.assertFalse(tool.audit(rows, records)["integrity_ok"])
 
     def test_unproved_full_coverage_and_not_applicable_rejected(self):
         current = row()
         update: dict[str, Any]
-        for update in ({"context_refs": []}, {"first_pass_reviewed": "true"},
-                       {"voice": "not_applicable"}, {"accuracy": "not_applicable"}):
+        for update in (
+            {"context_refs": []},
+            {"first_pass_reviewed": "true"},
+            {"voice": "not_applicable"},
+            {"accuracy": "not_applicable"},
+        ):
             with self.subTest(update=update):
                 self.assertFalse(tool.audit([current], [review(current, **update)])["integrity_ok"])
-        self.assertTrue(tool.audit([current], [review(current, voice="not_applicable", voice_note="System label")])["coverage_complete"])
+        self.assertTrue(
+            tool.audit([current], [review(current, voice="not_applicable", voice_note="System label")])[
+                "coverage_complete"
+            ]
+        )
 
     def test_false_empty_or_unexplained_exclusion_rejected(self):
         self.assertFalse(tool.audit([row(scope="out_of_scope")], [])["integrity_ok"])
@@ -128,7 +160,16 @@ class ReviewLedgerTests(unittest.TestCase):
                 writer.writerow(current)
             ledger_path.write_text(json.dumps(review(current), ensure_ascii=False) + "\n", encoding="utf-8")
             before = (csv_path.read_bytes(), ledger_path.read_bytes())
-            cmd = [sys.executable, "-X", "utf8", str(Path(tool.__file__)), "--csv", str(csv_path), "--ledger", str(ledger_path)]
+            cmd = [
+                sys.executable,
+                "-X",
+                "utf8",
+                str(Path(tool.__file__)),
+                "--csv",
+                str(csv_path),
+                "--ledger",
+                str(ledger_path),
+            ]
             run = subprocess.run(cmd + ["--report", str(report_path), "--require-complete"], capture_output=True)
             self.assertEqual(run.returncode, 0, run.stderr.decode("utf-8"))
             self.assertEqual(before, (csv_path.read_bytes(), ledger_path.read_bytes()))
@@ -145,9 +186,20 @@ class ReviewLedgerTests(unittest.TestCase):
             csv_path, ledger_path = base / "current.csv", base / "ledger.json"
             current = row()
             with csv_path.open("w", encoding="utf-8", newline="") as handle:
-                writer = csv.DictWriter(handle, fieldnames=list(current)); writer.writeheader(); writer.writerow(current)
+                writer = csv.DictWriter(handle, fieldnames=list(current))
+                writer.writeheader()
+                writer.writerow(current)
             ledger_path.write_text("[]", encoding="utf-8")
-            cmd = [sys.executable, "-X", "utf8", str(Path(tool.__file__)), "--csv", str(csv_path), "--ledger", str(ledger_path)]
+            cmd = [
+                sys.executable,
+                "-X",
+                "utf8",
+                str(Path(tool.__file__)),
+                "--csv",
+                str(csv_path),
+                "--ledger",
+                str(ledger_path),
+            ]
             self.assertEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
             self.assertEqual(subprocess.run(cmd + ["--require-complete"], capture_output=True).returncode, 1)
 

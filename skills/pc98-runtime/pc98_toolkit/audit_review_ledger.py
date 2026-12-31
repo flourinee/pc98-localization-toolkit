@@ -13,7 +13,6 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-
 SCOPES = {"editable", "structural", "resource_key", "empty", "out_of_scope"}
 COVERAGE = {"full", "limited", "mechanical", "unreviewed"}
 FINDINGS = {"pass", "needs_work", "pending"}
@@ -65,18 +64,23 @@ def validate_review(record: dict[str, Any], *, require_two_pass: bool = False) -
         if not string_list(record.get(field)):
             errors.append(f"invalid_{field}")
     if record.get("coverage") == "full":
-        if require_two_pass and (record.get("first_pass_reviewed") is not True or record.get("second_pass_reviewed") is not True):
+        if require_two_pass and (
+            record.get("first_pass_reviewed") is not True or record.get("second_pass_reviewed") is not True
+        ):
             errors.append("required_two_passes_incomplete")
         if not record.get("context_refs"):
             errors.append("full_coverage_without_context")
     return errors
 
 
-def audit(rows: list[dict[str, str]], reviews: list[dict[str, Any]], *,
-          id_field: str = "id", source_field: str = "original_text",
-          translation_field: str = "translation_final", scope_field: str = "scope",
-          require_two_pass: bool = False) -> dict[str, Any]:
-    problems: list[dict[str, Any]] = []
+def _index_corpus_rows(
+    rows: list[dict[str, str]],
+    id_field: str,
+    source_field: str,
+    translation_field: str,
+    scope_field: str,
+    problems: list[dict[str, Any]],
+) -> tuple[dict[str, dict[str, str]], dict[str, str]]:
     if not rows:
         problems.append({"kind": "empty_corpus"})
     current: dict[str, dict[str, str]] = {}
@@ -102,7 +106,67 @@ def audit(rows: list[dict[str, str]], reviews: list[dict[str, Any]], *,
             problems.append({"id": row_id, "kind": "nonempty_source_excluded_as_empty"})
         current[row_id] = row
         scopes[row_id] = scope
+    return current, scopes
 
+
+def _evaluate_row_review(
+    row_id: str,
+    row: dict[str, str],
+    scope: str,
+    record: dict[str, Any] | None,
+    invalid: set[str],
+    source_field: str,
+    translation_field: str,
+    problems: list[dict[str, Any]],
+) -> tuple[dict[str, Any], bool, bool]:
+    state: dict[str, Any] = {"id": row_id, "scope": scope}
+    if row_id in invalid:
+        state["status"] = "invalid_review"
+        return state, False, False
+    if record is None:
+        state["status"] = "missing_review" if scope == "editable" else "excluded"
+        return state, False, False
+    stale = [
+        key
+        for key, field in (("source_sha256", source_field), ("translation_sha256", translation_field))
+        if record[key].lower() != text_hash(row[field])
+    ]
+    if stale:
+        problems.append({"id": row_id, "kind": "stale_review", "fields": stale})
+        state["status"] = "stale_review"
+        return state, False, False
+    if scope != "editable":
+        state["status"] = "excluded"
+        return state, False, False
+    state["coverage"] = record["coverage"]
+    full_reviewed = record["coverage"] == "full"
+    findings = [record[field] for field in ("accuracy", "terminology", "voice")]
+    if not full_reviewed:
+        state["status"] = "incomplete_review"
+    elif "needs_work" in findings:
+        state["status"] = "needs_work"
+    elif "pending" in findings or record["pending_actions"]:
+        state["status"] = "pending"
+    elif row[source_field] and not row[translation_field]:
+        state["status"] = "missing_translation"
+    else:
+        state["status"] = "ready"
+        return state, full_reviewed, True
+    return state, full_reviewed, False
+
+
+def audit(
+    rows: list[dict[str, str]],
+    reviews: list[dict[str, Any]],
+    *,
+    id_field: str = "id",
+    source_field: str = "original_text",
+    translation_field: str = "translation_final",
+    scope_field: str = "scope",
+    require_two_pass: bool = False,
+) -> dict[str, Any]:
+    problems: list[dict[str, Any]] = []
+    current, scopes = _index_corpus_rows(rows, id_field, source_field, translation_field, scope_field, problems)
     by_id: dict[str, dict[str, Any]] = {}
     invalid: set[str] = set()
     for supplied in reviews:
@@ -126,39 +190,11 @@ def audit(rows: list[dict[str, str]], reviews: list[dict[str, Any]], *,
     reviewed = 0
     ready = 0
     for row_id, row in current.items():
-        scope = scopes[row_id]
-        record = by_id.get(row_id)
-        state: dict[str, Any] = {"id": row_id, "scope": scope}
-        if row_id in invalid:
-            state["status"] = "invalid_review"
-        elif record is None:
-            state["status"] = "missing_review" if scope == "editable" else "excluded"
-        else:
-            stale = []
-            for key, field in (("source_sha256", source_field), ("translation_sha256", translation_field)):
-                if record[key].lower() != text_hash(row[field]):
-                    stale.append(key)
-            if stale:
-                problems.append({"id": row_id, "kind": "stale_review", "fields": stale})
-                state["status"] = "stale_review"
-            elif scope != "editable":
-                state["status"] = "excluded"
-            else:
-                state["coverage"] = record["coverage"]
-                if record["coverage"] == "full":
-                    reviewed += 1
-                findings = [record[field] for field in ("accuracy", "terminology", "voice")]
-                if record["coverage"] != "full":
-                    state["status"] = "incomplete_review"
-                elif "needs_work" in findings:
-                    state["status"] = "needs_work"
-                elif "pending" in findings or record["pending_actions"]:
-                    state["status"] = "pending"
-                elif row[source_field] and not row[translation_field]:
-                    state["status"] = "missing_translation"
-                else:
-                    state["status"] = "ready"
-                    ready += 1
+        state, is_reviewed, is_ready = _evaluate_row_review(
+            row_id, row, scopes[row_id], by_id.get(row_id), invalid, source_field, translation_field, problems
+        )
+        reviewed += is_reviewed
+        ready += is_ready
         states.append(state)
 
     editable = sum(value == "editable" for value in scopes.values())
@@ -205,11 +241,19 @@ def main() -> int:
             rows = list(reader)
             if any(None in row or any(value is None for value in row.values()) for row in rows):
                 raise ValueError("CSV row width does not match header")
-        report = audit(rows, load_ledger(args.ledger, snapshots["ledger"]), id_field=args.id_field,
-                       source_field=args.source_field, translation_field=args.translation_field,
-                       scope_field=args.scope_field, require_two_pass=args.require_two_pass)
-        report["inputs"] = {name: {"path": str(path.resolve()), "sha256": hashlib.sha256(snapshots[name]).hexdigest()}
-                            for name, path in (("csv", args.csv), ("ledger", args.ledger))}
+        report = audit(
+            rows,
+            load_ledger(args.ledger, snapshots["ledger"]),
+            id_field=args.id_field,
+            source_field=args.source_field,
+            translation_field=args.translation_field,
+            scope_field=args.scope_field,
+            require_two_pass=args.require_two_pass,
+        )
+        report["inputs"] = {
+            name: {"path": str(path.resolve()), "sha256": hashlib.sha256(snapshots[name]).hexdigest()}
+            for name, path in (("csv", args.csv), ("ledger", args.ledger))
+        }
         rendered = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
         if args.report:
             args.report.parent.mkdir(parents=True, exist_ok=True)

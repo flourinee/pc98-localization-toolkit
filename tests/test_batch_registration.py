@@ -3,18 +3,21 @@
 
 from __future__ import annotations
 
+import sys
+import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 from io import StringIO
 from pathlib import Path
-import sys
 from tempfile import TemporaryDirectory
 from typing import Any
-import unittest
 from unittest.mock import patch
 
 from helpers import dump, fixture, make_op_report
-from pc98_toolkit import io, project_manifest as pm
+
+from pc98_toolkit import io
+from pc98_toolkit import project_manifest as pm
+from pc98_toolkit.errors import ManifestError
 
 
 class BatchRegistration(unittest.TestCase):
@@ -33,7 +36,7 @@ class BatchRegistration(unittest.TestCase):
         self.enterContext(redirect_stdout(StringIO()))
         self.enterContext(redirect_stderr(StringIO()))
 
-    def run_cli(self, command: str, *args: object):
+    def run_cli(self, command: str, *args: object) -> int:
         with patch.object(
             sys, "argv", ["project_manifest.py", command, "--manifest", str(self.manifest), *map(str, args)]
         ):
@@ -119,7 +122,7 @@ class BatchRegistration(unittest.TestCase):
         ]
         for request in cases:
             before = deepcopy(self.data)
-            with self.assertRaises(ValueError):
+            with self.assertRaises(ManifestError):
                 pm.add_artifacts(self.data, self.manifest, request)
             self.assertEqual(before, self.data)
         dump(self.batch, {"wrong": []})

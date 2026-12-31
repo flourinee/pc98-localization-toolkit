@@ -1,19 +1,23 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Inspect, export or replace one physical AliceSoft resource. Never use embedded paths."""
+
 import argparse
-from dataclasses import replace
 import json
-from pathlib import Path
 import sys
+from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args
+from pc98_options import ConfiguredParser, configured_args
 from pc98_toolkit.errors import require
 from pc98_toolkit.formats.archives import Archive, read_ald, read_dri
-from pc98_toolkit.formats.pms import decode_pms, _encode_template as encode_pms
-from pc98_toolkit.formats.qnt import decode_qnt, _encode_template as encode_qnt
-from pc98_toolkit.formats.vsp import decode_vsp, _encode_template as encode_vsp
+from pc98_toolkit.formats.pms import _encode_template as encode_pms
+from pc98_toolkit.formats.pms import decode_pms
+from pc98_toolkit.formats.qnt import _encode_template as encode_qnt
+from pc98_toolkit.formats.qnt import decode_qnt
+from pc98_toolkit.formats.vsp import _encode_template as encode_vsp
+from pc98_toolkit.formats.vsp import decode_vsp
 from pc98_toolkit.formats.zl import decode_zl, encode_zl
 from pc98_toolkit.io import CLI_ERRORS, atomic_write, digest, json_bytes, protect_inputs, publish, read_json
 
@@ -31,6 +35,7 @@ def process(args: argparse.Namespace) -> dict[str, Any]:
         return read_dri(data, allow_empty_table=args.allow_empty_table)
 
     summary: dict[str, Any] = dict(archive=args.archive, index=args.index, format=args.format, sha256=digest(raw))
+    source: Archive | None = None
     if args.archive:
         source = archive(raw)
         if args.index is None:
@@ -42,6 +47,7 @@ def process(args: argparse.Namespace) -> dict[str, Any]:
         require(args.index is None, "--index requires --archive")
 
     kind = args.format
+    image: Any = None
     if kind in DECODERS:
         image = DECODERS[kind](raw)
         summary.update(width=image.width, height=image.height, x=image.x, y=image.y, depth=image.depth, bank=image.bank)
@@ -68,7 +74,7 @@ def process(args: argparse.Namespace) -> dict[str, Any]:
             require(decode_zl(result) == edits["image.bmp"], "BMP verification failed")
         else:
             result = edits["payload.bin"]
-        if args.archive:
+        if source is not None:
             result = source.rebuild_checked([(args.index, result)], archive)
         atomic_write(args.out, result, overwrite=False)
         summary["result_sha256"] = digest(result)
@@ -76,7 +82,7 @@ def process(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("--archive", choices=("dri", "ald"))
     parser.add_argument("--index", type=int)

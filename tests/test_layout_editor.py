@@ -1,20 +1,22 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from contextlib import redirect_stdout, redirect_stderr
 import csv
 import io
-import runpy
-from unittest.mock import MagicMock, patch
 import json
-from pathlib import Path
+import runpy
 import sys
-from tempfile import TemporaryDirectory
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/build-pc98-text-toolchain/scripts"))
-import layout_project
 import layout_editor
+import layout_project
+
 from pc98_toolkit import text_manifest as tm
+from pc98_toolkit.errors import ToolkitError
 from pc98_toolkit.io import atomic_json, digest, read_json
 from pc98_toolkit.static_adapter import SpecAdapter
 from pc98_toolkit.static_interpreter import decode
@@ -28,19 +30,56 @@ class Fixture(unittest.TestCase):
         self.manifest = self.root / "master.json"
         self.out = self.root / "output"
         self.profile = self.root / "view.json"
-        self.cfg = dict(initial="large", windows=dict(large=dict(width=160, height=32),
-                                                      narrow=dict(width=48, height=16)),
-                        samples={"name": ["甲", "甲乙丙"]}, record_windows={"b": "narrow"})
+        self.cfg = dict(
+            initial="large",
+            windows=dict(large=dict(width=160, height=32), narrow=dict(width=48, height=16)),
+            samples={"name": ["甲", "甲乙丙"]},
+            record_windows={"b": "narrow"},
+        )
         atomic_json(self.profile, self.cfg)
         raw = self.root / "test.bin"
         raw.write_bytes(b"A\x02B!")
-        self.data = tm.create(dict(adapter_id="sample", files=[{
-            "file": raw.name, "records": [
-                dict(id="a", kind="text", offset=0, length=1, raw_hex="41", original_text="Hi {name}", speaker="ANA"),
-                dict(id="ctl", kind="control", offset=1, length=1, raw_hex="02"),
-                dict(id="b", kind="text", offset=2, length=1, raw_hex="42", original_text="B", translation_draft="副本"),
-                dict(id="locked", kind="text", offset=3, length=1, raw_hex="21", original_text="!", locked=True)
-            ]}]), self.root)
+        self.data = tm.create(
+            dict(
+                adapter_id="sample",
+                files=[
+                    {
+                        "file": raw.name,
+                        "records": [
+                            dict(
+                                id="a",
+                                kind="text",
+                                offset=0,
+                                length=1,
+                                raw_hex="41",
+                                original_text="Hi {name}",
+                                speaker="ANA",
+                            ),
+                            dict(id="ctl", kind="control", offset=1, length=1, raw_hex="02"),
+                            dict(
+                                id="b",
+                                kind="text",
+                                offset=2,
+                                length=1,
+                                raw_hex="42",
+                                original_text="B",
+                                translation_draft="副本",
+                            ),
+                            dict(
+                                id="locked",
+                                kind="text",
+                                offset=3,
+                                length=1,
+                                raw_hex="21",
+                                original_text="!",
+                                locked=True,
+                            ),
+                        ],
+                    }
+                ],
+            ),
+            self.root,
+        )
         atomic_json(self.manifest, self.data)
         self.project = layout_project.LayoutProject(self.manifest, self.profile)
 
@@ -53,9 +92,15 @@ class Project(Fixture):
         self.assertEqual(p.window("b").width, 48)
         self.assertEqual(p.preview("a", "{name}")["samples"], 2)
         self.assertFalse(p.writable("locked"))
-        for key, text in (("locked", "阻止"), ("a", "   "), ("a", "你好"), ("b", "abcd\n"),
-                          ("b", "甲乙丙丁"), ("a", "Hi {name}{name}")):
-            with self.assertRaises(ValueError):
+        for key, text in (
+            ("locked", "阻止"),
+            ("a", "   "),
+            ("a", "你好"),
+            ("b", "abcd\n"),
+            ("b", "甲乙丙丁"),
+            ("a", "Hi {name}{name}"),
+        ):
+            with self.assertRaises(ToolkitError):
                 p.approve(key, text)
         p.approve("a", "欢迎，{name}")
         self.assertTrue(p.dirty)
@@ -98,15 +143,22 @@ class Project(Fixture):
         project = layout_project.LayoutProject(self.manifest, self.profile)
         project.approve("SCENE.BIN:message:0", "LONG")
         project.export(self.out)
-        plan = dict(translations="output/reviewed.json", targets={"dos": dict(
-            source=str(source), spec=str(spec), stream="SCENE.BIN", sha256=digest(raw), capacity=28)})
+        plan = dict(
+            translations="output/reviewed.json",
+            targets={
+                "dos": dict(source=str(source), spec=str(spec), stream="SCENE.BIN", sha256=digest(raw), capacity=28)
+            },
+        )
         atomic_json(self.root / "plan.json", plan)
         self.assertTrue(build_targets(self.root / "plan.json", self.root / "compiled")["ok"])
         self.assertIn(b"LONG", (self.root / "compiled/dos/stream.bin").read_bytes())
 
     def test_empty_or_invalid_descriptor(self):
-        for obj in (dict(initial="unknown"), dict(record_windows={"absent": "large"}),
-                    dict(record_windows={"a": "missing"})):
+        for obj in (
+            dict(initial="unknown"),
+            dict(record_windows={"absent": "large"}),
+            dict(record_windows={"a": "missing"}),
+        ):
             self.profile.write_text(json.dumps(self.cfg | obj))
             with self.assertRaisesRegex(ValueError, "unknown"):
                 layout_project.LayoutProject(self.manifest, self.profile)
@@ -200,8 +252,12 @@ class Interface(Fixture):
             runpy.run_path(cli, run_name="__main__")
         self.assertEqual(read_json(self.out / "reviewed.json"), {})
         self.tk.TclError = RuntimeError
-        with patch.object(sys, "argv", argv), patch.dict(sys.modules, {"tkinter": self.tk}), \
-                patch.object(layout_editor, "Editor") as editor, redirect_stderr(io.StringIO()):
+        with (
+            patch.object(sys, "argv", argv),
+            patch.dict(sys.modules, {"tkinter": self.tk}),
+            patch.object(layout_editor, "Editor") as editor,
+            redirect_stderr(io.StringIO()),
+        ):
             layout_editor.main()
             editor.assert_called_once()
             self.tk.Tk.return_value.mainloop.assert_called_once()

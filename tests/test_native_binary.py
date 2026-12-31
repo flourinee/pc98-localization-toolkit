@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import importlib
 import os
-from pathlib import Path
 import sys
 import sysconfig
 import tempfile
+import unittest
+from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
-import unittest
 from unittest.mock import patch
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
@@ -18,8 +18,12 @@ from pc98_toolkit.errors import ToolkitError
 
 class BinaryBatch(unittest.TestCase):
     def test_encoded_boundaries(self):
-        fields = [(0, 1, -128, True, True), (1, 2, -32768, True, False),
-                  (3, 4, 4294967295, False, True), (8, 4, -2, True, True)]
+        fields = [
+            (0, 1, -128, True, True),
+            (1, 2, -32768, True, False),
+            (3, 4, 4294967295, False, True),
+            (8, 4, -2, True, True),
+        ]
         data = bytes(range(12))
         expected = bytes.fromhex("800080ffffffff07fffffffe")
         with patch.object(os, "environ", dict(os.environ, PC98_BACKEND="python")):
@@ -59,10 +63,19 @@ class BinaryBatch(unittest.TestCase):
             load.return_value.assert_not_called()
 
     def test_invalid_fields(self):
-        for bad in ((True, 1, 0, False, True), (0, True, 0, True, True), (0, 1, True, True, False),
-                    (0, 1, 0, 0, True), (0, 1, 0, True, 0),
-                    (-1, 1, 0, False, False), (0, 3, 0, False, True), (1, 2, 0, False, True),
-                    (0, 1, 128, True, False), (0, 1, -1, False, False), (0, 2, -32769, True, False)):
+        for bad in (
+            (True, 1, 0, False, True),
+            (0, True, 0, True, True),
+            (0, 1, True, True, False),
+            (0, 1, 0, 0, True),
+            (0, 1, 0, True, 0),
+            (-1, 1, 0, False, False),
+            (0, 3, 0, False, True),
+            (1, 2, 0, False, True),
+            (0, 1, 128, True, False),
+            (0, 1, -1, False, False),
+            (0, 2, -32769, True, False),
+        ):
             with self.assertRaises(ToolkitError):
                 native.relocate_fields(bytes(2), [cast(Any, bad)])
         with self.assertRaises(ToolkitError):
@@ -85,8 +98,8 @@ class Loader(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
-        self.enterContext(patch.object(native, 'PACKAGE', self.root))
-        self.enterContext(patch.object(native, '_used', set()))
+        self.enterContext(patch.object(native, "PACKAGE", self.root))
+        self.enterContext(patch.object(native, "_used", set()))
         native._extension.cache_clear()
         self.addCleanup(native._extension.cache_clear)
         (self.root / native.MANIFEST).touch()
@@ -94,17 +107,26 @@ class Loader(unittest.TestCase):
         self.lib.__file__ = str(self.root / native.FILENAME)
         self.lib.__dict__.update(
             API_VERSION=native.API,
-            lzss_compress=lambda *args: bytes.fromhex("0141000f"), lzss_decompress=lambda *args: b"A" * 19,
+            lzss_compress=lambda *args: bytes.fromhex("0141000f"),
+            lzss_decompress=lambda *args: b"A" * 19,
             decode_planar=lambda *args: bytes(256000),
             compare_indexed=lambda *args: [(1, [0, 0, 0, 0]), (0, None)],
             pcm_stats=lambda *args: (4, 4, 4, 1 << 31, 1, 0),
-            relocate_fields=native._relocate_python, difference_runs=lambda *args: [[0, 2], [3, 4]],
-            verify_bitmap=lambda *args: ([0], 0, 0))
-        self.info: dict[str, Any] = dict(format="pc98-native-v1", api=native.API, filename=native.FILENAME,
-                         platform=sysconfig.get_platform(), sha256='ok', capabilities=native.capabilities(self.lib))
+            relocate_fields=native._relocate_python,
+            difference_runs=lambda *args: [[0, 2], [3, 4]],
+            verify_bitmap=lambda *args: ([0], 0, 0),
+        )
+        self.info: dict[str, Any] = dict(
+            format="pc98-native-v1",
+            api=native.API,
+            filename=native.FILENAME,
+            platform=sysconfig.get_platform(),
+            sha256="ok",
+            capabilities=native.capabilities(self.lib),
+        )
         self.enterContext(patch.object(importlib, "import_module", return_value=self.lib))
-        self.enterContext(patch.object(native, 'read_json', return_value=self.info))
-        self.enterContext(patch.object(native, 'sha256_file', return_value='ok'))
+        self.enterContext(patch.object(native, "read_json", return_value=self.info))
+        self.enterContext(patch.object(native, "sha256_file", return_value="ok"))
 
     def test_optional_kernels_and_missing_capabilities(self):
         with patch.object(os, "environ", dict(os.environ, PC98_BACKEND="auto")):
@@ -122,17 +144,20 @@ class Loader(unittest.TestCase):
             self.assertTrue(callable(native.resolve("pcm_stats", self.root.parents[1])))
             self.assertEqual(native.used_capabilities(), {"pcm_stats"})
         for name in self.info["capabilities"]:
-            with patch.object(self.lib, name, return_value=None), self.assertRaisesRegex(ToolkitError, 'self-test'):
+            with patch.object(self.lib, name, return_value=None), self.assertRaisesRegex(ToolkitError, "self-test"):
                 native.selftest()
-        with patch.object(native, '_extension', return_value=None), self.assertRaisesRegex(ToolkitError, "incompatible"):
+        with (
+            patch.object(native, "_extension", return_value=None),
+            self.assertRaisesRegex(ToolkitError, "incompatible"),
+        ):
             native.selftest()
-        self.info['capabilities'] = []
+        self.info["capabilities"] = []
         with self.assertRaisesRegex(ToolkitError, "incompatible"):
             native.selftest()
         self.info["sha256"] = "changed"
         with self.assertRaisesRegex(ToolkitError, "hash mismatch"):
             native.selftest()
-        self.info['api'] = -1
+        self.info["api"] = -1
         with self.assertRaisesRegex(ToolkitError, "incompatible"):
             native.selftest()
 

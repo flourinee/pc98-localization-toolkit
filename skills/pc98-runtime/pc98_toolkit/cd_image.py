@@ -3,9 +3,9 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Literal
-import re
 
 from .disc import extract_iso
 from .errors import require
@@ -74,7 +74,7 @@ def build_iso(files: Mapping[str, bytes], volume: str = "PC98", *, lbn_base: int
     def listing(directory: str) -> bytes:
         entries = [(directory, b"\0"), (parents[directory], b"\1")]
         # ECMA-119 9.3 compares names before extensions. Level 1 here always emits version 1.
-        for path in sorted(children[directory], key=lambda p: p[len(directory):].rstrip("/").partition(".")):
+        for path in sorted(children[directory], key=lambda p: p[len(directory) :].rstrip("/").partition(".")):
             name = path[len(directory) :].rstrip("/") + ("" if path in children else ";1")
             entries.append((path, name.encode("ascii")))
         payload = bytearray()

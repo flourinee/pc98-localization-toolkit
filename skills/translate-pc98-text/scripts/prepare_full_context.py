@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Prepare all original/translated text and the complete glossary for reading."""
-import argparse
+
 import json
-from pathlib import Path
 import sys
-from translation_context import make_context, tm
+from pathlib import Path
+
 from terminology import validate_terms
+from translation_context import make_context, tm
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_options import configured_args, read_json
+from pc98_options import ConfiguredParser, configured_args, read_json
 from pc98_toolkit.io import CLI_ERRORS
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = ConfiguredParser(description=__doc__)
     p.add_argument("--manifest", type=Path, required=True)
     p.add_argument("--terminology", type=Path, required=True)
     p.add_argument("--overrides", type=Path, action="append", default=[])
@@ -25,12 +26,16 @@ def main():
             raise ValueError("out must differ from inputs")
         snapshot = make_context(tm.load(a.manifest), validate_terms(read_json(a.terminology)), a.overrides)
         tm.atomic_json(a.out, snapshot)
-        print(json.dumps({
-            "ok": True,
-            "full_text_rows": len(snapshot["full_text"]),
-            "terminology_entries": len(snapshot["terminology"]["terms"]),
-            "sha256": tm.digest(a.out.read_bytes()),
-        }))
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "full_text_rows": len(snapshot["full_text"]),
+                    "terminology_entries": len(snapshot["terminology"]["terms"]),
+                    "sha256": tm.digest(a.out.read_bytes()),
+                }
+            )
+        )
         return 0
     except CLI_ERRORS as error:
         p.error(str(error))

@@ -4,7 +4,15 @@ Use Git commits for each completed change and the existing installer for deploym
 
 ## Local checks
 
-Install `requirements-dev.txt` in an isolated Python 3.11+ environment, then run:
+For a quick edit cycle, run `python scripts/check.py --tier fast`. One test interpreter runs the modules and classes selected in [fast_suite.py](../tests/fast_suite.py). These cover parsers, the VM, data contracts, text and binary transformations, and small local fixtures. Keep child processes, listening sockets and deployment checks out of this selection. Its report goes to `.artifacts/checks/fast/report.json`. The normal suite still discovers every `test_*.py` once. A regression test checks that the fast selection stays a nonempty subset without duplicate IDs.
+
+Use `python scripts/check.py --tier integration` for all discovered tests, bundle validation, self-tests and a real temporary install, verification, example and uninstall. This includes the fast cases, CLI processes, filesystem workflows and local HTTP listeners. The explicit integration tier uses up to four test interpreters by default, capped at the logical CPU count. Use `--jobs 1` to reproduce a problem serially. The original `python scripts/check.py` keeps its single process for the suite and its original report location.
+
+Each worker discovers the complete suite and runs its assigned modules in discovery order. Module and class fixtures stay in the same interpreter. The combined result checks for missing or repeated test IDs against every worker's discovery fingerprint. Worker logs and JSON results are under `logs/` beside the tier report. The combined `logs/unittests.json` records the executed IDs on success. Wall times in `elapsed_seconds` include process startup. Parallel workers overlap, so use the overall time for comparisons.
+
+For full local acceptance, install `requirements-dev.txt` and the [native build prerequisites](cpp-migration.md) in a Python 3.11+ development environment. Commit tracked changes first. Run `python scripts/check.py --tier full` to collect coverage during integration and then run static checks, dependency checks, the standalone example, native build, CTest, differential and rollback checks, and source ZIP construction and verification. The build, install and release outputs use disposable directories. A checkout revision change during acceptance fails the run.
+
+Use `.artifacts/checks/<tier>/report.json` or supply `--report` in a dedicated directory. Full acceptance produces Python coverage JSON and XML. The separate `--require-full` switch enforces exact coverage after any requested merges. For the Python checks without a native toolchain, the original commands remain available.
 
 ```sh
 python scripts/check_quality.py
@@ -12,7 +20,11 @@ python scripts/check.py --coverage --report .artifacts/checks/report.json
 python -m pip check
 ```
 
-Ruff covers all owned Python code, including the native differential harness, example adapter and tests. The configured rules are `E9`, `F`, `B023`, `B904`, `B905`, `UP006`, `UP007` and `UP035`. The optional Git submodule is outside the toolkit lint scope. Mypy runs in strict mode on every `pc98_toolkit` module. Separate runs check bodies in flat tools, tests, the adapter and the differential harness. Public record types live in `pc98_toolkit.contracts`. Validate external data once at the loader and reuse the parsed records.
+Ruff covers all owned Python code, including the native differential harness, example adapter and tests. The configured rules are `E9`, `E701`, `E702`, `F`, `I`, `B023`, `B904`, `B905`, `UP006`, `UP007` and `UP035`. The test import order in [tests/ruff.toml](../tests/ruff.toml) loads fixtures before the modules that depend on their flat paths. The optional Git submodule is outside the toolkit lint scope.
+
+The quality runner also applies Ruff `C901` to option binding, verification commands and their regression tests. See [check_quality.py](../scripts/check_quality.py) for the module list. Extend this check as individual modules are refactored and tested.
+
+Mypy runs in strict mode on every `pc98_toolkit` module. One additional mypy pass checks the flat tools, tests, adapter and differential harness together so that callers see the actual signatures. It rejects partial annotations, missing internal imports and untyped values returned by annotated functions. Fully typed modules are listed in pyproject.toml. The remaining tools allow unannotated functions and calls while still checking their bodies. Only named external libraries and the compiled extension have import exceptions. Public record types live in `pc98_toolkit.contracts`. Validate external data once at the loader and reuse the parsed records.
 
 The unittest runner discovers tests under `tests/`. Structured counts must show at least one executed test and zero errors, failures and skips. Self-tests, deployment smoke checks and native differential checks have separate results.
 
@@ -36,6 +48,10 @@ python scripts/check.py --require-full --merge-coverage .artifacts/bridge --merg
 ```
 
 On the Python branch, omit the bridge run and its merge argument. A nonzero exit with all unit tests passing still requires inspection of `full_python_coverage` and `coverage/coverage.json`. Report missing lines and missing branches separately. Keep the C++ result separate from Python. Use `scripts/coverage_native.py` with the appropriate Clang/LLVM suffix to check the C++ source units, bindings and tests. On main, validate GCC reflection independently as described in the build guide. Unsupported compiler probes must not count as a successful reflection test.
+
+## Configured CLI entry points
+
+Use `ConfiguredParser` from `pc98_toolkit.options` or `pc98_options` for tools calling `configured_args`. It retains the actions returned by public argument and subparser registration. Bind configurable options directly on the parser or its subparser. The shared resolver lets argparse choose the command, applies temporary defaults, and restores the declarations even on a parse error. Repeated CLI flags replace configured lists. Only existing callers that supply a plain `argparse.ArgumentParser` need the compatibility lookup in `cli_options.py`. Keep execution policy in the tool, after the non-executing `--show-options` path.
 
 ## Dependency locks
 

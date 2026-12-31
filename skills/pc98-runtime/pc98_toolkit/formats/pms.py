@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """PMS v1/v2 indexed/RGB565 images. Keep native RGB565 words and optional 8-bit alpha."""
+
 import struct
 
 from ..errors import ToolkitError
@@ -27,7 +28,7 @@ def _decode(raw: bytes, w: int, h: int, stride: int, *, alpha: bool = False) -> 
                 start = len(out) - line * prior
                 if len(out) + count * stride > end:
                     raise ToolkitError("PMS row copy overflow")
-                run = bytes(out[start:start + count * stride])
+                run = bytes(out[start : start + count * stride])
             elif op in (252, 253):
                 units = 254 - op
                 count = src.byte() + 6 - units - stride
@@ -36,12 +37,14 @@ def _decode(raw: bytes, w: int, h: int, stride: int, *, alpha: bool = False) -> 
                 index = len(out) - line + (2 if op == 250 else -2)
                 if not row or not (row - 1) * line <= index < row * line:
                     raise ToolkitError("PMS diagonal copy outside previous row")
-                run = bytes(out[index:index + 2])
+                run = bytes(out[index : index + 2])
             elif stride == 2 and op == 249:
                 count, base = src.byte() + 1, src.byte()
                 shared = ((base & 7) << 2) | ((base & 224) << 8) | ((base & 24) << 6)
-                run = b"".join((shared | (v & 3) | ((v & 192) << 5) | ((v & 60) << 3)).to_bytes(2, "little")
-                               for v in src.take(count))
+                run = b"".join(
+                    (shared | (v & 3) | ((v & 192) << 5) | ((v & 60) << 3)).to_bytes(2, "little")
+                    for v in src.take(count)
+                )
             else:
                 run = src.take(stride)
             if len(out) + len(run) > end:
@@ -65,13 +68,13 @@ def decode_pms(raw: bytes) -> Raster:
     if not (minimum <= size <= start < len(raw)) or depth not in (8, 16):
         raise ToolkitError("invalid PMS header or pixel depth")
     if depth == 8:
-        if (alpha_depth or aux < size or aux + 768 > len(raw) or aux <= start < aux + 768):
+        if alpha_depth or aux < size or aux + 768 > len(raw) or aux <= start < aux + 768:
             raise ToolkitError("invalid PMS palette or data offset")
         data = _decode(raw[start:aux] if start < aux else raw[start:], w, h, 1)
-        return Raster(w, h, 8, data, x, y, raw[aux:aux + 768])
+        return Raster(w, h, 8, data, x, y, raw[aux : aux + 768])
     if alpha_depth != (8 if aux else 0) or (aux and not start < aux < len(raw)):
         raise ToolkitError("invalid PMS alpha offset or depth")
-    color = _decode(raw[start:aux or None], w, h, 2)
+    color = _decode(raw[start : aux or None], w, h, 2)
     alpha = _decode(raw[aux:], w, h, 1, alpha=True) if aux else b""
     return Raster(w, h, 16, color, x, y, alpha=alpha)
 
@@ -94,7 +97,9 @@ def _encode(data: bytes, w: int, stride: int, *, alpha: bool = False) -> bytes:
                 start = pos - prior * line
                 n = 0
                 limit = min((end - pos) // stride, bias + 255)
-                while n < limit and data.startswith(data[pos + n * stride:pos + (n + 1) * stride], start + n * stride):
+                while n < limit and data.startswith(
+                    data[pos + n * stride : pos + (n + 1) * stride], start + n * stride
+                ):
                     n += 1
                 if n >= bias:
                     out.extend((256 - prior, n - bias))
@@ -103,7 +108,7 @@ def _encode(data: bytes, w: int, stride: int, *, alpha: bool = False) -> bytes:
             else:
                 for words in (1, 2):
                     size = words * stride
-                    unit = data[pos:pos + size]
+                    unit = data[pos : pos + size]
                     bias = 6 - words - stride
                     n = 1
                     limit = min((end - pos) // size, bias + 255)
@@ -117,7 +122,7 @@ def _encode(data: bytes, w: int, stride: int, *, alpha: bool = False) -> bytes:
                 else:
                     if data[pos] >= 248:
                         out.append(248)
-                    out += data[pos:pos + stride]
+                    out += data[pos : pos + stride]
                     pos += stride
     return bytes(out)
 
@@ -146,6 +151,16 @@ def _encode_template(image: Raster, template: bytes | None, original: Raster | N
     start = len(header) + len(image.palette)
     aux = len(header) if image.palette else start + len(color) if alpha else 0
     struct.pack_into("<BB", header, 6, image.depth, 8 if alpha else 0)
-    struct.pack_into("<7I", header, 16, image.x, image.y, image.width, image.height,
-                     start, aux, start + len(color) + len(alpha) if comment else 0)
+    struct.pack_into(
+        "<7I",
+        header,
+        16,
+        image.x,
+        image.y,
+        image.width,
+        image.height,
+        start,
+        aux,
+        start + len(color) + len(alpha) if comment else 0,
+    )
     return bytes(header) + image.palette + color + alpha + comment

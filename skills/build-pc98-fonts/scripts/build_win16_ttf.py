@@ -2,11 +2,11 @@
 """Build a Unicode and Windows Shift-JIS TTF from the same verified PC-98 atlas masks."""
 
 import argparse
+import re
+import sys
 from io import BytesIO
 from itertools import groupby
 from pathlib import Path
-import re
-import sys
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
@@ -14,10 +14,10 @@ from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables._c_m_a_p import CmapSubtable
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
-from pc98_toolkit.io import atomic_write, digest, protect_inputs, read_json
 from pc98_toolkit.errors import require
 from pc98_toolkit.font_codec import is_sjis_lead, is_sjis_trail, jis_to_sjis
-from pc98_toolkit.options import configured_args
+from pc98_toolkit.io import atomic_write, digest, protect_inputs, read_json
+from pc98_toolkit.options import ConfiguredParser, configured_args
 
 
 def outline(mask, width, height, stride):
@@ -39,10 +39,12 @@ def outline(mask, width, height, stride):
 
 
 def legacy_slot(raw, code_format):
-    require(isinstance(raw, str) and re.fullmatch(r"(?:0[xX])?(?:[0-9a-fA-F]{2}){1,2}", raw) is not None,
-            "expected one or two hex bytes")
+    require(
+        isinstance(raw, str) and re.fullmatch(r"(?:0[xX])?(?:[0-9a-fA-F]{2}){1,2}", raw) is not None,
+        "expected one or two hex bytes",
+    )
     code = int(raw, 16)
-    if 0x20 <= code <= 0x7e or 0xa1 <= code <= 0xdf:
+    if 0x20 <= code <= 0x7E or 0xA1 <= code <= 0xDF:
         return code
     lead, trail = divmod(code, 256)
     if code_format == "jis":
@@ -79,7 +81,7 @@ def build(report, payload, family, *, advance_mode="slot", code_format="sjis", m
         require(isinstance(entry["char"], str) and len(entry["char"]) == 1, "expected one Unicode character")
         uni, code = ord(entry["char"]), legacy_slot(entry["code"], code_format)
         require(
-            0 < uni < 65535 and not 0xd800 <= uni <= 0xdfff and uni not in chars and code not in codes,
+            0 < uni < 65535 and not 0xD800 <= uni <= 0xDFFF and uni not in chars and code not in codes,
             "duplicate or non-BMP glyph",
         )
         name = f"uni{uni:04X}"
@@ -133,7 +135,7 @@ def build(report, payload, family, *, advance_mode="slot", code_format="sjis", m
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     for name in ("manifest", "masks", "out"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--family", required=True)
@@ -142,8 +144,14 @@ def main():
     parser.add_argument("--monochrome", action=argparse.BooleanOptionalAction, default=False)
     args = configured_args(parser, "build-pc98-fonts", "build_win16_ttf.py")
     protect_inputs(args.out, [args.manifest, args.masks])
-    data = build(read_json(args.manifest), args.masks.read_bytes(), args.family, advance_mode=args.advance_mode,
-                 code_format=args.code_format, monochrome=args.monochrome)
+    data = build(
+        read_json(args.manifest),
+        args.masks.read_bytes(),
+        args.family,
+        advance_mode=args.advance_mode,
+        code_format=args.code_format,
+        monochrome=args.monochrome,
+    )
     atomic_write(args.out, data, overwrite=False)
 
 

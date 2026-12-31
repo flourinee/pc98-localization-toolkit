@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Bind cached tokens to actual script bytes. Compare ordered packed consumer units against both adapter and optional engine readback.
+- Enable `require_independent_review` by default across project, translation and release option catalogs and `audit_translation.py`. Projects that intentionally use single-actor self-review should set `require_independent_review: false` (or pass `--no-require-independent-review`); setting `skip_second_pass_and_review: true` automatically disables the default review requirement unless a review method is also explicitly requested.
+
+- Check cached script records against the exact input and rebuilt bytes. Reject edits outside text records. Compare packed script readback with expected consumer units and an optional independent engine reader, preserving message boundaries.
 
 - Enable Mode 1 extraction, QNT, VSP4 and PMS16 on compatible API 2 extensions. Keep PMS8 explicit.
 - Export 23 [read-only engine profiles](docs/reflected-engines.md) on strict C++26 reflection builds. Check Ayayo scripts, CMF init, root and event records, MDR, MSD, staff timing, SC, INS, EDT instructions and CINEMA text tables.

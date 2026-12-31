@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from contextlib import redirect_stdout
-from dataclasses import replace
 import io
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from dataclasses import replace
+from pathlib import Path
 
 from test_relocation import DATA, SPEC, SpecAdapter, execute, load_spec, main
+
+from pc98_toolkit.errors import AdapterError
 from pc98_toolkit.routes import explore
 from pc98_toolkit.static_op_spec import validate_spec
 
@@ -40,9 +42,9 @@ class TraceViews(unittest.TestCase):
         self.assertNotIn(secret, json.dumps(report))
         self.assertNotIn("YES", json.dumps(report))
         self.assertEqual(state["text_var"], secret)
-        with self.assertRaises(ValueError):
+        with self.assertRaises(AdapterError):
             execute(adapter, DATA, text_mode="omit")
-        with self.assertRaises(ValueError):
+        with self.assertRaises(AdapterError):
             explore(adapter, DATA, {}, text_mode="omit")
 
     def test_invalid_string_target_not_copied(self):

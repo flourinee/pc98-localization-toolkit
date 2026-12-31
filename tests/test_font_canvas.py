@@ -1,22 +1,37 @@
+import tempfile
 import unittest
 from pathlib import Path
-import tempfile
-from helpers import dump
 
-from helpers import skill
+from helpers import dump, skill
 
 tool = skill("compose-native-font-canvas", "font_canvas")
 
 
 def glyph(rows=("010", "111", "101"), bearing=(0, 0), advance=4):
-    value = {"width": len(rows[0]) if rows else 0, "height": len(rows), "rows": list(rows), "bearing": list(bearing), "advance": advance}
+    value = {
+        "width": len(rows[0]) if rows else 0,
+        "height": len(rows),
+        "rows": list(rows),
+        "bearing": list(bearing),
+        "advance": advance,
+    }
     value["mask_sha256"] = tool.glyph_hash(value)
     return value
 
 
 def entry(**updates):
-    value = {"id": "demo", "text": "A", "font": "synthetic", "width": 8, "height": 8,
-             "tile_width": 4, "tile_height": 4, "align": "left", "valign": "top", "line_height": 4}
+    value = {
+        "id": "demo",
+        "text": "A",
+        "font": "synthetic",
+        "width": 8,
+        "height": 8,
+        "tile_width": 4,
+        "tile_height": 4,
+        "align": "left",
+        "valign": "top",
+        "line_height": 4,
+    }
     value.update(updates)
     return value
 
@@ -75,25 +90,33 @@ class FontCanvasTests(unittest.TestCase):
         rows = ["10001", "00100", "11111"]
         encoded = tool.png_bytes(rows)
         self.assertEqual(tool.read_png(encoded, 5, 3), rows)
-        damaged = bytearray(encoded); damaged[45] ^= 1
-        with self.assertRaises(ValueError): tool.read_png(bytes(damaged), 5, 3)
-        with self.assertRaises(ValueError): tool.read_png(encoded[:20], 5, 3)
-        with self.assertRaises(ValueError): tool.read_png(encoded, 4, 3)
+        damaged = bytearray(encoded)
+        damaged[45] ^= 1
+        with self.assertRaises(ValueError):
+            tool.read_png(bytes(damaged), 5, 3)
+        with self.assertRaises(ValueError):
+            tool.read_png(encoded[:20], 5, 3)
+        with self.assertRaises(ValueError):
+            tool.read_png(encoded, 4, 3)
 
     def test_verify_checks_even_unreferenced_source_masks(self):
         source = glyph()
         source["rows"][0] = "111"
         with tempfile.TemporaryDirectory() as tmp:
-            component = dump(Path(tmp) / "component.json", {
-                "format": tool.COMPONENT,
-                "fonts": {"synthetic": {"size_px": 3, "glyphs": {"A": glyph(), "B": source}}},
-                "entries": [{"recipe": entry()}],
-            })
+            component = dump(
+                Path(tmp) / "component.json",
+                {
+                    "format": tool.COMPONENT,
+                    "fonts": {"synthetic": {"size_px": 3, "glyphs": {"A": glyph(), "B": source}}},
+                    "entries": [{"recipe": entry()}],
+                },
+            )
             with self.assertRaisesRegex(ValueError, "hash"):
                 tool.verify(component)
 
     def test_mask_changes_cannot_reuse_source_hash(self):
-        source = glyph(); source["rows"][0] = "111"
+        source = glyph()
+        source["rows"][0] = "111"
         with self.assertRaisesRegex(ValueError, "hash"):
             tool.validate_glyph(source)
 

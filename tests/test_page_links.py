@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from test_relocation import DATA, SPEC, SpecAdapter, execute, load_spec
 import unittest
+
+from test_relocation import DATA, SPEC, SpecAdapter, execute, load_spec
+
+from pc98_toolkit.errors import AdapterError
 
 
 class PageLinks(unittest.TestCase):
@@ -16,7 +19,7 @@ class PageLinks(unittest.TestCase):
         self.assertEqual(run["state"]["counter"], 9)
         self.assertFalse(run["return_streams"])
         for pages, links in (({"stream": DATA}, {}), ({}, {"fake": "no-page"})):
-            with self.assertRaises(ValueError):
+            with self.assertRaises(AdapterError):
                 execute(s, DATA, pages=pages, links=links)
         short = execute(s, DATA, initial_state={"choice": True}, pages={"sub": b""}, links={"stream:call:0": "sub"})
         self.assertEqual(short["status"], "invalid_target")

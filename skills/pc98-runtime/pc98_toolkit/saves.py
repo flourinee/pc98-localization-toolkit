@@ -3,19 +3,18 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-import json
 from pathlib import Path
 from typing import Any
 from zlib import crc32
 
-from .io import digest, json_bytes, protect_inputs, read_json
-from .native import relocate_fields
 from .address_fields import Pointer
 from .errors import require
+from .io import digest, json_bytes, protect_inputs, read_json
 from .io import publish as publish
-
+from .native import relocate_fields
 
 CHECKSUM_WIDTH = {"none": 0, "sum8": 1, "sum16le": 2, "sum16be": 2, "crc32le": 4}
 
@@ -36,6 +35,7 @@ AddressMap = dict[tuple[str, int], int]
 @dataclass(frozen=True)
 class SaveMaps:
     """Verified script boundaries shared by all the saves in a plan."""
+
     pages: dict[int | None, AddressMap]
     inputs: tuple[Path, ...]
     receipt: dict[str, Any]
@@ -43,7 +43,8 @@ class SaveMaps:
 
 def _index(binding: dict[str, Any], report: dict[str, Any]) -> AddressMap:
     require(
-        isinstance(report, dict) and report.get("format") == "pc98-relocation-v1"
+        isinstance(report, dict)
+        and report.get("format") == "pc98-relocation-v1"
         and report["audit"]["ok"] is True
         and all(report[k] == binding[k] for k in ("source_sha256", "output_sha256")),
         "save/script version mismatch",
@@ -64,8 +65,10 @@ def load_save_maps(config: dict[str, Any], resolve: Callable[[str], Path]) -> Sa
     definitions: dict[int | None, dict[str, Any]] = {}
     if "pages" in config:
         pages = config["pages"]
-        require(isinstance(pages, dict) and bool(pages) and not {"relocation", "map_sha256"} & config.keys(),
-                "expected a nonempty page table instead of a single relocation map")
+        require(
+            isinstance(pages, dict) and bool(pages) and not {"relocation", "map_sha256"} & config.keys(),
+            "expected a nonempty page table instead of a single relocation map",
+        )
         for name, entry in pages.items():
             require(name.isdecimal() and str(int(name)) == name and isinstance(entry, dict), "invalid save page ID")
             definitions[int(name)] = entry
@@ -90,8 +93,10 @@ def load_save_maps(config: dict[str, Any], resolve: Callable[[str], Path]) -> Sa
             versions[stream] = report["source_sha256"], report["output_sha256"]
             links.extend(report.get("links", []))
     for link in links:
-        require(versions.get(link["page"]) == (link["source_sha256"], link["output_sha256"]),
-                "missing or inconsistent linked script version")
+        require(
+            versions.get(link["page"]) == (link["source_sha256"], link["output_sha256"]),
+            "missing or inconsistent linked script version",
+        )
     receipt = {"page_map_sha256": hashes} if hashes else {"map_sha256": config["map_sha256"]}
     return SaveMaps(indexes, tuple(paths), receipt)
 
@@ -117,14 +122,18 @@ def convert_save(data: bytes, profile: dict[str, Any], report: dict[str, Any] | 
         require(pointer.width in (1, 2, 4), "invalid slot width")
         limit = 1 << (8 * pointer.width)
         empty = field.get("sentinels", [])
-        require(isinstance(empty, list) and all(type(value) is int and 0 <= value < limit for value in empty),
-                "invalid raw slot sentinel")
+        require(
+            isinstance(empty, list) and all(type(value) is int and 0 <= value < limit for value in empty),
+            "invalid raw slot sentinel",
+        )
         stride = field.get("stride", pointer.width)
         require(type(stride) is int and stride >= pointer.width, "invalid stack stride")
         fixed = field.get("page")
         selector = Pointer(**field["page_pointer"]) if "page_pointer" in field else None
-        require(int("page" in field) + int(selector is not None) == int(None not in pages),
-                "declare exactly one page or page_pointer for each multi-page save field")
+        require(
+            int("page" in field) + int(selector is not None) == int(None not in pages),
+            "declare exactly one page or page_pointer for each multi-page save field",
+        )
         if "page" in field:
             require(type(fixed) is int and fixed in pages, "unknown fixed script page")
         page_stride = field.get("page_stride", stride)
@@ -146,12 +155,14 @@ def convert_save(data: bytes, profile: dict[str, Any], report: dict[str, Any] | 
             page = fixed
             if selector is not None:
                 location = replace(selector, offset=selector.offset + i * page_stride)
-                require(len(header) <= location.offset and location.offset + location.width <= end,
-                        "script page selector outside save")
+                require(
+                    len(header) <= location.offset and location.offset + location.width <= end,
+                    "script page selector outside save",
+                )
                 page = location.address(data)
                 metadata.update(range(location.offset, location.offset + location.width))
             # Sentinels are raw unsigned field values, before base, sign or scaling.
-            if int.from_bytes(data[old.offset:stop], "big" if old.big else "little") in empty:
+            if int.from_bytes(data[old.offset : stop], "big" if old.big else "little") in empty:
                 continue
             require(page in pages, f"unknown script page {page}")
             addresses = pages[page]

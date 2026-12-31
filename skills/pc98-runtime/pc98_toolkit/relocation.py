@@ -3,25 +3,30 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Any
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 
-from .engine_adapter import StructuralFixup, Token
-from .io import digest, json_bytes, protect_inputs, publish_directory
-from .native import relocate_fields
-from .errors import require
 from .address_fields import (
     Pointer as Pointer,
+)
+from .address_fields import (
     direct_fields,
+)
+from .address_fields import (
     migrate_table as migrate_table,
+)
+from .address_fields import (
     verify_fields as verify_fields,
 )
-
-from .static_adapter import SpecAdapter
+from .engine_adapter import StructuralFixup, Token
+from .errors import require
+from .io import digest, json_bytes, protect_inputs, publish_directory
+from .native import relocate_fields
 from .page_graph import Pages, bind_pages, read_pages
+from .static_adapter import SpecAdapter
 
 
 def relocate(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str]) -> tuple[bytes, dict[str, Any]]:
@@ -41,18 +46,22 @@ def relocate_by_id(adapter: SpecAdapter, data: bytes, translations: Mapping[str,
     return _relocate(direct, data, edits, before)
 
 
-def _prepare(adapter: SpecAdapter, data: bytes, translations: Mapping[str, str]
-             ) -> tuple[SpecAdapter, list[Token], dict[int, str]]:
+def _prepare(
+    adapter: SpecAdapter, data: bytes, translations: Mapping[str, str]
+) -> tuple[SpecAdapter, list[Token], dict[int, str]]:
     direct = _direct(adapter)
     before = direct.parse(data)
     ids = {token.metadata["id"]: token.offset for token in before if token.kind == "text"}
-    require(translations.keys() <= ids.keys() and all(isinstance(s, str) and s for s in translations.values()),
-            "invalid translations or record IDs in target mapping")
+    require(
+        translations.keys() <= ids.keys() and all(isinstance(s, str) and s for s in translations.values()),
+        "invalid translations or record IDs in target mapping",
+    )
     return direct, before, {ids[name]: value for name, value in translations.items()}
 
 
-def inspect_baseline(adapter: SpecAdapter, data: bytes, translations: Mapping[str, str], output: bytes
-                     ) -> tuple[dict[str, Any], list[str], list[str], int]:
+def inspect_baseline(
+    adapter: SpecAdapter, data: bytes, translations: Mapping[str, str], output: bytes
+) -> tuple[dict[str, Any], list[str], list[str], int]:
     """Verify prior bytes and predict edits by encoded record boundaries, never by total size alone."""
     direct, before, edits = _prepare(adapter, data, translations)
     after = direct.parse_output(output)
@@ -66,8 +75,12 @@ def inspect_baseline(adapter: SpecAdapter, data: bytes, translations: Mapping[st
         if original.kind == "text":
             if old.raw != original.raw:
                 prior[original.offset] = old.text
-            expected = direct.encode_text(edits[original.offset], original) if original.offset in edits else original.raw
-            if old.raw != direct.audited_text_bytes(original, expected, old) or old.text != edits.get(original.offset, original.text):
+            expected = (
+                direct.encode_text(edits[original.offset], original) if original.offset in edits else original.raw
+            )
+            if old.raw != direct.audited_text_bytes(original, expected, old) or old.text != edits.get(
+                original.offset, original.text
+            ):
                 changed.append(original.metadata["id"])
                 end += len(expected) - old.length
         if start != old.offset or end != old.offset + old.length:
@@ -76,8 +89,9 @@ def inspect_baseline(adapter: SpecAdapter, data: bytes, translations: Mapping[st
     return report, changed, moved, end
 
 
-def _candidate(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str],
-               before: list[Token]) -> tuple[bytes, list[Token]]:
+def _candidate(
+    adapter: SpecAdapter, data: bytes, edits: Mapping[int, str], before: list[Token]
+) -> tuple[bytes, list[Token]]:
     # Until addresses are rewritten, old operands are not trustworthy run boundaries.
     if adapter.text_runs:
         raw = bytearray()
@@ -92,13 +106,16 @@ def _candidate(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str],
     return candidate, adapter.parse_output(candidate)
 
 
-def relocate_pages(adapter: SpecAdapter, sources: Mapping[str, bytes], translations: Mapping[str, str],
-                   links: Mapping[str, str]) -> tuple[dict[str, bytes], dict[str, dict[str, Any]]]:
+def relocate_pages(
+    adapter: SpecAdapter, sources: Mapping[str, bytes], translations: Mapping[str, str], links: Mapping[str, str]
+) -> tuple[dict[str, bytes], dict[str, dict[str, Any]]]:
     """Lay out every page before resolving any field, including cyclic transfers."""
     adapters, before, transfers = read_pages(_direct(adapter), sources, links)
     require(transfers.keys() == links.keys(), "indirect page link needs project relocation")
     edits: dict[str, dict[int, str]] = {name: {} for name in sources}
-    records = {t.metadata["id"]: (name, t.offset) for name, tokens in before.items() for t in tokens if t.kind == "text"}
+    records = {
+        t.metadata["id"]: (name, t.offset) for name, tokens in before.items() for t in tokens if t.kind == "text"
+    }
     for key, text in translations.items():
         require(key in records and isinstance(text, str) and bool(text), "invalid page translation mapping")
         name, offset = records[key]
@@ -109,8 +126,10 @@ def relocate_pages(adapter: SpecAdapter, sources: Mapping[str, bytes], translati
     for name, page in adapters.items():
         candidates[name], layout[name] = _candidate(page, sources[name], edits[name], before[name])
     bind_pages(adapters, before, layout, transfers)
-    output = {name: relocate_fields(candidates[name], direct_fields(page, before[name], layout[name]))
-              for name, page in adapters.items()}
+    output = {
+        name: relocate_fields(candidates[name], direct_fields(page, before[name], layout[name]))
+        for name, page in adapters.items()
+    }
     after = {name: page.parse_output(output[name]) for name, page in adapters.items()}
     bind_pages(adapters, before, after, transfers)
     reports = {}
@@ -120,14 +139,24 @@ def relocate_pages(adapter: SpecAdapter, sources: Mapping[str, bytes], translati
         reports[name] = report
     for key, (name, field, dest, old) in transfers.items():
         binding = adapters[name].bindings[key, field]
-        reports[name]["links"].append({"record_id": key, "field": field, "page": dest,
-            "target_id": binding.before[old].metadata["id"], "before": old, "after": binding.offsets[old],
-            "source_sha256": reports[dest]["source_sha256"], "output_sha256": reports[dest]["output_sha256"]})
+        reports[name]["links"].append(
+            {
+                "record_id": key,
+                "field": field,
+                "page": dest,
+                "target_id": binding.before[old].metadata["id"],
+                "before": old,
+                "after": binding.offsets[old],
+                "source_sha256": reports[dest]["source_sha256"],
+                "output_sha256": reports[dest]["output_sha256"],
+            }
+        )
     return output, reports
 
 
-def _relocate(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str],
-              before: list[Token]) -> tuple[bytes, dict[str, Any]]:
+def _relocate(
+    adapter: SpecAdapter, data: bytes, edits: Mapping[int, str], before: list[Token]
+) -> tuple[bytes, dict[str, Any]]:
     candidate, preliminary = _candidate(adapter, data, edits, before)
     output = relocate_fields(candidate, direct_fields(adapter, before, preliminary))
     if adapter.protected_offsets:
@@ -137,8 +166,9 @@ def _relocate(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str],
     return output, _report(adapter, data, edits, before, output, after)
 
 
-def _report(adapter: SpecAdapter, data: bytes, edits: Mapping[int, str], before: list[Token],
-            output: bytes, after: list[Token]) -> dict[str, Any]:
+def _report(
+    adapter: SpecAdapter, data: bytes, edits: Mapping[int, str], before: list[Token], output: bytes, after: list[Token]
+) -> dict[str, Any]:
     pairs = list(zip(before, after, strict=True))
     changes = tuple(
         StructuralFixup(a.metadata["id"], a.raw, b.raw, "direct-address")
