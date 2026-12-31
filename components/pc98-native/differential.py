@@ -32,8 +32,10 @@ class Differential(unittest.TestCase):
             vectors = Path(__file__).resolve().parents[2] / "tests/reflection_vectors.py"
             run_path(str(vectors))["check"](module)
             self.assertTrue(callable(native.resolve("engine_boundaries", SKILLS)))
+            self.assertTrue(callable(native.resolve("compare_garbro", SKILLS)))
         else:
             self.assertFalse(hasattr(module, "engine_boundaries"))
+            self.assertFalse(hasattr(module, "compare_garbro"))
 
     def test_raster_kernels(self):
         from pc98_toolkit.errors import ToolkitError

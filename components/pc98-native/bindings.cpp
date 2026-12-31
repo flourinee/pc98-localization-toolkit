@@ -41,6 +41,39 @@ static bool field_flag(py::handle value) {
 }
 
 #ifdef PC98_REFLECTION
+// Reflect only the common physical fields. Logical aliases come from the ALD reader,
+// and the independently opened payload is still hashed by the Python caller.
+struct GarbroEntry {
+    std::string name;
+    std::uint64_t offset, size;
+};
+
+template<class T>
+static bool entry_value(py::handle value) {
+    if constexpr (std::is_same_v<T, std::string>) return PyUnicode_CheckExact(value.ptr());
+    else {
+        static_assert(std::is_same_v<T, std::uint64_t>);
+        return PyLong_CheckExact(value.ptr());
+    }
+}
+
+static void compare_garbro(const py::tuple& expected, const py::list& catalog) {
+    if (expected.size() != catalog.size()) throw py::value_error("ALD entry count mismatch");
+    for (size_t i = 0; i < expected.size(); ++i) {
+        auto reference = expected[i];
+        if (!py::isinstance<py::dict>(catalog[i])) throw py::value_error("Expected a GARbro entry");
+        auto actual = py::reinterpret_borrow<py::dict>(catalog[i]);
+        template for (constexpr auto member : members<GarbroEntry>()) {
+            using Value = [:std::meta::type_of(member):];
+            const py::str key(std::meta::identifier_of(member));
+            const py::object wanted = reference.attr(key);
+            const py::object supplied = actual.contains(key) ? py::object(actual[key]) : py::none();
+            if (!entry_value<Value>(supplied) || !wanted.equal(supplied))
+                throw py::value_error("ALD entry " + std::to_string(i) + " differs in " + key.cast<std::string>());
+        }
+    }
+}
+
 static Lzss params(const py::tuple& p) { return from_tuple<Lzss>(p); }
 static Field field(const py::tuple& row) {
     return from_tuple<Field>(row, []<class Member>(py::handle value) {
@@ -69,6 +102,8 @@ static Field field(const py::tuple& row) {
 
 PYBIND11_MODULE(_pc98_native, m) {
 #ifdef PC98_REFLECTION
+    m.attr("GARBRO_FIELDS") = py::tuple(py::cast(field_names<GarbroEntry>()));
+    m.def("compare_garbro", &compare_garbro, py::arg("expected").noconvert(), py::arg("catalog").noconvert());
     m.attr("ENGINE_FIELDS") = py::tuple(py::cast(field_names<engines::Boundary>()));
     m.def("engine_catalog", [] {
         py::list result;

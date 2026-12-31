@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from . import native
 from .errors import ToolkitError, require
 from .formats.archives import read_ald
 from .io import digest, json_bytes, protect_inputs, publish_directory, sha256_file
@@ -119,15 +120,25 @@ def _catalog(path: Path, size: int) -> tuple[str, list[dict[str, Any]]]:
 def verify_ald(raw: bytes, entries: list[dict[str, Any]], disk: int) -> dict[str, Any]:
     archive = read_ald(raw, disk=disk)
     require(len(archive.entries) == len(entries), "两套 ALD 读取器得到的条目数不同")
+    compare = native.resolve("compare_garbro", native.PACKAGE.parents[1], automatic=False)
+    if compare is not None:
+        compare(archive.entries, entries)
     for i, (expected, other) in enumerate(zip(archive.entries, entries, strict=True)):
-        for key in ("name", "offset", "size"):
-            require(other.get(key) == getattr(expected, key), f"ALD 第 {i} 项的 {key} 不一致")
+        if compare is None:
+            for key in ("name", "offset", "size"):
+                require(other.get(key) == getattr(expected, key), f"ALD 第 {i} 项的 {key} 不一致")
         require(
             other.get("sha256") == digest(archive.payload(i)),
             f"ALD 第 {i} 项内容不一致",
         )
         other["logical_ids"] = list(expected.logical_ids)
-    return {"checked": len(entries), "disk": disk, "scope": "physical-entries", "logical_ids_from": "toolkit"}
+    return {
+        "checked": len(entries),
+        "disk": disk,
+        "scope": "physical-entries",
+        "directory_validator": "cpp26-reflection" if compare is not None else "python",
+        "logical_ids_from": "toolkit",
+    }
 
 
 def _output(file: Path, image: dict[str, Any] | None = None) -> dict[str, Any]:

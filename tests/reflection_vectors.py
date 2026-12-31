@@ -6,10 +6,20 @@ import struct
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 
 def check(module):
     case = unittest.TestCase()
+    case.assertEqual(module.GARBRO_FIELDS, ("name", "offset", "size"))
+    directory = [{"size": 1, "offset": 544, "name": "同名.qnt"}, {"name": "同名.qnt", "offset": 800, "size": 1}]
+    expected = tuple(SimpleNamespace(**record) for record in directory)
+    module.compare_garbro(expected, directory)
+    case.assertRaises(ValueError, module.compare_garbro, expected, directory[::-1])
+    case.assertRaises(ValueError, module.compare_garbro, expected, directory[:1])
+    for field, bad in (("name", "other"), ("size", True), ("offset", 544.0)):
+        changed = [{**directory[0], field: bad}, directory[1]]
+        case.assertRaisesRegex(ValueError, field, module.compare_garbro, expected, changed)
     parse = module.engine_boundaries
     case.assertEqual(module.ENGINE_FIELDS, ("offset", "length", "kind", "opcode", "target"))
     case.assertEqual(

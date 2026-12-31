@@ -36,6 +36,14 @@ python $tool verify-ald game/GA.ALD --garbro-dir $reader --disk 1 --out-dir work
 
 当前只处理独立输入，不加载额外的 GameData、Formats.dat、关联分卷或交互式配置。缺少插件、需要外部资源、格式不匹配时先确认原件版本和格式。命令不会启动 GARbro GUI，也不提供封包写回。修改已支持的 AliceSoft 资源仍用 `alicesoft_tool.py`。
 
+## 在 main 分支用 C++26 反射校对目录
+
+默认用 Python 核对目录。在 main 分支按[反射构建说明](../../../docs/cpp-migration.md)编译，确认 native-manifest.json 中 reflection 为 true，并把扩展和同一提交的技能一起安装到测试目录。
+
+在新进程设置 `PC98_BACKEND=native` 后，从**已安装目录**运行上面的 verify-ald。报告的 `verification.directory_validator` 为 `cpp26-reflection` 表示调用了反射扩展。如果缺少此能力，强制原生模式会报错。使用 `PC98_BACKEND=python` 可以在相同封包上对照，记得换新输出目录。
+
+C++26 在编译时读取 GarbroEntry 的字段名和类型，逐项比对 GARbro 给出的 name、offset、size 与工具链解析结果。GameRes.dll 仍负责解码，Python 仍检查每项内容的 SHA-256。C++ 不加载 .NET 类型。此路径用于验证接口，未测量性能提升。
+
 ## 本地自检
 
 ```powershell

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- On main, opt into C++26 reflection to compare GARbro directory fields against the toolkit ALD reader with `PC98_BACKEND=native`.
+
 - Add optional read-only GARbro support for archive listings, numbered exports, PNG previews and independent checks of physical ALD entries.
 
 ## 0.5.1 — 2026-12-31
