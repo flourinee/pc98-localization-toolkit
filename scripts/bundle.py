@@ -53,7 +53,7 @@ ROOT_FILES = {
 }
 SOURCE_DIRS = {".github", "skills", "scripts", "tests", "examples", "docs", "LICENSES", "components"}
 # A populated external checkout stays outside toolkit releases, including non-Git inventories.
-EXTERNAL_COMPONENTS = {"ida-mcp"}
+EXTERNAL_COMPONENTS = {"ida-mcp", "garbro"}
 COMPONENT_TRANSIENT_DIRS = {
     ".git",
     ".artifacts",

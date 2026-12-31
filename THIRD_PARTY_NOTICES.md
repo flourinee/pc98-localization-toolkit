@@ -18,3 +18,5 @@ Runtime Python libraries are installed from the pinned requirement files and are
 IDA and DOSBox-X are optional external tools for native project work. They are neither relicensed nor bundled here.
 
 The [IDA-MCP integration](docs/ida-mcp.md) uses an optional Git submodule pointing to [Captain-AI-Hub/IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP). Its source, dependencies and [GPL-3.0-only license](https://github.com/Captain-AI-Hub/IDA-MCP/blob/v5.2.0/LICENSE) stay with upstream. Toolkit source archives omit the submodule contents.
+
+The optional [GARbro submodule](https://github.com/morkt/GARbro) at `components/garbro` points to the upstream [MIT-licensed source](https://github.com/morkt/GARbro/blob/b09ee4570ccb1daf6ac56710ee8934dc0b8baeb0/LICENSE). The toolkit ZIP and skill installer exclude that checkout, its libraries and its binaries. See the [reader instructions](skills/rebuild-pc98-images/references/garbro.md) for setup.
