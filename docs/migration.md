@@ -20,6 +20,12 @@ The public repository normalizes shared dependencies into one skills directory. 
 
 Machine-specific IDA settings and absolute personal paths have been replaced by local configuration. Historical CINEMA references remain optional project evidence with their original version and coverage limits.
 
+## Updating to 0.5.2
+
+Keep existing project manifests and settings. The [GARbro reader](../skills/rebuild-pc98-images/references/garbro.md) is optional and runs on Windows. To use it, point `--garbro-dir` at the trusted folder containing `GameRes.dll` and its plugins, or set `garbro_directory` in the image skill options. The toolkit does not bundle or download the DLLs. Use a fresh output folder for every operation.
+
+The release ZIP comes from `cpp20`. The bridge uses the .NET Framework compiler. To keep native acceleration when updating skills, rebuild API 2 from this commit and pass its manifest to the [installer](installation.md).
+
 ## Updating to 0.5.1
 
 Project manifests stay at v2. Start with `project_manifest.py verify --manifest work/build.json` to see which stages need evidence. Verification leaves your project files untouched.
