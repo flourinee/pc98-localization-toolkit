@@ -19,6 +19,10 @@ Start with `python skills/pc98-runtime/pc98_options.py init --preset standard --
 
 Use `static_interpreter.py triage` to find the first undecodable instruction in each script. Translators can work on whole scenes in separate directories. The coordinator checks assignments, terminology and reviews before one write to the master. See the [upgrade guide](docs/migration.md#updating-to-051) for existing projects.
 
+## Optional archive reader
+
+The [read-only GARbro bridge](skills/rebuild-pc98-images/references/garbro.md) lists and exports archive entries, renders PNGs and cross-checks ALD payloads on Windows. This branch uses the optional `pythonnet` package to load your local GARbro DLLs without a compiler. The bridge was added after v0.5.1.
+
 ## Offline examples
 
 The [offline walkthrough](docs/workflows-0.5.md) demonstrates sliding context windows over existing CSVs, local-model budget preflight checks, categorized log views, compact or full VM traces, and incremental target builds. Audio listening checks are assigned to human reviewers by default. For standard FAT12/16 disk projects with an existing script adapter, see the six-step [small-project fast path](docs/workflows-0.5.md#small-project-fast-path).
