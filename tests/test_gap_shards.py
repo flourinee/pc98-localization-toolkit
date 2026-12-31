@@ -131,6 +131,38 @@ class ParallelExchange(unittest.TestCase):
         self.merge()
         self.assertEqual(list(tm.text_records(tm.load(self.master)))[2][1]["translation_draft"], "Beta")
 
+    def test_release_review_snapshot_can_be_created_inside_one_shard_but_not_replace_shared_context(self):
+        gaps.export_batch(
+            self.master,
+            self.terms,
+            self.batch,
+            shards=2,
+            owners=["Lin", "Yu"],
+            handoff_options={"require_full_read": True},
+        )
+        self.fill(self.left, "Lin", {"0": "Beta"})
+        shared = self.batch / "full-context.json"
+        original = shared.read_bytes()
+        csv = self.left / "translations.csv"
+        with self.assertRaisesRegex(ValueError, "快照"):
+            gaps.review_context(self.master, self.left, csv, self.terms, shared)
+        self.assertEqual(shared.read_bytes(), original)
+        snapshot = self.left / "read.json"
+        result = gaps.review_context(self.master, self.left, csv, self.terms, snapshot)
+        self.assertEqual(result["full_text_rows"], 4)
+        ledger = self.left / "reviews.jsonl"
+        record = json.loads(ledger.read_text(encoding="utf-8"))
+        record.update(
+            full_text_read=True,
+            terminology_read=True,
+            full_read_context={"path": snapshot.name, "sha256": result["sha256"]},
+        )
+        dump(ledger, record)
+        self.merge("--check")
+        snapshot.write_bytes(snapshot.read_bytes() + b" ")
+        self.assertIn("全文阅读", self.merge(expected=1).stdout)
+        self.assertEqual(self.master.read_bytes(), self.original)
+
     def test_late_conflict_in_last_shard_aborts_the_entire_import(self):
         gaps.export_batch(
             self.master,
