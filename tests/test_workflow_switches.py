@@ -38,6 +38,37 @@ class WorkflowSwitchTests(unittest.TestCase):
             dump(self.root / "reviews.json", [ledger]),
         )
 
+    def test_presets_flow_through_real_project_init_without_answering_for_author(self):
+        tool = SKILLS / "pc98-runtime/pc98_options.py"
+        project_tool = SKILLS / "build-pc98-release/scripts/project_manifest.py"
+        for preset in ("poc", "standard", "release", "trust-ai"):
+            with self.subTest(preset=preset):
+                out = self.root / preset
+                cli(tool, "init", "--preset", preset, "--out-dir", out)
+                config = out / "project.json"
+                entries = options.resolve(config)
+                translation = entries["translate-pc98-text"]["options"]
+                self.assertIsNone(translation["allow_localized_adaptation"])
+                self.assertTrue(translation["require_independent_review"])
+                self.assertEqual(translation["require_full_read"], preset == "release")
+                self.assertEqual(translation["strict_anchors"], preset == "release")
+                self.assertEqual(translation["local_context_mode"] == "window", preset == "poc")
+                project = out / "build.json"
+                cli(project_tool, "init", "--name", "story", "--manifest", project, "--config", config)
+                saved = suite.projects.load(project)
+                self.assertEqual(saved["project"]["evidence_policy"], "trust-ai" if preset == "trust-ai" else "strict")
+                self.assertIn("review", saved["stages"])
+                self.assertEqual("playtest" in saved["stages"], preset != "poc")
+        out = self.root / "self"
+        cli(tool, "init", "--preset", "release", "--review", "self", "--evidence-policy", "trust-ai", "--out-dir", out)
+        before = (out / "project.json").read_bytes()
+        cli(tool, "init", "--preset", "standard", "--out-dir", out, expected=2)
+        self.assertEqual(before, (out / "project.json").read_bytes())
+        release = options.resolve(out / "project.json")["build-pc98-release"]["options"]
+        self.assertFalse(release["require_independent_review"])
+        self.assertTrue(release["require_complete"])
+        self.assertEqual(release["evidence_policy"], "trust-ai")
+
     def test_project_switches_override_local_values(self):
         fonts = self.config("build-pc98-fonts", {"build_both_emulator_fonts": False})
         translation = self.config("translate-pc98-text", {"translation_subagents": True})
