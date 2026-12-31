@@ -70,7 +70,7 @@ def check(manifest, benchmark):
                 require(not binary.exists() and install.verify(target)["ok"], "failed staging changed deployment")
             else:
                 raise RuntimeError("accepted bad " + field)
-        install.install(ROOT, target, native_manifest=manifest)
+        install.install(ROOT, target, native_manifest=manifest, garbro="off")
         subprocess.run(
             [sys.executable, "-I", "-B", str(ROOT / "components/pc98-native/differential.py"), str(target)], check=True
         )
