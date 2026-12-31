@@ -2,6 +2,10 @@
 
 [Choose a skill set by task](skill-selection.md#english-quick-guide) for a smaller download, an isolated trial or a change to an existing installation. [中文裁剪说明](skill-selection.md)
 
+## Optional GARbro source
+
+For a Git checkout, run `git submodule update --init -- components/garbro` to fetch the upstream revision pinned by the toolkit. This step is only for inspecting or building upstream. [The reader](../skills/rebuild-pc98-images/references/garbro.md) uses a directory of built DLLs. The installer never initializes the submodule or copies the upstream checkout.
+
 ## Python environment
 
 Create an isolated Python 3.11+ environment. requirements.txt pins runtime/build dependencies; requirements-dev.txt adds the compressed-audio decoder and independent FAT reader used by tests. The installer itself uses only the standard library.

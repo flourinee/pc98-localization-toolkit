@@ -2,6 +2,17 @@
 
 遇到工具链暂时不认识的单文件封包，先列目录，再挑几项导出。手里已有 ALD 时，也可以用两套读取器核对同一份文件。
 
+## 需要查看或编译 GARbro 源码时
+
+在工具链的 Git 工作区根目录执行下面两条命令。直接使用现成 DLL 时可跳过这一步。
+
+```sh
+git submodule update --init -- components/garbro
+git submodule status -- components/garbro
+```
+
+子模块固定到主仓库记录的提交。初始化只会下载源码。使用 `--garbro-dir` 时请指向编译输出或便携版的 DLL 目录。发行附件中的 `SOURCE_MANIFEST.json` 在 `gitlinks` 中列出对应版本，ZIP 不包含上游源码。
+
 ## 准备
 
 从 [GARbro 官方发布页](https://github.com/morkt/GARbro/releases/tag/v1.5.44) 取得便携版，解压到单独的可信目录。也可以使用自己构建的 [GameRes 和格式插件](https://github.com/morkt/GARbro/tree/b09ee4570ccb1daf6ac56710ee8934dc0b8baeb0)。目录根部应有 GameRes.dll、ArcFormats.dll 或相应的 Arc*.dll，以及依赖 DLL。工具链不下载或分发这些文件。
