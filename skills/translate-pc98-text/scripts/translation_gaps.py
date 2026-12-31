@@ -504,8 +504,8 @@ def review_context(
     data = tm.load(manifest)
     terms = validate_terms(read_json(terminology))
     meta, _ = load_batch(folder)
-    if "shards" in meta:
-        raise ValueError("请从批次根目录运行 merge，不能单片写回")
+    if "shards" in meta and "assignment" not in meta:
+        raise ValueError("请用 --batch 指向要校对的分片目录")
     rows = read_csv(csv_path, meta)
     current = bind_current(data, meta, overrides, terms)
     snapshots = {row["fixed"]["id"]: row for row in meta["records"]}
@@ -532,6 +532,11 @@ def review_context(
         (Path(folder) / name).resolve()
         for name in ("batch.json", "full-context.json", "translations.csv", "decisions.json")
     }
+    if "assignment" in meta:
+        local = Path(folder).resolve()
+        if out.is_relative_to(local.parent) and not out.is_relative_to(local):
+            raise ValueError("请把审校快照保存在自己的分片目录或批次目录外")
+        protected.update(local / name for name in ("assignment.json", "reviews.jsonl"))
     if out in protected:
         raise ValueError("review context path must be distinct from inputs")
     out.parent.mkdir(parents=True, exist_ok=True)
