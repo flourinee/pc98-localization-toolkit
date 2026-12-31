@@ -8,12 +8,20 @@ from typing import Any
 
 from . import text_manifest as tm
 from .contracts import TextManifest
+from .io import sha256_file
 
 KANA = re.compile(r"[\u3041-\u3096\u30a1-\u30fa\uff66-\uff9d]")
 
 
 def scan(data: TextManifest, overrides: Sequence[str | Path] = ()) -> dict[str, Any]:
-    effective = {r["id"]: r for r in tm.effective_records(data, overrides)}
+    layers = [Path(path).resolve() for path in overrides]
+    effective = {r["id"]: r for r in tm.effective_records(data, layers)}
+    # A report can be produced from a different working directory than the release check.
+    # The order and content of the layers identify them, not the spelling of their paths.
+    versions = {str(path): f"override:{i}:{sha256_file(path)}" for i, path in enumerate(layers)}
+    for item in effective.values():
+        if item["effective_source"] in versions:
+            item["effective_source"] = versions[item["effective_source"]]
     missing, suspects, excluded = [], [], []
     for file, record in tm.text_records(data):
         row = effective[record["id"]]
