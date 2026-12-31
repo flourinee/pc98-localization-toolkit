@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Compare independently constructed VRAM and unscaled opaque client frames."""
-from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
+
 import json
 import runpy
 import sys
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from unittest.mock import patch
 
 from PIL import Image
-from helpers import dump, skill, SKILLS
-from test_coverage_runtime_audits import RuntimeCase
+
+from helpers import SKILLS, RuntimeCase, dump, skill
 
 routes = skill("debug-pc98-dosbox-x", "compare_routes")
 
@@ -25,8 +26,12 @@ class EventComparison(RuntimeCase):
 
         def compare(status, *args):
             argv = [str(script), str(src), str(dst), *map(str, args)]
-            with patch.object(sys, "argv", argv), redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()), \
-                    self.assertRaises(SystemExit) as result:
+            with (
+                patch.object(sys, "argv", argv),
+                redirect_stdout(StringIO()) as out,
+                redirect_stderr(StringIO()),
+                self.assertRaises(SystemExit) as result,
+            ):
                 runpy.run_path(str(script), run_name="__main__")
             self.assertEqual(result.exception.code, status)
             return out.getvalue()
@@ -60,14 +65,25 @@ class CapturePairs(RuntimeCase):
         self.image = Image.new("RGB", (640, 400))
         self.image.putpixel((0, 0), (255, 0, 0))
         self.image.save(self.pixels)
-        self.raw.write_bytes(b"\x80" + bytes(4*32768 - 1))
+        self.raw.write_bytes(b"\x80" + bytes(4 * 32768 - 1))
         self.palette.write_bytes(bytes(3) + b"\xff" + bytes(44))
         event = dict(kind="wait", name="pause", file_offset=2, text="yes")
         self.trace = dump(self.root / "trace", {"ok": True, "events": [event]})
-        reference = dict(format="pc98-route-capture-v1", scope="diagnostic", checkpoint="before-menu",
-                         build="v1", initial_state="seed", trace=bind(self.trace))
-        self.vram = dict(reference, engine="dosbox-x", vram=bind(self.raw), palette=bind(self.palette),
-                         palette_format="rgb8-interleaved")
+        reference = dict(
+            format="pc98-route-capture-v1",
+            scope="diagnostic",
+            checkpoint="before-menu",
+            build="v1",
+            initial_state="seed",
+            trace=bind(self.trace),
+        )
+        self.vram = dict(
+            reference,
+            engine="dosbox-x",
+            vram=bind(self.raw),
+            palette=bind(self.palette),
+            palette_format="rgb8-interleaved",
+        )
         self.png = dict(reference, engine="np21w", png=bind(self.pixels))
         dump(self.png_manifest, self.png)
         dump(self.vram_manifest, self.vram)
@@ -95,12 +111,18 @@ class CapturePairs(RuntimeCase):
 
     def test_invalid_capture_identity_and_cli(self):
         out = self.root / "comparison"
+
         def run(dst, expected):
             argv = ["compare_routes", str(self.vram_manifest), str(self.png_manifest), "--report", str(dst)]
-            with patch.object(sys, "argv", argv), redirect_stdout(StringIO()), redirect_stderr(StringIO()), \
-                    self.assertRaises(SystemExit) as status:
+            with (
+                patch.object(sys, "argv", argv),
+                redirect_stdout(StringIO()),
+                redirect_stderr(StringIO()),
+                self.assertRaises(SystemExit) as status,
+            ):
                 runpy.run_path(routes.__file__, run_name="__main__")
             self.assertEqual(status.exception.code, expected)
+
         run(out, 0)
         self.assertTrue(json.loads(out.read_text("utf-8"))["ok"])
         run(self.raw, 2)

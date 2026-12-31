@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import unittest
 
-from helpers import dump
 import test_coverage_runtime_routes as route_tests
+from helpers import dump
 from test_coverage_runtime_routes import bind, routes
 
 

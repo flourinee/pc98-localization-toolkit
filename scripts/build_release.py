@@ -1,52 +1,60 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Create a reproducible, self-contained source ZIP and external SHA-256 file."""
+
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
-from pathlib import Path, PurePosixPath
 import tempfile
 import zipfile
+from pathlib import Path, PurePosixPath
 
 from bundle import ROOT, git_command, read_json, sha256, source_files, source_git
-from validate import validate
 from pc98_toolkit.io import publish_directory
+from validate import validate
 
 
 def build(root, output, force=False, *, source_manifest=None):
     root, output = Path(root).resolve(), Path(output).resolve()
     git_state = source_git(root)
-    if git_state and git_state['dirty']:
-        raise ValueError('source release requires committed tracked files')
+    if git_state and git_state["dirty"]:
+        raise ValueError("source release requires committed tracked files")
     files = source_files(root, source_manifest=source_manifest, require_manifest=True)
     check = validate(root, source_manifest=source_manifest)
     if not check["ok"]:
         raise ValueError("source validation failed: " + "; ".join(check["problems"]))
     blobs = {path.relative_to(root).as_posix(): path.read_bytes() for path in files}
     if git_state:
-        tree = git_command(root, 'ls-tree', '-rz', git_state['revision']).stdout
+        tree = git_command(root, "ls-tree", "-rz", git_state["revision"]).stdout
         expected = {}
-        for record in tree.split(b'\0')[:-1]:
-            header, path_bytes = record.split(b'\t', 1)
+        for record in tree.split(b"\0")[:-1]:
+            header, path_bytes = record.split(b"\t", 1)
             _, kind, oid = header.split()
-            if kind == b'blob':
-                expected[path_bytes.decode('utf-8')] = oid.decode('ascii')
-        algorithm = 'sha1' if len(git_state['revision']) == 40 else 'sha256'
-        actual = {name: hashlib.new(algorithm, f'blob {len(raw)}\0'.encode('ascii') + raw).hexdigest()
-                  for name, raw in blobs.items()}
+            if kind == b"blob":
+                expected[path_bytes.decode("utf-8")] = oid.decode("ascii")
+        algorithm = "sha1" if len(git_state["revision"]) == 40 else "sha256"
+        actual = {
+            name: hashlib.new(algorithm, f"blob {len(raw)}\0".encode("ascii") + raw).hexdigest()
+            for name, raw in blobs.items()
+        }
         if actual != expected:
-            raise ValueError('source bytes differ from selected Git commit')
+            raise ValueError("source bytes differ from selected Git commit")
     else:
-        explicit = read_json(Path(source_manifest) if source_manifest else root / 'SOURCE_MANIFEST.json')
-        if {item['path']: item['sha256'] for item in explicit['files']} != {
-                name: hashlib.sha256(raw).hexdigest() for name, raw in blobs.items()}:
-            raise ValueError('source bytes differ from explicit inventory')
-        git_state = explicit.get('source_git')
-    data = json.loads(blobs['toolkit.json'])
+        explicit = read_json(Path(source_manifest) if source_manifest else root / "SOURCE_MANIFEST.json")
+        if {item["path"]: item["sha256"] for item in explicit["files"]} != {
+            name: hashlib.sha256(raw).hexdigest() for name, raw in blobs.items()
+        }:
+            raise ValueError("source bytes differ from explicit inventory")
+        git_state = explicit.get("source_git")
+    data = json.loads(blobs["toolkit.json"])
     base = data["name"] + "-" + data["version"]
-    if output.is_relative_to(root) and output.relative_to(root).parts and output.relative_to(root).parts[0] not in {"dist", ".artifacts"}:
+    if (
+        output.is_relative_to(root)
+        and output.relative_to(root).parts
+        and output.relative_to(root).parts[0] not in {"dist", ".artifacts"}
+    ):
         raise ValueError("use dist/, .artifacts/ or an output directory outside the source tree")
     output.mkdir(parents=True, exist_ok=True)
     archive = output / (base + ".zip")
@@ -60,10 +68,13 @@ def build(root, output, force=False, *, source_manifest=None):
         "license": data["license"],
         "source_components": data.get("source_components", []),
         "source_git": git_state,
-        "files": [{"path": name, "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()} for name, content in sorted(blobs.items())],
+        "files": [
+            {"path": name, "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()}
+            for name, content in sorted(blobs.items())
+        ],
     }
     blobs["SOURCE_MANIFEST.json"] = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    with tempfile.TemporaryDirectory(prefix='.pc98-release-', dir=output) as temporary:
+    with tempfile.TemporaryDirectory(prefix=".pc98-release-", dir=output) as temporary:
         staged = Path(temporary)
         with zipfile.ZipFile(staged / archive.name, "w", compression=zipfile.ZIP_STORED) as bundle:
             for name, content in sorted(blobs.items()):
@@ -119,7 +130,9 @@ def main():
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
     parser.add_argument("--force", action="store_true")
-    parser.add_argument("--source-manifest", type=Path, help="Explicit hashed file inventory for a source tree without Git")
+    parser.add_argument(
+        "--source-manifest", type=Path, help="Explicit hashed file inventory for a source tree without Git"
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--verify", type=Path)
     mode.add_argument("--verify-dir", type=Path)
@@ -142,7 +155,11 @@ def main():
                 results.append(verify(folder / name))
             report = {"ok": True, "archives": results}
         else:
-            report = verify(args.verify) if args.verify else build(args.root, args.out, args.force, source_manifest=args.source_manifest)
+            report = (
+                verify(args.verify)
+                if args.verify
+                else build(args.root, args.out, args.force, source_manifest=args.source_manifest)
+            )
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
     except (ValueError, OSError, zipfile.BadZipFile) as error:

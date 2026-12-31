@@ -3,14 +3,15 @@
 
 from __future__ import annotations
 
-from base64 import b64encode, b64decode
+import zlib
+from base64 import b64decode, b64encode
 from pathlib import Path
 from typing import Any
-import zlib
 
-from .io import atomic_json, digest, fingerprint, read_json, protect_inputs
 from .errors import require
-from .io import publish as publish, source_path as source_path
+from .io import atomic_json, digest, fingerprint, protect_inputs, read_json
+from .io import publish as publish
+from .io import source_path as source_path
 
 BLOCK = 16384
 

@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Separate known inline structure and restore it after plain-text proofreading."""
 
-from typing import Any
-from collections.abc import Sequence
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import re
 import unicodedata
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
 
-from .io import atomic_text as write_new, protect_inputs
 from .audit_localization import DEFAULT_PLACEHOLDERS as DEFAULT_PLACEHOLDERS
-
+from .io import atomic_text as write_new
+from .io import protect_inputs
 
 FORMAT = "localization-text-structure-v1"
 
@@ -40,8 +40,14 @@ def find_spans(source: str, pattern: str = DEFAULT_PLACEHOLDERS, symbols: Sequen
     return [{"start": match.start(), "end": match.end(), "kind": "inline"} for match in matches]
 
 
-def split_text(source: str, *, record_id: str | None = None, spans: list[dict[str, Any]] | None = None,
-               pattern: str = DEFAULT_PLACEHOLDERS, symbols: Sequence[str] = ()) -> dict[str, Any]:
+def split_text(
+    source: str,
+    *,
+    record_id: str | None = None,
+    spans: list[dict[str, Any]] | None = None,
+    pattern: str = DEFAULT_PLACEHOLDERS,
+    symbols: Sequence[str] = (),
+) -> dict[str, Any]:
     if not isinstance(source, str):
         raise ValueError("source must be text")
     if record_id is not None and (not isinstance(record_id, str) or not record_id):
@@ -72,14 +78,29 @@ def split_text(source: str, *, record_id: str | None = None, spans: list[dict[st
         chunk = source[cursor:start]
         chunks.append(chunk)
         plain_length += len(chunk)
-        items.append({"order": len(items), "kind": kind, "source_start": start, "source_end": end,
-                      "text_offset": plain_length, "raw": source[start:end]})
+        items.append(
+            {
+                "order": len(items),
+                "kind": kind,
+                "source_start": start,
+                "source_end": end,
+                "text_offset": plain_length,
+                "raw": source[start:end],
+            }
+        )
         cursor = end
     chunks.append(source[cursor:])
     plain = "".join(chunks)
-    result = {"format": FORMAT, "record_id": record_id, "offset_unit": "unicode_codepoint",
-              "source_text": source, "source_sha256": digest(source),
-              "plain_text": plain, "plain_sha256": digest(plain), "items": items}
+    result = {
+        "format": FORMAT,
+        "record_id": record_id,
+        "offset_unit": "unicode_codepoint",
+        "source_text": source,
+        "source_sha256": digest(source),
+        "plain_text": plain,
+        "plain_sha256": digest(plain),
+        "items": items,
+    }
     result["structure_sha256"] = fingerprint(result)
     return result
 
@@ -87,14 +108,19 @@ def split_text(source: str, *, record_id: str | None = None, spans: list[dict[st
 def validate_structure(structure: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(structure, dict) or structure.get("format") != FORMAT:
         raise ValueError("unsupported structure map")
-    if structure.get("structure_sha256") != fingerprint({k: v for k, v in structure.items() if k != "structure_sha256"}):
+    if structure.get("structure_sha256") != fingerprint(
+        {k: v for k, v in structure.items() if k != "structure_sha256"}
+    ):
         raise ValueError("structure map fingerprint differs")
     items = structure.get("items")
     if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
         raise ValueError("invalid structure items")
     try:
-        expected = split_text(structure["source_text"], record_id=structure["record_id"], spans=[
-            {"start": item["source_start"], "end": item["source_end"], "kind": item["kind"]} for item in items])
+        expected = split_text(
+            structure["source_text"],
+            record_id=structure["record_id"],
+            spans=[{"start": item["source_start"], "end": item["source_end"], "kind": item["kind"]} for item in items],
+        )
     except (KeyError, TypeError) as exc:
         raise ValueError("incomplete structure map") from exc
     if structure != expected:
@@ -165,13 +191,25 @@ def _anchor_risks(structure: dict[str, Any], text: str, rules: dict[str, Any]) -
     return risks
 
 
-def restore_text(structure: dict[str, Any], reviewed_text: str, *,
-                 anchors: dict[str, Any] | None = None, strict_anchors: bool = False) -> dict[str, Any]:
-    return restore_validated(validate_structure(structure), reviewed_text, anchors=anchors, strict_anchors=strict_anchors)
+def restore_text(
+    structure: dict[str, Any],
+    reviewed_text: str,
+    *,
+    anchors: dict[str, Any] | None = None,
+    strict_anchors: bool = False,
+) -> dict[str, Any]:
+    return restore_validated(
+        validate_structure(structure), reviewed_text, anchors=anchors, strict_anchors=strict_anchors
+    )
 
 
-def restore_validated(structure: dict[str, Any], reviewed_text: str, *,
-                      anchors: dict[str, Any] | None = None, strict_anchors: bool = False) -> dict[str, Any]:
+def restore_validated(
+    structure: dict[str, Any],
+    reviewed_text: str,
+    *,
+    anchors: dict[str, Any] | None = None,
+    strict_anchors: bool = False,
+) -> dict[str, Any]:
     if not isinstance(reviewed_text, str):
         raise ValueError("reviewed_text must be text")
     reviewed_text.encode("utf-8")
@@ -187,12 +225,24 @@ def restore_validated(structure: dict[str, Any], reviewed_text: str, *,
     for item, offset in zip(structure["items"], offsets, strict=True):
         chunks.extend((reviewed_text[cursor:offset], item["raw"]))
         cursor = offset
-        placements.append({"order": item["order"], "requested_offset": item["text_offset"],
-                           "insert_offset": offset, "appended_for_overflow": item["text_offset"] > length and offset == length})
+        placements.append(
+            {
+                "order": item["order"],
+                "requested_offset": item["text_offset"],
+                "insert_offset": offset,
+                "appended_for_overflow": item["text_offset"] > length and offset == length,
+            }
+        )
     chunks.append(reviewed_text[cursor:])
-    return {"record_id": structure["record_id"], "text": "".join(chunks),
-            "structure_sha256": structure["structure_sha256"], "plain_translation_sha256": digest(reviewed_text),
-            "plain_length": length, "placements": placements, **({"anchor_risks": risks} if risks else {})}
+    return {
+        "record_id": structure["record_id"],
+        "text": "".join(chunks),
+        "structure_sha256": structure["structure_sha256"],
+        "plain_translation_sha256": digest(reviewed_text),
+        "plain_length": length,
+        "placements": placements,
+        **({"anchor_risks": risks} if risks else {}),
+    }
 
 
 def main() -> int:
@@ -213,14 +263,29 @@ def main() -> int:
     restore.add_argument("--strict-anchors", action="store_true", help="Require confirmation of risky inline offsets")
     args = parser.parse_args()
     try:
-        outputs = [args.out] + ([args.plain_out] if args.command == "split" and args.plain_out else []) + ([args.report] if args.command == "restore" and args.report else [])
+        outputs = (
+            [args.out]
+            + ([args.plain_out] if args.command == "split" and args.plain_out else [])
+            + ([args.report] if args.command == "restore" and args.report else [])
+        )
         if len({path.resolve() for path in outputs}) != len(outputs):
             raise ValueError("outputs must be distinct")
         for path in outputs:
-            protect_inputs(path, [args.input] if args.command == "split" else [args.structure, args.reviewed_text] + ([args.anchors] if args.anchors else []))
+            protect_inputs(
+                path,
+                [args.input]
+                if args.command == "split"
+                else [args.structure, args.reviewed_text] + ([args.anchors] if args.anchors else []),
+            )
         if args.command == "split":
             data = json.loads(args.input.read_text(encoding="utf-8-sig"))
-            result = split_text(data["source_text"], record_id=data.get("id"), spans=data.get("spans"), pattern=args.pattern, symbols=args.symbol)
+            result = split_text(
+                data["source_text"],
+                record_id=data.get("id"),
+                spans=data.get("spans"),
+                pattern=args.pattern,
+                symbols=args.symbol,
+            )
             write_new(args.out, json.dumps(result, ensure_ascii=False, indent=2) + "\n")
             if args.plain_out:
                 write_new(args.plain_out, result["plain_text"])

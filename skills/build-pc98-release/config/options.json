@@ -21,7 +21,7 @@
     "translation_subagents": {
       "type": "boolean",
       "default": true,
-      "description": "允许执行者按任务需要使用翻译或校对子代理；false 由主执行者工作，不自动要求独立审校。",
+      "description": "允许执行者按任务需要使用翻译或校对子代理；false 由主执行者工作，独立审校需配合本地模型初翻、外部审阅者或显式关闭。",
       "used_by": "翻译执行计划 / 共享翻译交接 / audit_translation.py"
     },
     "skip_second_pass_and_review": {
@@ -303,8 +303,8 @@
     },
     "require_independent_review": {
       "type": "boolean",
-      "default": false,
-      "description": "要求实际审阅者与翻译者不同；允许子代理本身不产生此要求。",
+      "default": true,
+      "description": "要求实际审阅者与翻译者不同；默认开启，跳过校对时不生效。",
       "used_by": "审校契约 / audit_translation.py / 项目工作流"
     },
     "require_full_read": {
@@ -357,13 +357,7 @@
       },
       "context": {}
     },
-    "package_gpl_release.py:verify": {
-      "arguments": {},
-      "context": {
-        "profile": "font_profile"
-      }
-    },
-    "package_gpl_release.py:package": {
+    "package_gpl_release.py": {
       "arguments": {},
       "context": {
         "profile": "font_profile"

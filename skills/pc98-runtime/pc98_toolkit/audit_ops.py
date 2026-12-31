@@ -1,30 +1,28 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Audit final consumer bytes against an engine parser, text master and original OPs."""
-from __future__ import annotations
-from .contracts import GateResult, ReportInput, TextFile
-from collections.abc import Iterable
 
-import argparse
-from collections import Counter
-from collections.abc import Iterator, Sequence
-from contextlib import contextmanager, redirect_stdout
+from __future__ import annotations
+
 import copy
 import importlib.util
 import json
-from pathlib import Path
 import re
 import sys
+from collections import Counter
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager, redirect_stdout
+from pathlib import Path
 from threading import RLock
 from typing import Any, cast
 
 from . import engine_adapter as engine
+from . import report_logs
 from . import text_manifest as tm
-from .contracts import AdapterFactory, AuditReport, TextManifest
+from .contracts import AdapterFactory, AuditReport, GateResult, ReportInput, TextFile, TextManifest
 from .errors import ToolkitError, require
 from .io import CLI_ERRORS, sha256_file
-from . import report_logs
-from .options import configured_args
+from .options import ConfiguredParser, configured_args
 from .static_interpreter import relative
 
 FORMAT = "pc98-op-audit-v1"
@@ -35,8 +33,12 @@ PROFILE_ROLES = {"op_profile", "adapter", "op_spec", "font_map", "adapter_depend
 
 def effective_projection(data: TextManifest, overrides: Sequence[str | Path] = ()) -> list[dict[str, str]]:
     return [
-        {"id": row["id"], "file": row["file"], "scope": row["scope"],
-         "text": row["translation_final"] if row["scope"] == "editable" else ""}
+        {
+            "id": row["id"],
+            "file": row["file"],
+            "scope": row["scope"],
+            "text": row["translation_final"] if row["scope"] == "editable" else "",
+        }
         for row in tm.effective_records(data, overrides)
     ]
 
@@ -52,7 +54,12 @@ def input_record(
 
 
 def _file_binding(entry: Any, role: str) -> dict[str, Any]:
-    if not isinstance(entry, dict) or not isinstance(entry.get("path"), str) or not entry["path"] or "\x00" in entry["path"]:
+    if (
+        not isinstance(entry, dict)
+        or not isinstance(entry.get("path"), str)
+        or not entry["path"]
+        or "\x00" in entry["path"]
+    ):
         raise ToolkitError(f"{role} requires a file path")
     if not isinstance(entry.get("sha256"), str) or not re.fullmatch(r"[0-9a-fA-F]{64}", entry["sha256"]):
         raise ToolkitError(f"{role} requires a SHA-256")
@@ -63,8 +70,11 @@ def load_profile(path: str | Path) -> tuple[dict[str, Any], list[ReportInput]]:
     path = Path(path).resolve()
     content = path.read_bytes()
     data = json.loads(content.decode("utf-8-sig"))
-    if (not isinstance(data, dict) or data.get("format") != PROFILE_FORMAT or
-            not all(isinstance(data.get(key), str) and data[key] for key in ("adapter_id", "encoding"))):
+    if (
+        not isinstance(data, dict)
+        or data.get("format") != PROFILE_FORMAT
+        or not all(isinstance(data.get(key), str) and data[key] for key in ("adapter_id", "encoding"))
+    ):
         raise ToolkitError("expected a versioned OP profile with adapter_id and encoding")
     inputs = [input_record(path, "op_profile", content=content)]
     resolved: dict[str, Any] = {}
@@ -151,7 +161,12 @@ def source_matches(entry: TextFile, tokens: Sequence[engine.Token]) -> None:
     if len(tokens) != len(entry["records"]):
         raise ToolkitError("original parser record count differs from master")
     for record, token in zip(entry["records"], tokens, strict=True):
-        if (record["kind"], record["offset"], record["length"], bytes.fromhex(record["raw_hex"])) != (token.kind, token.offset, token.length, token.raw):
+        if (record["kind"], record["offset"], record["length"], bytes.fromhex(record["raw_hex"])) != (
+            token.kind,
+            token.offset,
+            token.length,
+            token.raw,
+        ):
             raise ToolkitError("original parser identity/coverage differs: " + record["id"])
         if record["kind"] == "text" and record.get("original_text") != token.text:
             raise ToolkitError("original decoded text differs: " + record["id"])
@@ -159,14 +174,19 @@ def source_matches(entry: TextFile, tokens: Sequence[engine.Token]) -> None:
             raise ToolkitError("original opcode identity differs: " + record["id"])
         if token.metadata.get("id", record["id"]) != record["id"]:
             raise ToolkitError("original stable record ID differs: " + record["id"])
-        if any(token.metadata[key] != value for key, value in record.get("metadata", {}).items() if key in token.metadata):
+        if any(
+            token.metadata[key] != value for key, value in record.get("metadata", {}).items() if key in token.metadata
+        ):
             raise ToolkitError("original parsed operands/metadata differ: " + record["id"])
 
 
-def _linked_adapters(factory: AdapterFactory, profile: dict[str, Any], data: TextManifest,
-                     sources: dict[str, bytes], outputs: dict[str, bytes]) -> tuple[
-                         dict[str, engine.EngineAdapter], dict[str, list[engine.Token]], dict[str, list[engine.Token]]
-                     ]:
+def _linked_adapters(
+    factory: AdapterFactory,
+    profile: dict[str, Any],
+    data: TextManifest,
+    sources: dict[str, bytes],
+    outputs: dict[str, bytes],
+) -> tuple[dict[str, engine.EngineAdapter], dict[str, list[engine.Token]], dict[str, list[engine.Token]]]:
     """Reconstruct page bindings from the actual bytes. No build-time offsets are trusted."""
     from .page_graph import bind_pages, read_pages
     from .static_adapter import SpecAdapter
@@ -183,10 +203,15 @@ def _linked_adapters(factory: AdapterFactory, profile: dict[str, Any], data: Tex
     return dict(adapters), before, after
 
 
-def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Path,
-          profile_path: str | Path, overrides: Sequence[str | Path] = ()) -> AuditReport:
+def audit(
+    manifest: str | Path,
+    source_root: str | Path,
+    rebuilt_root: str | Path,
+    profile_path: str | Path,
+    overrides: Sequence[str | Path] = (),
+) -> AuditReport:
     master_bytes = Path(manifest).read_bytes()
-    data = tm.validate(json.loads(master_bytes.decode('utf-8-sig')))
+    data = tm.validate(json.loads(master_bytes.decode("utf-8-sig")))
     effective = effective_projection(data, overrides)
     by_id = {row["id"]: row for row in effective}
     profile, inputs = load_profile(profile_path)
@@ -211,7 +236,9 @@ def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Pat
         if "links" in profile:
             for name in known_files:
                 sources[name] = tm.source_file(source_root, name).read_bytes()
-                outputs[name] = tm.source_file(rebuilt_root, profile.get("rebuilt_paths", {}).get(name, name)).read_bytes()
+                outputs[name] = tm.source_file(
+                    rebuilt_root, profile.get("rebuilt_paths", {}).get(name, name)
+                ).read_bytes()
             adapters, before, after = _linked_adapters(factory, profile, data, sources, outputs)
         for entry in data["files"]:
             name = entry["file"]
@@ -228,30 +255,60 @@ def audit(manifest: str | Path, source_root: str | Path, rebuilt_root: str | Pat
                     raise ToolkitError("loaded adapter_id differs from the master")
                 tokens = before[name] if adapters else adapter.parse(original)
                 source_matches(entry, tokens)
-                translations = {record["offset"]: by_id[record["id"]]["text"] for record in entry["records"] if record["kind"] == "text"}
+                translations = {
+                    record["offset"]: by_id[record["id"]]["text"]
+                    for record in entry["records"]
+                    if record["kind"] == "text"
+                }
                 fixups = tuple(
-                    engine.StructuralFixup(item["record_id"], bytes.fromhex(item["before_hex"]), bytes.fromhex(item["after_hex"]), item["reason"])
+                    engine.StructuralFixup(
+                        item["record_id"],
+                        bytes.fromhex(item["before_hex"]),
+                        bytes.fromhex(item["after_hex"]),
+                        item["reason"],
+                    )
                     for item in profile.get("fixups", {}).get(name, [])
                 )
-                result = engine.EngineAdapter.audit_rebuild(adapter, original, rebuilt, translations, fixups=fixups,
-                                                              source_tokens=tokens, target_tokens=after.get(name))
+                result = engine.EngineAdapter.audit_rebuild(
+                    adapter,
+                    original,
+                    rebuilt,
+                    translations,
+                    fixups=fixups,
+                    source_tokens=tokens,
+                    target_tokens=after.get(name),
+                )
             except ToolkitError as error:
-                result = {"ok": False, "checks": {key: False for key in CHECKS}, "problems": [{"check": "adapter", "error": str(error)}]}
-            files.append({"file": name, "original_sha256": source_record["sha256"], "rebuilt_sha256": target_record["sha256"], **result})
+                result = {
+                    "ok": False,
+                    "checks": {key: False for key in CHECKS},
+                    "problems": [{"check": "adapter", "error": str(error)}],
+                }
+            files.append(
+                {
+                    "file": name,
+                    "original_sha256": source_record["sha256"],
+                    "rebuilt_sha256": target_record["sha256"],
+                    **result,
+                }
+            )
     checks = {key: all(item["checks"][key] for item in files) for key in CHECKS}
-    return cast(AuditReport, {
-        "format": FORMAT,
-        "adapter_id": data["adapter_id"],
-        "source_fingerprint": tm.fingerprint(tm.source_projection(data)),
-        "effective_text_fingerprint": tm.fingerprint(effective),
-        "encoding": profile["encoding"],
-        "font_map_sha256": next((item["sha256"] for item in inputs if item["role"] == "font_map"), None),
-        "override_sha256": [item["sha256"] for item in inputs if item["role"] == "override"],
-        "inputs": inputs,
-        "files": files,
-        "checks": checks,
-        "ok": all(checks.values()) and all(item["ok"] for item in files),
-    })
+    return cast(
+        AuditReport,
+        {
+            "format": FORMAT,
+            "adapter_id": data["adapter_id"],
+            "source_fingerprint": tm.fingerprint(tm.source_projection(data)),
+            "effective_text_fingerprint": tm.fingerprint(effective),
+            "encoding": profile["encoding"],
+            "font_map_sha256": next((item["sha256"] for item in inputs if item["role"] == "font_map"), None),
+            "override_sha256": [item["sha256"] for item in inputs if item["role"] == "override"],
+            "inputs": inputs,
+            "files": files,
+            "checks": checks,
+            "ok": all(checks.values()) and all(item["ok"] for item in files),
+        },
+    )
 
 
 def _read_report(path: str | Path) -> tuple[AuditReport, str]:
@@ -259,11 +316,17 @@ def _read_report(path: str | Path) -> tuple[AuditReport, str]:
     report = json.loads(raw.decode("utf-8-sig"))
     if not isinstance(report, dict) or report.get("format") != FORMAT or not isinstance(report.get("ok"), bool):
         raise ToolkitError("invalid OP report header")
-    if (not isinstance(report.get("checks"), dict) or not isinstance(report.get("files"), list)
-            or not isinstance(report.get("inputs"), list)):
+    if (
+        not isinstance(report.get("checks"), dict)
+        or not isinstance(report.get("files"), list)
+        or not isinstance(report.get("inputs"), list)
+    ):
         raise ToolkitError("invalid OP report body")
-    if report["ok"] and not {"adapter_id", "encoding", "source_fingerprint", "effective_text_fingerprint",
-                             "override_sha256"} <= report.keys():
+    if (
+        report["ok"]
+        and not {"adapter_id", "encoding", "source_fingerprint", "effective_text_fingerprint", "override_sha256"}
+        <= report.keys()
+    ):
         raise ToolkitError("incomplete OP report identity")
     for item in report["inputs"]:
         _file_binding(item, "OP input")
@@ -275,10 +338,16 @@ def _read_report(path: str | Path) -> tuple[AuditReport, str]:
         if item["role"] in ("original", "rebuilt") and not isinstance(item.get("file"), str):
             raise ToolkitError("OP stream input requires a file name")
     for result in report["files"]:
-        if not isinstance(result, dict) or not isinstance(result.get("file"), str) or not isinstance(result.get("checks"), dict):
+        if (
+            not isinstance(result, dict)
+            or not isinstance(result.get("file"), str)
+            or not isinstance(result.get("checks"), dict)
+        ):
             raise ToolkitError("invalid OP file result")
-        if report["ok"] and (not all(isinstance(result.get(key), str) for key in ("original_sha256", "rebuilt_sha256"))
-                             or not all(type(result.get(key)) is int for key in ("source_controls", "rebuilt_controls"))):
+        if report["ok"] and (
+            not all(isinstance(result.get(key), str) for key in ("original_sha256", "rebuilt_sha256"))
+            or not all(type(result.get(key)) is int for key in ("source_controls", "rebuilt_controls"))
+        ):
             raise ToolkitError("incomplete OP file fingerprints or control counts")
     return cast(AuditReport, report), tm.digest(raw)
 
@@ -315,8 +384,11 @@ def _verify_streams(report: AuditReport, data: TextManifest) -> None:
         if result.get("ok") is not True or any(result["checks"].get(key) is not True for key in CHECKS):
             raise ToolkitError("OP file checks are incomplete or failed")
         count = sum(record["kind"] != "text" for record in entry["records"])
-        if (result["original_sha256"].lower() != entry["sha256"].lower() or
-                result["source_controls"] != count or result["rebuilt_controls"] != count):
+        if (
+            result["original_sha256"].lower() != entry["sha256"].lower()
+            or result["source_controls"] != count
+            or result["rebuilt_controls"] != count
+        ):
             raise ToolkitError("OP source/control coverage differs from the master")
     for role in ("original", "rebuilt"):
         relevant = [item for item in report["inputs"] if item["role"] == role]
@@ -347,7 +419,9 @@ def _check_report(
         }
     if any(report["checks"].get(key) is not True for key in CHECKS):
         raise ToolkitError("OP report is incomplete or failed")
-    if report["adapter_id"] != data["adapter_id"] or report["source_fingerprint"] != tm.fingerprint(tm.source_projection(data)):
+    if report["adapter_id"] != data["adapter_id"] or report["source_fingerprint"] != tm.fingerprint(
+        tm.source_projection(data)
+    ):
         raise ToolkitError("OP report source/adapter is stale")
     _verify_profile(report)
     _verify_streams(report, data)
@@ -376,8 +450,13 @@ def _check_report(
     if report["effective_text_fingerprint"] != tm.fingerprint(effective_projection(data, overrides)):
         raise ToolkitError("OP report does not cover current final translations")
     return {
-        "ok": True, "status": "verified", "path": str(Path(path).resolve()), "sha256": checksum,
-        "checks": report["checks"], "files_checked": len(report["files"]), "inputs": inputs,
+        "ok": True,
+        "status": "verified",
+        "path": str(Path(path).resolve()),
+        "sha256": checksum,
+        "checks": report["checks"],
+        "files_checked": len(report["files"]),
+        "inputs": inputs,
     }
 
 
@@ -390,7 +469,11 @@ def validate_report(
     font_map: str | Path | None = None,
 ) -> GateResult:
     if path is None:
-        return {"ok": False, "status": "unverified", "problems": ["missing OP static audit; run audit_ops.py on final consumer streams"]}
+        return {
+            "ok": False,
+            "status": "unverified",
+            "problems": ["missing OP static audit; run audit_ops.py on final consumer streams"],
+        }
     try:
         return _check_report(path, data, overrides=overrides, encoding=encoding, font_map=font_map)
     except (OSError, ToolkitError, UnicodeError, json.JSONDecodeError) as error:
@@ -403,14 +486,14 @@ def validate_project_report(path: str | Path, data: TextManifest) -> GateResult:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     for key in ("manifest", "source-root", "rebuilt-root", "profile", "report"):
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--overrides", type=Path, action="append", default=[])
     report_logs.add_log_options(parser)
     args = configured_args(parser, "build-pc98-text-toolchain", "audit_ops.py")
     try:
-        report_logs.preflight(args,args.report)
+        report_logs.preflight(args, args.report)
         with redirect_stdout(sys.stderr):
             result = audit(args.manifest, args.source_root, args.rebuilt_root, args.profile, args.overrides)
         if args.report.resolve() in {Path(item["path"]).resolve() for item in result["inputs"]}:
@@ -419,7 +502,7 @@ def main() -> int:
             item["path"] = relative(item["path"], args.report.resolve().parent)
         tm.atomic_json(args.report, result, backup=False)
         if args.log_dir or args.summary:
-            report_logs.emit(result,args,args.report)
+            report_logs.emit(result, args, args.report)
         else:
             print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result["ok"] else 1

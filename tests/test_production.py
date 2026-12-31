@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from pathlib import Path
-from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
 import tempfile
 import unittest
 import wave
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+from pathlib import Path
 
-from helpers import skill, cli_run, SKILLS, ROOT
-from pc98_toolkit.io import atomic_json, read_json, sha256_file
+from helpers import ROOT, SKILLS, cli_run, skill
 from test_disc_v4 import mode_one
+
+from pc98_toolkit.io import atomic_json, read_json, sha256_file
 
 prod = skill("build-pc98-release", "production")
 script = SKILLS / "build-pc98-release/scripts/production.py"

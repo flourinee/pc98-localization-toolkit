@@ -1,74 +1,60 @@
 ---
 name: translate-pc98-text
-description: "PC-98 文本一遍翻译与质量校对，逐项验收忠实、角色、自然表达与原作文风；支持漏译补译、本地模型、分支范围审核和冲突校验回写。"
+description: "对 PC-98 游戏剧本执行一遍纯文本翻译与独立质量校对，逐项核查忠实度、角色语气、自然中文与原作文风；支持漏译扫描导出、本地模型批量生成、分支范围审核与防冲突导回。"
 ---
 
-# PC-98 一遍翻译与质量校对
+# PC-98 剧本翻译与独立校对
 
-## 输入契约
+## 开始翻译前的前提
 
-接收与当前源版本、适配器绑定的[完整提取交接](../build-pc98-text-toolchain/references/full-extraction-gate.md)。覆盖结论有缺口时交回文本模块补查。
+翻译阶段接收文本提取模块已经核查通过的[全游戏原文提取结果](../build-pc98-text-toolchain/references/full-extraction-gate.md)（绑定当前原文件哈希与解析器版本）；如果发现还有漏提的剧本文件或未解析区间，先退回文本模块补齐再开翻。
 
-将已分离的正文送入翻译批次，必要的控制语义随上下文提供。见[文本提取与构建接口](../build-pc98-text-toolchain/references/extractor-packer-contract.md#text-and-control-separation)。
+送进翻译批次的只应是剥离了底层控制字节的纯正文，停顿、换页、变色等控制指令含义作为上下文备注一并提供，详见[正文与控制分离说明](../build-pc98-text-toolchain/references/extractor-packer-contract.md#text-and-control-separation)。
 
-## 本地化调整选择
+同时沿用负责人在[开工前确认问题](../pc98-runtime/USAGE.md#正文分离与开发者选择)里对 `allow_localized_adaptation` 的答复：通用 CSV 与本地模型批次处理一一对应的记录 ID；若负责人批准做跨句顺序调整、拆合台词或改动控制符，涉及变动的区间由项目适配器按[映射与变更说明](references/translation-contract.md#localized-adaptation)处理。
 
-沿用作者在[开工询问](../pc98-runtime/USAGE.md#正文分离与开发者选择)中对 `allow_localized_adaptation` 的明确回答。
+## 运行配置与上下文读取
 
-本地模型和通用 CSV 按固定 ID 交付。跨条目重排、拆分合并及控制改写由项目适配器接收[映射与变更计划](references/translation-contract.md#localized-adaptation)。
+按[协作流程说明](../pc98-runtime/USAGE.md#agent-首读范围)沿用项目配置，具体参数见[选项说明](references/options.md)。定点查看某几句的前后文时，先用 `scripts/csv_context.py --csv FILE --id ID --context-mode window` 读取[CSV 滑动窗口](references/csv-window.md)（五列精简 CSV 需同时传 `--manifest` 或 `--batch`）；遇到指代不清或分支跳转时再展开完整场景阅读。通用译校原则与账本格式继承自 [`localize-game-text-two-pass`](../localize-game-text-two-pass/SKILL.md)。
 
-## 执行契约
+通过 `translation_backend` 选择由 Agent 直接翻译（`agent`）或调用兼容 OpenAI 接口的本地模型服务（`local-openai`，按项目配置的接口地址、模型名和请求预算运行）。本地模型只负责产出待审初稿候选，后续校对分工与采纳决定依然独立进行，详见[补译与本地模型用法](references/gap-exchange-and-local-model.md)。
 
-按[首读范围](../pc98-runtime/USAGE.md#agent-首读范围)复用已确认项，按需查[选项](references/options.md)。先用 `scripts/csv_context.py --csv FILE --id ID --context-mode window` 读取[滑动窗口](references/csv-window.md)，遇到歧义按完整场景补证。五列视图需带 `--manifest` 或 `--batch`。
+## 质量要求与审校选项
 
-按[共享翻译方法](../localize-game-text-two-pass/SKILL.md)交接校对结果与当前文本指纹。
+译者与校对者共用同一套[四项质量标准与受限退让原则](../localize-game-text-two-pass/references/translation-quality.md)；日译中处理长句、敬语、省略与句式衔接时参考[中日语言差异与本地化讨论](../localize-game-text-two-pass/references/japanese-chinese-localization.md)，同时兼顾 PC-98 文本框宽高、控制符位置和运行时动态替换变量。
 
-选择 `translation_backend`（agent 或 local-openai）；本地模型使用项目指定的 API 基址、模型 ID 与调用预算。总控传来的 `translation_options` 直接复用。本地模型只生成候选，初翻协调仍按 translation_subagents 分配，校对角色和跳过规则保持独立。详见[补译与本地模型](references/gap-exchange-and-local-model.md)。
+- **默认流程（一遍翻译 + 独立校对）**：默认配置为 `require_two_pass=false`、`skip_second_pass_and_review=false`、`require_independent_review=true`，即由译者完成一遍高质量纯文本初稿后，交由不同的审阅者独立校对（`review_agent != translation_agent`）。
+- **单执行者与自校**：如果关闭了子代理（`translation_subagents=false`）由主 Agent 独自完成，若未显式把 `require_independent_review` 设为 `false`，配置不会报错阻断，但 `audit_translation.py` 会单独列出缺少独立审阅的提示；自校时务必如实把 `translation_agent` 与 `review_agent` 写成同一标识，绝不伪造不同的审阅者名字。
+- **跳过校对 / 双遍润色 / 全文通读**：仅在用户明确要求跳过校对时才设 `skip_second_pass_and_review=true`（会自动关闭继承的默认审校要求）；旧的 `require_two_pass` 仅在用户明确要求做第二遍翻译时开启（常规校对不算第二遍翻译）；需要全文快照辅助通读时运行 `scripts/prepare_full_context.py`，若开启了 `require_full_read=true`，需在账本中如实登记 `full_text_read`、`terminology_read` 与 `full_read_context`。
 
-## 质量与方法契约
+## 原文范围核查与术语管理
 
-译者和校对者使用同一份[四项质量要求与退让条件](../localize-game-text-two-pass/references/translation-quality.md)。
+遇到受限内容、拟批量排除的段落或需要复查旧排除列表时，先按[分支范围审核说明](../localize-game-text-two-pass/references/restricted-content-scope-review.md)顺着实际剧情分支、人物时间线和完整语义单元逐个 ID 记录“正常翻译 / 局部排除 / 待确认”及理由，不要按整页文件、同一场景或角色年龄一刀切整片排除；重新恢复纳入翻译范围的条目在补齐终稿前仍保持待翻译状态。
 
-日译中时阅读[中日语言差异与本地化讨论](../localize-game-text-two-pass/references/japanese-chinese-localization.md)，将语言判断与文本框、控制符、分支和实际替换值一起核对。
+当用户要求“先忠实直译原文、后续再由人工编辑调整敏感表述”时，按[忠实翻译与后续复核说明](../localize-game-text-two-pass/references/faithfulness-and-content-notes.md)如实翻出可处理原文中的人物年龄、关系、语气与双关含义，把存疑点单独记入复核笔记，不要在初翻阶段擅自替后续编辑改写剧情；项目年龄或合规声明需注明来源与版本，尚未实际翻译的条目保留原状，不凭一纸声明直接标成已完成。
 
-现行流程保持 `require_two_pass=false`、`skip_second_pass_and_review=false`，执行一遍翻译与质量校对。旧 `require_two_pass` 仅供用户另行明确要求额外翻译时使用，不能把校对算作第二遍；`require_full_read` 和 `require_independent_review` 仍为显式方法选项，四项质量目标不因此免除。审校完成依据当前文本指纹、逐项质量结论和覆盖范围，方法记录只描述实际执行过的工作。
+- 以 [`build-pc98-text-toolchain`](../build-pc98-text-toolchain/SKILL.md) 生成的 `text-manifest.json` 作为唯一权威底稿，开翻前先核对已有定稿、锁定槽位（`locked`）以及按顺序叠加的目标覆盖层。
+- 术语表与角色设定单独维护版本：批准译名、别名、全名／简称、限定生效场景／说话人以及有理有据的特殊例外按[术语与审校规范](references/translation-contract.md)登记。
+- `scripts/terminology.py` 用于检查术语表结构冲突并扫描待复核命中行，它不会自动批量查找替换译文，也不能仅凭字面包含某个词就断定说话人身份。
+- `scripts/prepare_context.py` 按完整场景组织对白，保留尚未确认的跳转边与说话人标记，并把分支跳转目标单独列作参考上下文。
 
-需要全文快照时使用 `scripts/prepare_full_context.py`；文件本身是上下文资源。实际选用全文阅读时记录 `full_text_read`、`terminology_read` 与 `full_read_context`，可由专用检查核验。
+## 标准译校与控制符还原步骤
 
-## 输入与术语
+按[控制符分离与还原说明](../localize-game-text-two-pass/references/text-structure-roundtrip.md)保存好结构映射文件，字节偏移继续由主清单维护：
 
-遇到受限内容、拟成批排除或复核旧排除项时，先按[分支细化审核](../localize-game-text-two-pass/references/restricted-content-scope-review.md)追踪真实分支、角色/时间线和完整语义单元，逐 ID 记录允许、局部排除或未决依据。不得按整页、同场景或角色未成年一律排除；源文范围审核与译文审校分别记账，恢复项没有有效终稿时仍待翻译。
+1. **一遍纯文本翻译**：确认负责人的 `allow_localized_adaptation` 答复后，结合场景上下文和批准术语表一次性翻好纯文本初稿（在初稿中直接落实四项质量要求和自然中文语序，不留半成品等下一轮大改）。`agent` 后端使用通用分离脚本或项目适配器；`local-openai` 后端由 `local_model.py` 生成纯文本候选 CSV、`structures.json` 和 `plain-review.json`。
+2. **独立纯文本校对与还原控制符**：校对者对照日文纯文本与场景上下文逐句核查四项质量标准，只对确有问题的地方做精准修订并复核前后衔接（原初稿没问题时终稿可直接与初稿一致）。校对定稿后，运行 `scripts/restore_text_structure.py`（或项目适配器）把内嵌控制符还原回译文，再将还原后的完整文本写入主清单 `translation_final`（历史兼容列 `translation_second` 仅在明确启用双遍翻译时写入），同时把纯文本校对账本与控制符还原报告关联留档。
+3. **跳过校对的特殊情况**：只有用户明确开启 `skip_second_pass_and_review=true` 时才跳过第 2 步校对，但仍须完成控制符还原与静态技术检查；若用户要求直接用这版未校对初稿试构建，写入 `translation_final` 时须如实标注 `draft-only` / 未审阅状态。
+4. **登记审校账本与导回主清单**：按实际分工如实填写 `translation_agent`、`review_agent`、采纳／未采纳理由与待办项，审校记录绑定最终采纳文本的 SHA-256；通过带基线指纹的 CSV 视图导回主清单，条件表达式、内部资源键名等非对白行继续保持排除原因，不混算为已翻台词。
 
-用户要求忠实翻译、由工作人员后续修改内容时，沿用 [忠实翻译与后续复核](../localize-game-text-two-pass/references/faithfulness-and-content-notes.md)：保留可处理原文的年龄、关系、语气与歧义，问题单独记录，不把后续修改提前写进译文。项目审查/成年声明注明来源与版本；实际未处理的条目保留安全定位，不据声明自动补成已完成。
+## 漏译扫描、补译导出与防冲突导回
 
-- 使用 [文本工具链](../build-pc98-text-toolchain/SKILL.md) 的主清单作为正文、控制及译文来源。先核对已接受修订、锁定槽和按明确顺序提供的覆盖层。
-- 术语表与人物设定独立版本化。批准译名、别名、全名／简称、场景／角色作用域及有理由的例外按 [术语与审校契约](references/translation-contract.md) 管理。
-- `scripts/terminology.py` 校验术语结构和冲突，输出待复核候选；不自动替换译文，不把关键词匹配当作说话人或语义证明。
-- `scripts/prepare_context.py` 按完整场景组织正文，保留未确认的边和说话人。分支目标作为单独上下文展示。
+- `scripts/translation_gaps.py scan` 会分别列出“缺终稿”、“只有初稿”以及“终稿与日文原文相同／残留假名”的可疑行（注意外来语或日文原名合法保留时不等于漏译；`locked` 锁定行和由覆盖层接管的条目不会被直接改写进主线）。
+- `export` 导出带基线哈希的 `translations.csv`、`batch.json`、`full-context.json`、扫描报告以及专属于当前项目的 `HANDOFF.md`（可用 `--project-name` 和 `--handoff-notes` 写入项目名与补充说明，详见[单项目补译交接](references/project-gap-handoff.md)）。
+- 默认完整 CSV 只编辑候选 `translation`、`decision`、`comment` 三列；`text_csv_layout=minimal` 则输出[五列精简 CSV](../build-pc98-text-toolchain/references/minimal-csv.md) 与配套 `decisions.json`。两种布局都只把 `decision=accept` 的行写回主清单，`pending` / `skip` 保持原主线不变。注意带有 `structures.json` 的未还原纯文本候选目录不能直接导回主清单，必须先跑控制符还原生成输出目录后再导回。
+- 正式导回前先跑 `import --check` 检查原文、术语表、覆盖层和单行基线哈希是否发生并发改动（存在冲突时整批中止）；确认无冲突后再执行 `import` 原子写回，并重跑审校哈希、漏译、字库缺字、编码与容量检查。
 
-## 结构分离、翻译、校对与回插
-
-按[结构回插契约](../localize-game-text-two-pass/references/text-structure-roundtrip.md)保留结构映射，文件字节定位随主清单保留。
-
-将回插输出交给主清单导入和最终 OP 审计。保留对应的纯文本校对记录与回插报告。
-
-1. 确认开发者的本地化调整选择，依据确认的语境和术语翻译一次纯文本。选用全文阅读时另行核验完整证据。在该次译文中完成四项质量要求和本地化处理，保留独立的纯文本初稿及结构映射。`translation_subagents=true` 时可按需委派，false 时由主执行者处理。agent 后端使用共用分离工具／项目适配器；local-openai 后端由 `local_model.py` 准备纯文本视图，保存 `structures.json`、`plain-review.json` 及待校对 CSV。不要把自然表达或文风留给另一轮翻译。
-2. 校对对照纯文本原文和上下文，逐项检查四项要求及严格退让依据，按第 3 项处理语序、被动式和连贯性问题。只作必要修正并重查受影响上下文。校对后使用 `scripts/restore_text_structure.py` 或项目适配器回插，再将采用文本写入主清单 `translation_final` 并绑定最终指纹，关联纯文本校对和回插报告；无问题时正文可与初稿相同。主清单中的译文字段使用恢复结构后的文本，`translation_second` 保留历史兼容，仅在另行翻译时写入。
-3. 仅当用户另行选择跳过校对时，`skip_second_pass_and_review=true` 才生效；译者仍需在一次翻译中完成四项要求，并回插结构及执行技术检查。若本次任务包含直接构建，可将用户选择采用且已回插的译文写入 `translation_final`，但必须标注 `draft-only/unreviewed`，审计以实际终稿和审校证据为准。
-4. 主执行者记录采纳、未采纳依据和未决事项。按实际分工填写 `translation_agent` 与 `review_agent`。自校时两者可相同。审校记录绑定最终文本，历史记录保留原覆盖范围。
-5. 通过带指纹 CSV 视图回导主清单；保留有依据的排除项。工具不得把条件表达式、资源键或未触发文本混算为已翻译对白。
-
-## 漏译、补译与主线回写
-
-`scripts/translation_gaps.py scan` 区分缺少终稿、只有初稿，以及同原文／残留假名的疑似项；姓名和术语可能合法保留，不能自动判作漏译。锁定行、非编辑范围和覆盖层控制的条目不直接写进主线。
-
-`export` 生成带基线指纹的 translations.csv、batch.json、full-context.json、扫描报告及本项目专用 HANDOFF.md。交接说明列出项目／源身份、本批范围、文件用途、实际运行设置、翻译校对要求和回写步骤；可用 --project-name 与 --handoff-notes 传入项目名称及补充说明。沿用已知项目名称与已确认选项，不混入其他项目要求；详见[单项目交接](references/project-gap-handoff.md)。
-
-默认完整 CSV 只修改候选 translation、decision、comment；`text_csv_layout=minimal` 保留五列及配套 decisions.json。两种模式都是 decision=accept 才回写，pending/skip 保持主线，见[五列 CSV](../build-pc98-text-toolchain/references/minimal-csv.md)。本地生成后的正文校对使用 `plain-review.json` 和最新纯文本候选；回插后再用 `review-context` 绑定完整最终文本及原始上下文。含 `structures.json` 的候选目录会被直接导入检查拒绝，必须采用回插输出目录。交接文件不代替全量提取、范围或审校证据；有受限记录不能复制进快照时，由项目适配器采用引用型交接。
-
-`import --check` 先核对源、术语、覆盖层和行基线。冲突时整批停止。按已确认决定执行 `import`，原子回写接受行并保留其他行的新修改。再核验审校指纹、漏译、字体覆盖、编码和容量，由总控更新产物和下游状态。
-
-## 审计与交接
+## 综合翻译审计命令
 
 ```powershell
 python scripts/prepare_context.py --manifest work/text-manifest.json --out work/context.json
@@ -76,10 +62,6 @@ python scripts/terminology.py --terminology work/terminology.json --manifest wor
 python scripts/audit_translation.py --manifest work/text-manifest.json --terminology work/terminology.json --ledger work/reviews.jsonl --map work/font-map.json --op-report work/op-audit.json --report work/translation-audit.json
 ```
 
-按需传 `--overrides`、项目 `--placeholder-regex` 和 `--max-total-bytes`。统一入口分别报告术语候选、机械结果、审校账本完整性及独立校对缺口。保留通用流程的冻结审校、逐句对齐、原子导入和冲突拒绝；对外发送仍须遵循用户选择与授权。
+可按需附加 `--overrides`、项目占位符正则 `--placeholder-regex` 与 `--max-total-bytes`。`audit_translation.py` 会统一汇总术语命中候选、占位符／标点／编码检查、审校账本覆盖率以及独立校对情况，并强制核对重建脚本的 [OP 静态校验报告](../build-pc98-text-toolchain/references/op-static-audit.md)（`op_report=null` 视为缺少打包校验依据）。当用户显式开启跳过校对时，可不传 `--ledger`，报告会标记 `completion_scope=mechanical-only` 与 `review_complete=false`。
 
-用户另行选择跳过校对时，审计允许不传 `--ledger`，返回 `completion_scope=mechanical-only`、`review_complete=false`。该模式的成功仅表示静态检查通过；一遍翻译流程本身不启用此跳过选项。关闭子代理但保留校对时仍需真实账本，独立性缺口单列报告。`allow_runtime_checks=false` 不关闭这些静态审计。
-
-将有效的[最终字节 OP 报告](../build-pc98-text-toolchain/references/op-static-audit.md)传给统一审计，包括跳过校对的运行。`op_report=null` 表示缺少证据。结构性本地化采用项目声明的控制变更计划及验证器。
-
-启用 `enable_project_vcs` 后，工程内任何文件更新均按[版本管理流程](../build-pc98-release/references/project-version-control.md)使用 Git／SVN 提交，不留旧文件副本。最小 CSV 的身份文件与审校快照属于交接证据，不是备份。
+开启 `enable_project_vcs` 后，主清单、术语表与账本更新一律按[工程版本管理](../build-pc98-release/references/project-version-control.md)提交到 Git 或 SVN，不留零散旧备份文件（五列 CSV 配套的身份指纹文件与审校快照属于正常校验数据，不是冗余备份）。

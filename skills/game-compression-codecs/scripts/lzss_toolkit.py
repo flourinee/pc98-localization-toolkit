@@ -43,12 +43,13 @@ from __future__ import annotations
 
 import argparse
 import os
-from functools import cache
-from pathlib import Path
 import random
 import sys
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import cast
+from functools import cache
+from pathlib import Path
+from typing import Any, cast
 
 
 @dataclass
@@ -57,9 +58,9 @@ class Params:
     f: int = 18
     len_add: int = 3
     flags_msb: bool = False
-    pos_mode: str = "sub"           # 'abs' | 'add' | 'sub'
+    pos_mode: str = "sub"  # 'abs' | 'add' | 'sub'
     bias: int = 1
-    r0: int | None = None                  # default: n - f
+    r0: int | None = None  # default: n - f
     fill: int = 0
     len_high: bool = False
 
@@ -90,7 +91,7 @@ def _has_runtime() -> bool:
     return (_RUNTIME / "pc98_toolkit/native.py").is_file()
 
 
-def _resolve(name: str):
+def _resolve(name: str) -> Callable[..., Any] | None:
     # This codec also ships on its own, without pc98-runtime.
     if not _has_runtime():
         if os.environ.get("PC98_BACKEND", "auto") not in ("python", "auto"):
@@ -99,13 +100,23 @@ def _resolve(name: str):
     if str(_RUNTIME) not in sys.path:
         sys.path.insert(0, str(_RUNTIME))
     from pc98_toolkit.native import resolve
+
     return resolve(name, _SKILLS)
 
 
 def _params(p: Params, limit: int) -> tuple[int | None, ...]:
     # Very large biases are legal. Only the bits inside the window participate.
-    return (p.n, min(p.f, limit + 1), min(p.len_add, limit + 1), p.r0, p.bias & (p.n - 1),
-            ("abs", "add", "sub").index(p.pos_mode), p.fill, bool(p.flags_msb), bool(p.len_high))
+    return (
+        p.n,
+        min(p.f, limit + 1),
+        min(p.len_add, limit + 1),
+        p.r0,
+        p.bias & (p.n - 1),
+        ("abs", "add", "sub").index(p.pos_mode),
+        p.fill,
+        bool(p.flags_msb),
+        bool(p.len_high),
+    )
 
 
 def decompress(src: bytes, size: int, p: Params) -> bytes:
@@ -168,7 +179,7 @@ def _decompress_python(src: bytes, size: int, p: Params) -> bytes:
             else:
                 s = (r - enc - p.bias) & mask
             for _ in range(length):
-                b = ring[(s) & mask]        # byte-by-byte: overlap is legal
+                b = ring[(s) & mask]  # byte-by-byte: overlap is legal
                 out.append(b)
                 ring[r] = b
                 r = (r + 1) & mask
@@ -201,13 +212,42 @@ def compress(data: bytes, p: Params) -> bytes:
     return _compress_python(data, p)
 
 
+def _longest_match(
+    data: bytes,
+    pos: int,
+    total: int,
+    r: int,
+    mask: int,
+    ring: bytearray,
+    candidates: Sequence[int],
+    p: Params,
+) -> tuple[int, int]:
+    best_len, best_s = 0, -1
+    for source_pos in reversed(candidates[-64:]):
+        d = pos - source_pos
+        if d > p.n:
+            break
+        s = (r - d) & mask
+        L = 0
+        while L < p.f and pos + L < total:
+            cur = ring[(s + L) & mask] if L < d else data[pos + L - d]
+            if cur != data[pos + L]:
+                break
+            L += 1
+        if L > best_len:
+            best_len, best_s = L, s
+        if best_len >= p.f:
+            break
+    return best_len, best_s
+
+
 def _compress_python(data: bytes, p: Params) -> bytes:
     mask = p.n - 1
     n_min = p.len_add
     hlen = max(3, min(n_min, 4))
     ring = bytearray(bytes([p.fill]) * p.n)
     r = cast(int, p.r0)
-    table: dict[bytes, list[int]] = {}            # hash of hlen bytes -> positions
+    table: dict[bytes, list[int]] = {}  # hash of hlen bytes -> positions
     out = bytearray()
     tokens = bytearray()
     flagbits = []
@@ -215,34 +255,19 @@ def _compress_python(data: bytes, p: Params) -> bytes:
 
     def hash_add(i):
         if i + hlen <= total:
-            key = bytes(data[i:i + hlen])
+            key = bytes(data[i : i + hlen])
             lst = table.setdefault(key, [])
             lst.append(i)
             if len(lst) > 4096:
                 del lst[:2048]
 
     while pos < total:
-        best_len, best_s = 0, -1
         if pos + n_min <= total:
-            key = bytes(data[pos:pos + hlen])
-            for source_pos in reversed(table.get(key, ())[-64:]):
-                d = pos - source_pos
-                if d > p.n:
-                    break
-                s = (r - d) & mask
-                L = 0
-                while L < p.f and pos + L < total:
-                    if L < d:
-                        cur = ring[(s + L) & mask]
-                    else:
-                        cur = data[pos + L - d]  # overlap: match's own output
-                    if cur != data[pos + L]:
-                        break
-                    L += 1
-                if L > best_len:
-                    best_len, best_s = L, s
-                if best_len >= p.f:
-                    break
+            best_len, best_s = _longest_match(
+                data, pos, total, r, mask, ring, table.get(bytes(data[pos : pos + hlen]), ()), p
+            )
+        else:
+            best_len, best_s = 0, -1
         if best_len >= n_min:
             if p.pos_mode == "abs":
                 enc = best_s & mask
@@ -252,16 +277,14 @@ def _compress_python(data: bytes, p: Params) -> bytes:
                 enc = (r - best_s - p.bias) & mask
             lenfield = best_len - p.len_add
             if p.len_high:
-                tokens += bytes([enc & 0xFF,
-                                 (lenfield << 4) | ((enc >> 8) & 0x0F)])
+                tokens += bytes([enc & 0xFF, (lenfield << 4) | ((enc >> 8) & 0x0F)])
             else:
-                tokens += bytes([enc & 0xFF,
-                                 ((enc >> 8) & 0x0F) << 4 | lenfield])
+                tokens += bytes([enc & 0xFF, ((enc >> 8) & 0x0F) << 4 | lenfield])
             flagbits.append(0)
             start = pos
-            for _ in range(best_len):           # decoder-order ring update:
-                ring[r] = ring[best_s & mask]   # overlap may read bytes this
-                best_s += 1                     # very match wrote earlier
+            for _ in range(best_len):  # decoder-order ring update:
+                ring[r] = ring[best_s & mask]  # overlap may read bytes this
+                best_s += 1  # very match wrote earlier
                 r = (r + 1) & mask
             for i in range(start, pos + best_len):
                 if i != start:
@@ -287,10 +310,8 @@ def _compress_python(data: bytes, p: Params) -> bytes:
 
 PRESETS = {
     "okumura": lambda: Params(n=4096, f=18, pos_mode="abs", r0=4078, fill=0x20),
-    "sub4078-space": lambda: Params(n=4096, f=18, pos_mode="sub", bias=1,
-                                      r0=4078, fill=0x20),
-    "sub4078": lambda: Params(n=4096, f=18, pos_mode="sub", bias=1,
-                              r0=4078, fill=0),
+    "sub4078-space": lambda: Params(n=4096, f=18, pos_mode="sub", bias=1, r0=4078, fill=0x20),
+    "sub4078": lambda: Params(n=4096, f=18, pos_mode="sub", bias=1, r0=4078, fill=0),
     "abs4078": lambda: Params(n=4096, f=18, pos_mode="abs", r0=4078, fill=0),
 }
 
@@ -299,9 +320,7 @@ def params_from_str(s: str) -> Params:
     """'abs:4078:0' -> abs-position preset with r0=4078, fill=0."""
     parts = (s.split(":") + ["", ""])[:3]
     mode, r0, fill = parts
-    return Params(pos_mode=mode,
-                  r0=int(r0, 0) if r0 else None,
-                  fill=int(fill, 0) if fill else 0)
+    return Params(pos_mode=mode, r0=int(r0, 0) if r0 else None, fill=int(fill, 0) if fill else 0)
 
 
 def main(argv=None):
@@ -309,13 +328,15 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     d = sub.add_parser("decompress")
-    d.add_argument("src"); d.add_argument("dst")
+    d.add_argument("src")
+    d.add_argument("dst")
     d.add_argument("--size", type=int, required=True, help="expected output size")
     d.add_argument("--params", default="sub:4078:0", help="mode:r0:fill")
     d.add_argument("--preset", choices=sorted(PRESETS))
 
     c = sub.add_parser("compress")
-    c.add_argument("src"); c.add_argument("dst")
+    c.add_argument("src")
+    c.add_argument("dst")
     c.add_argument("--params", default="sub:4078:0", help="mode:r0:fill")
     c.add_argument("--preset", choices=sorted(PRESETS))
 
@@ -330,10 +351,12 @@ def main(argv=None):
             ("msb", Params(pos_mode="sub", flags_msb=True)),
             ("len-high", Params(pos_mode="abs", len_high=True)),
         ]
-        datas = [b"hello world " * 300,
-                 bytes(random.randrange(256) for _ in range(8192)),
-                 (b"\x00" * 100 + b"AB" * 40) * 30,
-                 b""]
+        datas = [
+            b"hello world " * 300,
+            bytes(random.randrange(256) for _ in range(8192)),
+            (b"\x00" * 100 + b"AB" * 40) * 30,
+            b"",
+        ]
         # Independent decoder vector, not emitted by this compressor:
         # literal A at ring[0xFEE], followed by an overlapping length-3 copy.
         total, bad = 1, 0
@@ -357,16 +380,14 @@ def main(argv=None):
 
     if Path(args.dst).resolve() == Path(args.src).resolve():
         raise ValueError("dst must differ from src")
-    p = PRESETS[args.preset]() if getattr(args, "preset", None) else \
-        params_from_str(args.params)
+    p = PRESETS[args.preset]() if getattr(args, "preset", None) else params_from_str(args.params)
     data = Path(args.src).read_bytes()
     if args.cmd == "decompress":
         out = decompress(data, args.size, p)
     else:
         out = compress(data, p)
     Path(args.dst).write_bytes(out)
-    print(f"{len(data)} -> {len(out)} bytes "
-          f"({p.pos_mode}, r0={p.r0}, fill={p.fill})")
+    print(f"{len(data)} -> {len(out)} bytes ({p.pos_mode}, r0={p.r0}, fill={p.fill})")
     return 0
 
 

@@ -1,62 +1,52 @@
 ---
 name: build-pc98-text-toolchain
-description: "构建 PC-98 文本主清单、CSV 视图、无损提取与游戏适配器写回；从逆向 OP 规格生成静态解释器，验证指针语义、控制和编码碰撞。"
+description: "生成 PC-98 文本主清单与可编辑 CSV，提供无损脚本提取与项目适配器写回；可根据逆向整理的指令规格生成静态解释器，校验跳转指针、控制指令和中文编码冲突。"
 ---
 
-# PC-98 文本工具链
+# PC-98 文本提取、排版与写回工具链
 
-## 执行契约
+## 使用前准备
 
-按[首读范围](../pc98-runtime/USAGE.md#agent-首读范围)复用已确认项，按需查[选项](references/options.md)。定位先用 `--text-mode address` 或 `placeholder`，校对或检查实际绘字时再取 `original`。
+按[协作流程说明](../pc98-runtime/USAGE.md#agent-首读范围)沿用已确认的工程配置，具体参数见[选项说明](references/options.md)。排查跳转或跑路线轨迹时，可先用 `--text-mode address` 或 `placeholder` 减少无关文本刷屏；做译文校对或核查屏幕实际绘字越界时再切回默认的 `original`。
 
-以已恢复的引擎解析器为提取与回写依据，按实际优先级识别控制、表达式、字面量及正文。
+脚本提取和重新打包必须严格按照逆向确认的引擎解析优先级来区分控制指令、条件表达式、原始数值与可显示正文，不能靠正则表达式硬猜未知二进制脚本里的文本边界。如果已经整理出结构化的操作码规格（`op-spec.json`），可直接用工具[生成静态解释器](references/static-interpreter.md)，自动导出文本记录、控制流图（CFG）与离线执行事件轨迹，并复用同一个规格做打包后校验。
 
-已恢复结构化 OP 规格时，可[生成静态解释器](references/static-interpreter.md)，导出记录、控制流图和离线事件轨迹，并将生成的适配器交给 OP 验收。
+## 全游戏提取核查与范围梳理
 
-## 提取交付契约
+文本模块负责向后续翻译阶段提供原文件哈希、解析器版本、完整原文索引和提取覆盖率结论；交接前请按[全游戏提取核查说明](references/full-extraction-gate.md)确认所有剧本文件和内嵌文本来源都已清点完毕，存在未解析区域时明确列出缺口。
 
-文本模块交付源身份、适配器版本、原文索引和覆盖结论。按[完整提取契约](references/full-extraction-gate.md)核验可交接范围并记录缺口。
+如果遇到受限内容，或发现旧工程曾把整段文件一刀切排除，请参照[分支范围审核说明](../localize-game-text-two-pass/references/restricted-content-scope-review.md)顺着实际分支和字节区间逐条核实：确需排除的受限条目只记录源位置引用和简要原因，不要把同文件的正常剧情或共用资源顺带整页删掉，也不要往要求真实原文与 `raw_hex` 的通用工具里填假文本或伪装成空控制指令。
 
-发现受限内容或旧排除范围过宽时，读取[分支细化审核](../localize-game-text-two-pass/references/restricted-content-scope-review.md)。按实际分支与源跨度登记逐条结论；受限记录仅保留源引用和非露骨理由，不把整页或共用资源自动排除。需要引用型清单时由项目适配器显式处理，不向要求原文/raw_hex 的通用工具填假值，也不把受限记录伪装成空行或非文字数据。
+## 正文与控制符分离
 
-## 翻译输入与构建契约
+进入翻译前，先把内嵌控制符与纯文本拆开，只把需要翻译的台词放进可编辑字段；控制字节、操作数、原偏移、变量绑定和排版效果保留在结构数据里，等校对定稿后再按原位置（或经确认的调整方案）拼回脚本。详见[正文与控制分离说明](references/extractor-packer-contract.md#text-and-control-separation)。
 
-翻译前分离正文与控制符，仅把纯正文放入可翻译字段。控制字节、参数、原位置、变量绑定和呈现作用保留在结构层，构建时由适配器按原映射或已选调整计划合并；不凭正则猜测未知引擎的控制语法。见[分离契约](references/extractor-packer-contract.md#text-and-control-separation)。
+开翻前按[开工前确认问题](../pc98-runtime/USAGE.md#技能的第一步)落实负责人的 `allow_localized_adaptation` 选择：常规 CSV、`EngineAdapter` 和静态校验工具处理一一对应的条目；若允许跨句调序、拆合句子或改写控制符，需由项目适配器额外提供[源到目标映射表与控制变更计划](../translate-pc98-text/references/translation-contract.md#localized-adaptation)。
 
-从[开工问题](../pc98-runtime/USAGE.md#技能的第一步)取得作者对 `allow_localized_adaptation` 的选择。通用 CSV、EngineAdapter 和 OP 接口逐条对应，项目结构调整另交付[源／目标映射与控制计划](../translate-pc98-text/references/translation-contract.md#localized-adaptation)。
+## 核心文件说明
 
-## 交付文件
-
-| 文件 | 内容 |
+| 文件名 | 用途 |
 |---|---|
-| `text-manifest.json` | 主清单，保存源身份、记录、上下文及各阶段译文 |
-| `text.csv` | 可编辑视图。完整布局带源字节、上下文与指纹，精简布局使用[五列和身份文件](references/minimal-csv.md) |
-| `controls.json` 或 `controls.csv` | 控制记录、解码参数与作用 |
-| `stream_manifest.json` | 按源顺序交错排列的文本、控制、表达式、字面量和未知跨度 |
-| `op-audit.json` | 最终消费者字节、解析器版本、覆盖层及控制语义的验收结果 |
+| `text-manifest.json` | 文本主清单，统一保存原文件哈希、全部解析记录、场景上下文与各阶段译文 |
+| `text.csv` | 供译校编辑的表格视图；默认完整布局含原始十六进制、上下文和哈希，精简模式使用[五列 CSV 与旁路身份文件](references/minimal-csv.md) |
+| `controls.json` / `controls.csv` | 控制指令记录、解码后的参数与作用说明 |
+| `stream_manifest.json` | 按原文件字节顺序完整交错排列的正文、控制指令、表达式、字面量与未识别字节区间 |
+| `op-audit.json` | 对重新打包生成的最终脚本做重解析比对后的静态校验报告 |
 
-## 提取、回写与验收
+## 提取、写回与静态校验步骤
 
-1. 清点所有原始文件和有效文本来源。逐字节解析，以稳定 ID 留存偏移、长度和连续十六进制原始字节，检查范围重叠、路径和文件哈希。
-2. 通过 `scripts/engine_adapter.py` 实现项目接口，用 `scripts/export_stream_records.py` 生成主清单及视图。按[提取和回写约定](references/extractor-packer-contract.md)先验证无编辑重建逐字节一致。
-3. 确认稳定字码和保留序列，包括 OP、宏、表达式前缀、终止符与转义。用 `scripts/pc98_text_tool.py audit --manifest text-manifest.json` 或完整 CSV 核查映射及碰撞，传入项目保留码表和字体映射。未入表汉字、被重分配的回退码和保留字节冲突均需处理。
-4. 从原跨度重建，逐字节复制未改动的控制和未知记录。用实际解析器重放最终编码，检查文字边界、控制顺序、参数和引用目标。将每条最终消费者流交给 `scripts/audit_ops.py`，生成[OP 验收报告](references/op-static-audit.md)。
-5. 逐级核对记录、段、文件、归档及磁盘容量。默认沿用已确认的容量限制，扩容需要项目寻址模型支持。用 `../build-pc98-release/scripts/audit_capacity.py` 比较构建前后的完整目录，交付适配器版本及容量报告。
+1. 清点全部原始脚本及内嵌文本文件，从头到尾逐字节完整解析，为每条记录生成稳定 ID 并保存起始偏移、字节长度和原始十六进制串（`raw_hex`），确保既无区间重叠也无漏字节。
+2. 基于 `scripts/engine_adapter.py` 实现项目解析与写回接口，运行 `scripts/export_stream_records.py` 导出主清单和 CSV 视图。动手改译文前，先按[提取与写回说明](references/extractor-packer-contract.md)做一次“不改任何译文直接重新打包”的测试，确认输出与原文件逐字节完全一致。
+3. 核对自定义中文字库码表与引擎保留字节（包括操作码前导字节、标点宏、表达式前缀、字符串结束符和转义字节）。运行 `scripts/pc98_text_tool.py audit --manifest text-manifest.json`（并传入项目保留码表和 `font-map.json`），提前揪出漏收录汉字、被占用码位和可能被引擎误判成控制指令的字节组合。
+4. 写回译文时，未改动的控制指令和未知字节区间直接按原字节复制；生成新的脚本文件后，用同一套引擎解析器把新文件从头重读一遍，检查文本起止边界、控制指令顺序、指令参数以及所有跳转／调用目标是否仍然指向原来的逻辑记录。把每一份最终脚本交给 `scripts/audit_ops.py` 生成 [OP 静态校验报告](references/op-static-audit.md)（并按[最终文件读回说明](references/op-static-audit.md#最终文件读回)核对实际落盘文件，分别验证无修改、等长替换和变长重定位三种情况）。
+5. 逐级核查单条记录、段、单文件、封包归档与磁盘分区的容量上限（用 `../build-pc98-release/scripts/audit_capacity.py` 对比构建前后的目录体积）；只有在确认引擎寻址位宽和缓冲区允许增长时才能放宽容量上限。
 
-EXE 定长槽、指针表、压缩包和多条姓名渲染路径参见[按消费者回写](references/consumer-aware-rebuilding.md)。字库收集使用所有生效文本及适用覆盖层。
+涉及 EXE 代码／数据段定长槽、外部指针表、压缩封包或多路姓名绘制时，请参考[按引擎读取方式写回](references/consumer-aware-rebuilding.md)。为字库收集字符时，记得把主清单终稿和所有目标覆盖层里的生效文本一并纳入。
 
-## 主清单与结构修正
+## 主清单维护与周边工具
 
-先读 [版本化主清单契约](references/manifest-v2.md)。CSV 和控制表均由主清单派生，回导检查完整 ID 集、源身份和导出时的译文指纹。旧三件套必须显式迁移，不覆盖旧输入。
+主清单的字段规范见[主清单 v2 说明](references/manifest-v2.md)：`text.csv` 与 `controls.json` 都是从主清单导出的派生视图，把编辑后的 CSV 导回主清单时会自动核对记录 ID 集合、原文件哈希以及导出时的基线指纹（旧版 v1 分散文件需显式运行 `migrate` 升级到新文件，不会原地覆盖旧文件）。当译文变长引起偏移移动时，在适配器中用 `Reference` 声明逻辑跳转目标，用 `StructuralFixup` 声明指针、长度或校验和字段的改动，并由 `validate_fixup` 校验修改前后确实只动了地址／长度字段。
 
-用 `Reference` 描述语义目标，用 `StructuralFixup` 声明地址、长度或校验字段的修正，由适配器的 `validate_fixup` 根据消费者布局核验原值、新值和目标。
+开启 `enable_project_vcs` 后，主清单与适配器脚本的修改按[工程版本管理](../build-pc98-release/references/project-version-control.md)提交到 Git 或 SVN，不留零散备份文件；如果原始输入在 HDI/FDI 镜像里，先通过 [`build-pc98-disk-toolchain`](../build-pc98-disk-toolchain/SKILL.md) 提取出盘内脚本文件再解析，写回脚本后再交还磁盘模块打包并核对 FAT 剩余容量。
 
-启用 `enable_project_vcs` 时，主清单、工具和其他工程文件更新前后按[工程版本管理](../build-pc98-release/references/project-version-control.md)提交明确文件，不创建旧文件备份；保留不可变原始输入。禁用该开关的旧接口维持原恢复语义。
-
-输入为 HDI/FDI 时，先通过 [PC-98 磁盘工具链](../build-pc98-disk-toolchain/SKILL.md) 得到经过验证的盘内文件；文本工具不直接把磁盘扇区当脚本。写回后交回磁盘模块组装并复核实际文件系统容量。
-
-## 相关工具
-
-用 [重定位与探索](references/static-interpreter.md) 校验变长脚本的地址及分支，使用[排版编辑器](references/layout-editor.md) 审定主清单派生的文稿。单段预览完成后，还要按实际清屏边界复核同屏输出。
-
-只需要 `screen` 或 `wrap` 时可直接调用共享运行库的 `plan_tools.py`。按原始指令轨迹审计整屏，地址或占位符视图不能用作绘字输入。短输出与完整报告的使用见[按需查看](../pc98-runtime/report-views.md)。
+变长脚本自动重定位与多分支状态遍历见[静态解释器说明](references/static-interpreter.md)；可视化断行与窗口预览见[排版编辑器说明](references/layout-editor.md)（单条台词排好后，别忘了结合实际清屏指令做一次整屏连排检查；仅需命令行断行 `wrap` 或整屏检查 `screen` 时也可直接调用 `pc98-runtime/plan_tools.py`，但必须传入 `original` 真实文本轨迹而非占位符视图）。精简摘要与分类日志查询见[日志查看说明](../pc98-runtime/report-views.md)。

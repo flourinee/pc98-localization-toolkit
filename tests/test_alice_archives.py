@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from pathlib import Path
 import struct
 import sys
 import unittest
+from pathlib import Path
 from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/pc98-runtime"))
-from pc98_toolkit.formats.archives import read_dri, read_ald
 from pc98_toolkit.errors import ToolkitError
+from pc98_toolkit.formats.archives import read_ald, read_dri
 from pc98_toolkit.formats.zl import decode_zl, encode_zl
 
 
@@ -16,19 +16,25 @@ def ald():
     mapping = bytes.fromhex("01 01 00 00 00 00 02 1a 00 01 01 00 01 02 00")
     first = struct.pack("<IIQ", 32, 3, 78) + b"title.sco\0".ljust(16, b"!") + b"abc"
     second = struct.pack("<IIQ", 32, 3, 44) + b"next.sco\0".ljust(16, b"!") + b"xyz"
-    return (table.ljust(256, b"\0") + mapping.ljust(256, b"\0")
-            + first.ljust(256, b"-") + second.ljust(256, b"_") + b"opaque footer")
+    return (
+        table.ljust(256, b"\0")
+        + mapping.ljust(256, b"\0")
+        + first.ljust(256, b"-")
+        + second.ljust(256, b"_")
+        + b"opaque footer"
+    )
 
 
 class Archives(unittest.TestCase):
     def test_checked_batch(self):
         from dataclasses import replace
         from unittest.mock import Mock
+
         arc = read_ald(ald())
         reopen = Mock(side_effect=read_ald)
-        updated = arc.rebuild_checked([(1, b"x"*257), (0, b"y")], reopen)
+        updated = arc.rebuild_checked([(1, b"x" * 257), (0, b"y")], reopen)
         reopen.assert_called_once_with(updated)
-        self.assertEqual(read_ald(updated).payload(1), b"x"*257)
+        self.assertEqual(read_ald(updated).payload(1), b"x" * 257)
         with self.assertRaisesRegex(ToolkitError, "duplicate"):
             arc.rebuild_checked([(0, b"1"), (0, b"2")], read_ald)
         with self.assertRaisesRegex(ToolkitError, "layout"):
@@ -65,8 +71,7 @@ class Archives(unittest.TestCase):
         self.assertEqual(archive.rebuild({1: archive.resource(1)}), raw)
         with self.assertRaises(ToolkitError):
             decode_zl(archive.payload(1))
-        for bad in (raw[:-1] + b"!", raw[:516] + b"\xff" + raw[517:],
-                    raw[:4] + b"\x05" + raw[5:] + bytes(256)):
+        for bad in (raw[:-1] + b"!", raw[:516] + b"\xff" + raw[517:], raw[:4] + b"\x05" + raw[5:] + bytes(256)):
             with self.assertRaises(ToolkitError):
                 read_dri(bad).resource(1)
         padded = archive.payload(1)
@@ -114,4 +119,4 @@ class Archives(unittest.TestCase):
                 read_ald(raw, disk=disk)
         for off, replacement in ((6, b"\0"), (512, b"\x10"), (516, b"\xff"), (528, b"n" * 16)):
             with self.assertRaises(ToolkitError):
-                read_ald(raw[:off] + replacement + raw[off + len(replacement):])
+                read_ald(raw[:off] + replacement + raw[off + len(replacement) :])

@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Anex86/NP2 linear HDI/FDI containers and bounded PC-98 IPL1 volumes."""
-from dataclasses import dataclass
+
 import hashlib
-from pathlib import Path
 import struct
+from dataclasses import dataclass
+from pathlib import Path
 
 
 class DiskError(ValueError):
     pass
 
 
-def sha(data):
+def sha(data: bytes | bytearray) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
@@ -28,23 +29,34 @@ class Image:
 
     @property
     def disk(self):
-        return self.raw[self.header_size:self.header_size + self.disk_size]
+        return self.raw[self.header_size : self.header_size + self.disk_size]
 
     @property
     def header(self):
-        return self.raw[:self.header_size]
+        return self.raw[: self.header_size]
 
     @property
     def trailer(self):
-        return self.raw[self.header_size + self.disk_size:]
+        return self.raw[self.header_size + self.disk_size :]
 
     def info(self):
-        return {"format": "anex86-" + self.format, "image_sha256": sha(self.raw), "image_bytes": len(self.raw),
-                "header_bytes": self.header_size, "disk_bytes": self.disk_size, "trailer_bytes": len(self.trailer),
-                "header_sha256": sha(self.header), "disk_sha256": sha(self.disk), "trailer_sha256": sha(self.trailer),
-                "sector_bytes": self.sector_size, "sectors_per_track": self.sectors, "heads": self.heads,
-                "cylinders": self.cylinders, "declared_size": self.declared_size,
-                "size_convention": "payload" if self.declared_size == self.disk_size else "header-and-payload"}
+        return {
+            "format": "anex86-" + self.format,
+            "image_sha256": sha(self.raw),
+            "image_bytes": len(self.raw),
+            "header_bytes": self.header_size,
+            "disk_bytes": self.disk_size,
+            "trailer_bytes": len(self.trailer),
+            "header_sha256": sha(self.header),
+            "disk_sha256": sha(self.disk),
+            "trailer_sha256": sha(self.trailer),
+            "sector_bytes": self.sector_size,
+            "sectors_per_track": self.sectors,
+            "heads": self.heads,
+            "cylinders": self.cylinders,
+            "declared_size": self.declared_size,
+            "size_convention": "payload" if self.declared_size == self.disk_size else "header-and-payload",
+        }
 
 
 def parse_image(raw, format):
@@ -81,7 +93,7 @@ def partitions(image):
     result = []
     ss = image.sector_size
     for slot in range(min(16, ss // 32)):
-        raw = disk[ss + slot * 32:ss + (slot + 1) * 32]
+        raw = disk[ss + slot * 32 : ss + (slot + 1) * 32]
         if len(raw) != 32:
             raise DiskError("truncated IPL1 table")
         if raw[:2] == b"\0\0" and raw[4:16] == bytes(12):
@@ -102,10 +114,19 @@ def partitions(image):
         ends = {mode: end for mode, end in ends.items() if start < end <= image.disk_size}
         if not ends:
             raise DiskError(f"IPL1 slot {slot}: unsupported/out-of-range end CHS")
-        result.append({"index": slot, "mid": raw[0], "sid": raw[1], "raw_hex": raw.hex(),
-                       "name": raw[16:32].rstrip(b"\0 ").decode("cp932", errors="replace"),
-                       "start_chs": [start_c, start_h, start_s], "end_chs": [end_c, end_h, end_s],
-                       "offset": start, "end_candidates": ends})
+        result.append(
+            {
+                "index": slot,
+                "mid": raw[0],
+                "sid": raw[1],
+                "raw_hex": raw.hex(),
+                "name": raw[16:32].rstrip(b"\0 ").decode("cp932", errors="replace"),
+                "start_chs": [start_c, start_h, start_s],
+                "end_chs": [end_c, end_h, end_s],
+                "offset": start,
+                "end_candidates": ends,
+            }
+        )
     starts = [entry["offset"] for entry in result]
     if len(starts) != len(set(starts)):
         raise DiskError("IPL1 partitions share a start; explicit project mapping is required")
@@ -138,7 +159,9 @@ def select_volume(image, partition_index=None, partition_end_mode="auto", volume
             raise DiskError("explicit volume leaves the disk payload")
         if image.disk[4:8] == b"IPL1":
             table = partitions(image)
-            if volume_offset < 2 * image.sector_size or any(volume_offset < p["offset"] < volume_offset + volume_size for p in table):
+            if volume_offset < 2 * image.sector_size or any(
+                volume_offset < p["offset"] < volume_offset + volume_size for p in table
+            ):
                 raise DiskError("explicit volume overlaps IPL1 metadata or another partition start")
         return {"kind": "explicit", "offset": volume_offset, "bytes": volume_size}
     table = partitions(image)
@@ -161,8 +184,14 @@ def select_volume(image, partition_index=None, partition_end_mode="auto", volume
             if partition_end_mode not in ends:
                 raise DiskError("selected end convention is incompatible with the recorded CHS/geometry")
             end = ends[partition_end_mode]
-        return {"kind": "ipl1", "index": entry["index"], "offset": entry["offset"], "bytes": end - entry["offset"],
-                "partition_end_mode": partition_end_mode, "raw_entry_hex": entry["raw_hex"]}
+        return {
+            "kind": "ipl1",
+            "index": entry["index"],
+            "offset": entry["offset"],
+            "bytes": end - entry["offset"],
+            "partition_end_mode": partition_end_mode,
+            "raw_entry_hex": entry["raw_hex"],
+        }
     if partition_index is not None:
         raise DiskError("no supported IPL1 table; provide an evidenced explicit volume offset/size")
     return {"kind": "unpartitioned", "offset": 0, "bytes": image.disk_size}

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Check local paths and dependencies. Optionally query the upstream IDA-MCP CLI."""
+
 import argparse
-from importlib import import_module
 import importlib.metadata
 import json
-from pathlib import Path
-import sys
 import shutil
+import sys
+from importlib import import_module
+from pathlib import Path
 
 from bundle import ROOT, read_json
 from pc98_toolkit.ida import check_hub, resolve_cli
@@ -34,8 +35,16 @@ def optional_capabilities():
     return result
 
 
-def inspect(config=None, require_native=False, *, check_ida=False, instance_id=None, ida_input=None,
-            require_tk=False, require_unicorn=False):
+def inspect(
+    config=None,
+    require_native=False,
+    *,
+    check_ida=False,
+    instance_id=None,
+    ida_input=None,
+    require_tk=False,
+    require_unicorn=False,
+):
     dependencies: dict[str, str | None] = {}
     for name in ("Pillow", "fonttools", "PyYAML"):
         try:
@@ -91,8 +100,12 @@ def inspect(config=None, require_native=False, *, check_ida=False, instance_id=N
         "required_capabilities": required,
         "native_paths": native,
         "native_required": require_native,
-        "ok": (python_ok and all(dependencies.values()) and all(capabilities[name]["available"] for name in required)
-               and (not require_native or all(v["exists"] for k, v in native.items() if k != "ffmpeg"))),
+        "ok": (
+            python_ok
+            and all(dependencies.values())
+            and all(capabilities[name]["available"] for name in required)
+            and (not require_native or all(v["exists"] for k, v in native.items() if k != "ffmpeg"))
+        ),
     }
     if check_ida or instance_id is not None or ida_input is not None:
         try:
@@ -100,8 +113,9 @@ def inspect(config=None, require_native=False, *, check_ida=False, instance_id=N
                 raise ValueError("idamcp-hub not found. Set ida.cli in the local config")
             if ida.get("python") and paths["ida.python"] is None:
                 raise ValueError("ida.python is configured but missing")
-            probe = check_hub(cli, instance_id=instance_id, expected_input=ida_input,
-                              expected_python=paths["ida.python"])
+            probe = check_hub(
+                cli, instance_id=instance_id, expected_input=ida_input, expected_python=paths["ida.python"]
+            )
         except (ValueError, OSError) as error:
             probe = {"ok": False, "status": "error", "error": str(error)}
         result["ida_mcp"] = probe
@@ -120,9 +134,15 @@ def main():
     parser.add_argument("--ida-input", type=Path, help="Match the selected database to this file by path and SHA-256")
     args = parser.parse_args()
     try:
-        result = inspect(args.config, args.require_native, check_ida=args.check_ida,
-                         instance_id=args.instance_id, ida_input=args.ida_input, require_tk=args.require_tk,
-                         require_unicorn=args.require_unicorn)
+        result = inspect(
+            args.config,
+            args.require_native,
+            check_ida=args.check_ida,
+            instance_id=args.instance_id,
+            ida_input=args.ida_input,
+            require_tk=args.require_tk,
+            require_unicorn=args.require_unicorn,
+        )
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result["ok"] else 1
     except (ValueError, OSError) as error:

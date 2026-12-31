@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import json
+import tempfile
 import unittest
 from pathlib import Path
-import tempfile
+
 from test_relocation import DATA, SPEC, SpecAdapter, load_spec, main
+
+from pc98_toolkit.errors import AdapterError
 from pc98_toolkit.routes import explore, rpn
 from pc98_toolkit.static_vm import evaluate
 
@@ -20,7 +23,7 @@ class Routes(unittest.TestCase):
         self.assertFalse(short["ok"])
         self.assertTrue(short["unobserved"])
         for bad in ([], list(range(257))):
-            with self.assertRaises(ValueError):
+            with self.assertRaises(AdapterError):
                 explore(a, DATA, {"counter": bad})
 
     def test_plan(self):
@@ -62,5 +65,5 @@ class Routes(unittest.TestCase):
         e = rpn([{"param": "amount"}, {"var": "credit"}, {"op": "sub"}, 2, {"op": "mul"}], {"amount"}, {"credit"})
         self.assertEqual(evaluate(e, {"amount": 12}, {"credit": 9}), 6)
         for args in ([], [2, 3], [{"op": "neg"}], [{"op": "bad"}], [{"var": "typo"}]):
-            with self.assertRaises(ValueError):
+            with self.assertRaises(AdapterError):
                 rpn(args, set(), set())

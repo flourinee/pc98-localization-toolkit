@@ -3,13 +3,14 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from helpers import ROOT
+
 from pc98_toolkit import native
 
 sys.path.insert(0, str(ROOT / "scripts"))

@@ -1,23 +1,25 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Checks for native manifests, benchmark protocol and coverage accounting."""
-from contextlib import redirect_stdout
+
 import ctypes
 import io
 import json
 import os
-from pathlib import Path
 import runpy
 import subprocess
 import sys
 import tempfile
-from types import SimpleNamespace
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from helpers import ROOT
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import benchmark_native as bench
+
 from pc98_toolkit import native
 
 
@@ -41,26 +43,34 @@ class NativeCommands(unittest.TestCase):
         for case in bench.CASES:
             bench.prepare(fixture, case, True)
             self.assertIsNotNone(bench.workload(ROOT / "skills", case, fixture, True)())
-        with patch.object(native, "_extension"), patch.object(os, "environ", dict(os.environ, PC98_BACKEND="native")), \
-                patch.object(native, "used_capabilities", return_value=set()), \
-                patch.object(bench, "workload", return_value=lambda: b"bytes"), \
-                self.assertRaisesRegex(RuntimeError, "unexpected backend"):
+        with (
+            patch.object(native, "_extension"),
+            patch.object(os, "environ", dict(os.environ, PC98_BACKEND="native")),
+            patch.object(native, "used_capabilities", return_value=set()),
+            patch.object(bench, "workload", return_value=lambda: b"bytes"),
+            self.assertRaisesRegex(RuntimeError, "unexpected backend"),
+        ):
             bench.worker(SimpleNamespace(worker="diff", input=fixture, quick=True, skills_dir=ROOT / "skills"))
         with patch.object(native, "used_capabilities", return_value=set()):
             self.run_command("benchmark_native", "--quick", "--worker", "relocate", "--input", fixture)
         report = self.tmp / "bench.json"
         a = json.dumps([42, 128, "a", []])
         b = json.dumps([42, 128, "b", []])
-        with patch.object(subprocess, "check_output", side_effect=[a, b]), \
-                self.assertRaisesRegex(ValueError, "mismatch"):
+        with (
+            patch.object(subprocess, "check_output", side_effect=[a, b]),
+            self.assertRaisesRegex(ValueError, "mismatch"),
+        ):
             self.run_command("benchmark_native", "--case", "vram", "--compare", "--quick", "--report", report)
         with patch.object(subprocess, "check_output", return_value=a):
             self.run_command("benchmark_native", "--case", "relocate", "--compare", "--report", report)
         self.assertEqual(json.loads(report.read_text("utf8"))["cases"]["relocate"]["output"], "a")
 
     def test_peak_measurement(self):
-        with patch.object(sys, "platform", "win32"), patch.object(ctypes, "windll", create=True) as dll, \
-                patch.object(ctypes, "WinError", create=True, return_value=OSError("counter")):
+        with (
+            patch.object(sys, "platform", "win32"),
+            patch.object(ctypes, "windll", create=True) as dll,
+            patch.object(ctypes, "WinError", create=True, return_value=OSError("counter")),
+        ):
             dll.psapi.GetProcessMemoryInfo.return_value = False
             with self.assertRaisesRegex(OSError, "counter"):
                 bench.peak_bytes()

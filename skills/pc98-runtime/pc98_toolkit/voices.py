@@ -3,13 +3,13 @@
 
 from __future__ import annotations
 
+import math
+import unicodedata
 from bisect import bisect_right
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from difflib import SequenceMatcher
-import math
 from typing import Any
-import unicodedata
 
 from .errors import require
 
@@ -134,8 +134,11 @@ def playback(index: Mapping[str, Any], events: Iterable[dict[str, Any]]) -> list
         require(kind in ("position", "finished", "skip", "mute"), "unknown voice event")
         if "visit_id" in event:
             token = event["visit_id"]
-            require(kind in ("position", "finished") and
-                    (type(token) is int or isinstance(token, str) and bool(token.strip())), "invalid voice visit ID")
+            require(
+                kind in ("position", "finished")
+                and (type(token) is int or isinstance(token, str) and bool(token.strip())),
+                "invalid voice visit ID",
+            )
         if kind == "mute":
             muted = event.get("enabled", True)
         if kind == "finished":

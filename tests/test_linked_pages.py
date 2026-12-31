@@ -2,13 +2,16 @@
 """A valid address on the wrong page must never count as a successful build."""
 
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
+
 from test_relocation import DATA, SPEC, SpecAdapter, execute, load_spec
-from pc98_toolkit.static_interpreter import main
-from pc98_toolkit.relocation import relocate_pages, relocate
+
 from pc98_toolkit.address_fields import Pointer, migrate_table
+from pc98_toolkit.errors import AdapterError, ToolkitError
+from pc98_toolkit.relocation import relocate, relocate_pages
+from pc98_toolkit.static_interpreter import main
 
 LINK = {"stream:call:0": "sub"}
 SUB = DATA[7:11] + bytes(19) + bytes.fromhex("110822")
@@ -57,7 +60,7 @@ class LinkedPages(unittest.TestCase):
             ({"stream:call:0": "other"}, SUB),
             ({"unknown": "sub"}, SUB),
         ]:
-            with self.assertRaises(ValueError):
+            with self.assertRaises(AdapterError):
                 relocate_pages(self.adapter, {"stream": DATA, "sub": page}, {}, link)
         with self.assertRaisesRegex(ValueError, "mapping"):
             relocate_pages(self.adapter, {"stream": DATA}, {"absent": "a"}, {})
@@ -68,7 +71,7 @@ class LinkedPages(unittest.TestCase):
 
     def test_unsorted_table_and_overlap(self):
         self.assertEqual(migrate_table(b"\1\2", [Pointer(1, 1), Pointer(0, 1)], {1: 2, 2: 3}), b"\2\3")
-        with self.assertRaises(ValueError):
+        with self.assertRaises(ToolkitError):
             migrate_table(b"\1\2", [Pointer(1, 1), Pointer(0, 2)], {2: 3, 513: 54})
 
     def test_cli_graph_and_run(self):

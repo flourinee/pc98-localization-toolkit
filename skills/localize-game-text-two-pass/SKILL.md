@@ -3,60 +3,51 @@ name: localize-game-text-two-pass
 description: Translate game scripts once in contextual batches, then proofread against the source for faithful wording, character voice, natural Chinese, and source style. Use for terminology, branch-aware consistency, justified quality tradeoffs, review provenance, handoff, punctuation, and encoded text budgets.
 ---
 
-# Game Translation and Quality Review
+# 游戏剧本一遍翻译与独立质量校对
 
-现行流程为“结构分离 → 一遍纯文本翻译 → 纯文本校对 → 按偏移回插 → 技术验收”。一遍翻译同时完成下列四项质量要求及中日语言差异的本地化处理；校对负责逐项检查、定位问题并作必要修正，不另行从头翻译或例行全篇润色。技能标识和文件路径保留旧名以兼容现有调用。
+当前标准流程为：**分离内嵌控制符 → 一遍纯文本翻译 → 独立纯文本校对 → 还原内嵌控制符 → 静态技术校验**。译者在第一遍翻译时就要同时落实忠实度、角色语气、自然中文表达和原作文风四项要求；校对者对照原文与前后文逐句核查、定位偏差并做必要修订，不再机械重翻整篇或做无差别二次改写（技能目录保留旧名 `localize-game-text-two-pass` 仅为兼容既有安装与配置引用）。
 
-## 翻译质量与取舍优先级
+## 翻译质量标准与中日语言差异
 
-翻译和校对共用[四项质量要求、退让条件与记录方式](references/translation-quality.md)。校对时把每项结论绑定到实际审读的文本版本。
+译者与校对者统一参照[四项质量标准、受限退让原则与记录规范](references/translation-quality.md)，每条校对结论都需对应实际审阅的那一版译文哈希。
 
-### 日译中的语言差异与润色
+### 日译中的自然表达与分寸
 
-翻译时需要注意中文和日文之间的差别，充分发挥目标语种优势，以进行更好的本地化润色。
+日译中需要在准确传达原意、保留人物身份与说话习惯的前提下，顺应中文表达习惯理顺语序、长定语、被动句、主语省略与句间衔接，避免生硬照搬日文词序或死套固定句式模板；原文省略的主语或宾语只有在上下文依据确凿、且不补出来会导致中文费解或歧义时才适度补全。这类顺句属于自然表达层面的打磨，不能借口“润色”擅自加戏、改写因果先后、抹平原作刻意留下的双关歧义或改变人物口吻。具体语境例句见[中日语言差异与本地化讨论](references/japanese-chinese-localization.md)（结合场景灵活判断，不要把例句当成死板的查找替换表）。
 
-在准确忠实、角色身份与个性化用语得到保留的基础上，结合语境处理语序、句式、省略、修饰关系、信息组织、语气和节奏等差异，运用目标语言自然的句式、词语搭配和衔接方式。避免机械照搬原文结构或套用单一转换模板；省略成分仅在上下文有明确依据且表达确有需要时补出。此项属于第 3 级本地化润色，须保持原有语义关系、时间顺序、信息焦点、歧义和人物口吻，不以目标语言优势为由增写内容或大幅偏离原文用词。
+### 翻译前拆开控制符、校对后还原
 
-进行日译中、润色或相关语义复核时，阅读[中日语言差异与本地化讨论](references/japanese-chinese-localization.md)，结合其中的语境例句判断语序、信息焦点、省略、敬语、词义和文化表达，不将示例当作固定替换规则。
+译者和校对者只编辑剥离了底层控制码的纯正文（控制指令含义通过独立的上下文说明提供）；按[控制符分离与还原说明](references/text-structure-roundtrip.md)保存好结构映射文件，等纯文本校对定稿后再一次性把控制符还原回去。
 
-### 翻译前分离与校对后回插
+## 运行配置与审校分工
 
-译者和校对者读取纯正文及独立的语义上下文。按[结构分离与回插契约](references/text-structure-roundtrip.md)保存结构映射，在校对后恢复结构并交付最终文本。
+在 PC-98 项目中调用本技能时，直接继承上游已确认的任务范围与配置，详见[协作流程与配置说明](../pc98-runtime/USAGE.md)，并接收文本模块已完成核查的[全游戏原文提取结果](../build-pc98-text-toolchain/references/full-extraction-gate.md)（若发现原文仍有漏提或文件版本对不上，先交回提取模块补齐）。单独用于其他平台剧本译校时，按用户当前要求执行。
 
-## 调用契约
+- **子代理与独立校对（默认开启）**：`translation_subagents` 默认为 `true`，且 `require_independent_review` 默认为 `true`，即默认要求审阅者与初稿译者不是同一个执行者（`review_agent != translation_agent`）。当 `translation_subagents=false` 由当前主 Agent 独立完成时，若未显式将 `require_independent_review` 设为 `false`，配置仍可正常运行，但翻译审计会如实提示缺少独立第三人审阅。
+- **跳过校对模式**：只有用户明确指定 `skip_second_pass_and_review=true` 时，才只交付一遍初稿与静态技术检查（此时继承的默认审校要求会自动关闭，账本标记为未做人工／语义校对）；即便跳过校对，初稿译者依然要在这一遍里把四项质量要求做到位，不能把顺句工作推给并不存在的下一轮。
+- **旧版双遍开关与全文通读**：`require_two_pass` 默认 `false`，仅在用户明确要求“额外做第二遍翻译”时开启，常规校对不计作第二遍翻译；`require_full_read` 开启时需登记绑定当前上下文哈希的全文与术语表通读记录。账本中只如实记录真正做过的审校工作。
 
-PC-98 调用复用上游任务范围、配置和有效交接，开工询问主要关键契约项并复用本会话已有确认，常规实现由执行者自主完成；翻译忠实可靠，打包前通过静态校验。公共约定见[执行契约](../pc98-runtime/USAGE.md)。独立使用时采用当前任务约定；用户明确的范围与关闭选项优先。
+除非用户指定了本地模型或其他外部译稿来源，否则由 Agent 亲自通读相关完整场景、剧情分支和已批准术语表后完成译校，绝不把剧本拆成孤立单行盲翻，也不强行套用原作没有的网文／舞台腔。
 
-PC-98 翻译接收上游已完成的[全游戏提取交接](../build-pc98-text-toolchain/references/full-extraction-gate.md)。有效结论直接复用，缺失、变更或矛盾时由提取责任方补齐。
+## 跨句调整开关（`allow_localized_adaptation`）
 
-PC-98 的 `translation_subagents` 允许按需要使用子代理；关闭后由主执行者工作。默认一次翻译后执行校对。仅当用户另行选择 `skip_second_pass_and_review=true` 时，交付一次翻译与静态技术检查，语义校对保持未执行；译者仍需完成四项要求，不把自然表达和风格留给不存在的后续轮次。关闭动态检查只禁止游戏／原驱动／模拟器验证，保留静态检查及可逆交接。已确认的上游选择直接继承。
+正式开翻前必须先向项目负责人确认：在忠实原意的前提下，是否允许调整台词出场先后或句序、拆分／合并相邻行、加入贴合语境的口语或简短注释，并相应改动控制指令（即便原文行与译文行不再一一对应）？同一会话已有明确答复时直接沿用；PC-98 项目将结果记入 `allow_localized_adaptation=null|false|true`（默认 `null` 代表尚未确认——拿到明确答复前可以先准备上下文与术语，但不要开始生成译文）。
 
-PC-98 交付以四项质量要求、上下文一致与完整覆盖为契约。现行流程保持 `require_two_pass=false`，校对不等于第二遍翻译；该旧选项仅为用户另行明确要求两遍的任务保留。`require_independent_review`、`require_full_read` 记录显式选用的方法，全文风格理解的实质要求仍适用。仅对实际完成的方法记录身份和证据。
+如果负责人批准了跨行拆合或控制符改写，涉及改动的区间由项目适配器按源到目标映射表和控制变更计划处理；一对一保持不变的常规行继续使用通用偏移／锚点还原工具，详见 [PC-98 翻译与术语规范](../translate-pc98-text/references/translation-contract.md)。
 
-Translate and review the requested scope yourself unless the user has chosen another translation workflow. Read the complete relevant scenes, branches, and approved terminology; for a whole-game task, inventory the full corpus. Do not treat isolated rows as independent sentences or impose a genre voice that the source does not have.
+## 动手前先理清当前有效底稿
 
-## Text, controls and developer choice
+- 认准唯一有效的文本主清单和当前生效译文列（含锁定槽位覆盖层及之前已确认的修订），不要把旧发布包、过期的校对导出表或残留的历史 `polished` 列误当成最新定稿。
+- 把真正的台词正文与条件表达式、二进制文件头、内部查找表、资源键名、空行以及刻意保留不翻的原文名称区分开，每类不翻条目都写明原因，不混进已翻译台词字数里充数。
+- 全程保留稳定记录 ID、原始字节与原文／译文哈希；中途续做时保留用户手改和已验收通过的修订；若用户明确要求推翻重译，则以原文和本轮术语表为准重新建批，把作废旧稿隔离在上下文提示词和自动匹配之外，防止旧错回流。
 
-保留原始字节与定位信息。按已确认的结构位置或默认偏移回插一次。独立的指令、操作数和跳转目标由项目适配器在构建时复原。译者可以读取其语义说明。
+## 日常译校四步法
 
-Ask the developer before translation whether faithful localization may reorder presentation or wording, split/merge text, add contextual slang or short translator notes, and adjust controls even when source and target units no longer correspond one-to-one. Reuse an explicit answer for the current scope. For PC-98, `allow_localized_adaptation=null|false|true` carries this choice; other platforms use their project contract. Without an answer, continue preparation but do not start translation.
+1. **定点查单句上下文**：核查单句或称谓时，先看稳定 ID、同路线前后对白、说话人与听话人以及命中术语；同一语义组连贯阅读，互斥分支分开看。PC-98 项目可用 [CSV 滑动窗口](../translate-pc98-text/references/csv-window.md) 快速定位（注意局部窗口查看不等于完成了全文通读）。
+2. **按场景成批翻译与校对**：按照[场景化工作流与逐条细则](references/contextual-workflow.md)通读本批完整场景与关联分支，对照日文原文核查事实与否定范围、人物身份与敬语称谓、中文自然度及原作语气；保留原文和初稿列，修改统一写入终稿列，还原控制符后再核查字库覆盖、字节长度上限与分支跳转。
+3. **遇到受限或争议范围先逐条核实**：碰到受限内容或历史成批排除行时，先按[分支范围审核说明](references/restricted-content-scope-review.md)逐个 ID 查清实际剧情分支与上下文，不用整页排除代替判断。
+4. **运行自动化辅助检查**：用 `scripts/make_context_batches.py` 组织相邻行与分支上下文，用 `scripts/audit_localization.py` 检查术语漏用、占位符、连续标点和编码字节预算（机器脚本只能抓格式硬伤，不能代替语义校对）。
 
-If an approved adaptation changes the correspondence of units or controls, retain the source-to-target mapping, target order, additions and control-change plan. Use the project adapter for those units. The generic offset restorer handles fixed units with unchanged inline items. Record the developer's choice in the handoff when the calling skill lacks the configuration field. See the [PC-98 translation contract](../translate-pc98-text/references/translation-contract.md).
+## 交付与账本核对
 
-## Establish the Current Text
-
-- Identify the actual master files and effective translation fields, including locked-slot overrides and later approved revisions. A release folder, old review export, or populated `polished` column does not establish the current approved text.
-- Separate prose from condition expressions, binary headers, internal lookup tables, resource keys, empty rows, and intentionally retained names. Give each exclusion a reason; do not count it as translated dialogue.
-- Preserve stable IDs and source bytes. Record source and effective-translation fingerprints for review and import. Keep user edits and accepted later revisions when resuming.
-- 确认为重译时，从原文和本轮批准的术语表重新建批。历史废稿可按版本追溯，但要从翻译上下文、翻译记忆的自动匹配和回写来源中隔离。续做时仍保留已获认可的修改。
-
-## One translation followed by quality review
-
-- **只查一句**。先看稳定 ID、上下文、说话人与对象、有效术语。同一语义组要连读，互斥分支分开取证。PC-98 可用 [CSV 滑动窗口](../translate-pc98-text/references/csv-window.md)。读取窗口不算全文验收。
-- **实际翻译或校对**。按[完整流程与逐条规则](references/contextual-workflow.md)通读任务范围及相关分支。依原作核对事实与否定范围、角色身份与称谓、中文表达和原作风格。保留原文与初稿，修正写入终稿。恢复结构后检查字形、容量、控制与执行分支。
-- **确定工作范围**。遇到受限内容、批量排除或历史排除争议时，先按[分支细化审核](references/restricted-content-scope-review.md)确认各 ID 的实际语境，不用整页或邻近人物代替判断。
-- **机械检查**。`scripts/make_context_batches.py` 生成相邻记录和分支候选。`scripts/audit_localization.py` 检查术语、标记、标点和编码，结果不能代替语言审校。按任务需要取证，不默认展开全部表格、历史笔记或音频。
-
-## Evidence and Handoff
-
-回写和交付前按[证据清单](references/evidence-checklist.md)逐项核验版本、审读方法、原因和待办。按稳定 ID 通过现有导入器更新唯一主表，保留回插前后的证据。机械检查、人工审读、独立复核和实机验证分别记录，未执行的项目不得标成通过。PC-98 发行保留[最终字节 OP 审计](../build-pc98-text-toolchain/references/op-static-audit.md)，按项目决定使用版本管理和 CSV 视图。
+导回主清单前对照[交付核查清单](references/evidence-checklist.md)确认版本哈希、审校方式记录和遗留待办事项：按稳定 ID 原子更新主清单，把自动化格式检查、语义校对、独立审阅和实机测试分别如实记账，没跑过的环节绝不标为已通过。PC-98 工程在打包前还须通过重建脚本的 [OP 静态校验](../build-pc98-text-toolchain/references/op-static-audit.md)。

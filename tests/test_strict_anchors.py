@@ -17,8 +17,12 @@ class StrictAnchors(unittest.TestCase):
             self.assertEqual(report["anchor_risks"][0], {"order": 0, "reason": risk})
             with self.assertRaisesRegex(ValueError, "line: explicit anchors"):
                 tool.restore_text(structure, translated, strict_anchors=True)
-            anchored = tool.restore_text(structure, translated, strict_anchors=True,
-                                         anchors={str(i["order"]): "offset" for i in structure["items"]})
+            anchored = tool.restore_text(
+                structure,
+                translated,
+                strict_anchors=True,
+                anchors={str(i["order"]): "offset" for i in structure["items"]},
+            )
             self.assertEqual(report["text"], anchored["text"])
             self.assertNotIn("anchor_risks", anchored)
         self.assertEqual(tool.restore_text(tool.split_text("原文\n"), "译文", strict_anchors=True)["text"], "译文\n")

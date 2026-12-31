@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Storage-independent, row-major AliceSoft pixels with no inferred transparency."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -21,7 +22,7 @@ class Raster:
     x: int = 0
     y: int = 0
     palette: bytes = b""  # RGB triples
-    alpha: bytes = b""    # separate 8-bit channel
+    alpha: bytes = b""  # separate 8-bit channel
     bank: int = 0
 
     def __post_init__(self) -> None:
@@ -37,7 +38,7 @@ class Raster:
             raise ToolkitError("inconsistent alpha")
         if self.depth == 4 and (max(self.pixels) > 15 or any(c % 17 for c in self.palette)):
             raise ToolkitError("index or component cannot be encoded in four bits")
-        if not (0 <= self.x <= 0xffffffff and 0 <= self.y <= 0xffffffff and 0 <= self.bank <= 255):
+        if not (0 <= self.x <= 0xFFFFFFFF and 0 <= self.y <= 0xFFFFFFFF and 0 <= self.bank <= 255):
             raise ToolkitError("invalid raster origin or bank")
         if self.depth != 4 and self.bank:
             raise ToolkitError("only VSP has a palette bank")
@@ -53,7 +54,7 @@ class Stream:
         self.pos += size
         if self.pos > len(self.data):
             raise ToolkitError("truncated image data")
-        return self.data[start:self.pos]
+        return self.data[start : self.pos]
 
     def byte(self) -> int:
         return self.take(1)[0]

@@ -3,17 +3,18 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
-import re
 from typing import Any
 
-from .io import atomic_json, digest, fingerprint, json_bytes, protect_inputs, publish as publish, read_json, sha256_file, source_path
+from .errors import require
+from .font_codec import load_map
+from .io import atomic_json, digest, fingerprint, json_bytes, protect_inputs, read_json, sha256_file, source_path
+from .io import publish as publish
 from .relocation import inspect_baseline, relocate_by_id
 from .static_adapter import SpecAdapter
 from .static_op_spec import load_spec
-from .errors import require
-from .font_codec import load_map
 
 
 @dataclass(frozen=True)
@@ -52,12 +53,15 @@ def _load(plan: Path, config: dict[str, Any]) -> tuple[dict[str, Any], dict[str,
         font = plan.parent / target["font_map"] if "font_map" in target else None
         adapter = SpecAdapter(spec, target["stream"], font_map=load_map(font) if font else None)
         omitted = target.get("omit", {})
-        require(isinstance(omitted, dict) and all(isinstance(v, str) and v.strip() for v in omitted.values()),
-                "explicit reason required for every omitted record")
+        require(
+            isinstance(omitted, dict) and all(isinstance(v, str) and v.strip() for v in omitted.values()),
+            "explicit reason required for every omitted record",
+        )
         names = target.get("records", {k: k for k in translations if k not in omitted})
         require(
             isinstance(names, dict)
-            and names.keys().isdisjoint(omitted) and names.keys() | omitted.keys() == translations.keys()
+            and names.keys().isdisjoint(omitted)
+            and names.keys() | omitted.keys() == translations.keys()
             and all(isinstance(name, str) for name in names.values())
             and len(set(names.values())) == len(names),
             "incomplete or duplicate target mapping",
@@ -81,7 +85,9 @@ def _load(plan: Path, config: dict[str, Any]) -> tuple[dict[str, Any], dict[str,
             "sha256",
             "capacity",
             "records",
-            "dependencies", "font_map", "omit",
+            "dependencies",
+            "font_map",
+            "omit",
         }
         require(type(target["capacity"]) is int and target["capacity"] >= 0, "invalid capacity")
         mapping_hash = fingerprint(names) if "records" in target or omitted else None
@@ -154,6 +160,7 @@ def preview_impact(plan: Path, baseline: Path) -> dict[str, Any]:
     config = read_json(plan)
     if "manifest" in config:
         from .manifest_targets import impact
+
         return impact(plan, config, baseline, prior)
     _, _, targets = _load(plan, config)
     decisions = {t.key: _assess(t, baseline, prior)[0] for t in targets}
@@ -182,6 +189,7 @@ def build_targets(plan: Path, output: Path, *, baseline: Path | None = None) -> 
     config = read_json(plan)
     if "manifest" in config:
         from .manifest_targets import build
+
         return build(plan, config, output)
     config, translations, targets = _load(plan, config)
     protect_inputs(output, (path for target in targets for path in target.inputs))

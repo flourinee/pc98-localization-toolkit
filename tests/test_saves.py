@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-only
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from zlib import crc32
 
-from test_relocation import DATA, SPEC, digest, relocate, SpecAdapter, load_spec
-from pc98_toolkit.saves import convert_save, migrate
+from test_relocation import DATA, SPEC, SpecAdapter, digest, load_spec, relocate
+
+from pc98_toolkit.errors import AdapterError
 from pc98_toolkit.io import atomic_json, sha256_file
+from pc98_toolkit.saves import convert_save, migrate
 
 
 class SaveTests(unittest.TestCase):
@@ -27,7 +29,7 @@ class SaveTests(unittest.TestCase):
         expected = b"B\x02\x0e\0\x19\0\x0d\0"
         self.assertEqual(convert_save(data, profile, report), expected)
         for broken in (b"B" + data[1:], b"A\x03" + data[2:], data[:-1], data[:-2] + b"\x08\0"):
-            with self.assertRaises(ValueError):
+            with self.assertRaises(AdapterError):
                 convert_save(broken, profile, report)
         profile.update(crc32_tail=True, size=12)
         original = data + crc32(data).to_bytes(4, "little")

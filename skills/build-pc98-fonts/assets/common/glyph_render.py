@@ -37,15 +37,13 @@ def render_glyph_mask(
         values = set(mask_bytes)
         if not values or not values.issubset({0, 255}) or 255 not in values:
             raise FontToolError(
-                f"source is not a non-empty strict binary strike for {ch} U+{ord(ch):04X}: "
-                f"values={sorted(values)[:12]}"
+                f"source is not a non-empty strict binary strike for {ch} U+{ord(ch):04X}: values={sorted(values)[:12]}"
             )
         advance = float(font.getlength(ch))
         advance_pixels = round(advance)
         if abs(advance - advance_pixels) > 1e-6 or not 1 <= advance_pixels <= width:
             raise FontToolError(
-                f"native advance does not fit the {width}-pixel cell for "
-                f"{ch} U+{ord(ch):04X}: {advance}"
+                f"native advance does not fit the {width}-pixel cell for {ch} U+{ord(ch):04X}: {advance}"
             )
         # Preserve the source bearing. Only a genuinely narrow source strike
         # is positioned in the middle of the destination cell, exactly as in
@@ -87,9 +85,7 @@ def render_glyph_mask(
         if scale != 1:
             raise FontToolError("native render mode requires --scale 1")
         if ink.width > width or ink.height > height:
-            raise FontToolError(
-                f"native glyph {ch!r} is {ink.width}x{ink.height}, larger than {width}x{height}"
-            )
+            raise FontToolError(f"native glyph {ch!r} is {ink.width}x{ink.height}, larger than {width}x{height}")
     else:
         raise FontToolError(f"unknown render mode: {mode}")
     left = (width - ink.width) // 2 + x_offset
@@ -98,10 +94,7 @@ def render_glyph_mask(
         raise FontToolError(f"render offsets clip glyph {ch!r}")
     target = Image.new("L", (width, height), 255)
     target.paste(ink, (left, top))
-    rows = [
-        [cast(int, target.getpixel((x, y))) < threshold for x in range(width)]
-        for y in range(height)
-    ]
+    rows = [[cast(int, target.getpixel((x, y))) < threshold for x in range(width)] for y in range(height)]
     if not any(any(row) for row in rows):
         raise FontToolError(f"threshold produced an empty glyph: {ch!r}")
     return rows

@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """FontCanvas v2 source, compositing, tile and editor interchange checks."""
+
 import base64
 import json
-from pathlib import Path
 import tempfile
-from typing import Any
 import unittest
+from pathlib import Path
+from typing import Any
 
 from PIL import Image
 
@@ -21,8 +22,10 @@ class PixelCanvasTests(unittest.TestCase):
         self.recipe = self.root / "input.json"
         self.output = self.root / "out"
         self.component = self.output / "component.json"
-        self.layer = {"rows": ["R.B", "W.B", ".RW"], "palette": {
-            ".": "#00000000", "R": "#ff0000", "B": "#0000ff80", "W": "#ffffff"}}
+        self.layer = {
+            "rows": ["R.B", "W.B", ".RW"],
+            "palette": {".": "#00000000", "R": "#ff0000", "B": "#0000ff80", "W": "#ffffff"},
+        }
         self.entry: dict[str, Any] = dict(id="art", width=3, height=3, tile_width=2, tile_height=2, layers=[self.layer])
         self.spec = dict(format=tool.ART_RECIPE, entries=[self.entry])
 
@@ -35,15 +38,32 @@ class PixelCanvasTests(unittest.TestCase):
         self.assertEqual(data["pixel_format"], tool.ART_FORMAT)
         self.assertFalse((self.output / "tiles/art.1bpp.bin").exists())
         red, blue, white, clear = "ff0000ff", "0000ff80", "ffffffff", "00000000"
-        expected = [red, clear, white, clear, blue, clear, blue, clear,
-                    clear, red, clear, clear, white, clear, clear, clear]
+        expected = [
+            red,
+            clear,
+            white,
+            clear,
+            blue,
+            clear,
+            blue,
+            clear,
+            clear,
+            red,
+            clear,
+            clear,
+            white,
+            clear,
+            clear,
+            clear,
+        ]
         self.assertEqual((self.output / "tiles/art.bin").read_bytes(), bytes.fromhex("".join(expected)))
         self.assertEqual(tool.verify(self.component)["pixels"], 9)
         for settings, expected_hex in [
-                ({}, "8000 8080 4000 0000"),
-                ({"min_alpha": 129}, "8000 0000 4000 0000"),
-                ({"threshold": 76}, "0000 8080 0000 0000"),
-                ({"invert": True}, "0080 0000 0000 8000")]:
+            ({}, "8000 8080 4000 0000"),
+            ({"min_alpha": 129}, "8000 0000 4000 0000"),
+            ({"threshold": 76}, "0000 8080 0000 0000"),
+            ({"invert": True}, "0080 0000 0000 8000"),
+        ]:
             self.entry["mono"] = settings
             self.build()
             self.assertEqual((self.output / "tiles/art.1bpp.bin").read_bytes(), bytes.fromhex(expected_hex))
@@ -55,16 +75,20 @@ class PixelCanvasTests(unittest.TestCase):
     def test_image_pinning_hidden_rgb_mixed_layers_and_rebuild(self):
         source = self.root / "图.png"
         Image.new("RGBA", (2, 2), (10, 20, 30, 0)).save(source)
-        self.entry["layers"] = [{"image": source.name, "x": 1}, self.layer,
-                                {"rows": ["X"], "palette": {"X": "#0000ff80"}}]
+        self.entry["layers"] = [
+            {"image": source.name, "x": 1},
+            self.layer,
+            {"rows": ["X"], "palette": {"X": "#0000ff80"}},
+        ]
         data = self.build()
         frozen = tool.read_json(self.output / "recipe.json")
         image = frozen["entries"][0]["layers"][0]
         self.assertEqual(image["image"], str(source.resolve()))
         self.assertEqual(image["sha256"], tool.digest(source.read_bytes()))
         tool.build(self.output / "recipe.json", self.root / "rebuilt")
-        self.assertEqual((self.root / "rebuilt/tiles/art.bin").read_bytes(),
-                         (self.output / "tiles/art.bin").read_bytes())
+        self.assertEqual(
+            (self.root / "rebuilt/tiles/art.bin").read_bytes(), (self.output / "tiles/art.bin").read_bytes()
+        )
         with Image.open(self.output / "canvases/art.png") as result:
             self.assertEqual(result.getpixel((0, 0)), (127, 0, 128, 255))
             self.assertEqual(result.getpixel((1, 0)), (10, 20, 30, 0))
@@ -92,8 +116,15 @@ class PixelCanvasTests(unittest.TestCase):
 
     def test_native_text_over_art_reuses_font_metrics(self):
         font = next((SKILLS / "build-pc98-fonts").rglob("WenQuanYi*.ttf"))
-        self.spec["fonts"] = {"wqy": dict(path=str(font), sha256=tool.digest(font.read_bytes()),
-                                           size_px=18, license="GPL", native_size_evidence="fixture")}
+        self.spec["fonts"] = {
+            "wqy": dict(
+                path=str(font),
+                sha256=tool.digest(font.read_bytes()),
+                size_px=18,
+                license="GPL",
+                native_size_evidence="fixture",
+            )
+        }
         self.entry.update(width=31, height=29, tile_width=8, tile_height=8)
         self.entry["layers"].append(dict(font="wqy", text="日", color="#12345699"))
         data = self.build()
@@ -108,13 +139,23 @@ class PixelCanvasTests(unittest.TestCase):
 
     def test_reject_bad_sources_and_unsafe_placements(self):
         layer: dict[str, Any]
-        for layer in ({}, {"rows": ["0", "01"]}, {"rows": []}, {"rows": ["X"]},
-                      {"rows": ["1"], "palette": {"ab": "#000000"}},
-                      {"rows": ["1"], "palette": {"1": "bad"}},
-                      {"rows": ["1"], "x": -1}, dict(self.layer, y=1),
-                      dict(self.layer, image="no"), dict(width=1, height=1, rgba_base64="!!!"),
-                      dict(width=1, height=1, rgba_base64="AA=="), dict(width=1, height=1, rgba_base64=None),
-                      {"image": False}, {"text": "A"}, {"text": "A", "x": 3}):
+        for layer in (
+            {},
+            {"rows": ["0", "01"]},
+            {"rows": []},
+            {"rows": ["X"]},
+            {"rows": ["1"], "palette": {"ab": "#000000"}},
+            {"rows": ["1"], "palette": {"1": "bad"}},
+            {"rows": ["1"], "x": -1},
+            dict(self.layer, y=1),
+            dict(self.layer, image="no"),
+            dict(width=1, height=1, rgba_base64="!!!"),
+            dict(width=1, height=1, rgba_base64="AA=="),
+            dict(width=1, height=1, rgba_base64=None),
+            {"image": False},
+            {"text": "A"},
+            {"text": "A", "x": 3},
+        ):
             self.entry["layers"] = [layer]
             with self.subTest(layer=layer), self.assertRaises(ValueError):
                 self.build()
@@ -151,8 +192,7 @@ class PixelCanvasTests(unittest.TestCase):
         Image.new("I;16", (3, 1)).save(source)
         with self.assertRaisesRegex(ValueError, "16-bit"):
             self.build()
-        Image.new("RGBA", (3, 1)).save(source, save_all=True,
-                                         append_images=[Image.new("RGBA", (3, 1), "blue")])
+        Image.new("RGBA", (3, 1)).save(source, save_all=True, append_images=[Image.new("RGBA", (3, 1), "blue")])
         with self.assertRaisesRegex(ValueError, "static image"):
             self.build()
 

@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 from __future__ import annotations
 
-from collections.abc import Mapping
 import codecs
+import unicodedata
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
-import unicodedata
 
 from .errors import ToolkitError
 from .io import read_json
+
 
 class FontToolError(ToolkitError, RuntimeError):
     """Base error for font/map operations."""
@@ -56,7 +57,7 @@ def validate_scalar(ch: str, *, allowed_controls: str = "") -> None:
         or ord(ch) == 0x7F
         or category in {"Cf", "Cs", "Co"}
         or category.startswith("M")
-        or ch == "\uFFFD"
+        or ch == "\ufffd"
     ):
         raise MappingError(f"unsafe text character U+{ord(ch):04X}")
 
@@ -241,6 +242,6 @@ def decode_mapped_text(
         except UnicodeDecodeError as exc:
             if errors == "strict":
                 raise MappingError(f"cannot decode {raw.hex().upper()} at byte {index}") from exc
-            output.append("\uFFFD")
+            output.append("\ufffd")
         index += width
     return "".join(output)

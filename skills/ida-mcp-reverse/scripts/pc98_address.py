@@ -4,10 +4,9 @@
 from __future__ import annotations
 
 import argparse
-import sys
 import json
+import sys
 from pathlib import Path
-
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 from pc98_toolkit.binary import check_int
@@ -19,8 +18,8 @@ def integer(value: object) -> int:
 
 
 def physical(segment: int, offset: int, a20_mask: bool) -> int:
-    check_int(segment, "segment", 0, 0xffff)
-    check_int(offset, "offset", 0, 0xffff)
+    check_int(segment, "segment", 0, 0xFFFF)
+    check_int(offset, "offset", 0, 0xFFFF)
     value = (segment << 4) + offset
     return value & 0xFFFFF if a20_mask else value
 

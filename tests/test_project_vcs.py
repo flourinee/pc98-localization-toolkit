@@ -1,25 +1,42 @@
 # SPDX-License-Identifier: GPL-2.0-only
 import json
 import os
-from pathlib import Path
 import shutil
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from helpers import SKILLS, cli, dump, options
+
 sys.path.insert(0, str(SKILLS / "build-pc98-release/scripts"))
 import project_vcs as vcs
+
 import helpers as suite
+
+
+class GitRequirementTests(unittest.TestCase):
+    def test_missing_git_fails_integration_setup_instead_of_skipping(self):
+        case = ProjectVcsTests("test_git_init_is_idempotent_and_checkpoints_preserve_only_selected_files")
+        result = unittest.TestResult()
+        with patch.object(shutil, "which", return_value=None):
+            case.run(result)
+        self.assertFalse(result.skipped)
+        self.assertEqual(len(result.errors), 1)
+        self.assertIn("Git is required", result.errors[0][1])
 
 
 class ProjectVcsTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="pc98-project-vcs-");self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name).resolve();self.project = self.root / "game project"
-        self.git = shutil.which("git")
-        if not self.git:raise RuntimeError("Git is required by the project VCS integration tests")
+        self.temp = tempfile.TemporaryDirectory(prefix="pc98-project-vcs-")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+        self.project = self.root / "game project"
+        git = shutil.which("git")
+        if not git:
+            raise RuntimeError("Git is required by the project VCS integration tests")
+        self.git = git
 
     def git_command(self, *args, project=None):
         return vcs.command([self.git, "-C", project or self.project, *args]).stdout.strip()
@@ -32,7 +49,7 @@ class ProjectVcsTests(unittest.TestCase):
     def test_disabled_and_missing_environment_do_not_create_repositories(self):
         self.assertEqual(vcs.ensure(self.project, False)["status"], "disabled")
         self.assertFalse(self.project.exists())
-        with patch.object(vcs.shutil, "which", return_value=None):
+        with patch.object(shutil, "which", return_value=None):
             result = vcs.ensure(self.project, True)
         self.assertEqual(result["status"], "unavailable")
         self.assertFalse(result["active"])
@@ -43,8 +60,10 @@ class ProjectVcsTests(unittest.TestCase):
         self.assertEqual(first["backend"], "git")
         self.assertTrue((self.project / ".git").is_dir())
         self.identity()
-        selected = self.project / "text.json";selected.write_text("old text", encoding="utf-8")
-        other = self.project / "unrelated.txt";other.write_text("user staged change", encoding="utf-8")
+        selected = self.project / "text.json"
+        selected.write_text("old text", encoding="utf-8")
+        other = self.project / "unrelated.txt"
+        other.write_text("user staged change", encoding="utf-8")
         self.git_command("add", "--", other.name)
         initial = vcs.checkpoint(self.project, [selected.name], "Synthetic baseline")
         self.assertEqual(self.git_command("show", initial["revision"] + ":text.json"), "old text")
@@ -93,11 +112,28 @@ class ProjectVcsTests(unittest.TestCase):
         self.assertFalse(target.with_name("master.json.bak").exists())
 
     def test_configured_project_init_creates_repository_and_records_state(self):
-        config = dump(self.root / "options.json", {"format": options.CONFIG_FORMAT, "skill": "build-pc98-release",
-            "options": {"enable_project_vcs": True, "project_vcs_backend": "git"}, "context": {}})
+        config = dump(
+            self.root / "options.json",
+            {
+                "format": options.CONFIG_FORMAT,
+                "skill": "build-pc98-release",
+                "options": {"enable_project_vcs": True, "project_vcs_backend": "git"},
+                "context": {},
+            },
+        )
         manifest = self.project / "work/project.json"
-        cli(SKILLS / "build-pc98-release/scripts/project_manifest.py", "init", "--manifest", manifest, "--name", "Synthetic",
-            "--project-root", self.project, "--config", config)
+        cli(
+            SKILLS / "build-pc98-release/scripts/project_manifest.py",
+            "init",
+            "--manifest",
+            manifest,
+            "--name",
+            "Synthetic",
+            "--project-root",
+            self.project,
+            "--config",
+            config,
+        )
         data = json.loads(manifest.read_text())
         self.assertTrue(data["project"]["version_control"]["active"])
         self.assertEqual(data["project"]["version_control"]["backup_policy"], "vcs-only")
@@ -111,7 +147,8 @@ class ProjectVcsTests(unittest.TestCase):
             vcs.checkpoint(self.project, ["../outside.txt"], "Invalid path")
 
     def test_git_environment_cannot_redirect_project_updates_to_another_repository(self):
-        other = self.root / "other";vcs.ensure(other, True)
+        other = self.root / "other"
+        vcs.ensure(other, True)
         env = dict(os.environ, GIT_DIR=str(other / ".git"), GIT_WORK_TREE=str(other))
         with patch.object(os, "environ", env):
             state = vcs.ensure(self.project, True, "git")
@@ -119,22 +156,28 @@ class ProjectVcsTests(unittest.TestCase):
         self.assertTrue((self.project / ".git").is_dir())
 
     def test_svn_initialization_and_history_when_the_backend_is_available(self):
-        if not (shutil.which('svn') and shutil.which('svnadmin')):
-            self.assertEqual(vcs.ensure(self.project,True,'svn')['status'],'unavailable')
+        svn = shutil.which("svn")
+        if not (svn and shutil.which("svnadmin")):
+            self.assertEqual(vcs.ensure(self.project, True, "svn")["status"], "unavailable")
             self.assertFalse(self.project.exists())
             return
-        state=vcs.ensure(self.project,True,'svn')
-        target=self.project/'nested/text.txt';target.parent.mkdir();target.write_text('before',encoding='utf-8')
-        first=vcs.checkpoint(self.project,['nested/text.txt'],'Synthetic baseline','svn')
-        target.write_text('after',encoding='utf-8')
-        second=vcs.checkpoint(self.project,['nested/text.txt'],'Synthetic update','svn')
-        content=vcs.command([shutil.which('svn'),'cat','-r',first['revision'],Path(state['repository_store']).as_uri()+'/nested/text.txt']).stdout
-        self.assertEqual(content,'before')
+        state = vcs.ensure(self.project, True, "svn")
+        target = self.project / "nested/text.txt"
+        target.parent.mkdir()
+        target.write_text("before", encoding="utf-8")
+        first = vcs.checkpoint(self.project, ["nested/text.txt"], "Synthetic baseline", "svn")
+        target.write_text("after", encoding="utf-8")
+        second = vcs.checkpoint(self.project, ["nested/text.txt"], "Synthetic update", "svn")
+        content = vcs.command(
+            [svn, "cat", "-r", first["revision"], Path(state["repository_store"]).as_uri() + "/nested/text.txt"]
+        ).stdout
+        self.assertEqual(content, "before")
         target.unlink()
-        third=vcs.checkpoint(self.project,['nested/text.txt'],'Synthetic removal','svn')
-        self.assertGreater(int(third['revision']),int(second['revision']))
-        self.assertTrue((self.project/'.svn').is_dir())
-        self.assertFalse(list(self.project.rglob('*.bak')))
+        third = vcs.checkpoint(self.project, ["nested/text.txt"], "Synthetic removal", "svn")
+        self.assertGreater(int(third["revision"]), int(second["revision"]))
+        self.assertTrue((self.project / ".svn").is_dir())
+        self.assertFalse(list(self.project.rglob("*.bak")))
 
 
-if __name__ == "__main__":unittest.main()
+if __name__ == "__main__":
+    unittest.main()

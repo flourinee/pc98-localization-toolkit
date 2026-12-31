@@ -2,16 +2,19 @@
 """Evidence graph integrity, deterministic writes and local project history."""
 
 import json
-from typing import Any
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import Mock, patch
 
-from helpers import dump, fixture, make_op_report
-from test_coverage_runtime_audits import RuntimeCase
-from pc98_toolkit import io, ida, project_manifest as pm, project_vcs as vcs
+from helpers import RuntimeCase, dump, fixture, make_op_report
+
+from pc98_toolkit import ida, io
+from pc98_toolkit import project_manifest as pm
+from pc98_toolkit import project_vcs as vcs
+from pc98_toolkit.errors import ManifestError
 
 
 class Publication(RuntimeCase):
@@ -22,8 +25,11 @@ class Publication(RuntimeCase):
         system = "win32" if win else "linux"
         service = Mock()
         module = "msvcrt" if win else "fcntl"
-        with patch.object(sys, "platform", system), patch.dict(sys.modules, {module: service}), \
-                patch("os.getuid", return_value=1000, create=True):
+        with (
+            patch.object(sys, "platform", system),
+            patch.dict(sys.modules, {module: service}),
+            patch("os.getuid", return_value=1000, create=True),
+        ):
             with io._write_lock(path):
                 pass
         operation = service.locking if win else service.flock
@@ -52,14 +58,18 @@ class Publication(RuntimeCase):
         with self.assertRaisesRegex(FileExistsError, "edited output"):
             io.publish_directory(stage, dest)
         resolve, replace = Path.resolve, Path.replace
+
         def redirected(path):
             return self.root if path == dest / "z" else resolve(path)
+
         with patch.object(Path, "resolve", redirected), self.assertRaisesRegex(ValueError, "linked"):
             io.publish_directory(stage, dest)
+
         def interrupted(path, target):
             if path == stage / "z":
                 raise OSError("injected publish fault")
             return replace(path, target)
+
         with patch.object(Path, "replace", interrupted), self.assertRaisesRegex(OSError, "publish fault"):
             io.publish_directory(stage, dest, replace=True)
         self.assertEqual(list(dest.iterdir()), [dest / "z"])
@@ -84,10 +94,12 @@ class IDAProbe(RuntimeCase):
         image.touch()
         instance = {"instance_id": "a"}
         metadata = {"input_file": str(image)}
+
         def check(config, instances, meta, **kwargs):
             sequence = ["idamcp-hub version", json.dumps(config), json.dumps(instances), json.dumps(meta)]
             with patch.object(ida, "_run", side_effect=sequence):
                 return ida.check_hub(cli, **kwargs)
+
         with patch.object(ida, "_run", return_value="other tool"), self.assertRaisesRegex(ValueError, "upstream"):
             ida.check_hub(cli)
         with self.assertRaisesRegex(ValueError, "configuration"):
@@ -108,11 +120,15 @@ class ProjectGraph(RuntimeCase):
 
     def test_invalid_selection_and_missing_requirements(self):
         options: dict[str, Any]
-        for options in ({"name": ""}, {"workflow": "missing"}, {"dependencies": {}},
-                        {"dependencies": {"playtest": []}, "run_options": {"allow_runtime_checks": False}},
-                        {"run_options": {"enable_project_vcs": True}},
-                        {"dependencies": {"font_np2": [], "font_dosbox_x": []}, "run_options": {}}):
-            with self.assertRaises(ValueError):
+        for options in (
+            {"name": ""},
+            {"workflow": "missing"},
+            {"dependencies": {}},
+            {"dependencies": {"playtest": []}, "run_options": {"allow_runtime_checks": False}},
+            {"run_options": {"enable_project_vcs": True}},
+            {"dependencies": {"font_np2": [], "font_dosbox_x": []}, "run_options": {}},
+        ):
+            with self.assertRaises(ManifestError):
                 values: dict[str, Any] = {"name": "project", **options}
                 pm.create(**values)
         with self.assertRaisesRegex(ValueError, "invalid dependencies"):
@@ -120,8 +136,9 @@ class ProjectGraph(RuntimeCase):
         for key in ("build_music", "extract_cg", "build_hdi_image"):
             with self.assertRaisesRegex(ValueError, "baseline/release"):
                 pm.create("custom", dependencies={"other": []}, run_options={key: True})
-        image = pm.create("image", "images", run_options={"extract_cg": True, "enable_project_vcs": False},
-                          project_root=self.root)
+        image = pm.create(
+            "image", "images", run_options={"extract_cg": True, "enable_project_vcs": False}, project_root=self.root
+        )
         self.assertIn("cg_verify", pm.graph(image)["image_rebuild"])
         image["stages"]["baseline"]["evidence"] = ["a", "a"]
         with self.assertRaisesRegex(ValueError, "evidence"):
@@ -144,7 +161,7 @@ class ProjectGraph(RuntimeCase):
         with self.assertRaisesRegex(ValueError, "source role"):
             pm.add_artifact(data, path, "bad", asset, ["unknown"])
         for name, evidence in (("absent", ["src"]), ("font", ["missing"]), ("font", [])):
-            with self.assertRaises(ValueError):
+            with self.assertRaises(ManifestError):
                 pm.set_stage(data, path, name, "complete", evidence)
         other = self.root / "b"
         other.touch()
@@ -175,6 +192,7 @@ class ProjectGraph(RuntimeCase):
     def test_cli_migration_and_changes(self):
         def invoke(command, *args, expected=0):
             return self.cli("project_manifest", command, "--manifest", self.manifest, *args, expected=expected)
+
         invoke("init", "--name", "proj")
         invoke("init", "--name", "proj", expected=2)
         invoke("add-artifact", "--role", "fixture", "--path", dump(self.root / "src", {}))
@@ -225,8 +243,11 @@ class SVNHistory(RuntimeCase):
             vcs.checkpoint(self.root, ["file", "file"], "test")
 
     def test_repository_selection_and_creation(self):
-        with patch("shutil.which", side_effect=lambda name: name), patch.object(vcs, "command") as command, \
-                patch.object(vcs, "svn_info", return_value=self.info) as info:
+        with (
+            patch("shutil.which", side_effect=lambda name: name),
+            patch.object(vcs, "command") as command,
+            patch.object(vcs, "svn_info", return_value=self.info) as info,
+        ):
             command.return_value = SimpleNamespace(returncode=0, stdout=str(self.root))
             with self.assertRaisesRegex(ValueError, "both Git"):
                 vcs.ensure(self.root, True)
@@ -252,8 +273,11 @@ class SVNHistory(RuntimeCase):
         nested = self.root / "sub"
         nested.mkdir()
         (nested / "file").touch()
-        with patch.object(vcs, "ensure", return_value={"active": True, "backend": "svn"}), \
-                patch.object(vcs, "command") as run, patch.object(vcs, "svn_info") as info:
+        with (
+            patch.object(vcs, "ensure", return_value={"active": True, "backend": "svn"}),
+            patch.object(vcs, "command") as run,
+            patch.object(vcs, "svn_info") as info,
+        ):
             info.return_value = dict(self.info, repository_url="https://example.invalid/")
             with self.assertRaisesRegex(ValueError, "local"):
                 vcs.checkpoint(self.root, ["missing"], "test")
@@ -272,16 +296,24 @@ class SVNHistory(RuntimeCase):
                 vcs.checkpoint(self.root, ["sub/file"], "test")
 
     def test_noop_git_checkpoint_preserves_revision(self):
-        with patch.object(vcs, "ensure", return_value={"active": True, "backend": "git"}), \
-                patch.object(vcs, "command", return_value=SimpleNamespace(returncode=0, stdout="same")) as run:
+        with (
+            patch.object(vcs, "ensure", return_value={"active": True, "backend": "git"}),
+            patch.object(vcs, "command", return_value=SimpleNamespace(returncode=0, stdout="same")) as run,
+        ):
             report = vcs.checkpoint(self.root, ["file"], "no-op")
             self.assertEqual(report["revision"], "same")
             self.assertFalse(any("commit" in entry.args[0] for entry in run.call_args_list))
 
     def test_cli_vcs_disabled_by_configuration(self):
         project = self.root / "project"
-        cfg = dump(self.root / "config", {"format": "pc98-skill-options-v1", "skill": "build-pc98-release",
-                                         "options": {"enable_project_vcs": False}})
+        cfg = dump(
+            self.root / "config",
+            {
+                "format": "pc98-skill-options-v1",
+                "skill": "build-pc98-release",
+                "options": {"enable_project_vcs": False},
+            },
+        )
         args = ["--project-root", project]
         self.cli("project_vcs", "init", *args)
         action = ["project_vcs", "checkpoint", *args, "--message", "test", "--path", "a"]

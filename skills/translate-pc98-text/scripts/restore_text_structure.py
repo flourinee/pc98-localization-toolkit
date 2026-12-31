@@ -3,17 +3,17 @@
 
 import argparse
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pc98-runtime"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tempfile
 
-from translation_gaps import load_batch, read_csv, write_csv, guard_text, json_bytes, tm
-from pc98_toolkit.text_structure import restore_text, ensure_plain
-from pc98_toolkit.options import configured_args
 from pc98_toolkit.io import CLI_ERRORS, protect_inputs, publish_directory
+from pc98_toolkit.options import ConfiguredParser, configured_args
+from pc98_toolkit.text_structure import ensure_plain, restore_text
+from translation_gaps import guard_text, json_bytes, load_batch, read_csv, tm, write_csv
 
 
 def restore_batch(batch, reviewed_csv, structure_path, out_dir, anchors_path=None, *, strict_anchors=False):
@@ -59,17 +59,21 @@ def restore_batch(batch, reviewed_csv, structure_path, out_dir, anchors_path=Non
         staged = Path(temp) / "restored"
         staged.mkdir()
         write_csv(staged / "translations.csv", output, meta)
-        report = {"format": "pc98-text-structure-restoration-v1", "batch_id": meta["batch_id"],
-                  "structure_map_sha256": tm.digest(pack_bytes), "reviewed_csv_sha256": tm.digest(Path(reviewed_csv).read_bytes()),
-                  "restored_csv_sha256": tm.digest((staged / "translations.csv").read_bytes()),
-                  "rows": report_rows}
+        report = {
+            "format": "pc98-text-structure-restoration-v1",
+            "batch_id": meta["batch_id"],
+            "structure_map_sha256": tm.digest(pack_bytes),
+            "reviewed_csv_sha256": tm.digest(Path(reviewed_csv).read_bytes()),
+            "restored_csv_sha256": tm.digest((staged / "translations.csv").read_bytes()),
+            "rows": report_rows,
+        }
         (staged / "restoration.json").write_bytes(json_bytes(report))
         publish_directory(staged, out_dir, replace=True)
     return {"ok": True, "restored": len(report_rows), "out_dir": str(out_dir)}
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = ConfiguredParser(description=__doc__)
     parser.add_argument("--batch", type=Path, required=True)
     parser.add_argument("--reviewed-csv", type=Path, required=True)
     parser.add_argument("--structure", type=Path, required=True)
@@ -78,8 +82,14 @@ def main():
     parser.add_argument("--strict-anchors", action=argparse.BooleanOptionalAction, default=False)
     args = configured_args(parser, "translate-pc98-text", "restore_text_structure.py")
     try:
-        result = restore_batch(args.batch, args.reviewed_csv, args.structure, args.out_dir, args.anchors,
-                               strict_anchors=args.strict_anchors)
+        result = restore_batch(
+            args.batch,
+            args.reviewed_csv,
+            args.structure,
+            args.out_dir,
+            args.anchors,
+            strict_anchors=args.strict_anchors,
+        )
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except CLI_ERRORS as exc:

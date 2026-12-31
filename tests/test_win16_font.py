@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: GPL-2.0-only
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from typing import Any
 
-from helpers import fixture_font, skill, SKILLS, cli_run
 from fontTools.ttLib import TTFont
-from PIL import ImageFont, Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
+
+from helpers import SKILLS, cli_run, fixture_font, skill
+
+from pc98_toolkit.errors import AdapterError
 
 
 class Win16Font(unittest.TestCase):
@@ -45,5 +48,5 @@ class Win16Font(unittest.TestCase):
                     self.assertEqual(image.tobytes(), masks[entry["offset"] : entry["offset"] + 32])
             invalid: dict[str, Any]
             for invalid in ({"entries": []}, {"stride": 1}, {"entries": [report["entries"][0]]}):
-                with self.assertRaises(ValueError):
+                with self.assertRaises(AdapterError):
                     tool.build(report | invalid, masks, "Test")

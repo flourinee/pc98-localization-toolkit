@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Lossless ZL4/ZL8 transport for uncompressed, indexed BMP files."""
+
 import struct
 import zlib
 
@@ -13,8 +14,15 @@ def _magic(bmp: bytes) -> bytes:
         raise ToolkitError("invalid BMP header")
     size, start, dib, width, height, planes, depth, compression = struct.unpack_from("<I4xIIiiHHI", bmp, 2)
     dimensions(width, abs(height))
-    if (size != len(bmp) or dib < 40 or planes != 1 or depth not in (4, 8) or compression
-            or start < 14 + dib or start + ((width * depth + 31) // 32) * 4 * abs(height) > size):
+    if (
+        size != len(bmp)
+        or dib < 40
+        or planes != 1
+        or depth not in (4, 8)
+        or compression
+        or start < 14 + dib
+        or start + ((width * depth + 31) // 32) * 4 * abs(height) > size
+    ):
         raise ToolkitError("invalid indexed BMP geometry")
     count = struct.unpack_from("<I", bmp, 46)[0] or (1 << depth)
     if count > 1 << depth or 14 + dib + count * 4 > start:

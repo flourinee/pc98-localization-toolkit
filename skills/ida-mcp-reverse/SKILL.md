@@ -5,39 +5,34 @@ description: Connect to an IDA Pro MCP server and perform evidence-backed binary
 
 # IDA-MCP Reverse Engineering
 
+## Scope and configuration
 
-## 调用契约
+When invoked from a PC-98 localization workflow, reuse the active project scope, confirmed options, and upstream handoff notes (see [workflow and configuration guide](../pc98-runtime/USAGE.md)). When `allow_runtime_checks=false`, perform static disassembly/IDB inspection and cross-check saved captures without launching live debuggers or emulators. When used standalone on other platforms, follow the user's current task instructions directly.
 
-PC-98 调用复用上游任务范围、配置和有效交接，开工询问主要关键契约项并复用本会话已有确认，常规实现由执行者自主完成；翻译忠实可靠，打包前通过静态校验。公共约定见[执行契约](../pc98-runtime/USAGE.md)。独立使用时采用当前任务约定；用户明确的范围与关闭选项优先。
-
-Use the IDA database as the primary source of truth and preserve an address-level evidence trail.
+Treat the open IDA database (and verified on-disk binary bytes) as the source of truth, and keep a clear address-level trail for every claim.
 
 ## Upstream connection
 
-Use [Captain-AI-Hub/IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) through its stdio server or the [upstream CLI](references/upstream.md). Check the live tool inventory and schemas. The toolkit supplies this skill and the address helper. The server, IDA installation and project databases are managed separately.
+Connect through [Captain-AI-Hub/IDA-MCP](https://github.com/Captain-AI-Hub/IDA-MCP) over its stdio MCP server or the [upstream CLI](references/upstream.md). Inspect the live tool list and schemas first. This toolkit provides the analysis workflow and 16-bit address helper (`scripts/pc98_address.py`), while IDA itself, the MCP server, and project `.idb`/`.i64` files are managed separately on the host machine.
 
-## Approach
+## Workflow
 
-1. Discover the available IDA-MCP tools. Never invent tool names. Group them into database metadata, disassembly/decompilation, xrefs/callers, symbols/types, bytes/data, debugger, and mutation operations.
-2. Start with the read-only `list_databases` tool or `idamcp-hub instances list --json`. Match the input and database paths to the requested project. Pass the selected `instance_id` on every database-specific MCP call, or `--id` on the corresponding CLI calls. Recheck identity after a reconnect. If the service is unavailable, use matching saved evidence or report the missing capability.
-3. Establish the binary baseline before interpreting logic: hashes, file/container type, segments, imports, exports, entry points, overlays, suspicious high-entropy regions, and whether the IDB matches the on-disk file.
-4. Start at externally observable anchors such as file reads, decompression loops, command dispatch, string rendering, timer/interrupt setup, or scene resource loading. Follow callers, callees, xrefs, and data structures in both directions.
-5. Convert hypotheses into tests. Record function/address, relevant bytes or pseudocode, xrefs, observed state, and the conclusion that the evidence supports.
-6. Rename, type, or comment the IDB only when the user authorized changes. Use conservative names that distinguish facts from hypotheses.
-7. For packed programs, test for multiple layers. Locate each transition, original entry point, relocation/import repair requirement, and compare dumped code with the original IDB before declaring it unpacked.
-8. Finish with reproducible findings: addresses, data layouts, unresolved questions, and the next breakpoint or experiment.
-9. Save a session record containing the MCP capability inventory, input/IDB identity, address conventions, and every authorized IDB mutation.
+1. Check the available IDA-MCP tools rather than guessing tool names. Group them by purpose: database metadata, disassembly/decompilation, xrefs/callers, symbols/types, raw bytes, debugger, and IDB edits.
+2. Start read-only with `list_databases` or `idamcp-hub instances list --json`. Confirm that the open input binary and database path match the target project, and pass the matching `instance_id` (or `--id` on the CLI) on every call. Re-verify the instance after any reconnect. If IDA-MCP is offline, work from hash-matched saved notes or report that live IDA access is unavailable.
+3. Record the binary baseline before interpreting game logic: SHA-256 hashes, executable format (`COM`, `MZ`, `NE`, `PE`, `LE`), segments, imports/exports, entry points, overlays, high-entropy regions, and whether the IDB matches the original file on disk.
+4. Anchor your trace on concrete operations—file I/O, decompression loops, opcode dispatch tables, glyph lookups, interrupt/timer hooks, or resource loaders—and follow callers, callees, and data xrefs in both directions.
+5. Turn every guess into a checkable claim: record the function address, raw instruction bytes or decompiled snippet, xrefs, and exact conclusion supported by those instructions.
+6. Rename symbols, apply struct types, or add IDB comments only when the user has authorized database edits, using clear names that separate confirmed behavior from tentative guesses.
+7. For packed or self-modifying binaries, check for multi-stage stubs: locate each unpack loop, the jump to the original entry point, and any segment/relocation fixups, and compare dumped code against the static image before calling it unpacked.
+8. Wrap up with reproducible notes: verified addresses, struct layouts, open questions, and the next concrete address or probe to inspect.
+9. Save a concise session log listing the input/IDB hashes, addressing mode (`segment:offset` vs Win16 `selector:offset` vs file offset), and any authorized IDB changes.
 
-## Analysis Rules
+## Practical rules
 
-- Treat decompiler output as a view, not ground truth. Check disassembly and raw bytes when widths, signedness, segment registers, far pointers, or switch recovery matter.
-- Do not infer a format from strings alone. Trace the code that consumes lengths, opcodes, terminators, offsets, and state.
-- Separate static fact, dynamic observation, and inference in notes.
-- Preserve the original file and IDB. Dump or patch to new paths.
-- Keep initial checks read-only. Confirm the target database and authorization before opening a file, changing database state, saving or closing a session.
-- Do not call an executable "fully unpacked" until control reaches stable original code and a fresh analysis of the dump agrees with runtime behavior.
+- Treat decompiler pseudocode as a convenience view, not ground truth—always verify operand widths, signedness, segment registers, far pointers, and jump tables against raw disassembly bytes.
+- Never guess a file or script format from strings alone; trace the code that actually reads lengths, opcodes, terminators, and pointer tables.
+- Keep confirmed instruction facts, runtime observations, and working hypotheses clearly separated in your notes.
+- Keep original binaries and baseline IDBs untouched; write dumps or patched binaries to new paths.
+- Stay read-only until you have confirmed the target database and permission to modify or save the IDB.
 
-Read [references/connection-and-analysis.md](references/connection-and-analysis.md) for connection recovery, query patterns, packing analysis, and an evidence-note template.
-Read [references/ida-session-contract.md](references/ida-session-contract.md) when handing evidence to another tool or resuming analysis. Use `scripts/pc98_address.py` to convert 16-bit addresses and verify file hashes.
-
-PC-98 项目设置 `allow_runtime_checks=false` 时执行静态分析与已有证据核对。动态结果保留原版本与环境信息。
+See [references/connection-and-analysis.md](references/connection-and-analysis.md) for query patterns, unpack checks, and note templates, and [references/ida-session-contract.md](references/ida-session-contract.md) when handing findings to downstream tools. Use `scripts/pc98_address.py` for 16-bit address conversions and file hash checks.

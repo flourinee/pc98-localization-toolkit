@@ -6,7 +6,7 @@
 
 | 配置键 | 默认值 | 类型或范围 | 说明 | 消费位置 |
 |---|---|---|---|---|
-| `translation_subagents` | `true` | boolean | 允许执行者按任务需要使用翻译或校对子代理；false 由主执行者工作，不自动要求独立审校。 | 翻译执行计划 / 共享翻译交接 / audit_translation.py |
+| `translation_subagents` | `true` | boolean | 允许执行者按任务需要使用翻译或校对子代理；false 由主执行者工作，独立审校需配合本地模型初翻、外部审阅者或显式关闭。 | 翻译执行计划 / 共享翻译交接 / audit_translation.py |
 | `skip_second_pass_and_review` | `false` | boolean | 仅在用户另行选择时跳过语义校对（保留旧键名）；一次翻译仍须完成全部四项质量要求并执行静态检查，不生成已审校声明。 | 翻译工作流 / audit_translation.py / 项目阶段选择 |
 | `allow_runtime_checks` | `true` | boolean | 允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。 | 动态验证工作流 / run_probe.py 启动条件 / 项目阶段选择 |
 | `encoding` | `"shift_jis"` | string | 基础编码；应与文本模块及目标引擎一致。 | audit_translation.py → --encoding / 共享译文预算 |
@@ -38,7 +38,7 @@
 | `enable_project_vcs` | `false` | boolean | 为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。 | project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py |
 | `text_csv_layout` | `"full"` | full / minimal | minimal 保留 id、offset、一次译文、兼容的二次译文字段和最终文本五列；未做额外翻译时不新增二次字段值，身份/冲突指纹与采用决定在配套文件。 | text_manifest.py export/import / translation_gaps.py export / 交接说明 |
 | `require_two_pass` | `false` | boolean | 仅在明确要求额外翻译时启用，默认一遍翻译加校对。 | 审校契约 / audit_translation.py / 项目工作流 |
-| `require_independent_review` | `false` | boolean | 要求实际审阅者与翻译者不同；允许子代理本身不产生此要求。 | 审校契约 / audit_translation.py / 项目工作流 |
+| `require_independent_review` | `true` | boolean | 要求实际审阅者与翻译者不同；默认开启，跳过校对时不生效。 | 审校契约 / audit_translation.py / 项目工作流 |
 | `require_full_read` | `false` | boolean | 要求当前全文及完整术语表的阅读记录；默认按任务需要组织上下文。 | 审校契约 / audit_translation.py / 项目工作流 |
 | `allow_localized_adaptation` | `null` | boolean \| null | 翻译前询问开发者是否允许在准确反映原意的基础上重排文本／语序、增补俚语或短注释并相应调整控制符，允许原文与译文不逐条对应。null 表示尚未询问；true/false 为开发者明确选择。结构调整由项目适配器实现。 | 翻译前开发者契约 / 执行计划 / 共享交接 / 项目适配器构建 |
 
@@ -50,7 +50,7 @@
 
 - `handoff_notes`：可选的本项目 UTF-8 补充交接说明；与 --handoff-notes 指向同一文件并绑定内容哈希。
 
-现行流程为一遍翻译加质量校对，`require_two_pass=false` 且 `skip_second_pass_and_review=false`。旧 `require_two_pass` 仅在用户另行明确要求额外翻译时启用，校对与纠错不算第二遍；`polish` 项目阶段也仅在此旧选项为 true 时启用。`require_independent_review`、`require_full_read` 默认 false，分别要求不同审阅者和全文阅读的额外证据，不免除四项质量目标。以上方法选项与显式跳过校对互斥，项目 `translation_options` 可统一覆盖。
+现行流程为一遍翻译加独立质量校对，`require_independent_review=true`、`require_two_pass=false`、`skip_second_pass_and_review=false`。`require_two_pass` 仅在用户明确要求额外翻译时启用（同时启用 `polish` 阶段）；`require_full_read` 默认 `false`，按需核验全文与术语表阅读记录。显式开启上述审校要求与跳过校对互斥；仅设置跳过校对时，默认独立审校自动不生效。
 
 ## 工具参数绑定
 

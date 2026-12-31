@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Enable `require_independent_review` by default across project, translation and release option catalogs and `audit_translation.py`. Projects that intentionally use single-actor self-review should set `require_independent_review: false` (or pass `--no-require-independent-review`); setting `skip_second_pass_and_review: true` automatically disables the default review requirement unless a review method is also explicitly requested.
+
+- Check cached script records against the exact input and rebuilt bytes. Reject edits outside text records. Compare packed script readback with expected consumer units and an optional independent engine reader, preserving message boundaries.
+
 - Reuse audited page layouts, bound NE change details and verify merged physical archive edits. Preserve the optional addressee in strictly validated text manifests.
 - Index literal terminology and first route visits. Reduce FAT scans, duplicate template decoding, per-glyph comparisons and repeated opcode or encoding checks.
 - Add deterministic public API and whole-command benchmarks with synthetic inputs. See [performance and backend decisions](docs/performance-b8-b15.md).
@@ -41,10 +45,6 @@
 - Support safe replacement of derived outputs, resumable local translation, loopback-only plaintext credentials, protected text layers and validated five-column imports.
 - Unify comparison exit codes (0 equal, 1 different, 2 invalid input). Remove constant report disclaimers while preserving measured results, identities and stage decisions.
 - Move tests and fixtures out of deployed skills. Check the full runtime under strict mypy and expand Ruff, schema, deployment and CLI regression coverage.
-
-- Add opt-in IDA-MCP discovery to `doctor.py`. Check the upstream worker interpreter, pin database calls by instance ID and optionally verify the original input path and SHA-256.
-
-- Replace the bundled IDA-MCP variant with an optional upstream Git submodule pinned to v5.2.0. Retain the reverse-engineering skill, switch its guidance to stdio and explicit instance IDs, and exclude the plugin from toolkit builds, CI and releases.
 
 - Require prose/control separation before translation and structural merging at build time. Add a nullable developer choice for faithful localized adaptation, inherited by configurations and handoffs; structural remapping remains a project-adapter capability.
 

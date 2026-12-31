@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TypedDict
-from collections.abc import Iterable, Iterator, Mapping, Sequence
 
-from pc98_toolkit.font_codec import encode_mapped_text, decode_mapped_text
-from .sjis import (FontToolError, sjis_codec, is_cjk, validate_scalar, jis_to_sjis, sjis_to_jis)
+from pc98_toolkit.font_codec import decode_mapped_text, encode_mapped_text
+
+from .sjis import FontToolError, is_cjk, jis_to_sjis, sjis_codec, sjis_to_jis, validate_scalar
 
 MAP_FORMAT = "pc98_font_map_v1"
 REQUIRED_CHARS_FORMAT = "pc98_required_chars_v1"
@@ -96,10 +97,7 @@ class FontLayout:
         return cell_x + self.glyph_offset_x, cell_y + self.glyph_offset_y
 
     def contains_jis(self, jis1: int, jis2: int) -> bool:
-        return (
-            self.jis1_start <= jis1 <= self.jis1_end
-            and self.jis2_start <= jis2 <= self.jis2_end
-        )
+        return self.jis1_start <= jis1 <= self.jis1_end and self.jis2_start <= jis2 <= self.jis2_end
 
     def to_data(self) -> dict[str, object]:
         data = asdict(self)
@@ -163,9 +161,7 @@ class FontLayout:
                 kwargs[key] = _integer(normalized[key], key)
         missing = allowed - set(kwargs)
         if missing:
-            raise FontToolError(
-                "explicit layout is missing required fields: " + ", ".join(sorted(missing))
-            )
+            raise FontToolError("explicit layout is missing required fields: " + ", ".join(sorted(missing)))
         return cls(**kwargs)  # type: ignore[arg-type]
 
 
@@ -266,9 +262,7 @@ def iter_font_slots(layout: FontLayout, donor_policy: str = "assigned-cjk") -> I
     for jis2 in range(layout.jis2_start, layout.jis2_end + 1):
         for jis1 in range(layout.jis1_start, layout.jis1_end + 1):
             slot = slot_for_jis(layout, jis1, jis2)
-            if donor_policy == "assigned-cjk" and (
-                slot.original is None or not is_cjk(slot.original)
-            ):
+            if donor_policy == "assigned-cjk" and (slot.original is None or not is_cjk(slot.original)):
                 continue
             if donor_policy == "assigned" and slot.original is None:
                 continue
@@ -314,14 +308,7 @@ def _entry_value(entry: Mapping[str, object], current: str, legacy: str) -> obje
     return entry.get(legacy)
 
 
-def font_map_from_data(data: object) -> FontMap:
-    if not isinstance(data, Mapping):
-        raise FontToolError("font map root must be a JSON object")
-    file_format = data.get("format")
-    if file_format != MAP_FORMAT:
-        raise FontToolError(f"unsupported font map format: {file_format!r}")
-    layout = FontLayout.from_data(data.get("layout"))
-    allocation = data.get("allocation", {})
+def _parse_allocation(allocation: object, layout: FontLayout) -> tuple[str, list[bytes]]:
     donor_policy = "assigned-cjk"
     reserved_codes: list[bytes] = []
     if isinstance(allocation, Mapping):
@@ -345,6 +332,17 @@ def font_map_from_data(data: object) -> FontMap:
                 raise FontToolError(f"reserved code is outside the layout: {value!r}")
             if code not in reserved_codes:
                 reserved_codes.append(code)
+    return donor_policy, reserved_codes
+
+
+def font_map_from_data(data: object) -> FontMap:
+    if not isinstance(data, Mapping):
+        raise FontToolError("font map root must be a JSON object")
+    file_format = data.get("format")
+    if file_format != MAP_FORMAT:
+        raise FontToolError(f"unsupported font map format: {file_format!r}")
+    layout = FontLayout.from_data(data.get("layout"))
+    donor_policy, reserved_codes = _parse_allocation(data.get("allocation", {}), layout)
     raw_entries = data.get("entries")
     if not isinstance(raw_entries, list):
         raise FontToolError("font map entries must be a list")
@@ -388,10 +386,7 @@ def font_map_from_data(data: object) -> FontMap:
         bytes_to_char[code] = ch
     collisions = sorted(set(bytes_to_char) & set(reserved_codes))
     if collisions:
-        raise FontToolError(
-            "mapped codes are also reserved: "
-            + ", ".join(code.hex().upper() for code in collisions)
-        )
+        raise FontToolError("mapped codes are also reserved: " + ", ".join(code.hex().upper() for code in collisions))
     return FontMap(
         layout,
         tuple(entries),
@@ -413,23 +408,13 @@ def load_font_map(path: str | Path) -> FontMap:
     return font_map_from_data(data)
 
 
-def build_font_map(
-    characters: Iterable[str],
-    layout: FontLayout,
-    *,
-    existing: FontMap | None = None,
-    donor_policy: str = "assigned-cjk",
-    explicit_targets: Mapping[str, str | bytes] | None = None,
-    reserved_codes: Iterable[str | bytes] | None = None,
-) -> tuple[FontMap, list[str]]:
-    """Stably append characters to a map and return the new map plus additions."""
-    if existing is not None:
-        if existing.layout != layout:
-            raise FontToolError("existing map layout differs from the requested layout")
-        if existing.donor_policy != donor_policy:
-            raise FontToolError("existing map donor policy differs from the requested policy")
-    slots = list(iter_font_slots(layout, donor_policy))
-    by_code = {slot.code: slot for slot in slots}
+def _resolve_build_constraints(
+    existing: FontMap | None,
+    by_code: Mapping[bytes, object],
+    donor_policy: str,
+    explicit_targets: Mapping[str, str | bytes] | None,
+    reserved_codes: Iterable[str | bytes] | None,
+) -> tuple[list[bytes], dict[str, bytes]]:
     reserved: list[bytes] = list(existing.reserved_codes if existing else ())
     for value in reserved_codes or ():
         try:
@@ -455,6 +440,27 @@ def build_font_map(
         if code in reserved:
             raise FontToolError(f"explicit code {code.hex().upper()} is reserved")
         targets[ch] = code
+    return reserved, targets
+
+
+def build_font_map(
+    characters: Iterable[str],
+    layout: FontLayout,
+    *,
+    existing: FontMap | None = None,
+    donor_policy: str = "assigned-cjk",
+    explicit_targets: Mapping[str, str | bytes] | None = None,
+    reserved_codes: Iterable[str | bytes] | None = None,
+) -> tuple[FontMap, list[str]]:
+    """Stably append characters to a map and return the new map plus additions."""
+    if existing is not None:
+        if existing.layout != layout:
+            raise FontToolError("existing map layout differs from the requested layout")
+        if existing.donor_policy != donor_policy:
+            raise FontToolError("existing map donor policy differs from the requested policy")
+    slots = list(iter_font_slots(layout, donor_policy))
+    by_code = {slot.code: slot for slot in slots}
+    reserved, targets = _resolve_build_constraints(existing, by_code, donor_policy, explicit_targets, reserved_codes)
 
     entries = [entry.copy() for entry in (existing.entries if existing else ())]
     char_to_bytes = dict(existing.char_to_bytes if existing else {})
@@ -480,11 +486,7 @@ def build_font_map(
         if ch not in seen:
             requested.append(ch)
             seen.add(ch)
-    unavailable = (
-        set(bytes_to_char)
-        | set(reserved)
-        | {code for ch, code in targets.items() if ch not in char_to_bytes}
-    )
+    unavailable = set(bytes_to_char) | set(reserved) | {code for ch, code in targets.items() if ch not in char_to_bytes}
     automatic = (slot for slot in slots if slot.code not in unavailable)
     added: list[str] = []
     for ch in requested:
@@ -515,8 +517,9 @@ def build_font_map(
     return result, added
 
 
-def encode_text(text: str, font_map: FontMap, *, fallback_encoding: str | None = None,
-                mapping_policy: str = "cjk") -> bytes:
+def encode_text(
+    text: str, font_map: FontMap, *, fallback_encoding: str | None = None, mapping_policy: str = "cjk"
+) -> bytes:
     encoding = sjis_codec(fallback_encoding) if fallback_encoding else font_map.layout.fallback_encoding
     return encode_mapped_text(text, font_map, fallback_encoding=encoding, mapping_policy=mapping_policy)
 

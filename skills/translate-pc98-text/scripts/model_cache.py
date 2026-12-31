@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Project-local, request-bound receipts. CSV order is never a cache identity."""
+
 from __future__ import annotations
 
-from pathlib import Path
 import tempfile
+from pathlib import Path
 from typing import Any
 
 from pc98_toolkit.io import digest, fingerprint, json_bytes, publish_directory, read_json, sha256_file
@@ -30,8 +31,12 @@ class RequestCache:
                 record = read_json(path)
             except ValueError:
                 continue
-            if (isinstance(record, dict) and record.get("format") == "pc98-request-cache-v1"
-                    and isinstance(record.get("ids"), list) and all(isinstance(x, str) for x in record["ids"])):
+            if (
+                isinstance(record, dict)
+                and record.get("format") == "pc98-request-cache-v1"
+                and isinstance(record.get("ids"), list)
+                and all(isinstance(x, str) for x in record["ids"])
+            ):
                 self.slots[tuple(record["ids"])] = (slot, record)
 
     def lookup(self, ids: list[str], request: bytes, evidence: dict[str, Any]) -> tuple[dict[str, Any], bytes | None]:
@@ -42,8 +47,13 @@ class RequestCache:
             slot, old = self.last, {}
         else:
             slot, old = previous
-        identity = {"format": "pc98-request-cache-v1", "ids": ids, "policy": self.policy,
-                    "request_sha256": digest(request), "context_sha256": fingerprint(evidence)}
+        identity = {
+            "format": "pc98-request-cache-v1",
+            "ids": ids,
+            "policy": self.policy,
+            "request_sha256": digest(request),
+            "context_sha256": fingerprint(evidence),
+        }
         receipt = {**identity, "slot": slot}
         request_path = self.out / f"request-{slot:04}.json"
         response_path = self.out / f"response-{slot:04}.json"
@@ -52,8 +62,12 @@ class RequestCache:
         else:
             # Legacy receipts have already passed batch, full-context and endpoint checks.
             matches = old.get("request_sha256") == identity["request_sha256"]
-        if (matches and request_path.is_file() and response_path.is_file()
-                and sha256_file(request_path) == identity["request_sha256"]):
+        if (
+            matches
+            and request_path.is_file()
+            and response_path.is_file()
+            and sha256_file(request_path) == identity["request_sha256"]
+        ):
             raw = response_path.read_bytes()
             if digest(raw) == old.get("response_sha256"):
                 return receipt, raw
@@ -62,9 +76,9 @@ class RequestCache:
     def save(self, receipt: dict[str, Any], request: bytes, response: bytes) -> None:
         number = f"{receipt['slot']:04}"
         with tempfile.TemporaryDirectory(dir=self.out.parent) as temp:
-            stage = Path(temp)/"items"
+            stage = Path(temp) / "items"
             stage.mkdir()
-            (stage/f"request-{number}.json").write_bytes(request)
-            (stage/f"response-{number}.json").write_bytes(response)
-            (stage/f"cache-{number}.json").write_bytes(json_bytes(receipt))
+            (stage / f"request-{number}.json").write_bytes(request)
+            (stage / f"response-{number}.json").write_bytes(response)
+            (stage / f"cache-{number}.json").write_bytes(json_bytes(receipt))
             publish_directory(stage, self.out, replace=True)

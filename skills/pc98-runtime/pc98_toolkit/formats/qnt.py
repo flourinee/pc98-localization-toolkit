@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """QNT RGB and optional alpha planes. The v0 writer preserves native block order."""
+
 import struct
 import zlib
 from collections.abc import Iterator
@@ -61,9 +62,9 @@ def decode_qnt(raw: bytes) -> Raster:
     mask = b""
     if alpha:
         pitch = (w + 1) & ~1
-        mask = inflate(raw[end:end + alpha], limit // 3)
+        mask = inflate(raw[end : end + alpha], limit // 3)
         if len(mask) in (pitch * h, limit // 3):
-            rows = bytearray(mask[:pitch * h])
+            rows = bytearray(mask[: pitch * h])
             if pitch != w:
                 del rows[w::pitch]
             mask = bytes(rows)
@@ -100,8 +101,9 @@ def _encode_template(image: Raster, template: bytes | None, original: Raster | N
         pitch = (w + 1) & ~1
         padded = bytearray(pitch * ((h + 1) & ~1))
         for row in range(h):
-            padded[row * pitch:row * pitch + w] = data[row * w:row * w + w]
+            padded[row * pitch : row * pitch + w] = data[row * w : row * w + w]
         mask = zlib.compress(padded, 9)
-    header = struct.pack("<4s9I8x", b"QNT\0", 0, image.x, image.y, image.width, image.height,
-                         24, 1, len(colors), len(mask))
+    header = struct.pack(
+        "<4s9I8x", b"QNT\0", 0, image.x, image.y, image.width, image.height, 24, 1, len(colors), len(mask)
+    )
     return header + colors + mask

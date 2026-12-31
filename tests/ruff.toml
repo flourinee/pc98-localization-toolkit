@@ -1,0 +1,8 @@
+extend = "../pyproject.toml"
+
+# Fixture modules establish the flat import paths before the toolkit imports.
+[lint.isort]
+section-order = ["future", "standard-library", "third-party", "first-party", "toolkit", "local-folder"]
+
+[lint.isort.sections]
+toolkit = ["pc98_toolkit", "common", "ne_audit", "ne_format", "ne_scan", "ne_tool", "plan_tools"]

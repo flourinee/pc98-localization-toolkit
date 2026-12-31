@@ -1,17 +1,19 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Exercise generated parsers and VM behavior against independent synthetic expectations."""
+
 import copy
 import json
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/localize-game-text-two-pass/scripts"))
-from text_structure import split_text, restore_text
+from text_structure import restore_text, split_text
+
 sys.path.insert(0, str(ROOT / "skills/pc98-runtime"))
 from pc98_toolkit import audit_ops, options, text_manifest
 from pc98_toolkit.engine_adapter import AdapterError
@@ -26,9 +28,15 @@ EXAMPLE = ROOT / "examples/static-interpreter"
 
 
 def rule(name, opcode, operands=(), flow=None, effects=(), **extra):
-    return {"name": name, "kind": extra.pop("kind", "control"), "match": {"hex": opcode},
-            "operands": list(operands), "semantics": {"effects": list(effects), "flow": flow or {"type": "next"}},
-            "evidence": ["fixture"], **extra}
+    return {
+        "name": name,
+        "kind": extra.pop("kind", "control"),
+        "match": {"hex": opcode},
+        "operands": list(operands),
+        "semantics": {"effects": list(effects), "flow": flow or {"type": "next"}},
+        "evidence": ["fixture"],
+        **extra,
+    }
 
 
 class StaticInterpreterTests(unittest.TestCase):
@@ -47,8 +55,13 @@ class StaticInterpreterTests(unittest.TestCase):
         return SpecAdapter(load_spec(self.path), "SCENE.BIN")
 
     def cli(self, *args, script=CLI, expected=0):
-        process = subprocess.run([sys.executable, "-X", "utf8", "-B", str(script), *map(str, args)],
-                                 cwd=self.root, capture_output=True, text=True, encoding="utf-8")
+        process = subprocess.run(
+            [sys.executable, "-X", "utf8", "-B", str(script), *map(str, args)],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
         self.assertEqual(process.returncode, expected, process.stdout + process.stderr)
         return process
 
@@ -63,8 +76,9 @@ class StaticInterpreterTests(unittest.TestCase):
         self.assertEqual(false["state"], {"counter": 1, "elapsed": 0, "choice": False})
         self.assertEqual([e["text"] for e in true["events"] if e["kind"] == "text"], ["YES"])
         self.assertEqual([e["text"] for e in false["events"] if e["kind"] == "text"], ["NO"])
-        self.assertEqual([e["file_offset"] for e in true["events"] if e["kind"] != "wait"],
-                         [0, 2, 4, 12, 17, 23, 25, 20, 22])
+        self.assertEqual(
+            [e["file_offset"] for e in true["events"] if e["kind"] != "wait"], [0, 2, 4, 12, 17, 23, 25, 20, 22]
+        )
         wait = next(e for e in true["events"] if e["kind"] == "wait")
         self.assertEqual(wait["parameters"], {"frames": 2})
         self.assertEqual(true["events"][1]["state_after"]["counter"], 1)
@@ -86,8 +100,16 @@ class StaticInterpreterTests(unittest.TestCase):
         self.assertTrue(result["complete"], result)
         self.assertEqual(result["unreached_offsets"], [])
         edges = {(e["from"], e["to"], e["kind"]) for e in result["edges"]}
-        self.assertTrue({(4, 7, "fallthrough"), (4, 12, "taken"), (17, 23, "call"),
-                         (17, 20, "return_continuation"), (25, 20, "possible_return")} <= edges)
+        self.assertTrue(
+            {
+                (4, 7, "fallthrough"),
+                (4, 12, "taken"),
+                (17, 23, "call"),
+                (17, 20, "return_continuation"),
+                (25, 20, "possible_return"),
+            }
+            <= edges
+        )
 
     def test_middle_of_operand_and_eof_are_not_targets(self):
         for address in (5, len(self.data), 65535):
@@ -104,7 +126,7 @@ class StaticInterpreterTests(unittest.TestCase):
 
     def test_unknown_bytes_remain_explicit_and_cannot_certify_op_audit(self):
         adapter = self.adapter()
-        data = b"\xFF\x00"
+        data = b"\xff\x00"
         result = decode(adapter, data, "SCENE.BIN")
         self.assertFalse(result["ok"])
         self.assertTrue(result["lossless_decode"])
@@ -147,8 +169,14 @@ class StaticInterpreterTests(unittest.TestCase):
         self.assertEqual(self.adapter().parse(b"\x81\x40")[0].kind, "control")
 
     def test_signed_relative_and_big_endian_targets_and_loop_bound(self):
-        self.spec["rules"].append(rule("back", "55", [{"name": "delta", "type": "i16le", "target": {"base": "next"}}],
-                                       {"type": "jump", "target": "delta"}))
+        self.spec["rules"].append(
+            rule(
+                "back",
+                "55",
+                [{"name": "delta", "type": "i16le", "target": {"base": "next"}}],
+                {"type": "jump", "target": "delta"},
+            )
+        )
         adapter = self.adapter()
         data = bytes.fromhex("55fdff")
         self.assertEqual(adapter.parse(data)[0].metadata["parameters"]["delta"], -3)
@@ -157,7 +185,11 @@ class StaticInterpreterTests(unittest.TestCase):
         trace = execute(adapter, data, max_steps=7)
         self.assertEqual((trace["status"], trace["steps"]), ("step_limit", 7))
         self.assertFalse(trace["ok"])
-        self.spec["rules"][-1]["operands"][0] = {"name": "delta", "type": "u16be", "target": {"base": "file", "addend": 1}}
+        self.spec["rules"][-1]["operands"][0] = {
+            "name": "delta",
+            "type": "u16be",
+            "target": {"base": "file", "addend": 1},
+        }
         data = bytes.fromhex("55000200")
         self.assertEqual(execute(self.adapter(), data)["status"], "halted")
         self.spec["rules"][-1]["operands"][0]["target"] = {"base": "instruction", "addend": 3}
@@ -189,6 +221,7 @@ class StaticInterpreterTests(unittest.TestCase):
     def test_integer_and_boolean_expression_semantics(self):
         def calc(op, *args):
             return evaluate({"op": op, "args": list(args)}, {}, {})
+
         self.assertEqual(calc("div", -7, 3), -2)
         self.assertEqual(calc("mod", -7, 3), -1)
         self.assertEqual(calc("shr", -4, 1), -2)
@@ -250,31 +283,46 @@ class StaticInterpreterTests(unittest.TestCase):
         output = self.root / "generated"
         build(self.path, output)
         runtime = self.root / "another-runtime"
-        shutil.copytree(ROOT / "skills/pc98-runtime/pc98_toolkit", runtime / "pc98_toolkit",
-                        ignore=shutil.ignore_patterns("__pycache__"))
-        code = ("import sys, runpy; sys.path.insert(0, " + repr(str(runtime)) + "); "
-                "import pc98_toolkit.static_adapter; runpy.run_path(" + repr(str(output / "adapter.py")) + ")")
-        result = subprocess.run([sys.executable, "-I", "-X", "utf8", "-B", "-c", code],
-                                capture_output=True, text=True, encoding="utf-8")
+        shutil.copytree(
+            ROOT / "skills/pc98-runtime/pc98_toolkit",
+            runtime / "pc98_toolkit",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+        code = (
+            "import sys, runpy; sys.path.insert(0, " + repr(str(runtime)) + "); "
+            "import pc98_toolkit.static_adapter; runpy.run_path(" + repr(str(output / "adapter.py")) + ")"
+        )
+        result = subprocess.run(
+            [sys.executable, "-I", "-X", "utf8", "-B", "-c", code], capture_output=True, text=True, encoding="utf-8"
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_cstrings_fixed_strings_and_raw_bytes(self):
-        self.spec["rules"] = [self.spec["rules"][0], rule("message", "30", [
-            {"name": "tag", "type": "bytes", "length": 2},
-            {"name": "value", "type": "cstring", "terminator_hex": "00"}],
-            kind="text", text={"operand": "value"})]
+        self.spec["rules"] = [
+            self.spec["rules"][0],
+            rule(
+                "message",
+                "30",
+                [
+                    {"name": "tag", "type": "bytes", "length": 2},
+                    {"name": "value", "type": "cstring", "terminator_hex": "00"},
+                ],
+                kind="text",
+                text={"operand": "value"},
+            ),
+        ]
         adapter = self.adapter()
-        data = b"\x30\xF0\xF1hi\x00\x00"
+        data = b"\x30\xf0\xf1hi\x00\x00"
         self.assertEqual(adapter.parse(data)[0].metadata["parameters"]["tag"], "f0f1")
         rebuilt = adapter.rebuild(data, {0: "there"})
-        self.assertEqual(rebuilt, b"\x30\xF0\xF1there\x00\x00")
+        self.assertEqual(rebuilt, b"\x30\xf0\xf1there\x00\x00")
         with self.assertRaisesRegex(AdapterError, "terminator"):
             adapter.rebuild(data, {0: "a\x00b"})
         with self.assertRaisesRegex(AdapterError, "unterminated"):
-            adapter.parse(b"\x30\xF0\xF1hi")
+            adapter.parse(b"\x30\xf0\xf1hi")
         self.spec["rules"][-1]["operands"][-1] = {"name": "value", "type": "string", "length": 2}
         with self.assertRaisesRegex(AdapterError, "fixed string"):
-            self.adapter().rebuild(b"\x30\xF0\xF1hi\x00", {0: "three"})
+            self.adapter().rebuild(b"\x30\xf0\xf1hi\x00", {0: "three"})
 
     def test_address_bearing_streams_require_explicit_project_relocation(self):
         adapter = self.adapter()
@@ -317,8 +365,16 @@ class StaticInterpreterTests(unittest.TestCase):
         for item in receipt["outputs"]:
             self.assertEqual(sha256_file(output / item["path"]), item["sha256"])
         trace_path = self.root / "trace.json"
-        self.cli("run", "--input", self.model / "SCENE.BIN", "--state", self.model / "true-state.json",
-                 "--output", trace_path, script=output / "adapter.py")
+        self.cli(
+            "run",
+            "--input",
+            self.model / "SCENE.BIN",
+            "--state",
+            self.model / "true-state.json",
+            "--output",
+            trace_path,
+            script=output / "adapter.py",
+        )
         self.assertEqual(read_json(trace_path)["state"]["counter"], 6)
         master = text_manifest.create(decode(adapter, self.data, "SCENE.BIN"), self.model)
         master_path = self.root / "master.json"
@@ -330,8 +386,9 @@ class StaticInterpreterTests(unittest.TestCase):
         self.assertTrue(audit_ops.validate_report(report_path, master)["ok"])
         (self.model / "evidence.md").write_text("Changed evidence", encoding="utf-8")
         self.assertFalse(audit_ops.validate_report(report_path, master)["ok"])
-        failed = self.cli("run", "--input", self.model / "SCENE.BIN", "--output", trace_path,
-                          script=output / "adapter.py", expected=2)
+        failed = self.cli(
+            "run", "--input", self.model / "SCENE.BIN", "--output", trace_path, script=output / "adapter.py", expected=2
+        )
         self.assertIn("evidence fingerprint", failed.stderr)
 
     def test_generated_profile_audits_restored_translation_bytes(self):
@@ -376,8 +433,16 @@ class StaticInterpreterTests(unittest.TestCase):
         self.adapter()
         for command in ("decode", "cfg", "run"):
             output = self.root / (command + ".json")
-            result = self.cli(command, "--spec", self.path, "--input", self.model / "SCENE.BIN",
-                              "--output", output, expected=1 if command == "run" else 0)
+            result = self.cli(
+                command,
+                "--spec",
+                self.path,
+                "--input",
+                self.model / "SCENE.BIN",
+                "--output",
+                output,
+                expected=1 if command == "run" else 0,
+            )
             self.assertEqual(json.loads(result.stdout)["ok"], command != "run")
             report = read_json(output)
             roles = {item["role"] for item in report["inputs"]}
@@ -388,15 +453,39 @@ class StaticInterpreterTests(unittest.TestCase):
 
     def test_configured_spec_supports_offline_execution_and_cli_override(self):
         config = self.root / "config.json"
-        atomic_json(config, {"format": options.CONFIG_FORMAT, "skill": "build-pc98-text-toolchain",
-                             "options": {"allow_runtime_checks": False}, "context": {"op_spec": str(self.path)}})
+        atomic_json(
+            config,
+            {
+                "format": options.CONFIG_FORMAT,
+                "skill": "build-pc98-text-toolchain",
+                "options": {"allow_runtime_checks": False},
+                "context": {"op_spec": str(self.path)},
+            },
+        )
         trace = self.root / "trace.json"
-        self.cli("run", "--input", self.model / "SCENE.BIN", "--state", self.model / "true-state.json",
-                 "--output", trace, "--config", config)
+        self.cli(
+            "run",
+            "--input",
+            self.model / "SCENE.BIN",
+            "--state",
+            self.model / "true-state.json",
+            "--output",
+            trace,
+            "--config",
+            config,
+        )
         self.assertEqual(read_json(trace)["state"]["counter"], 6)
         self.cli("build", "--out-dir", self.root / "generated", "--config", config)
-        self.cli("build", "--out-dir", self.root / "invalid", "--config", config,
-                 "--spec", self.model / "true-state.json", expected=2)
+        self.cli(
+            "build",
+            "--out-dir",
+            self.root / "invalid",
+            "--config",
+            config,
+            "--spec",
+            self.model / "true-state.json",
+            expected=2,
+        )
         self.assertFalse((self.root / "invalid").exists())
 
 

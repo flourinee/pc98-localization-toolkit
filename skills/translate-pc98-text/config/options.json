@@ -5,7 +5,7 @@
     "translation_subagents": {
       "type": "boolean",
       "default": true,
-      "description": "允许执行者按任务需要使用翻译或校对子代理；false 由主执行者工作，不自动要求独立审校。",
+      "description": "允许执行者按任务需要使用翻译或校对子代理；false 由主执行者工作，独立审校需配合本地模型初翻、外部审阅者或显式关闭。",
       "used_by": "翻译执行计划 / 共享翻译交接 / audit_translation.py"
     },
     "skip_second_pass_and_review": {
@@ -241,8 +241,8 @@
     },
     "require_independent_review": {
       "type": "boolean",
-      "default": false,
-      "description": "要求实际审阅者与翻译者不同；允许子代理本身不产生此要求。",
+      "default": true,
+      "description": "要求实际审阅者与翻译者不同；默认开启，跳过校对时不生效。",
       "used_by": "审校契约 / audit_translation.py / 项目工作流"
     },
     "require_full_read": {
@@ -419,7 +419,7 @@
     "游戏原文全部提取并确认完整性前，翻译阶段保持 blocked（full-source-extraction-incomplete）。",
     "翻译前按引擎语法分离正文与控制符，开始生成译文前向开发者确认 allow_localized_adaptation。",
     "PC-98 保留 translation_draft / translation_second / translation_final；一遍译文与校对采用文本分别存入 draft/final，second 仅保留历史或用户另行要求的额外翻译，不复制校对结果填充。",
-    "一次翻译完成忠实、角色、自然表达与原作文风四项要求，校对逐项验收并核验严格退让依据；额外翻译和独立审校仅在用户另行明确要求时启用。",
+    "一次翻译完成忠实、角色、自然表达与原作文风四项要求，校对默认由独立审阅者逐项验收；额外翻译仅在用户明确要求时启用。",
     "补译与模型输出保持源指纹与行基线校验。",
     "最终编码文本需通过术语、占位符、编码字节数与 OP 静态一致性检查。"
   ]

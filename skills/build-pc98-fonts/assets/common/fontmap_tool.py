@@ -5,26 +5,32 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from collections.abc import Sequence
-
 
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from common.collector import CharacterCollector as CharacterCollector
+from common.font_commands import (
+    command_build_map,
+    command_collect,
+    command_decode,
+    command_encode,
+    command_inspect,
+    command_render,
+    command_verify,
+)
+from common.glyph_render import render_glyph_mask as render_glyph_mask
 from common.pc98_font import (  # noqa: E402
     FontToolError,
 )
 
 
-from common.collector import CharacterCollector as CharacterCollector
-from common.glyph_render import render_glyph_mask as render_glyph_mask
-from common.font_commands import (
-    command_collect, command_build_map, command_encode, command_decode, command_render, command_verify, command_inspect,
-)
-
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__)
+    from pc98_toolkit.options import ConfiguredParser
+
+    parser = ConfiguredParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     collect = subparsers.add_parser("collect", help="collect characters from translated assets")
@@ -34,7 +40,11 @@ def build_parser() -> argparse.ArgumentParser:
     collect.add_argument("--text", action="append", default=[], help="plain UTF-8 text; repeatable")
     collect.add_argument("--literal", action="append", default=[], help="literal final text")
     collect.add_argument("--field", action="append", default=[], help="target field; repeatable")
-    collect.add_argument("--all-json-strings", action=argparse.BooleanOptionalAction, help="collect every JSON string except source fields")
+    collect.add_argument(
+        "--all-json-strings",
+        action=argparse.BooleanOptionalAction,
+        help="collect every JSON string except source fields",
+    )
     collect.add_argument("--encoding", default="shift_jis", help="native fallback codec")
     collect.add_argument(
         "--selection",
@@ -130,9 +140,11 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "pc98-runtime"))
     from pc98_options import configured_args
+
     args = configured_args(build_parser(), "build-pc98-fonts", "fontmap_tool.py", argv)
     try:
-        return args.func(args)
+        handler: Callable[[argparse.Namespace], int] = args.func
+        return handler(args)
     except (FontToolError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

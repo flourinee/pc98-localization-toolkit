@@ -4,6 +4,7 @@
 Loaders/explicit validators establish these shapes. Core callers preserve them;
 annotations do not perform runtime validation or change serialized identities.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Literal, NotRequired, Protocol, Required, TypedDict
@@ -13,16 +14,16 @@ from .errors import ManifestError
 if TYPE_CHECKING:
     from .engine_adapter import EngineAdapter
 
-StageStatus = Literal['pending', 'in_progress', 'complete', 'blocked', 'stale']
-TextScope = Literal['editable', 'structural', 'resource_key', 'empty', 'out_of_scope']
-CsvLayout = Literal['full', 'minimal']
+StageStatus = Literal["pending", "in_progress", "complete", "blocked", "stale"]
+TextScope = Literal["editable", "structural", "resource_key", "empty", "out_of_scope"]
+CsvLayout = Literal["full", "minimal"]
 
 
 def check_fields(data: dict[str, Any], contract: type, location: str) -> None:
     """Close a manifest object over its TypedDict fields, including inherited and optional names."""
     allowed = contract.__annotations__.keys()
     if not data.keys() <= allowed:
-        unknown = ', '.join(sorted(map(str, data.keys() - allowed)))
+        unknown = ", ".join(sorted(map(str, data.keys() - allowed)))
         raise ManifestError(f"{location}: unknown fields: {unknown}")
 
 
@@ -60,6 +61,7 @@ class TextFile(TypedDict):
     size: int
     sha256: str
     records: list[Record | TextRecord]
+    consumer: NotRequired[dict[str, Any]]
 
 
 class EffectiveRecord(TextRecord):
@@ -71,6 +73,7 @@ class EffectiveRecord(TextRecord):
 class TextManifest(TypedDict):
     format: str
     adapter_id: str
+    adapter_version: NotRequired[str]
     files: list[TextFile]
     context: NotRequired[dict[str, Any]]
     translation_imports: NotRequired[list[dict[str, Any]]]
@@ -85,7 +88,7 @@ class RunOptions(TypedDict, total=False):
     extract_cg: bool
     build_hdi_image: bool
     enable_project_vcs: bool
-    font_deployment: Literal['emulator', 'embedded']
+    font_deployment: Literal["emulator", "embedded"]
 
 
 class ReviewRequirements(TypedDict, total=False):
@@ -95,13 +98,13 @@ class ReviewRequirements(TypedDict, total=False):
 
 
 class TranslationContract(TypedDict):
-    text_control_separation: Literal['required']
-    control_merge: Literal['project-adapter-at-build']
+    text_control_separation: Literal["required"]
+    control_merge: Literal["project-adapter-at-build"]
     allow_localized_adaptation: bool | None
     developer_choice_required: bool
     developer_question: str
-    source_correspondence: Literal['pending', 'source-units', 'explicit-mapping']
-    structural_changes: Literal['project-adapter-only']
+    source_correspondence: Literal["pending", "source-units", "explicit-mapping"]
+    structural_changes: Literal["project-adapter-only"]
 
 
 class ProjectInfo(TypedDict):

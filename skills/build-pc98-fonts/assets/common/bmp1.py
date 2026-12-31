@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 from __future__ import annotations
 
-from pathlib import Path
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import Any
+
+from pc98_toolkit.io import atomic_write
+from pc98_toolkit.native import resolve
 
 from .font_map import FontLayout, FontMap
 from .sjis import FontToolError
-from pc98_toolkit.io import atomic_write
-from pc98_toolkit.native import resolve
+
 
 class Bmp1Image:
     """Mutable uncompressed 1-bpp BMP that preserves all non-pixel bytes."""
@@ -73,8 +75,7 @@ class Bmp1Image:
     def require_layout(self, layout: FontLayout) -> None:
         if (self.abs_width, self.abs_height) != (layout.image_width, layout.image_height):
             raise FontToolError(
-                f"BMP is {self.abs_width}x{self.abs_height}; layout expects "
-                f"{layout.image_width}x{layout.image_height}"
+                f"BMP is {self.abs_width}x{self.abs_height}; layout expects {layout.image_width}x{layout.image_height}"
             )
 
     def _row_offset(self, y: int) -> int:
@@ -127,7 +128,7 @@ class Bmp1Image:
     def ink_row(self, y: int) -> int:
         offset = self._row_offset(y)
         size = (self.abs_width + 7) // 8
-        bits = int.from_bytes(self.data[offset:offset + size], "big") >> (size * 8 - self.abs_width)
+        bits = int.from_bytes(self.data[offset : offset + size], "big") >> (size * 8 - self.abs_width)
         return bits if self.black_bit else bits ^ ((1 << self.abs_width) - 1)
 
     def mask_difference(self, x: int, y: int, width: int, rows: Sequence[Sequence[bool]]) -> int:
@@ -154,8 +155,12 @@ class Bmp1Image:
 
 def _pixels(image: Bmp1Image) -> tuple[bytes, int, bool, bool]:
     start = image.pixel_offset
-    return (bytes(memoryview(image.data)[start:start + image.stride * image.abs_height]),
-            image.stride, image.height > 0, bool(image.black_bit))
+    return (
+        bytes(memoryview(image.data)[start : start + image.stride * image.abs_height]),
+        image.stride,
+        image.height > 0,
+        bool(image.black_bit),
+    )
 
 
 def _bitmap_backend() -> Callable[..., Any] | None:
@@ -180,14 +185,23 @@ def verify_bmp(
         positions = [(e["glyph_x"], e["glyph_y"]) for e in font_map.entries]
         try:
             indices, changed, outside = fn(
-                _pixels(rendered), _pixels(template) if template is not None else None,
-                rendered.abs_width, rendered.abs_height, font_map.layout.glyph_width,
-                font_map.layout.glyph_height, positions)
+                _pixels(rendered),
+                _pixels(template) if template is not None else None,
+                rendered.abs_width,
+                rendered.abs_height,
+                font_map.layout.glyph_width,
+                font_map.layout.glyph_height,
+                positions,
+            )
         except ValueError as exc:
             raise FontToolError(str(exc)) from exc
-        return {"ok": not indices and outside == 0, "mapped_glyphs": len(font_map),
-                "empty_glyphs": [font_map.entries[i]["char"] for i in indices],
-                "changed_pixels": changed, "outside_glyph_changes": outside}
+        return {
+            "ok": not indices and outside == 0,
+            "mapped_glyphs": len(font_map),
+            "empty_glyphs": [font_map.entries[i]["char"] for i in indices],
+            "changed_pixels": changed,
+            "outside_glyph_changes": outside,
+        }
 
     empty: list[str] = []
     width, height = rendered.abs_width, rendered.abs_height
@@ -199,7 +213,7 @@ def verify_bmp(
         if x < 0 or y < 0 or x + gw > width or y + gh > height:
             raise FontToolError("glyph outside bitmap")
         mask = ((1 << gw) - 1) << (width - x - gw)
-        if not any(row & mask for row in ink[y:y + gh]):
+        if not any(row & mask for row in ink[y : y + gh]):
             empty.append(entry["char"])
         if template is not None:
             for i in range(y, y + gh):
