@@ -37,6 +37,7 @@ from .options import (
     validate_project_options,
 )
 from .project_vcs import ensure as ensure_project_vcs
+from .stage_evidence import StageChecks
 
 FORMAT = "pc98-localization-project-v2"
 LEGACY = "pc98-localization-project-v1"
@@ -179,6 +180,8 @@ def validate_shape(data: object) -> None:
     if not legacy:
         check_fields(data, ProjectManifest, "project manifest")
         check_fields(project, ProjectInfo, "project")
+        if project.get("evidence_policy", "strict") not in ("strict", "trust-ai"):
+            raise ManifestError("请选择 strict 或 trust-ai")
         omitted = project.get("omitted_checks", [])
         if (
             not isinstance(omitted, list)
@@ -390,6 +393,8 @@ def create(
     run_options: Mapping[str, Any] | None = None,
     project_root: str | Path | None = None,
     svn_repository: str | Path | None = None,
+    *,
+    evidence_policy: str | None = None,
 ) -> ProjectManifest:
     if not name:
         raise ManifestError("project.name is required")
@@ -411,6 +416,10 @@ def create(
         raise ManifestError("empty stage graph after applying options")
     validate_graph(dependencies)
     project: ProjectInfo = {"name": name, "created_utc": now(), "workflow": workflow}
+    policy = (run_options or {}).get("evidence_policy", "strict") if evidence_policy is None else evidence_policy
+    if policy not in ("strict", "trust-ai"):
+        raise ManifestError("请选择 strict 或 trust-ai")
+    project["evidence_policy"] = policy
     if run_options is not None:
         project.update({"run_options": selected, "omitted_checks": omitted, "completion_scope": "selected-stages-only"})
         project["translation_options"] = {k: run_options[k] for k in TRANSLATION_OPTION_KEYS if k in run_options}
@@ -563,8 +572,9 @@ def _stale_stages(
     invalid: set[str],
     *,
     op_failed: bool,
+    manifest: str | Path,
 ) -> dict[str, str]:
-    stale = {}
+    stale: dict[str, str] = {}
     for name, parents in dependencies.items():
         stage = data["stages"][name]
         if stage["status"] == "stale":
@@ -591,6 +601,18 @@ def _stale_stages(
         for name in ("pack", "parser_verify", "op_verify", "release"):
             if name in data["stages"] and data["stages"][name]["status"] == "complete":
                 stale.setdefault(name, "OP static evidence missing, failed or stale")
+    if data["format"] == FORMAT and data["project"].get("evidence_policy", "strict") == "strict":
+        checks = StageChecks(data, Path(manifest))
+        for name, stage in data["stages"].items():
+            if stage["status"] == "complete" and name not in stale:
+                issue = checks.problem(name, stage["evidence"])
+                if issue:
+                    stale[name] = issue
+    _propagate_stale(data, dependencies, stale)
+    return stale
+
+
+def _propagate_stale(data: ProjectManifest, dependencies: dict[str, list[str]], stale: dict[str, str]) -> None:
     changed = True
     while changed:
         changed = False
@@ -602,13 +624,13 @@ def _stale_stages(
             ):
                 stale[name] = "upstream dependency has invalid evidence"
                 changed = True
-    return stale
 
 
 def _verify_current(data: ProjectManifest, manifest: str | Path) -> ProjectReport:
     actual, problems, invalid, ops = _project_evidence(data, manifest)
-    stale = _stale_stages(data, graph(data), actual, invalid, op_failed=not ops["ok"])
+    stale = _stale_stages(data, graph(data), actual, invalid, op_failed=not ops["ok"], manifest=manifest)
     complete = all(v["status"] == "complete" for v in data["stages"].values())
+    policy = data["project"].get("evidence_policy", "strict") if data["format"] == FORMAT else "legacy"
     return {
         "format": data["format"],
         "artifacts": len(data["artifacts"]),
@@ -619,6 +641,8 @@ def _verify_current(data: ProjectManifest, manifest: str | Path) -> ProjectRepor
         "ready": not problems and not stale and complete and ops["ok"],
         "op_static": ops,
         "omitted_checks": data["project"].get("omitted_checks", []),
+        "evidence_policy": policy,
+        "stage_checks_skipped": list(data["stages"]) if policy != "strict" else [],
     }
 
 
@@ -726,7 +750,7 @@ def _batch_candidate(
                     raise ManifestError(f"source {parent} is stale")
         if role in edits and role in invalid:
             raise ManifestError(f"artifact {role} changed during registration")
-    stale = _stale_stages(candidate, graph(candidate), actual, invalid, op_failed=not ops["ok"])
+    stale = _stale_stages(candidate, graph(candidate), actual, invalid, op_failed=not ops["ok"], manifest=manifest)
     _mark_stale(candidate, stale)
     return candidate, stamps
 
@@ -769,7 +793,7 @@ def set_stage(
     )
     stage.pop("invalidated_reason", None)
     candidate: ProjectManifest = {**data, "stages": {**data["stages"], name: stage}}
-    stale = _stale_stages(candidate, dependencies, actual, invalid, op_failed=not ops["ok"])
+    stale = _stale_stages(candidate, dependencies, actual, invalid, op_failed=not ops["ok"], manifest=manifest)
     if status == "complete" and name in stale:
         raise ManifestError(f"{name}: {stale[name]}")
     data["stages"][name] = stage
@@ -782,7 +806,7 @@ def migrate(data: ProjectManifest, manifest: str | Path) -> ProjectManifest:
     _validate(data)
     actual, problems, invalid = _inspect_artifacts(data, manifest)
     # v1 has no OP gate. Historical completions are invalidated below, never approved.
-    stale = _stale_stages(data, DEPENDENCIES, actual, invalid, op_failed=False)
+    stale = _stale_stages(data, DEPENDENCIES, actual, invalid, op_failed=False, manifest=manifest)
     if problems or stale:
         raise ManifestError(f"legacy integrity failed: {problems}, {stale}")
     result = copy.deepcopy(data)
@@ -814,6 +838,9 @@ def main() -> int:
     q.add_argument("--name", required=True)
     q.add_argument("--workflow", choices=WORKFLOWS, default="localization")
     q.add_argument("--stages-file", type=Path)
+    q.add_argument(
+        "--evidence-policy", choices=("strict", "trust-ai"), help="strict 逐阶段核验证据，trust-ai 只执行原有检查"
+    )
     q.add_argument("--force", action="store_true")
     q.add_argument("--project-root", type=Path)
     q.add_argument("--svn-repository", type=Path)
@@ -851,6 +878,7 @@ def main() -> int:
                 a.pc98_options or None,
                 a.project_root or a.manifest.parent,
                 a.svn_repository,
+                evidence_policy=a.evidence_policy,
             )
             atomic_json(a.manifest, data, overwrite=a.force)
         else:

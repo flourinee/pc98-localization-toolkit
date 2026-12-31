@@ -38,6 +38,7 @@
     "gap_target_field": "translation_final",
     "gap_project_name": null,
     "enable_project_vcs": false,
+    "evidence_policy": "strict",
     "project_vcs_backend": "auto",
     "text_csv_layout": "full",
     "require_two_pass": false,

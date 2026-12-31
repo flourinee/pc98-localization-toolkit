@@ -707,7 +707,11 @@ class FontDeploymentTests(unittest.TestCase):
                 "release": ["font_verify", "audio"],
             }
             data = projects.create(
-                "embedded invalidation", "font", dependencies=graph, run_options={"font_deployment": "embedded"}
+                "embedded invalidation",
+                "font",
+                dependencies=graph,
+                run_options={"font_deployment": "embedded"},
+                evidence_policy="trust-ai",
             )
             paths = {}
             for stage in ("baseline", "font", "font_embedded", "font_verify", "audio", "release"):
