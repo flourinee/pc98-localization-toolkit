@@ -120,6 +120,8 @@ def _brief(report: Mapping[str, Any], sha: str, location: Path, counts: Counter[
         "counts": dict(counts),
         "first_issues": first,
     }
+    if "evidence_policy" in report:
+        summary["evidence_policy"] = report["evidence_policy"]
     for name in ("rows", "cases", "positions", "artifacts", "steps", "samples", "checked"):
         if type(report.get(name)) is int:
             summary[name] = report[name]

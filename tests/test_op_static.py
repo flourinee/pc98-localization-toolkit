@@ -491,7 +491,7 @@ class OpReportTests(unittest.TestCase):
             "running": ["custom"],
             "side": [],
         }
-        data = suite.projects.create("fixture", dependencies=graph)
+        data = suite.projects.create("fixture", dependencies=graph, evidence_policy="trust-ai")
         report = suite.make_op_report(self.root, self.data)
         for role, source in [
             ("text_manifest", self.master),
@@ -518,7 +518,9 @@ class OpReportTests(unittest.TestCase):
     def test_release_gate_rejects_missing_or_stale_op_evidence(self):
         path = self.root / "project.json"
         data = suite.projects.create(
-            "fixture", dependencies={"baseline": [], "parser_verify": ["baseline"], "release": ["parser_verify"]}
+            "fixture",
+            dependencies={"baseline": [], "parser_verify": ["baseline"], "release": ["parser_verify"]},
+            evidence_policy="trust-ai",
         )
         suite.projects.add_artifact(data, path, "text_manifest", self.master)
         suite.projects.set_stage(data, path, "baseline", "complete", ["text_manifest"])

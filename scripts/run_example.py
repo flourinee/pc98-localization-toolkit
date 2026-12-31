@@ -67,7 +67,8 @@ def run(output, skills=None):
     original_file = example / "original" / "SCENE.BIN"
     original_hash = sha256(original_file)
     original = original_file.read_bytes()
-    adapter.verify_rebuild(original, adapter.rebuild(original, {}), no_edit=True)
+    roundtrip = adapter.rebuild(original, {})
+    adapter.verify_rebuild(original, roundtrip, no_edit=True)
     records = []
     for token in adapter.parse(original):
         record = {
@@ -235,30 +236,62 @@ def run(output, skills=None):
     )
     project = load_module("project_manifest", skills / "build-pc98-release" / "scripts" / "project_manifest.py")
     manifest_path = output / "project.json"
-    graph = {
-        "baseline": [],
-        "extract": ["baseline"],
-        "translate": ["extract"],
-        "font": ["translate"],
-        "pack": ["translate"],
-        "verify": ["font", "pack"],
+    from pc98_toolkit.gap_scan import scan
+
+    write_json(
+        output / "inventory.json", {"format": "pc98-source-inventory-v1", "streams": {original_file.name: "baseline"}}
+    )
+    source_files = {
+        "source_inventory": output / "inventory.json",
+        "engine_spec": example / "adapter.py",
+        "source_text_manifest": output / "text-manifest.initial.json",
     }
+    write_json(
+        output / "coverage.json",
+        {
+            "format": "pc98-extraction-coverage-v1",
+            "ok": True,
+            "inputs": {role: sha256(file) for role, file in source_files.items()},
+            "unresolved": [],
+            "roundtrip_sha256": {original_file.name: text.digest(roundtrip)},
+        },
+    )
+    write_json(output / "gaps.json", scan(master))
+    stages = {
+        "baseline": ["baseline"],
+        "extract": ["source_inventory", "source_text_manifest", "extraction_coverage"],
+        "terminology": ["terminology"],
+        "translate": ["text_manifest"],
+        "review": ["text_manifest", "terminology", "review_ledger"],
+        "translation_gaps": ["text_manifest", "translation_gaps"],
+        "font": ["font", "font_map", "font_report"],
+        "pack": ["op_static_report"],
+        "verify": ["verify"],
+    }
+    graph = {stage: list(stages)[max(0, i - 1) : i] for i, stage in enumerate(stages)}
     data = project.create("Synthetic PX98 example", dependencies=graph)
     artifacts = [
         ("baseline", original_file, []),
-        ("extract", output / "text-manifest.initial.json", ["baseline"]),
-        ("translate", output / "text-manifest.json", ["extract"]),
-        ("text_manifest", output / "text-manifest.json", ["extract"]),
-        ("font", output / "glyphs" / "glyphs.json", ["translate"]),
-        ("pack", output / "SCENE.rebuilt.bin", ["translate"]),
+        ("source_inventory", source_files["source_inventory"], ["baseline"]),
+        ("engine_spec", source_files["engine_spec"], []),
+        ("source_text_manifest", source_files["source_text_manifest"], ["source_inventory", "engine_spec"]),
+        ("extraction_coverage", output / "coverage.json", list(source_files)),
+        ("text_manifest", output / "text-manifest.json", ["source_text_manifest"]),
+        ("terminology", example / "terminology.json", []),
+        ("review_ledger", output / "reviews.json", ["text_manifest", "terminology"]),
+        ("translation_gaps", output / "gaps.json", ["text_manifest"]),
+        ("font_map", output / "font-map.json", ["text_manifest"]),
+        ("font", output / "glyphs" / "glyphs.bin", ["font_map"]),
+        ("font_report", output / "glyphs" / "glyphs.json", ["font"]),
+        ("pack", output / "SCENE.rebuilt.bin", ["text_manifest"]),
         ("op_static_report", output / "op-audit.json", ["text_manifest", "pack"]),
         ("verify", output / "translation-audit.json", ["font", "pack", "op_static_report"]),
     ]
-    for role, path, sources in artifacts:
-        project.add_artifact(data, manifest_path, role, path, sources)
-    for role, _, _ in artifacts:
-        if role in data["stages"]:
-            project.set_stage(data, manifest_path, role, "complete", [role])
+    project.add_artifacts(
+        data, manifest_path, [{"role": role, "path": path, "sources": sources} for role, path, sources in artifacts]
+    )
+    for stage, evidence in stages.items():
+        project.set_stage(data, manifest_path, stage, "complete", evidence)
     project.atomic_json(manifest_path, data)
     verification = project.verify(data, manifest_path)
     if not verification["ready"] or sha256(original_file) != original_hash:
