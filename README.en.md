@@ -11,9 +11,13 @@
 
 Localize **PC-98 DOS and Windows 3.x (Win16) games** with 14 agent skills and a Python CLI. Extract game scripts, translate and proofread dialogue, preview text layout, and build both DOS and Win16 game files from a single reviewed translation table. After repacking, the toolkit re-parses the rebuilt binaries to verify opcodes, jump targets, and size limits.
 
-**[v0.5.1 release](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.1)** · [cpp20 source ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.1/pc98-localization-toolkit-0.5.1.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.1/SHA256SUMS) · [Upgrade guide](docs/migration.md)
+**[v0.5.2 release](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.2)** · [cpp20 source ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.2/pc98-localization-toolkit-0.5.2.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.2/SHA256SUMS) · [Upgrade guide](docs/migration.md)
 
-## New in 0.5.1
+## New in 0.5.2
+
+On Windows, [GARbro](#garbro) can list archive entries, extract selected files, export PNGs and cross-check ALD entries and payloads. Source archives stay read-only. This branch uses the optional pythonnet package and requires no compiler. Supply your own trusted DLLs. See the [upgrade guide](docs/migration.md#updating-to-052).
+
+## Start a localization project
 
 Start with `python skills/pc98-runtime/pc98_options.py init --preset standard --out-dir work/options`. Use `poc` for a static trial, `release` for delivery checks or `trust-ai` to keep the previous project checks. To allow self-review, add `--review self`. See [stage checks](skills/build-pc98-release/references/stage-checks.md), [opcode triage](skills/build-pc98-text-toolchain/references/static-interpreter.md) and [parallel translation](skills/translate-pc98-text/references/parallel-translation.md).
 
@@ -31,7 +35,7 @@ The [offline walkthrough](docs/workflows-0.5.md) demonstrates sliding context wi
 
 Install Python 3.11 or newer. The bundled examples ship synthetic scripts, translations, and licensed bitmap fonts, so they run completely offline without a game disc, IDA, an emulator, or a C++ compiler.
 
-Current branch **python**. Clone this branch to use the Python-only source tree. The v0.5.1 release ZIP comes from `cpp20` and also runs with Python alone.
+Current branch **python**. Clone this branch to use the Python-only source tree. The v0.5.2 release ZIP comes from `cpp20` and also runs with Python alone.
 
 ```sh
 git clone --branch python https://github.com/flourinee/pc98-localization-toolkit.git
@@ -115,7 +119,7 @@ The Tk editor confirms the current row with `Ctrl+Enter` and exports to a fresh 
 
 | Branch | Purpose |
 |---|---|
-| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | Recommended branch for daily work and the source for v0.5.1. Includes the optional C++20 native accelerator. |
+| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | Recommended branch for daily work and the source for v0.5.2. Includes the optional C++20 native accelerator. |
 | [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | Python-only branch with the same localization commands and no C++ source or build steps. |
 | [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | Experimental C++26 branch using `<meta>` static reflection for record field names and tuple conversion. |
 
@@ -200,9 +204,11 @@ Bundled synthetic tests verify toolkit behavior; each game project still needs i
 
 ## GARbro
 
-**Optional, Windows only.** Use the [built-in image tools](skills/rebuild-pc98-images/references/alicesoft-formats.md) for known formats. GARbro can inspect unfamiliar archives and independently check ALD files. Use a current branch checkout. This feature arrived after v0.5.1.
+**Optional, Windows only.** Use the [built-in image tools](skills/rebuild-pc98-images/references/alicesoft-formats.md) for known formats. GARbro can inspect unfamiliar archives and independently check ALD files. This feature is available from v0.5.2.
 
 **1. Run a self-test.** Extract the [GARbro v1.5.44 portable release](https://github.com/morkt/GARbro/releases/tag/v1.5.44) and point `$reader` to the folder containing `GameRes.dll`, `ArcFormats.dll` and their dependencies. Use only trusted plugins. You need .NET Framework 4.6 or newer and WPF. Install the optional pythonnet package in the same virtual environment. This branch runs the reader in a separate Python process without compiling code.
+
+To inspect or build the pinned upstream source, run `git submodule update --init -- components/garbro` from a Git checkout. Skip this step if you already have the DLLs.
 
 Run these PowerShell commands from the repository root. The self-test creates a temporary archive without using game files.
 
@@ -243,7 +249,7 @@ The [python CI workflow](https://github.com/flourinee/pc98-localization-toolkit/
 
 ## Versions and releases
 
-[v0.5.1](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.1) is tagged on `cpp20`. Both the release notes and `SOURCE_MANIFEST.json` record the exact Git commit. Place the release ZIP and `SHA256SUMS` together in a folder such as `dist/` and verify them from the repository root:
+[v0.5.2](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.2) is tagged on `cpp20`. Both the release notes and `SOURCE_MANIFEST.json` record the exact Git commit. Place the release ZIP and `SHA256SUMS` together in a folder such as `dist/` and verify them from the repository root:
 
 ```sh
 python scripts/build_release.py --verify-dir dist
