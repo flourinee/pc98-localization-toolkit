@@ -75,3 +75,5 @@
 - 一次翻译完成全部四项质量要求，校对逐项验收语言差异处理、全文风格及严格退让门槛和顺序；有限退让单列，单列未决项及处理依据。
 - 最终编码文本需通过术语、占位符、编码字节数与 OP 静态一致性检查。
 - 模型候选写回时核对原文指纹和当前译文基线。
+
+分片时用 [export --shards 和 merge](parallel-translation.md)。merge 与 import 共用 overrides 和 placeholder_regex。

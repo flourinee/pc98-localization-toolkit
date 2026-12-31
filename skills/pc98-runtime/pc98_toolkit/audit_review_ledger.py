@@ -19,6 +19,13 @@ FINDINGS = {"pass", "needs_work", "pending"}
 SHA256 = re.compile(r"[0-9a-fA-F]{64}\Z")
 
 
+def independent(record: dict[str, Any]) -> bool:
+    left, right = record.get("translation_agent"), record.get("review_agent")
+    if not isinstance(left, str) or not isinstance(right, str) or not left.strip() or not right.strip():
+        return False
+    return left.strip().casefold() != right.strip().casefold()
+
+
 def text_hash(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
