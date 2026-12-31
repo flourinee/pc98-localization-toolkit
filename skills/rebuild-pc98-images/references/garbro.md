@@ -2,35 +2,32 @@
 
 遇到工具链暂时不认识的单文件封包，先列目录，再挑几项导出。手里已有 ALD 时，也可以用两套读取器核对同一份文件。
 
-## 需要查看或编译 GARbro 源码时
+## 安装器自动准备 DLL
 
-在工具链的 Git 工作区根目录执行下面两条命令。直接使用现成 DLL 时可跳过这一步。
+Windows 安装含图像技能的工具集时，默认启用 `--garbro auto`。请先准备 MSBuild 和 .NET Framework 4.7 至 4.8.1 目标包。使用时由 .NET Framework 自带的 csc.exe 临时编译读取程序，无需编译 C++ 扩展。
 
-```sh
-git submodule update --init -- components/garbro
-git submodule status -- components/garbro
-```
+安装器优先使用 `components/garbro` 中固定的 Git 提交。未初始化子模块时从 GitHub 取回相同源码，按需从 NuGet 取依赖，核对哈希后才在临时目录编译。源码和子模块均保持原样。再次安装时，若构建配置和已安装文件一致，直接复用。
 
-子模块固定到主仓库记录的提交。初始化只会下载源码。使用 `--garbro-dir` 时请指向编译输出或便携版的 DLL 目录。发行附件中的 `SOURCE_MANIFEST.json` 在 `gitlinks` 中列出对应版本，ZIP 不包含上游源码。
+安装结果的 `garbro.status` 中，`built` 表示编译并自检通过，`reused` 表示已复用，`unavailable` 会附上失败原因。需要 GARbro 必须可用时选 `--garbro required`。选 `--garbro off` 可完全跳过联网和构建，更新时也会移除托管 DLL。预览 `--dry-run` 不下载、不编译。
 
-## 准备
+本次编译 GameRes、Net20、ArcFormats 和 ArcLegacy，以 GameRes 的 NAudio 1.10.0 统一版本。固定提交缺少 Legacy 工程列出的 Nanami/ArcBMM.cs，构建时只在临时工程里去掉这项。没有编译 GUI 或 Experimental 插件。
 
-从 [GARbro 官方发布页](https://github.com/morkt/GARbro/releases/tag/v1.5.44) 取得便携版，解压到单独的可信目录。也可以使用自己构建的 [GameRes 和格式插件](https://github.com/morkt/GARbro/tree/b09ee4570ccb1daf6ac56710ee8934dc0b8baeb0)。目录根部应有 GameRes.dll、ArcFormats.dll 或相应的 Arc*.dll，以及依赖 DLL。工具链不下载或分发这些文件。
+## 需要手动指定时
 
-运行需要 Windows、.NET Framework 4.6 或更高版本、框架自带的 csc.exe 和 WPF。请使用可信的 DLL 和来源明确的输入。插件在当前用户权限下执行，独立进程和临时目录只用于隔离文件，不提供安全沙箱。
+命令行 `--garbro-dir` 优先于配置 `garbro_directory`，两者均未提供时使用安装目录中的 `rebuild-pc98-images/garbro`。直接运行仓库源码时，使用 `--garbro-dir` 指向已构建的 DLL 目录或[上游便携版](https://github.com/morkt/GARbro/releases/tag/v1.5.44)的解压目录。只加载可信插件。独立进程用于隔离文件，不是安全沙箱。
 
 ## 读取
 
-以下命令在工具链仓库根目录运行。先把路径换成自己的。每次选择一个新输出目录。
+下面以默认安装位置为例。若设置了 CODEX_HOME 或使用了 --target，请替换路径。每次选择一个新输出目录。
 
 ```powershell
-$tool = 'skills/rebuild-pc98-images/scripts/garbro.py'
-$reader = 'C:\Tools\GARbro'
-python $tool list game/GA.ALD --garbro-dir $reader --out-dir work/list
-python $tool extract game/GA.ALD --garbro-dir $reader --index 0 --index 3 --out-dir work/files
-python $tool extract game/GA.ALD --garbro-dir $reader --index 0 --png --out-dir work/preview
-python $tool image work/files/000000.bin --garbro-dir $reader --out-dir work/image
-python $tool verify-ald game/GA.ALD --garbro-dir $reader --disk 1 --out-dir work/check
+$skills = Join-Path $HOME '.codex/skills'
+$tool = Join-Path $skills 'rebuild-pc98-images/scripts/garbro.py'
+python $tool list game/GA.ALD --out-dir work/list
+python $tool extract game/GA.ALD --index 0 --index 3 --out-dir work/files
+python $tool extract game/GA.ALD --index 0 --png --out-dir work/preview
+python $tool image work/files/000000.bin --out-dir work/image
+python $tool verify-ald game/GA.ALD --disk 1 --out-dir work/check
 ```
 
 - 打开 list 的 `manifest.json`，查看 entries 里的 index、name、type、offset 和 size。编号从 0 开始，遵循 GARbro 返回顺序。名称仅供查看，重名和路径名都不会拿来创建文件。
@@ -58,9 +55,9 @@ C++26 在编译时读取 GarbroEntry 的字段名和类型，逐项比对 GARbro
 ## 本地自检
 
 ```powershell
-python scripts/check_garbro.py --garbro-dir $reader
+python scripts/check_garbro.py --skills-dir $skills
 ```
 
-自检在临时目录生成含重名条目、目录形文件名和透明 QNT 的小封包，检查列表、按编号导出、图像像素、ALD 对照和超限时整批停止。加 `--skills-dir` 可测试已安装的技能。常规测试无需安装 GARbro。
+自检在临时目录生成含重名条目、目录形文件名和透明 QNT 的小封包，检查列表、按编号导出、图像像素、ALD 对照和超限时整批停止。在仓库根目录执行，`$skills` 指向待测安装目录。常规测试无需安装 GARbro。
 
 上游 [GameRes 读取接口](https://github.com/morkt/GARbro/blob/b09ee4570ccb1daf6ac56710ee8934dc0b8baeb0/GameRes/ArcFile.cs) 和 [MIT 许可](https://github.com/morkt/GARbro/blob/b09ee4570ccb1daf6ac56710ee8934dc0b8baeb0/LICENSE) 可在原仓库查阅。
