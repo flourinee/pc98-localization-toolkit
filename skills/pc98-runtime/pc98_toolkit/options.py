@@ -390,6 +390,9 @@ def configured_args(
         context_bindings = tool.get("context", {})
         effective_options = dict(entry["options"])
         for dest, key in bindings.items():
+            # A nested command can expose only part of the parent tool’s catalog.
+            if dest not in vars(result):
+                continue
             value = getattr(result, dest)
             effective_options[key] = (
                 [str(v) if isinstance(v, Path) else v for v in value]
