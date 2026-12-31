@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.5.3 — 2026-12-31
 
-- Automatically build the pinned GARbro libraries on Windows when installing image support. Reuse verified files offline, allow opt-out and keep basic skills available if the optional build fails.
+- Build the pinned GARbro libraries automatically on Windows when the selected skills include image support. Use the local submodule or fetch and verify the same revision and its dependencies.
+- Check a sample ALD before installing the libraries, track their hashes in the receipt and reuse matching files offline. Existing external directory settings still take priority.
+- Keep the base skills usable if the optional build fails. Use `--garbro required` to stop before replacing an installation or `--garbro off` for an offline base install.
+- On the Python branch, install hash-pinned pythonnet wheels in a private directory for the reader.
 
 ## 0.5.2 — 2026-12-31
 
