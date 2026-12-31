@@ -11,9 +11,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
+import garbro_build
 from bundle import (
     DEPLOY_EXCLUDES,
     NAME,
@@ -120,7 +122,7 @@ def probe_runtime(runtime):
         raise ValueError(f"staged native self-test failed ({result.returncode}): {result.stderr}")
 
 
-def preview_selection(source, data, requested, result, inventories, payload):
+def preview_selection(source, data, requested, result, inventories, payload, garbro_dir=None):
     components = selection_reasons(data, requested, result["skills"], result["resources"])
     for name, info in components.items():
         files = inventories[name]
@@ -131,9 +133,15 @@ def preview_selection(source, data, requested, result, inventories, payload):
                 if name == "pc98-runtime" and relative in payload
                 else source / "skills" / name / relative
             )
+            if name == garbro_build.SKILL and garbro_dir and relative.startswith("garbro/"):
+                path = garbro_dir / relative.removeprefix("garbro/")
             total += path.stat().st_size
         info.update(files=len(files), bytes=total, updated=name in result["updated_components"])
     warnings = []
+    if result.get("garbro", {}).get("status") == "planned":
+        warnings.append("将尝试构建 GARbro，首次使用可能联网。预览不含待编译文件的大小。")
+    if result.get("remove_garbro"):
+        warnings.append("本次操作会移除已托管的 GARbro 文件。")
     if result["remove_native"]:
         warnings.append(
             "This installation removes the native extension. To retain acceleration supply --native-manifest."
@@ -161,7 +169,7 @@ def _preflight_install_target(target, selected, receipt, skills, resources, repl
             raise ValueError(f"existing unmanaged skill: {name}; --replace discards its current contents")
 
 
-def _commit_install_transaction(source, target, updated, payload, receipt, new_receipt):
+def _commit_install_transaction(source, target, updated, payload, receipt, new_receipt, garbro_dir=None):
     transaction = transaction_dir(target)
     stage = transaction / "incoming"
     previous = []
@@ -176,6 +184,12 @@ def _commit_install_transaction(source, target, updated, payload, receipt, new_r
                 stage / name,
                 ignore=shutil.ignore_patterns("__pycache__", "*.pyc", *DEPLOY_EXCLUDES),
             )
+            if name == garbro_build.SKILL and garbro_dir:
+                shutil.copytree(
+                    garbro_dir, stage / name / "garbro", ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
+                )
+                if inventory(stage / name) != new_receipt["installed"][name]:
+                    raise ValueError("GARbro 安装文件在准备期间发生变化")
             if name == "pc98-runtime" and payload:
                 for dest, path in payload.items():
                     shutil.copyfile(path, stage / name / dest)
@@ -207,7 +221,7 @@ def _commit_install_transaction(source, target, updated, payload, receipt, new_r
         finish_transaction(transaction, keep_recovery)
 
 
-def install(source, target, requested=(), replace=False, dry_run=False, native_manifest=None):
+def install(source, target, requested=(), replace=False, dry_run=False, native_manifest=None, *, garbro="auto"):
     source = Path(source).resolve()
     data = load_bundle(source)
     requested = tuple(requested or ())
@@ -225,7 +239,7 @@ def install(source, target, requested=(), replace=False, dry_run=False, native_m
         resources.append("pc98-runtime")
     selected = sorted(skills + resources)
     _preflight_install_target(target, selected, receipt, skills, resources, replace)
-    revision = native_revision if native_manifest else source_git
+    revision = native_revision if native_manifest or (source / "SOURCE_MANIFEST.json").is_file() else source_git
     git_state = revision(source)
     payload = native_payload(native_manifest, git_state) if native_manifest else {}
     source_inventories = {name: inventory(source / "skills" / name, deployment_source=True) for name in selected}
@@ -238,43 +252,74 @@ def install(source, target, requested=(), replace=False, dry_run=False, native_m
             if any(source / "skills" / name / p not in tracked for p in files):
                 raise ValueError(f"untracked deployment inputs in {name}")
         runtime.update({dest: sha256(path) for dest, path in payload.items()})
-    updated = [
-        name
-        for name in selected
-        if not (target / name).is_dir() or inventory(target / name) != source_inventories[name]
-    ]
-    result = {
-        "operation": "install",
-        "target": str(target),
-        "version": data["version"],
-        "source_git": git_state,
-        "skills": skills,
-        "resources": resources,
-        "updated_components": updated,
-        "dry_run": dry_run,
-        "native": bool(payload),
-        "remove_native": bool(
-            "pc98-runtime" in updated
-            and not payload
-            and (target / "pc98-runtime/pc98_toolkit" / native.MANIFEST).is_file()
-        ),
-    }
-    if dry_run:
-        result["selection"] = preview_selection(source, data, requested, result, source_inventories, payload)
+    if garbro not in ("auto", "off", "required"):
+        raise ValueError("Unknown GARbro policy")
+    selected_images = garbro_build.SKILL in skills
+    if garbro == "required" and (not selected_images or not garbro_build.SUPPORTED):
+        raise ValueError("GARbro 需要 Windows，请同时选择 rebuild-pc98-images")
+    if any(path.startswith("garbro/") for path in source_inventories.get(garbro_build.SKILL, {})):
+        raise ValueError("GARbro DLL 必须从固定的子模块构建，不能直接放在技能源码里")
+    build = selected_images and garbro_build.SUPPORTED and garbro != "off" and not dry_run
+    with tempfile.TemporaryDirectory(prefix="pc98-assembly-") if build else nullcontext() as folder:
+        garbro_dir, info = None, {"status": "not-selected"}
+        if selected_images:
+            work = Path(folder).resolve() if folder else None
+            garbro_dir, info = garbro_build.prepare(source, target, work, receipt, garbro)
+            if garbro_dir:
+                source_inventories[garbro_build.SKILL].update(
+                    {"garbro/" + name: value for name, value in inventory(garbro_dir).items()}
+                )
+        updated = [
+            name
+            for name in selected
+            if not (target / name).is_dir() or inventory(target / name) != source_inventories[name]
+        ]
+        if info["status"] == "planned" and garbro_build.SKILL not in updated:
+            updated.append(garbro_build.SKILL)
+            updated.sort()
+        result = {
+            "operation": "install",
+            "garbro": info,
+            "remove_garbro": bool(
+                not garbro_dir
+                and info["status"] != "planned"
+                and receipt
+                and any(name.startswith("garbro/") for name in receipt["installed"].get(garbro_build.SKILL, {}))
+            ),
+            "target": str(target),
+            "version": data["version"],
+            "source_git": git_state,
+            "skills": skills,
+            "resources": resources,
+            "updated_components": updated,
+            "dry_run": dry_run,
+            "native": bool(payload),
+            "remove_native": bool(
+                "pc98-runtime" in updated
+                and not payload
+                and (target / "pc98-runtime/pc98_toolkit" / native.MANIFEST).is_file()
+            ),
+        }
+        if dry_run:
+            result["selection"] = preview_selection(
+                source, data, requested, result, source_inventories, payload, garbro_dir
+            )
+            return result
+        new_receipt = {
+            "format": "pc98-toolkit-install-v2",
+            "target": str(target),
+            "version": data["version"],
+            "source": str(source),
+            "source_git": git_state,
+            "installed": source_inventories,
+            "resources": resources,
+            "installed_utc": datetime.now(timezone.utc).isoformat(),
+        }
+        if garbro_dir:
+            new_receipt["garbro"] = info
+        _commit_install_transaction(source, target, updated, payload, receipt, new_receipt, garbro_dir)
+        result["receipt"] = str(target / RECEIPT)
         return result
-    new_receipt = {
-        "format": "pc98-toolkit-install-v2",
-        "target": str(target),
-        "version": data["version"],
-        "source": str(source),
-        "source_git": git_state,
-        "installed": source_inventories,
-        "resources": resources,
-        "installed_utc": datetime.now(timezone.utc).isoformat(),
-    }
-    _commit_install_transaction(source, target, updated, payload, receipt, new_receipt)
-    result["receipt"] = str(target / RECEIPT)
-    return result
 
 
 def verify(target):
@@ -285,8 +330,11 @@ def verify(target):
     runtime = target / "pc98-runtime"
     if not drift and f"pc98_toolkit/{native.MANIFEST}" in receipt["installed"].get("pc98-runtime", {}):
         probe_runtime(runtime)
+    if not drift and receipt.get("garbro"):
+        garbro_build.probe(target, target / garbro_build.SKILL / "garbro")
     return {
         "operation": "verify",
+        "garbro": receipt.get("garbro"),
         "target": str(target),
         "version": receipt["version"],
         "source_git": receipt.get("source_git"),
@@ -347,6 +395,12 @@ def main():
             child.add_argument("--source", type=Path, default=ROOT)
             child.add_argument("--skill", action="append", default=[])
             child.add_argument("--native-manifest", type=Path, help="Trusted local native-manifest.json and extension")
+            child.add_argument(
+                "--garbro",
+                choices=("auto", "off", "required"),
+                default="auto",
+                help="Windows 默认自动准备 GARbro，可能联网。off 关闭，required 要求成功。",
+            )
             child.add_argument("--replace", action="store_true", help="Discard unmanaged or edited installed files")
         elif command == "uninstall":
             child.add_argument(
@@ -356,7 +410,11 @@ def main():
     try:
         target = target_path(args.target)
         if args.command == "install":
-            result = install(args.source, target, args.skill, args.replace, args.dry_run, args.native_manifest)
+            result = install(
+                args.source, target, args.skill, args.replace, args.dry_run, args.native_manifest, garbro=args.garbro
+            )
+            if warning := result["garbro"].get("warning"):
+                print(warning, file=sys.stderr)
         elif args.command == "uninstall":
             result = uninstall(target, args.force, args.dry_run)
         else:

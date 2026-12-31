@@ -182,7 +182,7 @@ def integration_checks(python, logs, jobs, coverage_file, merge_coverage):
     with tempfile.TemporaryDirectory(prefix="pc98-public-install-") as temp:
         target = Path(temp) / "installed skills"
         steps = [
-            ("install-smoke", ["scripts/install.py", "install", "--target", str(target)]),
+            ("install-smoke", ["scripts/install.py", "install", "--target", str(target), "--garbro", "off"]),
             ("verify-install", ["scripts/install.py", "verify", "--target", str(target)]),
             (
                 "installed-example",
