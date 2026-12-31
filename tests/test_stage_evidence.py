@@ -3,6 +3,7 @@
 
 import tempfile
 import unittest
+from contextlib import chdir
 from pathlib import Path
 
 from helpers import dump, fixture, make_op_report, projects, review, term_data
@@ -108,6 +109,54 @@ class StageEvidenceTests(unittest.TestCase):
         glossary["terms"][0]["approved_translation"] = "Gamma"
         projects.add_artifact(data, self.path, "terminology", dump(terms, glossary))
         projects.set_stage(data, self.path, "review", "complete", review_roles)
+
+    def test_a_different_pack_cannot_be_tested_using_an_unrelated_stream_report(self):
+        data = self.project({"playtest": []})
+        projects.add_artifact(data, self.path, "rebuilt_stream", self.stream)
+        other = self.root / "other.bin"
+        other.write_bytes(b"old untested package")
+        projects.add_artifact(data, self.path, "pack", other)
+        # Register a current OP report for the standalone stream, not for the other package.
+        projects.add_artifact(data, self.path, "op_static_report", self.op, ["text_manifest", "rebuilt_stream"])
+        self.assertTrue(projects.op_gate(data, self.path)["ok"])
+        plan = dump(self.root / "plan.json", {"intro": "menu"})
+        projects.add_artifact(data, self.path, "playtest_plan", plan)
+        log = dump(
+            self.root / "test.json",
+            {
+                "format": "pc98-stage-checks-v1",
+                "stage": "playtest",
+                "ok": True,
+                "inputs": {"pack": sha256_file(other), "playtest_plan": sha256_file(plan)},
+                "observed": {"intro": "menu"},
+                "executed": True,
+                "environment": "fixture",
+                "exit_code": 0,
+            },
+        )
+        projects.add_artifact(data, self.path, "playtest_report", log, ["pack", "playtest_plan"])
+        with self.assertRaisesRegex(ValueError, "重建脚本"):
+            projects.set_stage(data, self.path, "playtest", "complete", ["playtest_report"])
+
+    def test_scan_uses_layer_bytes_and_order_instead_of_working_directory(self):
+        from pc98_toolkit.io import digest
+
+        layer = dump(
+            self.root / "names.json",
+            [
+                {
+                    "id": "f0:text",
+                    "source_sha256": digest(b"Alpha"),
+                    "expected_translation_sha256": digest(b"Beta"),
+                    "translation_final": "Gamma",
+                }
+            ],
+        )
+        with chdir(self.root):
+            report = scan(self.master, [Path("names.json")])
+        self.assertEqual(report, scan(self.master, [layer]))
+        layer.write_bytes(layer.read_bytes() + b" ")
+        self.assertNotEqual(report, scan(self.master, [layer]))
 
     def test_extraction_compares_inventory_and_roundtrip_not_just_ok_flag(self):
         data = self.project({"extract": []})

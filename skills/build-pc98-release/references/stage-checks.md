@@ -25,6 +25,8 @@
 
 有覆盖层时按应用顺序登记为 `override:0`、`override:1` 等，并在使用 text_manifest 的翻译阶段一并传入。自定义阶段沿用原来的依赖和证据规则，不能只拿 OP 报告代替自己的证据。
 
+登记 engine_spec 时选 OP 报告实际使用的规格文件或适配器。最终打包文件用 pack 登记。多脚本封包要通过来源关联每条重建流，可以登记成打包输入，也可以登记成从 pack 解出的读回文件。HDI 和交付文件同样要关联实际构建的版本。相同文件可直接用一致的哈希核对。
+
 ## 证明原文提取范围
 
 先把原始脚本逐个登记。source_inventory 形如 `{"format":"pc98-source-inventory-v1","streams":{"A.BIN":"original_a"}}`，用所有原始脚本角色作来源。source_text_manifest 使用冻结的原文主清单。

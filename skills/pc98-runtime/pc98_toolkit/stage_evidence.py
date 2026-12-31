@@ -188,6 +188,55 @@ class StageChecks:
             cursor = end
         require(cursor == len(raw), "字库仍有未检查的字节")
 
+    def lineage(self, role: str) -> set[str]:
+        """Include the registered artifact itself and all of its transitive input versions."""
+        pending = [role]
+        seen = set()
+        while pending:
+            key = pending.pop()
+            if key not in seen:
+                seen.add(key)
+                pending.extend(self.artifacts[key]["sources"])
+        return {self.sha(key) for key in seen}
+
+    @cached_property
+    def op_report(self) -> dict[str, Any]:
+        return dict(read_json(self.path("op_static_report")))
+
+    def check_pack(self) -> None:
+        report = self.op_report
+        require(
+            report.get("override_sha256") == [self.sha(f"override:{i}") for i in range(len(self.layers))],
+            "OP 报告与项目采用的覆盖层不同",
+        )
+        if "engine_spec" in self.artifacts:
+            specs = {item["sha256"].lower() for item in report["inputs"] if item["role"] in ("op_spec", "adapter")}
+            require(self.sha("engine_spec") in specs, "OP 校验使用的规格或适配器与提取时不同")
+        if "pack" in self.artifacts:
+            # The final package can contain the streams or be the input to their readback.
+            packed = self.lineage("pack")
+            streams = {item["sha256"].lower() for item in report["inputs"] if item["role"] == "rebuilt"}
+            missing = streams - packed
+            if missing:
+                for key in self.artifacts:
+                    if self.sha(key) in missing and self.sha("pack") in self.lineage(key):
+                        missing.remove(self.sha(key))
+                require(not missing, "pack 与 OP 报告中的重建脚本没有对应关系，请登记实际打包或读回的来源")
+
+    def check_delivery(self, name: str, product: str) -> None:
+        if self.project.get("workflow", "localization") == "localization":
+            if "op_static_report" in self.artifacts and "pack" in self.artifacts:
+                self.check_pack()
+            source = "pack"
+        else:
+            source = {"images": "image_rebuild", "font": "font", "music": "music_rebuild", "disk": "disk_pack"}[
+                self.project["workflow"]
+            ]
+        if name == "release" and "hdi_build" in self.stages:
+            source = "hdi_build"
+        if source in self.stages or source in self.artifacts:
+            require(self.sha(source) in self.lineage(product), f"{product} 未关联实际构建的 {source}")
+
     def product(self, name: str) -> None:
         product = PRODUCTS[name]
         if name == "playtest":
@@ -198,6 +247,8 @@ class StageChecks:
         plan = name + "_plan"
         report = self.report(name + "_report", "pc98-stage-checks-v1", {product, plan})
         require(report.get("stage") == name, f"请提供 {name} 本阶段的检查结果")
+        if name in ("playtest", "hdi_build", "release"):
+            self.check_delivery(name, product)
         expected = read_json(self.path(plan))
         require(
             isinstance(expected, dict) and bool(expected) and all(named(k) and named(v) for k, v in expected.items()),
@@ -220,18 +271,26 @@ class StageChecks:
             return f"{name} 验收失败，{error}"
         return None
 
+    def check_original(self, name: str, evidence: set[str]) -> None:
+        allowed = {
+            "baseline": {"baseline", "original_disk", "original_executable", "source_inventory"},
+            "unpack": {"unpacked_executable"},
+            "engine_spec": {"engine_spec"},
+        }[name]
+        selected = allowed & evidence
+        require(bool(selected), f"请登记 {' 或 '.join(sorted(allowed))}")
+        for role in selected:
+            require(self.artifacts[role]["bytes"] > 0, f"{role} 文件为空")
+            if "op_static_report" in self.artifacts:
+                require(self.sha(role) != self.sha("op_static_report"), f"{role} 不能拿 OP 报告充当原件或规格")
+
     def check(self, name: str, evidence: set[str]) -> None:
         def need(*roles: str) -> None:
             missing = set(roles) - evidence
             require(not missing, f"请为本阶段提供 {'、'.join(sorted(missing))}")
 
-        if name == "baseline":
-            require(
-                bool(evidence & {"baseline", "original_executable", "original_disk", "source_inventory"}),
-                "请登记原件或来源清单",
-            )
-        elif name in ("unpack", "engine_spec"):
-            need("unpacked_executable" if name == "unpack" else "engine_spec")
+        if name in ("baseline", "unpack", "engine_spec"):
+            self.check_original(name, evidence)
         elif name == "extract":
             need("source_inventory", "source_text_manifest", "extraction_coverage")
             self.extraction()
@@ -251,11 +310,7 @@ class StageChecks:
                 self.translations(name)
         elif name in ("pack", "op_verify", "parser_verify"):
             need("op_static_report")
-            report = read_json(self.path("op_static_report"))
-            require(
-                report.get("override_sha256") == [self.sha(f"override:{i}") for i in range(len(self.layers))],
-                "OP 报告与项目采用的覆盖层不同",
-            )
+            self.check_pack()
         elif name in PRODUCTS:
             need(name + "_report")
             if name == "font" and read_json(self.path("font_report")).get("format") == "pc98-glyph-interchange-v2":
