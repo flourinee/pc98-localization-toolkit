@@ -184,7 +184,9 @@ class NativeCommands(unittest.TestCase):
         ):
             check_native.check(manifest, None)
 
-        def simulate(root, target, *args, native_manifest=None, dry_run=False):
+        def simulate(root, target, *args, native_manifest=None, dry_run=False, garbro="auto"):
+            if not args and native_manifest == manifest:
+                self.assertEqual(garbro, "off", "native-only checks must not download the optional GARbro dependencies")
             if native_manifest and native_manifest != manifest:
                 if fail_at != "platform":
                     raise ValueError("invalid manifest")
