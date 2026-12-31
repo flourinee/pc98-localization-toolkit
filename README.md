@@ -21,6 +21,10 @@
 
 用 `static_interpreter.py triage` 一次查出各个脚本最先读不下去的位置。多人翻译时可按场景分工，汇总时统一检查负责人、术语和审校记录，全部通过后再一次写回。旧工程升级前先看[验收方式的变化](docs/migration.md#updating-to-051)。
 
+## 当前分支的可选工具
+
+Windows 用户可通过 [GARbro 只读接入](skills/rebuild-pc98-images/references/garbro.md) 列出封包目录、按编号提取资源、导出 PNG，并用两套读取器核对 ALD。需要本地 GARbro DLL。此功能在 v0.5.1 发布后加入。
+
 ## 离线示例
 
 仓库附带[九条离线示例命令](docs/workflows-0.5.md)：支持在现有 CSV 上按滑动窗口读取上下文、调用本地模型前预估开销、按分类查看精简日志，以及在正式构建前预览改稿影响范围。静态脚本执行器可按需显示原句、偏移地址或占位符；语音核听默认交由人工完成。标准 FAT 镜像项目也可以直接参考[小项目快速流程](docs/workflows-0.5.md#小项目快速流程)。

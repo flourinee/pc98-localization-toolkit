@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add optional read-only GARbro support for archive listings, numbered exports, PNG previews and independent checks of physical ALD entries.
+
 ## 0.5.1 — 2026-12-31
 
 - Check stage-specific evidence when completing or reopening projects. Use the trust-ai preset to retain the previous mandatory checks. Review independence remains a separate setting.

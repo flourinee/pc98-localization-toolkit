@@ -30,6 +30,7 @@ TEXT_SUFFIXES = {
     ".c",
     ".h",
     ".cpp",
+    ".cs",
     ".hpp",
     ".cmake",
 }

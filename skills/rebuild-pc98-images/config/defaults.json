@@ -2,6 +2,7 @@
   "format": "pc98-skill-options-v1",
   "skill": "rebuild-pc98-images",
   "options": {
+    "garbro_directory": null,
     "extract_cg": false,
     "allow_runtime_checks": true,
     "compression": "preserve",
