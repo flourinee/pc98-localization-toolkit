@@ -1,5 +1,18 @@
 # 从逆向 OP 规格构建静态解释器
 
+## 先查哪些指令
+
+有一份还没写完的 OP 规格时，先把已解包的脚本放在同一目录。在仓库根目录运行下面的命令。
+
+```sh
+python skills/build-pc98-text-toolchain/scripts/static_interpreter.py triage --spec work/op-spec.json --input-dir work/scripts --glob "**/*.BIN" --prefix-bytes 1 --samples 3 --output work/triage.json
+```
+
+每个文件从头按规则读取，只记录第一处读不下去的位置。比如 20 个文件在 FF 开头的字节停下，就先看这组样本。按文件名和十六进制偏移回查原件，补完规则再运行。怀疑有多字节前缀时把长度改为 2。每组的 count 是遇到该问题的文件数。
+
+未知指令、已匹配指令的参数错误和文件读取失败会分开列出。报告放在脚本目录外。退出码 1 表示存在待查项，2 表示参数或规格等输入有误。全部读完只说明逐条解码时没遇到这些问题，跳转、指令语义、游戏执行还需另查。
+
+
 涉及有限取值域、跨页调用、只读表查询或分支见证时，另见[多路径状态探索](state-exploration.md)。
 
 `scripts/static_interpreter.py` 将结构化的逆向结果构建为可调用的

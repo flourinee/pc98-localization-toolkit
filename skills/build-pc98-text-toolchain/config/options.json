@@ -138,6 +138,12 @@
         "spec": "op_spec"
       }
     },
+    "static_interpreter.py:triage": {
+      "arguments": {},
+      "context": {
+        "spec": "op_spec"
+      }
+    },
     "static_interpreter.py:decode": {
       "arguments": {},
       "context": {
