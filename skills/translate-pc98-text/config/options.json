@@ -312,6 +312,13 @@
         "handoff_notes": "handoff_notes"
       }
     },
+    "translation_gaps.py:merge": {
+      "arguments": {
+        "overrides": "overrides",
+        "placeholder_regex": "placeholder_regex"
+      },
+      "context": {}
+    },
     "translation_gaps.py:import": {
       "arguments": {
         "overrides": "overrides",

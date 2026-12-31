@@ -47,9 +47,18 @@ def validate_context(snapshot: Any, data: Any = None, terminology: Any = None) -
 
 
 def audit_full_read(
-    data: TextManifest, terminology: Any, records: list[dict[str, Any]], ledger_path: Path
+    data: TextManifest,
+    terminology: Any,
+    records: list[dict[str, Any]],
+    ledger_path: Path,
+    *,
+    selected_ids: set[str] | None = None,
 ) -> dict[str, Any]:
     rows = {r["id"]: r for _, r in tm.text_records(data) if r["scope"] == "editable"}
+    if selected_ids is not None:
+        if not selected_ids.issubset(rows):
+            raise ValueError("阅读记录包含范围外的条目")
+        rows = {key: row for key, row in rows.items() if key in selected_ids}
     by_id = {r.get("id"): r for r in records}
     missing, invalid, cache = [], [], {}
     for identifier in rows:
