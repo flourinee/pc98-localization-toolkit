@@ -7,7 +7,7 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](requirements.txt)
 [![License: GPL-2.0-only](https://img.shields.io/badge/license-GPL--2.0--only-blue)](LICENSE)
 
-[中文](README.md) · [Quick start](#quick-start) · [Small-project fast path](docs/workflows-0.5.md#small-project-fast-path) · [Choose skills and trim the download](docs/skill-selection.md#english-quick-guide) · [Install or update skills](#install-or-update-skills) · [Skill index](#pc-98-skills) · [Changelog](CHANGELOG.md)
+[中文](README.md) · [Quick start](#quick-start) · [Small-project fast path](docs/workflows-0.5.md#small-project-fast-path) · [Choose skills and trim the download](docs/skill-selection.md#english-quick-guide) · [Install or update skills](#install-or-update-skills) · [GARbro](#garbro) · [Skill index](#pc-98-skills) · [Changelog](CHANGELOG.md)
 
 Localize **PC-98 DOS and Windows 3.x (Win16) games** with 14 agent skills and a Python CLI. Extract game scripts, translate and proofread dialogue, preview text layout, and build both DOS and Win16 game files from a single reviewed translation table. After repacking, the toolkit re-parses the rebuilt binaries to verify opcodes, jump targets, and size limits.
 
@@ -18,10 +18,6 @@ Localize **PC-98 DOS and Windows 3.x (Win16) games** with 14 agent skills and a 
 Start with `python skills/pc98-runtime/pc98_options.py init --preset standard --out-dir work/options`. Use `poc` for a static trial, `release` for delivery checks or `trust-ai` to keep the previous project checks. To allow self-review, add `--review self`. See [stage checks](skills/build-pc98-release/references/stage-checks.md), [opcode triage](skills/build-pc98-text-toolchain/references/static-interpreter.md) and [parallel translation](skills/translate-pc98-text/references/parallel-translation.md).
 
 Use `static_interpreter.py triage` to find the first undecodable instruction in each script. Translators can work on whole scenes in separate directories. The coordinator checks assignments, terminology and reviews before one write to the master. See the [upgrade guide](docs/migration.md#updating-to-051) for existing projects.
-
-## Optional archive reader
-
-The [read-only GARbro bridge](skills/rebuild-pc98-images/references/garbro.md) lists and exports archive entries, renders PNGs and cross-checks ALD payloads on Windows. It uses your local DLLs and was added after v0.5.1.
 
 ## Offline examples
 
@@ -177,7 +173,7 @@ The installer stages updates in a temporary directory for atomic rollback and re
 | [reverse-pc98-ida](skills/reverse-pc98-ida/SKILL.md) | Trace loaders, script interpreters, and asset readers in IDA to document opcode rules with address evidence |
 | [build-pc98-text-toolchain](skills/build-pc98-text-toolchain/SKILL.md) | Build text manifests, edit window layout, relocate pointers, and [explore execution paths and state](skills/build-pc98-text-toolchain/references/state-exploration.md) |
 | [rebuild-pc98-music](skills/rebuild-pc98-music/SKILL.md) | Check music-driver register traces, volume envelopes, loop seams, and rendered audio |
-| [rebuild-pc98-images](skills/rebuild-pc98-images/SKILL.md) | Decode and rebuild [DRI, ALD, VSP, PMS, QNT, and ZL](skills/rebuild-pc98-images/references/alicesoft-formats.md) indexed images while comparing pixels and palettes |
+| [rebuild-pc98-images](skills/rebuild-pc98-images/SKILL.md) | Decode and rebuild [DRI, ALD, VSP, PMS, QNT, and ZL](skills/rebuild-pc98-images/references/alicesoft-formats.md) indexed images while comparing pixels and palettes. See also [GARbro](#garbro) |
 | [translate-pc98-text](skills/translate-pc98-text/SKILL.md) | Manage terminology and scene context, run one translation pass plus independent review, and [reinsert inline controls](skills/localize-game-text-two-pass/references/text-structure-roundtrip.md) |
 | [build-pc98-fonts](skills/build-pc98-fonts/SKILL.md) | Assign collision-free character codes, build multi-source bitmap fonts, and generate [dual-cmap Win16 TTFs](skills/build-pc98-fonts/scripts/build_win16_ttf.py) |
 | [debug-pc98-dosbox-x](skills/debug-pc98-dosbox-x/SKILL.md) | Run offline [16-bit Unicorn CPU probes](skills/debug-pc98-dosbox-x/references/x86-probe.md) and compare VRAM dumps and event traces across DOSBox-X and NP21/W |
@@ -227,6 +223,34 @@ Provide IDA, DOSBox-X, original game files, and project adapters when doing reve
 
 Bundled synthetic tests verify toolkit behavior; each game project still needs its own native decoding checks, playthrough testing, and distribution authorization.
 
+## GARbro
+
+**Optional, Windows only.** Use the [built-in image tools](skills/rebuild-pc98-images/references/alicesoft-formats.md) for known formats. GARbro can inspect unfamiliar archives and independently check ALD files. Use a current branch checkout. This feature arrived after v0.5.1.
+
+**1. Run a self-test.** Extract the [GARbro v1.5.44 portable release](https://github.com/morkt/GARbro/releases/tag/v1.5.44) and point `$reader` to the folder containing `GameRes.dll`, `ArcFormats.dll` and their dependencies. Use only trusted plugins. You need .NET Framework 4.6 or newer and WPF. The bridge uses the .NET Framework compiler (`csc.exe`) in a temporary folder. The optional C++ extension is unnecessary for these commands.
+
+Run these PowerShell commands from the repository root. The self-test creates a temporary archive without using game files.
+
+```powershell
+$reader = 'C:\Tools\GARbro'
+$tool = 'skills/rebuild-pc98-images/scripts/garbro.py'
+python scripts/check_garbro.py --garbro-dir $reader
+```
+
+**2. Inspect your archive.** Set the path, run `list`, then look up entry numbers in `work/catalog/manifest.json`. The following example assumes that entry 0 is an image. Use a new output directory for each run.
+
+```powershell
+$archive = 'game/GA.ALD'
+python $tool list $archive --garbro-dir $reader --out-dir work/catalog
+python $tool extract $archive --index 0 --garbro-dir $reader --out-dir work/entry
+python $tool extract $archive --index 0 --png --garbro-dir $reader --out-dir work/preview
+python $tool verify-ald $archive --garbro-dir $reader --out-dir work/check
+```
+
+`extract` saves the stream returned by the plugin as `000000.bin`. Add `--png` to decode the image. Repeat `--index` for more entries. Numbers start at zero. Original names stay in the manifest. Use `image` for a standalone image.
+
+`verify-ald` compares names, offsets, sizes and payload hashes for every physical entry in an ALD archive. The original archive stays read-only. See the [GARbro guide](skills/rebuild-pc98-images/references/garbro.md) for bulk export, limits and configuration.
+
 ## Development and testing
 
 Install [development dependencies](requirements-dev.txt) with `python -m pip install -r requirements-dev.txt`, then run one of the check tiers:
@@ -263,6 +287,7 @@ Thanks to the authors and maintainers of these projects for code, fonts, format 
 | [AmusementClub/Wenquanyi-Bitmap-Song-TTF](https://github.com/AmusementClub/Wenquanyi-Bitmap-Song-TTF) and the original WenQuanYi authors | Converted bitmap Song TTF, PCF, and conversion notes used for font builds and tests; see [WQY_AUTHORS.txt](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/WQY_AUTHORS.txt). |
 | [scott0107000/BoutiqueBitmap9x9](https://github.com/scott0107000/BoutiqueBitmap9x9) | Unmodified v1.93 font used in multi-source font regression tests, along with upstream M+, BestTen-DOT, and Fusion Pixel contributors; see the [upstream notice](tests/fixtures/fonts/boutique9/OFL-BoutiqueBitmap9x9.txt). |
 | [joncampbell123/dosbox-x](https://github.com/joncampbell123/dosbox-x) | Optional PC-98 emulator test environment and reference for HDI/FDI, IPL1, and FAT field layout; see [format notes](skills/build-pc98-disk-toolchain/references/formats.md). |
+| [morkt/GARbro](https://github.com/morkt/GARbro) | Optional external archive and image reader for Windows. The DLLs are distributed separately. |
 | [python-pillow/Pillow](https://github.com/python-pillow/Pillow), [fonttools/fonttools](https://github.com/fonttools/fonttools) | Image I/O, font parsing, bitmap canvas composition, and glyph building. |
 | [yaml/pyyaml](https://github.com/yaml/pyyaml) | Skill frontmatter and YAML configuration validation. |
 | [imageio/imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg), [FFmpeg/FFmpeg](https://github.com/FFmpeg/FFmpeg) | Audio decoding and output verification; tests use the standalone FFmpeg binary from imageio-ffmpeg. |
