@@ -15,7 +15,7 @@
 
 ## 0.5.2 新功能
 
-Windows 用户可以用 [GARbro](#garbro) 查看封包目录、按编号导出资源、生成 PNG，并与工具链交叉核对 ALD 的条目和内容。原件保持只读。本分支通过可选依赖 `pythonnet` 调用本地 DLL，无需编译。使用前请单独准备可信的 GARbro DLL，详见[升级说明](docs/migration.md#updating-to-052)。
+Windows 用户可以用 [GARbro](#garbro) 查看封包目录、按编号导出资源、生成 PNG 并核对 ALD。v0.5.2 发布包需要自备 DLL。当前分支已支持安装时自动编译。
 
 ## 开始汉化
 
@@ -211,27 +211,25 @@ python scripts/doctor.py --config config.local.json
 
 **可选，限 Windows。** 已知格式可以直接使用[内置图像工具](skills/rebuild-pc98-images/references/alicesoft-formats.md)。想看看陌生封包里有什么，或用另一套读取器复核 ALD 时，再用 GARbro。此功能从 v0.5.2 开始提供。
 
-**1. 先跑自检。** 解压 [GARbro v1.5.44 便携版](https://github.com/morkt/GARbro/releases/tag/v1.5.44)，把下方路径改为含 `GameRes.dll`、`ArcFormats.dll` 和依赖 DLL 的目录。只使用可信来源的插件。需要 .NET Framework 4.6 或更高版本和 WPF。在当前虚拟环境中安装可选依赖 pythonnet。这个分支用独立的 Python 进程读取资源，无需编译。
+**1. 安装并自检。** 当前分支在 Windows 安装图像技能时会自动编译 GARbro。安装器优先读已检出的子模块，缺少源码时从 GitHub 获取固定提交，缺少的依赖从 NuGet 获取。自动编译需要 Visual Studio 生成工具中的 MSBuild 和 .NET Framework 4.7 至 4.8.1 的目标包。这个分支还会用 pip 将锁定版本的 pythonnet 和依赖安装在技能私有目录里，不改当前 Python 环境。
 
-只在需要查阅或编译上游源码时，才从 Git 工作区运行 `git submodule update --init -- components/garbro`。它会检出固定版本的源码。使用现成 DLL 可跳过此步。
-
-在仓库根目录的 PowerShell 中运行。自检会临时生成一个小封包，无需游戏原件。
+下面用独立目录试装。编译失败会提示原因，基础技能仍可使用。希望失败就停止时加 `--garbro required`。离线安装基础功能时加 `--garbro off`。详见[安装说明](docs/installation.md#garbro)。
 
 ```powershell
-python -m pip install pythonnet==3.0.5
-$reader = 'C:\Tools\GARbro'
-$tool = 'skills/rebuild-pc98-images/scripts/garbro.py'
-python scripts/check_garbro.py --garbro-dir $reader
+$skills = Join-Path $PWD '.artifacts/garbro-skills'
+python scripts/install.py install --target $skills --skill rebuild-pc98-images
+python scripts/check_garbro.py --skills-dir $skills
+$tool = Join-Path $skills 'rebuild-pc98-images/scripts/garbro.py'
 ```
 
 **2. 再读自己的文件。** 替换示例路径，先运行 `list`，打开 `work/catalog/manifest.json` 查看条目编号。下面假设第 0 项是图片，每次运行都要用新的输出目录。
 
 ```powershell
 $archive = 'game/GA.ALD'
-python $tool list $archive --garbro-dir $reader --out-dir work/catalog
-python $tool extract $archive --index 0 --garbro-dir $reader --out-dir work/entry
-python $tool extract $archive --index 0 --png --garbro-dir $reader --out-dir work/preview
-python $tool verify-ald $archive --garbro-dir $reader --out-dir work/check
+python $tool list $archive --out-dir work/catalog
+python $tool extract $archive --index 0 --out-dir work/entry
+python $tool extract $archive --index 0 --png --out-dir work/preview
+python $tool verify-ald $archive --out-dir work/check
 ```
 
 `extract` 把插件读到的内容保存为 `000000.bin`，加 `--png` 则生成图片。可以重复传入 `--index`。编号从 0 开始，原文件名只记在清单里。单独的图片可用 `image` 转换。
@@ -274,7 +272,7 @@ python scripts/build_release.py --verify-dir dist
 | [AmusementClub/Wenquanyi-Bitmap-Song-TTF](https://github.com/AmusementClub/Wenquanyi-Bitmap-Song-TTF) 与文泉驿原作者 | 提供转换后的点阵宋体 TTF、对应 PCF 与转换说明，用于字库构建及测试；原作者名单见 [WQY_AUTHORS.txt](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/WQY_AUTHORS.txt)。 |
 | [scott0107000/BoutiqueBitmap9x9](https://github.com/scott0107000/BoutiqueBitmap9x9) | 提供未修改的 1.93 版字体，作为多来源字库回归测试素材；同时感谢其上游 M+、BestTen-DOT 和 Fusion Pixel 的贡献者，完整署名与许可见 [上游声明](tests/fixtures/fonts/boutique9/OFL-BoutiqueBitmap9x9.txt)。 |
 | [joncampbell123/dosbox-x](https://github.com/joncampbell123/dosbox-x) | 可选的 PC-98 实机模拟验证环境，也是 HDI/FDI、IPL1 与 FAT 字段定义的源码参考；所依据的版本见 [格式说明](skills/build-pc98-disk-toolchain/references/formats.md)。 |
-| [morkt/GARbro](https://github.com/morkt/GARbro) | 可选的 Windows 封包与图像读取工具，DLL 由用户单独提供。 |
+| [morkt/GARbro](https://github.com/morkt/GARbro) | 可选的 Windows 封包与图像读取工具，安装时可从固定版本的上游源码编译。 |
 | [pythonnet](https://github.com/pythonnet/pythonnet) | 在 Python 子进程中调用本地 GARbro 的可选依赖。 |
 | [python-pillow/Pillow](https://github.com/python-pillow/Pillow)、[fonttools/fonttools](https://github.com/fonttools/fonttools) | 图像读写、字体解析、点阵画布合成与字形生成。 |
 | [yaml/pyyaml](https://github.com/yaml/pyyaml) | 技能元数据与 YAML 配置解析校验。 |

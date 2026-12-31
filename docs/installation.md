@@ -2,9 +2,14 @@
 
 [Choose a skill set by task](skill-selection.md#english-quick-guide) for a smaller download, an isolated trial or a change to an existing installation. [中文裁剪说明](skill-selection.md)
 
-## Optional GARbro source
+## GARbro
 
-For a Git checkout, run `git submodule update --init -- components/garbro` to fetch the upstream revision pinned by the toolkit. This step is only for inspecting or building upstream. [The reader](../skills/rebuild-pc98-images/references/garbro.md) uses a directory of built DLLs. The installer never initializes the submodule or copies the upstream checkout.
+When a Windows installation includes `rebuild-pc98-images` directly or through another skill, the default `--garbro auto` builds the DLLs. Other selections and non-Windows installs skip this step. A dry run never downloads or compiles anything. A planned build excludes the unknown library size from the preview.
+
+- Install Visual Studio Build Tools with MSBuild, desktop .NET support and a .NET Framework 4.7–4.8.1 targeting pack. pip installs the pinned pythonnet wheels into the skill’s private directory, leaving the calling environment unchanged.
+- `git submodule update --init -- components/garbro` is optional. Without a local copy of the pinned commit, the installer fetches it from GitHub into a temporary folder. It checks the source fingerprint and the hashes of NuGet packages against `scripts/garbro.lock.json`. The repository and submodule remain untouched.
+- `auto` warns and continues with the basic tools if the build or reader self-test fails. `--garbro required` fails before replacing the previous installation. `--garbro off` omits managed DLLs and removes them on update. Use it for an offline base installation. You can still pass an external `--garbro-dir` to the reader.
+- The receipt tracks the upstream revision, build recipe and each deployed file. A matching installation is reused offline. Run `python scripts/install.py verify` to check hashes and open a synthetic ALD. See the [reader guide](../skills/rebuild-pc98-images/references/garbro.md) for a full image and archive test.
 
 ## Python environment
 

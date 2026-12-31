@@ -6,7 +6,7 @@
 
 | 配置键 | 默认值 | 类型或范围 | 说明 | 消费位置 |
 |---|---|---|---|---|
-| `garbro_directory` | `null` | 目录 | 可信的外部 GARbro 目录，按需使用。 | [garbro.py](garbro.md) |
+| `garbro_directory` | `null` | 目录 | 指定外部 DLL 时填写，默认使用安装器准备的目录。 | [garbro.py](garbro.md) |
 | `extract_cg` | `false` | boolean | 本次是否提取 CG；关闭时不安排 CG 导出，已有图像仍可比较或按任务回插。 | 图像工作流 export 条件 / 项目 cg_extract、cg_verify 阶段 |
 | `allow_runtime_checks` | `true` | boolean | 允许运行游戏、原驱动、原生消费者或模拟器进行动态验证；false 保留所有静态检查和既有证据，不启动动态检查。 | 动态验证工作流 / run_probe.py 启动条件 / 项目阶段选择 |
 | `compression` | `"preserve"` | preserve / reencode | 未编辑条目保留原压缩字节；改图重压依项目适配器。 | 工作流 → game-compression-codecs |

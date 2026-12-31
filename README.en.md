@@ -15,7 +15,7 @@ Localize **PC-98 DOS and Windows 3.x (Win16) games** with 14 agent skills and a 
 
 ## New in 0.5.2
 
-On Windows, [GARbro](#garbro) can list archive entries, extract selected files, export PNGs and cross-check ALD entries and payloads. Source archives stay read-only. This branch uses the optional pythonnet package and requires no compiler. Supply your own trusted DLLs. See the [upgrade guide](docs/migration.md#updating-to-052).
+On Windows, [GARbro](#garbro) can list archive entries, extract selected files, export PNGs and cross-check ALD payloads. The v0.5.2 ZIP uses external DLLs. The current branch can build them during installation.
 
 ## Start a localization project
 
@@ -206,27 +206,25 @@ Bundled synthetic tests verify toolkit behavior; each game project still needs i
 
 **Optional, Windows only.** Use the [built-in image tools](skills/rebuild-pc98-images/references/alicesoft-formats.md) for known formats. GARbro can inspect unfamiliar archives and independently check ALD files. This feature is available from v0.5.2.
 
-**1. Run a self-test.** Extract the [GARbro v1.5.44 portable release](https://github.com/morkt/GARbro/releases/tag/v1.5.44) and point `$reader` to the folder containing `GameRes.dll`, `ArcFormats.dll` and their dependencies. Use only trusted plugins. You need .NET Framework 4.6 or newer and WPF. Install the optional pythonnet package in the same virtual environment. This branch runs the reader in a separate Python process without compiling code.
+**1. Install and test.** With the current branch on Windows, installing the image skill also builds GARbro by default. The installer uses the pinned submodule when available. Otherwise it fetches that revision from GitHub into a temporary folder. Missing packages come from NuGet. Automatic builds need Visual Studio Build Tools with MSBuild and a .NET Framework 4.7–4.8.1 targeting pack. pip installs the pinned pythonnet wheels into the skill’s private directory, leaving the calling environment unchanged.
 
-To inspect or build the pinned upstream source, run `git submodule update --init -- components/garbro` from a Git checkout. Skip this step if you already have the DLLs.
-
-Run these PowerShell commands from the repository root. The self-test creates a temporary archive without using game files.
+The example below uses an isolated target. If setup fails, the installer reports the reason and keeps the base skills usable. Use `--garbro required` to stop on failure or `--garbro off` to omit the libraries. See [installation details](docs/installation.md#garbro).
 
 ```powershell
-python -m pip install pythonnet==3.0.5
-$reader = 'C:\Tools\GARbro'
-$tool = 'skills/rebuild-pc98-images/scripts/garbro.py'
-python scripts/check_garbro.py --garbro-dir $reader
+$skills = Join-Path $PWD '.artifacts/garbro-skills'
+python scripts/install.py install --target $skills --skill rebuild-pc98-images
+python scripts/check_garbro.py --skills-dir $skills
+$tool = Join-Path $skills 'rebuild-pc98-images/scripts/garbro.py'
 ```
 
 **2. Inspect your archive.** Set the path, run `list`, then look up entry numbers in `work/catalog/manifest.json`. The following example assumes that entry 0 is an image. Use a new output directory for each run.
 
 ```powershell
 $archive = 'game/GA.ALD'
-python $tool list $archive --garbro-dir $reader --out-dir work/catalog
-python $tool extract $archive --index 0 --garbro-dir $reader --out-dir work/entry
-python $tool extract $archive --index 0 --png --garbro-dir $reader --out-dir work/preview
-python $tool verify-ald $archive --garbro-dir $reader --out-dir work/check
+python $tool list $archive --out-dir work/catalog
+python $tool extract $archive --index 0 --out-dir work/entry
+python $tool extract $archive --index 0 --png --out-dir work/preview
+python $tool verify-ald $archive --out-dir work/check
 ```
 
 `extract` saves the stream returned by the plugin as `000000.bin`. Add `--png` to decode the image. Repeat `--index` for more entries. Numbers start at zero. Original names stay in the manifest. Use `image` for a standalone image.
@@ -269,7 +267,7 @@ Thanks to the authors and maintainers of these projects for code, fonts, format 
 | [AmusementClub/Wenquanyi-Bitmap-Song-TTF](https://github.com/AmusementClub/Wenquanyi-Bitmap-Song-TTF) and the original WenQuanYi authors | Converted bitmap Song TTF, PCF, and conversion notes used for font builds and tests; see [WQY_AUTHORS.txt](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/WQY_AUTHORS.txt). |
 | [scott0107000/BoutiqueBitmap9x9](https://github.com/scott0107000/BoutiqueBitmap9x9) | Unmodified v1.93 font used in multi-source font regression tests, along with upstream M+, BestTen-DOT, and Fusion Pixel contributors; see the [upstream notice](tests/fixtures/fonts/boutique9/OFL-BoutiqueBitmap9x9.txt). |
 | [joncampbell123/dosbox-x](https://github.com/joncampbell123/dosbox-x) | Optional PC-98 emulator test environment and reference for HDI/FDI, IPL1, and FAT field layout; see [format notes](skills/build-pc98-disk-toolchain/references/formats.md). |
-| [morkt/GARbro](https://github.com/morkt/GARbro) | Optional external archive and image reader for Windows. The DLLs are distributed separately. |
+| [morkt/GARbro](https://github.com/morkt/GARbro) | Optional Windows archive and image reader. The installer can build the DLLs from pinned upstream source. |
 | [pythonnet](https://github.com/pythonnet/pythonnet) | Optional Python interface to the local GARbro libraries. |
 | [python-pillow/Pillow](https://github.com/python-pillow/Pillow), [fonttools/fonttools](https://github.com/fonttools/fonttools) | Image I/O, font parsing, bitmap canvas composition, and glyph building. |
 | [yaml/pyyaml](https://github.com/yaml/pyyaml) | Skill frontmatter and YAML configuration validation. |

@@ -20,6 +20,10 @@ The public repository normalizes shared dependencies into one skills directory. 
 
 Machine-specific IDA settings and absolute personal paths have been replaced by local configuration. Historical CINEMA references remain optional project evidence with their original version and coverage limits.
 
+## Installing from the branch after 0.5.2
+
+On Windows, installing the image skill can now [build GARbro automatically](installation.md#garbro). Existing `garbro_directory` settings and explicit `--garbro-dir` arguments still take precedence. Clear an obsolete path to use the libraries under the installed skill. For offline installation without GARbro, pass `--garbro off`.
+
 ## Updating to 0.5.2
 
 Keep existing project manifests and settings. The [GARbro reader](../skills/rebuild-pc98-images/references/garbro.md) is optional and runs on Windows. To use it, point `--garbro-dir` at the trusted folder containing `GameRes.dll` and its plugins, or set `garbro_directory` in the image skill options. The toolkit does not bundle or download the DLLs. Use a fresh output folder for every operation.

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Automatically build the pinned GARbro libraries on Windows when installing image support. Reuse verified files offline, allow opt-out and keep basic skills available if the optional build fails.
+
 ## 0.5.2 — 2026-12-31
 
 - Pin GARbro as an optional Git submodule. Source ZIPs list external revisions in `SOURCE_MANIFEST.json` and exclude upstream checkouts.
