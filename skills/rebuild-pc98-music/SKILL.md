@@ -5,35 +5,12 @@ description: "还原与核查 PC-98 采样音频或驻留驱动序列音乐，�
 
 # PC-98 音乐重建与音频核查
 
-## 使用前准备
+1. 先看本次是否包含音乐重建。核对已提供素材、驱动版本、来源哈希与用途。原件只读。
+2. 按[音频检查计划](references/audio-contract.md)记录每条音轨的预期时长、结束方式和循环位置。
+3. 运行 `python scripts/audit_audio.py --plan work/audio-validation.json --report work/audio-report.json`。
+4. 逐项排查静音、削顶、截断和循环接缝。需要[人工核听](references/human-listening.md)时交给实际听过的人记录结果。
+5. 交付检查报告和原始依据。清楚写明哪些曲目已检查，哪些仍待听音或实际运行验证。
 
-按[协作流程说明](../pc98-runtime/USAGE.md#agent-首读范围)沿用已确认的项目配置，具体参数见[选项说明](references/options.md)。**音频与语音的听感判断默认一律交由人工完成**：Agent 只负责校验文件完整性、整理片段编号、分发待听工单和汇总人工结论，绝不假装“自己听过了”或代填试听结果，详见[人工核听流程](references/human-listening.md)。
+需要区分驱动事件与录音时看[序列与音频说明](references/sequence-audio.md)。实际运行前核对动态验证开关。
 
-动手前先分清目标音频是现成的 PCM 采样文件，还是由常驻内存驱动实时解释的 FM / SSG / ADPCM 乐谱序列。优先复用项目中已与原文件哈希核对无误的逆向笔记；遇到未分析的私有音乐驱动时，先转交 [`reverse-pc98-ida`](../reverse-pc98-ida/SKILL.md) 查明驱动接口。
-
-根据项目配置中的 `build_music` 决定工作范围：开启时运行项目专用音乐构建器并完成成品音频核查；关闭时不跑重录构建，但仍可按需核查既有音频文件或整理语音匹配表。
-
-## 序列音乐还原要点
-
-- 查清驻留驱动的初始化与播放调用入口、实际启用的声道数、音色表、I/O 端口号、中断号（IRQ）、音源芯片主频以及硬件定时器分频值，所有事件时间戳都应按真实定时器节拍换算。
-- 优先采用“跑原版驱动代码抓取带时间戳的芯片寄存器写入序列 → 再送入准确的音源芯片合成器渲染”的路线，把寄存器事件日志作为可复现的无损中间文件保存（具体驱动加载器与合成器封装由项目脚本提供）。
-- 为每首曲子明确标注结束类型：无限循环曲、自然奏完停止、带释放尾音（release tail）或固定淡出。一旦回放过程中出现超时卡死、步数耗尽、访问未知系统中断／端口或切入未实现的芯片模式，直接判为失败排查，不要静默截断充当成品。
-- **循环曲接缝与尾音规则**：前奏（intro）只能播一次；中间循环衔接处不能提前把音符切成释放尾音，只有最后一轮结束淡出时才保留完整尾音；同时核对休止符、暂停恢复与跨芯片声道同步，用共享库 `pc98_toolkit.music` 生成和检查循环区间采样点。
-- **FM / SSG 音量包络与首拍**：重点核查第一拍和极短音符的逻辑音量、软件音量包络以及寄存器写入先后顺序；先从原驱动的端口轨迹里确认究竟由谁控制包络，再设置 `volume_update` 参数，实例见[序列音乐循环与包络说明](references/sequence-audio.md)（其中《CINEMA》的驱动哈希与端口号仅适用于该作对应版本）。
-- 如实记录混音比例、重采样率、音量归一化与滤波参数，并与隔离模拟器录下的实机参考音频核对节拍速度和音色。
-
-## 成品音频自动化检查
-
-按[音频检查计划说明](references/audio-contract.md)准备好包含源文件哈希、结束类型依据、预期时长与循环点信息的计划 JSON，然后运行：
-
-```powershell
-python scripts/audit_audio.py --plan work/audio-validation.json --report work/audio-report.json
-```
-
-`RIFF/WAVE` 文件会按原始 PCM 帧完整读完并统计静音、削顶（clipping）和截断错误；FLAC / OGG 等压缩格式通过 FFmpeg 解码后同样逐帧检查（可用 `--ffmpeg` 指定可执行文件路径），按音轨输出时长、循环接缝、峰值电平和异常项报告。
-
-阶段交接时一并保存导出音频、寄存器事件日志、原始曲目与驱动文件哈希、渲染参数以及 `audit_audio.py` 报告；模拟器实机录音比对交由 [`debug-pc98-dosbox-x`](../debug-pc98-dosbox-x/SKILL.md)，整包登记与许可检查交由 [`build-pc98-release`](../build-pc98-release/SKILL.md)。原始音乐封包与驱动程序始终保持只读；涉及压缩封包解包时参考 [`game-compression-codecs`](../game-compression-codecs/SKILL.md)。
-
-## 周边辅助模块
-
-跨移植版本配乐曲目对照可使用 `pc98_toolkit.multimedia`，角色语音台词候选匹配与片号核查使用 `pc98_toolkit.voices`；离线单步跑 16 位音乐驱动抓取 I/O 端口写入轨迹可结合 [Unicorn 16 位 CPU 调试工具](../debug-pc98-dosbox-x/references/x86-probe.md)。
+沿用[已确认的项目设置](../pc98-runtime/USAGE.md#agent-首读范围)。需要改参数时查[本技能选项](references/options.md)。

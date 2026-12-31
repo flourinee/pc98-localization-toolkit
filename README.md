@@ -21,6 +21,12 @@
 
 [多页脚本构建](skills/build-pc98-release/references/production.md#从主清单联合构建多页)直接读取文本主清单、按目标生效的覆盖译文和自定义中文字库码位，跨页调用会跟随目标页上的新记录位置更新地址，并为每个目标单独生成静态校验报告。
 
+## 当前源码中的汉化工作流
+
+新项目用 `python skills/pc98-runtime/pc98_options.py init --preset standard --out-dir work/options` 起步。想沿用以前的项目验收方式就把 `standard` 换成 `trust-ai`。允许译者自校时另加 `--review self`。这些选项只影响新配置。
+
+[四档预设](skills/pc98-runtime/USAGE.md#一句话选工作方式) · [每步要交哪些文件](skills/build-pc98-release/references/stage-checks.md) · [按目录查未知指令](skills/build-pc98-text-toolchain/references/static-interpreter.md#先查哪些指令) · [多人分片翻译](skills/translate-pc98-text/references/parallel-translation.md)
+
 ## 快速开始
 
 准备 Python 3.11 或更高版本。下面的示例全部使用仓库自带的合成脚本、译文和字体，装好依赖后即可离线运行，不需要游戏原盘、IDA、模拟器或 C++ 编译器。

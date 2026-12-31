@@ -21,6 +21,10 @@ The [offline walkthrough](docs/workflows-0.5.md) demonstrates sliding context wi
 
 [Multi-page linked builds](skills/build-pc98-release/references/production.md#从主清单联合构建多页) read the text manifest, per-target translation overrides, and custom font mappings directly. Cross-page calls automatically track relocated offsets on destination pages, and each build target produces its own static opcode verification report.
 
+## Current source workflow
+
+Start with `python skills/pc98-runtime/pc98_options.py init --preset standard --out-dir work/options`. Use `poc` for a static trial, `release` for delivery checks or `trust-ai` to keep the previous project checks. To allow self-review, add `--review self`. See [stage checks](skills/build-pc98-release/references/stage-checks.md), [opcode triage](skills/build-pc98-text-toolchain/references/static-interpreter.md) and [parallel translation](skills/translate-pc98-text/references/parallel-translation.md).
+
 ## Quick start
 
 Install Python 3.11 or newer. The bundled examples ship synthetic scripts, translations, and licensed bitmap fonts, so they run completely offline without a game disc, IDA, an emulator, or a C++ compiler.
