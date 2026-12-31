@@ -115,6 +115,7 @@ class ProjectInfo(TypedDict):
     translation_options: NotRequired[dict[str, Any]]
     omitted_checks: NotRequired[list[str]]
     completion_scope: NotRequired[str]
+    evidence_policy: NotRequired[str]
     version_control: NotRequired[dict[str, Any]]
 
 
@@ -211,6 +212,8 @@ class ProjectReport(TypedDict, total=False):
     stages: int
     op_static: GateResult
     omitted_checks: list[str]
+    evidence_policy: str
+    stage_checks_skipped: list[str]
 
 
 class AdapterFactory(Protocol):

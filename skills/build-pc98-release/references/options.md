@@ -42,6 +42,7 @@
 | `gap_target_field` | `"translation_final"` | translation_draft / translation_second / translation_final | 补译回写字段。构建使用终稿列，审校状态由账本记录。 | translation_gaps.py export → --target-field |
 | `gap_project_name` | `null` | string \| null | 本项目补译交接说明中的项目名称；未提供时使用主清单文件名和指纹标识，不猜测游戏名。 | translation_gaps.py export → --project-name / HANDOFF.md |
 | `enable_project_vcs` | `false` | boolean | 为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。 | project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py |
+| `evidence_policy` | `"strict"` | strict / trust-ai | 逐阶段核验证据，或仅保留原有必过检查。 | project_manifest.py init |
 | `project_vcs_backend` | `"auto"` | auto / git / svn | auto 复用已有仓库或优先 Git；新建 SVN 需 svn 和 svnadmin，使用本地仓库。 | project_vcs.py / project_manifest.py init |
 | `text_csv_layout` | `"full"` | full / minimal | minimal 保留 id、offset、一次译文、兼容的二次译文字段和最终文本五列；未做额外翻译时不新增二次字段值，身份/冲突指纹与采用决定在配套文件。 | text_manifest.py export/import / translation_gaps.py export / 交接说明 |
 | `require_two_pass` | `false` | boolean | 仅在明确要求额外翻译时启用，默认一遍翻译加校对。 | 审校契约 / audit_translation.py / 项目工作流 |

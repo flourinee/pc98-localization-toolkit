@@ -195,8 +195,8 @@ class ProjectGraph(RuntimeCase):
 
         invoke("init", "--name", "proj")
         invoke("init", "--name", "proj", expected=2)
-        invoke("add-artifact", "--role", "fixture", "--path", dump(self.root / "src", {}))
-        invoke("set-stage", "--stage", "baseline", "--status", "complete", "--evidence", "fixture")
+        invoke("add-artifact", "--role", "original_disk", "--path", dump(self.root / "src", {}))
+        invoke("set-stage", "--stage", "baseline", "--status", "complete", "--evidence", "original_disk")
         self.assertTrue(json.loads(invoke("verify"))["ok"])
         legacy = dict(pm.create("old"), format=pm.LEGACY)
         dump(self.manifest, legacy)

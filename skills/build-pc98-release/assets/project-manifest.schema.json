@@ -40,6 +40,7 @@
             "type": "string"
           }
         },
+        "evidence_policy": {"enum": ["strict", "trust-ai"]},
         "completion_scope": {
           "type": "string"
         },

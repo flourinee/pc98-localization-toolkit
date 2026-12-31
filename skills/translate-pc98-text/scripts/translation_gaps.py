@@ -23,6 +23,7 @@ import gap_handoff
 from pc98_options import ConfiguredParser, configured_args, read_json
 from pc98_toolkit.audit_localization import DEFAULT_PLACEHOLDERS
 from pc98_toolkit.contracts import TextFile, TextManifest, TextRecord
+from pc98_toolkit.gap_scan import scan as scan
 from pc98_toolkit.io import CLI_ERRORS, atomic_write, publish_directory, sha256_file
 from pc98_toolkit.io import json_bytes as json_bytes
 from terminology import validate_terms
@@ -43,54 +44,10 @@ FIXED = (
     "baseline_fingerprint",
 )
 FIELDS = (*FIXED, "translation", "decision", "comment")
-KANA = re.compile(r"[\u3041-\u3096\u30a1-\u30fa\uff66-\uff9d]")
 
 
 def layers(overrides: Sequence[str | Path]) -> list[dict[str, str]]:
     return [{"sha256": sha256_file(p)} for p in overrides]
-
-
-def scan(data: TextManifest, overrides: Sequence[str | Path] = ()) -> dict[str, Any]:
-    effective = {r["id"]: r for r in tm.effective_records(data, overrides)}
-    missing, suspects, excluded = [], [], []
-    for file, record in tm.text_records(data):
-        row = effective[record["id"]]
-        if row["scope"] != "editable" or not row["original_text"].strip():
-            excluded.append({"id": row["id"], "reason": row["scope"]})
-            continue
-        blocked = (
-            "locked"
-            if row.get("locked")
-            else "active-override"
-            if row["effective_source"] not in ("translation_final", "original_text")
-            else None
-        )
-        common = {
-            "id": row["id"],
-            "file": file["file"],
-            "scene": row.get("scene", ""),
-            "speaker": row.get("speaker", ""),
-            "blocked": blocked,
-        }
-        if not row["translation_final"].strip():
-            missing.append({**common, "reason": "draft-only" if row["translation_draft"].strip() else "missing-final"})
-        else:
-            reasons = []
-            if row["effective_text"] == row["original_text"]:
-                reasons.append("same-as-source")
-            if KANA.search(row["effective_text"]):
-                reasons.append("remaining-kana")
-            if reasons:
-                suspects.append({**common, "reason": "+".join(reasons)})
-    return {
-        "format": "pc98-translation-gap-report-v1",
-        "source_fingerprint": tm.fingerprint(source_projection(data)),
-        "effective_text_fingerprint": tm.fingerprint(list(effective.values())),
-        "missing": missing,
-        "suspects": suspects,
-        "excluded": excluded,
-        "ok": not missing,
-    }
 
 
 def write_csv(path: Path, rows: list[dict[str, Any]], meta: dict[str, Any] | None = None) -> None:

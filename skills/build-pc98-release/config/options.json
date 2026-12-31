@@ -274,6 +274,13 @@
       "description": "为汉化工程启用 Git/SVN 版本管理；总控检测并复用或初始化仓库，工程文件更新只用版本库留存，不生成旧文件备份。",
       "used_by": "project_manifest.py / project_vcs.py / 文件更新工作流与 text_manifest.py"
     },
+    "evidence_policy": {
+      "type": "string",
+      "default": "strict",
+      "choices": ["strict", "trust-ai"],
+      "description": "strict 逐阶段核对证据。trust-ai 只保留原有的依赖、哈希和 OP 验收。",
+      "used_by": "project_manifest.py init --evidence-policy"
+    },
     "project_vcs_backend": {
       "type": "string",
       "default": "auto",
@@ -324,6 +331,7 @@
   "tools": {
     "project_manifest.py:init": {
       "arguments": {
+        "evidence_policy": "evidence_policy",
         "workflow": "workflow"
       },
       "context": {

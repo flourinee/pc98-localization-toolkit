@@ -218,7 +218,9 @@ class WorkflowSwitchTests(unittest.TestCase):
                     self.assertEqual("review_note" in plan, not agents)
 
     def test_dual_fonts_need_both_target_stages_and_asset_flags_add_branches(self):
-        data = suite.projects.create("both fonts", "font", run_options={"build_both_emulator_fonts": True})
+        data = suite.projects.create(
+            "both fonts", "font", run_options={"build_both_emulator_fonts": True}, evidence_policy="trust-ai"
+        )
         manifest = self.root / "manifest.json"
         proof = self.root / "fixture.txt"
         proof.write_text("synthetic evidence", encoding="utf-8")
