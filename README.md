@@ -7,7 +7,7 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB)](requirements.txt)
 [![License: GPL-2.0-only](https://img.shields.io/badge/license-GPL--2.0--only-blue)](LICENSE)
 
-[English](README.en.md) · [快速开始](#快速开始) · [小项目快速流程](docs/workflows-0.5.md#小项目快速流程) · [按任务选技能与精简下载](docs/skill-selection.md) · [安装与更新技能](#安装与更新技能) · [功能索引](#十个专用模块) · [更新日志](CHANGELOG.md)
+[English](README.en.md) · [快速开始](#快速开始) · [小项目快速流程](docs/workflows-0.5.md#小项目快速流程) · [按任务选技能与精简下载](docs/skill-selection.md) · [安装与更新技能](#安装与更新技能) · [GARbro](#garbro) · [功能索引](#十个专用模块) · [更新日志](CHANGELOG.md)
 
 面向 **PC-98 DOS 与 Windows 3.x（Win16）游戏汉化**的 14 个 Agent 技能与一套 Python 命令行工具。你可以提取游戏剧本、翻译并校对文本、在窗口中预览排版，再用同一份译文终稿分别生成 DOS 和 Win16 资源。重新打包后，工具会再次解析输出文件，检查控制指令、跳转地址和容量是否正常。
 
@@ -20,10 +20,6 @@
 [四档预设](skills/pc98-runtime/USAGE.md#一句话选工作方式) · [每步要交哪些文件](skills/build-pc98-release/references/stage-checks.md) · [按目录查未知指令](skills/build-pc98-text-toolchain/references/static-interpreter.md#先查哪些指令) · [多人分片翻译](skills/translate-pc98-text/references/parallel-translation.md)
 
 用 `static_interpreter.py triage` 一次查出各个脚本最先读不下去的位置。多人翻译时可按场景分工，汇总时统一检查负责人、术语和审校记录，全部通过后再一次写回。旧工程升级前先看[验收方式的变化](docs/migration.md#updating-to-051)。
-
-## 当前分支的可选工具
-
-Windows 用户可通过 [GARbro 只读接入](skills/rebuild-pc98-images/references/garbro.md) 列出封包目录、按编号提取资源、导出 PNG，并用两套读取器核对 ALD。需要本地 GARbro DLL。此功能在 v0.5.1 发布后加入。
 
 ## 离线示例
 
@@ -183,7 +179,7 @@ python scripts/install.py verify
 | [reverse-pc98-ida](skills/reverse-pc98-ida/SKILL.md) | 逆向分析加载器、脚本解释器和资源读取逻辑，整理带地址证据的指令规格 |
 | [build-pc98-text-toolchain](skills/build-pc98-text-toolchain/SKILL.md) | 生成文本主清单、可视化编辑排版、重定位跳转地址并[追踪分支路径与变量状态](skills/build-pc98-text-toolchain/references/state-exploration.md) |
 | [rebuild-pc98-music](skills/rebuild-pc98-music/SKILL.md) | 核查音乐驱动寄存器事件、音量包络、循环接缝与音频成品 |
-| [rebuild-pc98-images](skills/rebuild-pc98-images/SKILL.md) | 解码与写回 [DRI、ALD、VSP、PMS、QNT 与 ZL](skills/rebuild-pc98-images/references/alicesoft-formats.md) 图像，逐像素比对调色板和透明色 |
+| [rebuild-pc98-images](skills/rebuild-pc98-images/SKILL.md) | 解码与写回 [DRI、ALD、VSP、PMS、QNT 与 ZL](skills/rebuild-pc98-images/references/alicesoft-formats.md) 图像，逐像素比对调色板和透明色。可选用 [GARbro](#garbro) 读取封包 |
 | [translate-pc98-text](skills/translate-pc98-text/SKILL.md) | 维护术语表与场景上下文，执行一遍翻译和独立校对，按偏移或[句内锚点还原控制符](skills/localize-game-text-two-pass/references/text-structure-roundtrip.md) |
 | [build-pc98-fonts](skills/build-pc98-fonts/SKILL.md) | 分配无冲突的自定义码表，构建多来源点阵字库，并用同一套字模生成 [Win16 双码表 TTF](skills/build-pc98-fonts/scripts/build_win16_ttf.py) |
 | [debug-pc98-dosbox-x](skills/debug-pc98-dosbox-x/SKILL.md) | 用 [Unicorn](skills/debug-pc98-dosbox-x/references/x86-probe.md) 离线模拟 16 位代码片段，并在隔离环境中对比 DOSBox-X 与 NP21/W 的画面和事件 |
@@ -236,6 +232,36 @@ python scripts/doctor.py --config config.local.json
 
 仓库自带的合成测试用于保证工具本身工作正常；真实游戏的解码准确性、时序表现、全流程通关验证和分发授权仍需在具体项目中实测确认。
 
+## GARbro
+
+**可选，限 Windows。** 已知格式可以直接使用[内置图像工具](skills/rebuild-pc98-images/references/alicesoft-formats.md)。想看看陌生封包里有什么，或用另一套读取器复核 ALD 时，再用 GARbro。请使用当前分支源码，v0.5.1 发布包尚未包含此功能。
+
+**1. 先跑自检。** 解压 [GARbro v1.5.44 便携版](https://github.com/morkt/GARbro/releases/tag/v1.5.44)，把下方路径改为含 `GameRes.dll`、`ArcFormats.dll` 和依赖 DLL 的目录。只使用可信来源的插件。需要 .NET Framework 4.6 或更高版本和 WPF。工具使用 .NET Framework 自带的 `csc.exe` 在临时目录编译读取程序。下方命令无需安装 C++ 扩展。
+
+在仓库根目录的 PowerShell 中运行。自检会临时生成一个小封包，无需游戏原件。
+
+```powershell
+$reader = 'C:\Tools\GARbro'
+$tool = 'skills/rebuild-pc98-images/scripts/garbro.py'
+python scripts/check_garbro.py --garbro-dir $reader
+```
+
+**2. 再读自己的文件。** 替换示例路径，先运行 `list`，打开 `work/catalog/manifest.json` 查看条目编号。下面假设第 0 项是图片，每次运行都要用新的输出目录。
+
+```powershell
+$archive = 'game/GA.ALD'
+python $tool list $archive --garbro-dir $reader --out-dir work/catalog
+python $tool extract $archive --index 0 --garbro-dir $reader --out-dir work/entry
+python $tool extract $archive --index 0 --png --garbro-dir $reader --out-dir work/preview
+python $tool verify-ald $archive --garbro-dir $reader --out-dir work/check
+```
+
+`extract` 把插件读到的内容保存为 `000000.bin`，加 `--png` 则生成图片。可以重复传入 `--index`。编号从 0 开始，原文件名只记在清单里。单独的图片可用 `image` 转换。
+
+`verify-ald` 仅用于 ALD，逐项比对名称、偏移、长度和内容哈希。原封包保持只读。查看 [GARbro 使用说明](skills/rebuild-pc98-images/references/garbro.md)了解整包导出、输出上限及配置方法。
+
+**验证 C++26 静态反射。** 先[构建并安装 main 扩展](#安装或更新-c26-扩展)，确认 `native-manifest.json` 中的 `reflection` 为 true。在新 PowerShell 窗口设置 `$env:PC98_BACKEND = "native"`，使用**安装目录**下的 `garbro.py` 执行 `verify-ald`。报告中 `verification.directory_validator` 为 `cpp26-reflection` 才表示用了反射，默认的 Python 核对方式会显示 `python`。
+
 ## 开发与测试
 
 测试与合成夹具都在 `tests/` 目录下。先运行 `python -m pip install -r requirements-dev.txt` 安装[开发依赖](requirements-dev.txt)，再按需要选择检查级别：
@@ -272,6 +298,7 @@ python scripts/build_release.py --verify-dir dist
 | [AmusementClub/Wenquanyi-Bitmap-Song-TTF](https://github.com/AmusementClub/Wenquanyi-Bitmap-Song-TTF) 与文泉驿原作者 | 提供转换后的点阵宋体 TTF、对应 PCF 与转换说明，用于字库构建及测试；原作者名单见 [WQY_AUTHORS.txt](skills/build-pc98-fonts/assets/common/FONT_SOURCE_AND_LICENSES/WQY_AUTHORS.txt)。 |
 | [scott0107000/BoutiqueBitmap9x9](https://github.com/scott0107000/BoutiqueBitmap9x9) | 提供未修改的 1.93 版字体，作为多来源字库回归测试素材；同时感谢其上游 M+、BestTen-DOT 和 Fusion Pixel 的贡献者，完整署名与许可见 [上游声明](tests/fixtures/fonts/boutique9/OFL-BoutiqueBitmap9x9.txt)。 |
 | [joncampbell123/dosbox-x](https://github.com/joncampbell123/dosbox-x) | 可选的 PC-98 实机模拟验证环境，也是 HDI/FDI、IPL1 与 FAT 字段定义的源码参考；所依据的版本见 [格式说明](skills/build-pc98-disk-toolchain/references/formats.md)。 |
+| [morkt/GARbro](https://github.com/morkt/GARbro) | 可选的 Windows 封包与图像读取工具，DLL 由用户单独提供。 |
 | [python-pillow/Pillow](https://github.com/python-pillow/Pillow)、[fonttools/fonttools](https://github.com/fonttools/fonttools) | 图像读写、字体解析、点阵画布合成与字形生成。 |
 | [yaml/pyyaml](https://github.com/yaml/pyyaml) | 技能元数据与 YAML 配置解析校验。 |
 | [imageio/imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg)、[FFmpeg/FFmpeg](https://github.com/FFmpeg/FFmpeg) | 音频解码与成品检查；测试环境通过 imageio-ffmpeg 获取独立 FFmpeg 可执行文件。 |
