@@ -14,7 +14,7 @@ Git commits and version tags are the source-history record. Each GitHub Release 
 
 ## Optional reproducible source ZIP
 
-Source archives include `.gitmodules` for provenance and exclude the IDA-MCP checkout, even after initialization. The [submodule instructions](ida-mcp.md) explain how to obtain upstream separately.
+Source archives include `.gitmodules` and record submodule commits in `SOURCE_MANIFEST.json` under `gitlinks`. They omit the source trees of [IDA-MCP](ida-mcp.md) and [GARbro](../skills/rebuild-pc98-images/references/garbro.md) even after initialization.
 
 From a Git checkout, release collection uses only tracked files and requires all tracked changes to be committed. Untracked files are never release inputs. `SOURCE_MANIFEST.json` records the source commit as well as each member's size and SHA-256. Build output does not make a dirty checkout eligible for release.
 

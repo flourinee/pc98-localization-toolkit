@@ -2,3 +2,7 @@
 	path = components/ida-mcp
 	url = https://github.com/Captain-AI-Hub/IDA-MCP.git
 	branch = main
+[submodule "garbro"]
+	path = components/garbro
+	url = https://github.com/morkt/GARbro.git
+	branch = master

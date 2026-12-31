@@ -19,6 +19,9 @@ class SourceInventoryTests(unittest.TestCase):
             plugin = root / "components/ida-mcp/ida_mcp.py"
             plugin.parent.mkdir(parents=True)
             plugin.write_bytes(b"# external")
+            garbro = root / "components/garbro/GameRes/ArcFile.cs"
+            garbro.parent.mkdir(parents=True)
+            garbro.write_bytes(b"// external source")
             component = root / "components/sample"
             component.mkdir()
             for name in (
@@ -38,7 +41,9 @@ class SourceInventoryTests(unittest.TestCase):
             self.assertEqual(set(bundle.source_files(root)), {component / "main.py", component / "LICENSE"})
             with self.assertRaisesRegex(ValueError, "external submodule"):
                 bundle.listed_source_files(root, ["components/ida-mcp/ida_mcp.py"])
-            self.assertTrue(plugin.exists())
+            with self.assertRaisesRegex(ValueError, "external submodule"):
+                bundle.listed_source_files(root, ["components/garbro/GameRes/ArcFile.cs"])
+            self.assertTrue(plugin.exists() and garbro.exists())
 
     def test_git_selects_tracked_paths_only(self):
         with tempfile.TemporaryDirectory() as temporary:

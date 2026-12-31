@@ -29,11 +29,14 @@ def build(root, output, force=False, *, source_manifest=None):
     if git_state:
         tree = git_command(root, "ls-tree", "-rz", git_state["revision"]).stdout
         expected = {}
+        gitlinks = {}
         for record in tree.split(b"\0")[:-1]:
             header, path_bytes = record.split(b"\t", 1)
             _, kind, oid = header.split()
             if kind == b"blob":
                 expected[path_bytes.decode("utf-8")] = oid.decode("ascii")
+            elif kind == b"commit":
+                gitlinks[path_bytes.decode("utf-8")] = oid.decode("ascii")
         algorithm = "sha1" if len(git_state["revision"]) == 40 else "sha256"
         actual = {
             name: hashlib.new(algorithm, f"blob {len(raw)}\0".encode("ascii") + raw).hexdigest()
@@ -48,6 +51,7 @@ def build(root, output, force=False, *, source_manifest=None):
         }:
             raise ValueError("source bytes differ from explicit inventory")
         git_state = explicit.get("source_git")
+        gitlinks = explicit.get("gitlinks", {})
     data = json.loads(blobs["toolkit.json"])
     base = data["name"] + "-" + data["version"]
     if (
@@ -73,6 +77,8 @@ def build(root, output, force=False, *, source_manifest=None):
             for name, content in sorted(blobs.items())
         ],
     }
+    if gitlinks:
+        manifest["gitlinks"] = gitlinks
     blobs["SOURCE_MANIFEST.json"] = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     with tempfile.TemporaryDirectory(prefix=".pc98-release-", dir=output) as temporary:
         staged = Path(temporary)
@@ -85,7 +91,7 @@ def build(root, output, force=False, *, source_manifest=None):
                 bundle.writestr(entry, content)
         value = sha256(staged / archive.name)
         size = (staged / archive.name).stat().st_size
-        (staged / sums.name).write_text(value + "  " + archive.name + "\n", encoding="ascii")
+        (staged / sums.name).write_text(value + "  " + archive.name + "\n", encoding="ascii", newline="\n")
         publish_directory(staged, output, replace=force)
     return {"archive": str(archive), "sha256": value, "bytes": size, "files": len(blobs), "ok": True}
 
