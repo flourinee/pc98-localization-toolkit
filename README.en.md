@@ -11,9 +11,15 @@
 
 Localize **PC-98 DOS and Windows 3.x (Win16) games** with 14 agent skills and a Python CLI. Extract game scripts, translate and proofread dialogue, preview text layout, and build both DOS and Win16 game files from a single reviewed translation table. After repacking, the toolkit re-parses the rebuilt binaries to verify opcodes, jump targets, and size limits.
 
-**[v0.5.0 release](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.0)** · [Source ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.0/pc98-localization-toolkit-0.5.0.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.0/SHA256SUMS) · [Upgrade guide](docs/migration.md)
+**[v0.5.1 release](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.1)** · [cpp20 source ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.1/pc98-localization-toolkit-0.5.1.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.1/SHA256SUMS) · [Upgrade guide](docs/migration.md)
 
-## New in 0.5.0
+## New in 0.5.1
+
+Start with `python skills/pc98-runtime/pc98_options.py init --preset standard --out-dir work/options`. Use `poc` for a static trial, `release` for delivery checks or `trust-ai` to keep the previous project checks. To allow self-review, add `--review self`. See [stage checks](skills/build-pc98-release/references/stage-checks.md), [opcode triage](skills/build-pc98-text-toolchain/references/static-interpreter.md) and [parallel translation](skills/translate-pc98-text/references/parallel-translation.md).
+
+Use `static_interpreter.py triage` to find the first undecodable instruction in each script. Translators can work on whole scenes in separate directories. The coordinator checks assignments, terminology and reviews before one write to the master. See the [upgrade guide](docs/migration.md#updating-to-051) for existing projects.
+
+## Offline examples
 
 The [offline walkthrough](docs/workflows-0.5.md) demonstrates sliding context windows over existing CSVs, local-model budget preflight checks, categorized log views, compact or full VM traces, and incremental target builds. Audio listening checks are assigned to human reviewers by default. For standard FAT12/16 disk projects with an existing script adapter, see the six-step [small-project fast path](docs/workflows-0.5.md#small-project-fast-path).
 
@@ -21,15 +27,11 @@ The [offline walkthrough](docs/workflows-0.5.md) demonstrates sliding context wi
 
 [Multi-page linked builds](skills/build-pc98-release/references/production.md#从主清单联合构建多页) read the text manifest, per-target translation overrides, and custom font mappings directly. Cross-page calls automatically track relocated offsets on destination pages, and each build target produces its own static opcode verification report.
 
-## Current source workflow
-
-Start with `python skills/pc98-runtime/pc98_options.py init --preset standard --out-dir work/options`. Use `poc` for a static trial, `release` for delivery checks or `trust-ai` to keep the previous project checks. To allow self-review, add `--review self`. See [stage checks](skills/build-pc98-release/references/stage-checks.md), [opcode triage](skills/build-pc98-text-toolchain/references/static-interpreter.md) and [parallel translation](skills/translate-pc98-text/references/parallel-translation.md).
-
 ## Quick start
 
 Install Python 3.11 or newer. The bundled examples ship synthetic scripts, translations, and licensed bitmap fonts, so they run completely offline without a game disc, IDA, an emulator, or a C++ compiler.
 
-Current branch **python** · If you downloaded the release source ZIP, extract it and skip `git clone`.
+Current branch **python**. Clone this branch to use the Python-only source tree. The v0.5.1 release ZIP comes from `cpp20` and also runs with Python alone.
 
 ```sh
 git clone --branch python https://github.com/flourinee/pc98-localization-toolkit.git
@@ -113,8 +115,8 @@ The Tk editor confirms the current row with `Ctrl+Enter` and exports to a fresh 
 
 | Branch | Purpose |
 |---|---|
-| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | Recommended branch for daily work and the source for v0.5.0 releases. Includes the optional C++20 native accelerator. |
-| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | Pure-Python branch with the same CLI workflows and no C++ build files. |
+| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | Recommended branch for daily work and the source for v0.5.1. Includes the optional C++20 native accelerator. |
+| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | Python-only branch with the same localization commands and no C++ source or build steps. |
 | [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | Experimental C++26 branch using `<meta>` static reflection for record field names and tuple conversion. |
 
 ## Install or update skills
@@ -212,7 +214,7 @@ The [python CI workflow](https://github.com/flourinee/pc98-localization-toolkit/
 
 ## Versions and releases
 
-[v0.5.0](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.0) is tagged on `cpp20`. Both the release notes and `SOURCE_MANIFEST.json` record the exact Git commit. Place the release ZIP and `SHA256SUMS` together in a folder such as `dist/` and verify them from the repository root:
+[v0.5.1](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.1) is tagged on `cpp20`. Both the release notes and `SOURCE_MANIFEST.json` record the exact Git commit. Place the release ZIP and `SHA256SUMS` together in a folder such as `dist/` and verify them from the repository root:
 
 ```sh
 python scripts/build_release.py --verify-dir dist

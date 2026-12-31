@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 — 2026-12-31
 
 - Check stage-specific evidence when completing or reopening projects. Use the trust-ai preset to retain the previous mandatory checks. Review independence remains a separate setting.
 - Add poc, standard, release and trust-ai presets. Shorten the 14 skill entry points and link to task-specific instructions.

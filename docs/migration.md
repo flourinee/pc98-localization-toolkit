@@ -20,6 +20,15 @@ The public repository normalizes shared dependencies into one skills directory. 
 
 Machine-specific IDA settings and absolute personal paths have been replaced by local configuration. Historical CINEMA references remain optional project evidence with their original version and coverage limits.
 
+## Updating to 0.5.1
+
+Project manifests stay at v2. Start with `project_manifest.py verify --manifest work/build.json` to see which stages need evidence. Verification leaves your project files untouched.
+
+- The default `strict` policy checks [stage evidence](../skills/build-pc98-release/references/stage-checks.md) on completion and when reopening a project. To retain the previous project checks, set `project.evidence_policy` to `trust-ai` in an existing build manifest. For a new configuration, use `pc98_options.py init --preset trust-ai --out-dir work/options`.
+- Independent review is now the default. If your project permits self-review, set `translation_options.require_independent_review` to `false` or add `--review self` when creating options. This choice is separate from the project evidence policy. Confirm whether the author allows adaptation before generating translations.
+- Existing single-batch exports still use `import`. For [parallel work](../skills/translate-pc98-text/references/parallel-translation.md), export to a fresh folder and run `merge --check` before writing to the master.
+- This branch ships only Python code. When switching from an accelerated installation, check the [installer](installation.md) preview for `remove_native` before applying the update. The published v0.5.1 ZIP comes from `cpp20`.
+
 ## Updating to 0.5.0
 
 Keep your existing files and manifest formats. Read CSV views with the exact manifest
