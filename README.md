@@ -11,9 +11,13 @@
 
 面向 **PC-98 DOS 与 Windows 3.x（Win16）游戏汉化**的 14 个 Agent 技能与一套 Python 命令行工具。你可以提取游戏剧本、翻译并校对文本、在窗口中预览排版，再用同一份译文终稿分别生成 DOS 和 Win16 资源。重新打包后，工具会再次解析输出文件，检查控制指令、跳转地址和容量是否正常。
 
-**[v0.5.1 发布页](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.1)** · [下载 cpp20 源码 ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.1/pc98-localization-toolkit-0.5.1.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.1/SHA256SUMS) · [从旧版迁移](docs/migration.md)
+**[v0.5.2 发布页](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.2)** · [下载 cpp20 源码 ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.2/pc98-localization-toolkit-0.5.2.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.2/SHA256SUMS) · [从旧版迁移](docs/migration.md)
 
-## 0.5.1 新功能
+## 0.5.2 新功能
+
+Windows 用户可以用 [GARbro](#garbro) 查看封包目录、按编号导出资源、生成 PNG，并与工具链交叉核对 ALD 的条目和内容。原件保持只读。使用带静态反射的 C++26 扩展时，还能核对目录字段。使用前请单独准备可信的 GARbro DLL，详见[升级说明](docs/migration.md#updating-to-052)。
+
+## 开始汉化
 
 新项目用 `python skills/pc98-runtime/pc98_options.py init --preset standard --out-dir work/options` 起步。想沿用以前的项目验收方式就把 `standard` 换成 `trust-ai`。允许译者自校时另加 `--review self`。这些选项只影响新配置。
 
@@ -33,7 +37,7 @@
 
 准备 Python 3.11 或更高版本。下面的示例全部使用仓库自带的合成脚本、译文和字体，装好依赖后即可离线运行，不需要游戏原盘、IDA、模拟器或 C++ 编译器。
 
-当前分支 **main**。要构建 C++26 反射扩展，请克隆本分支。发布页的 v0.5.1 源码包来自 `cpp20`，也可直接用 Python 运行。
+当前分支 **main**。要构建 C++26 反射扩展，请克隆本分支。发布页的 v0.5.2 源码包来自 `cpp20`，也可直接用 Python 运行。
 
 ```sh
 git clone --branch main https://github.com/flourinee/pc98-localization-toolkit.git
@@ -117,7 +121,7 @@ python skills/build-pc98-text-toolchain/scripts/layout_editor.py --manifest .art
 
 | 分支 | 适用场景 |
 |---|---|
-| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | 默认分支，适合日常使用。v0.5.1 源码包由此分支打包，可按需编译 C++20 加速扩展。 |
+| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | 默认分支，适合日常使用。v0.5.2 源码包由此分支打包，可按需编译 C++20 加速扩展。 |
 | [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | 纯 Python 分支，提供相同的汉化命令，不包含 C++ 源码或编译步骤。 |
 | [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | C++26 试验分支，在支持 `<meta>` 静态反射的编译器上自动生成结构体字段读写代码。 |
 
@@ -152,7 +156,7 @@ python scripts/install.py verify
 
 编译生成的原生清单会记录对应的 Git 提交、平台和 Python ABI。切换编译器或 Python 版本时，可参考[构建与性能说明](docs/cpp-migration.md)指定独立的构建目录。
 
-0.5.1 继续沿用原生接口版本 2。升级代码后请重新编译扩展，并在新进程中运行**安装目录**下的脚本。可通过环境变量 `PC98_BACKEND` 切换后端：
+0.5.2 继续沿用原生接口版本 2。升级代码后请重新编译扩展，并在新进程中运行**安装目录**下的脚本。可通过环境变量 `PC98_BACKEND` 切换后端：
 
 | 值 | 行为 |
 |---|---|
@@ -234,9 +238,11 @@ python scripts/doctor.py --config config.local.json
 
 ## GARbro
 
-**可选，限 Windows。** 已知格式可以直接使用[内置图像工具](skills/rebuild-pc98-images/references/alicesoft-formats.md)。想看看陌生封包里有什么，或用另一套读取器复核 ALD 时，再用 GARbro。请使用当前分支源码，v0.5.1 发布包尚未包含此功能。
+**可选，限 Windows。** 已知格式可以直接使用[内置图像工具](skills/rebuild-pc98-images/references/alicesoft-formats.md)。想看看陌生封包里有什么，或用另一套读取器复核 ALD 时，再用 GARbro。此功能从 v0.5.2 开始提供。
 
 **1. 先跑自检。** 解压 [GARbro v1.5.44 便携版](https://github.com/morkt/GARbro/releases/tag/v1.5.44)，把下方路径改为含 `GameRes.dll`、`ArcFormats.dll` 和依赖 DLL 的目录。只使用可信来源的插件。需要 .NET Framework 4.6 或更高版本和 WPF。工具使用 .NET Framework 自带的 `csc.exe` 在临时目录编译读取程序。下方命令无需安装 C++ 扩展。
+
+只在需要查阅或编译上游源码时，才从 Git 工作区运行 `git submodule update --init -- components/garbro`。它会检出固定版本的源码。使用现成 DLL 可跳过此步。
 
 在仓库根目录的 PowerShell 中运行。自检会临时生成一个小封包，无需游戏原件。
 
@@ -278,7 +284,7 @@ python $tool verify-ald $archive --garbro-dir $reader --out-dir work/check
 
 ## 版本与发行
 
-[v0.5.1](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.1) 基于 `cpp20` 分支打标签，发布说明与压缩包内的 `SOURCE_MANIFEST.json` 都记录了对应的源码提交。把发布页附件里的 ZIP 和 `SHA256SUMS` 放进同一目录（如 `dist/`），即可在仓库根目录校验完整性：
+[v0.5.2](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.2) 基于 `cpp20` 分支打标签，发布说明与压缩包内的 `SOURCE_MANIFEST.json` 都记录了对应的源码提交。把发布页附件里的 ZIP 和 `SHA256SUMS` 放进同一目录（如 `dist/`），即可在仓库根目录校验完整性：
 
 ```sh
 python scripts/build_release.py --verify-dir dist

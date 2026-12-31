@@ -1,7 +1,7 @@
 {
   "format": "pc98-skill-bundle-v1",
   "name": "pc98-localization-toolkit",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "license": "GPL-2.0-only",
   "python_min": "3.11",
   "skills": [

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.2 — 2026-12-31
+
+- Pin GARbro as an optional Git submodule. Source ZIPs list external revisions in `SOURCE_MANIFEST.json` and exclude upstream checkouts.
 
 - On main, opt into C++26 reflection to compare GARbro directory fields against the toolkit ALD reader with `PC98_BACKEND=native`.
 
