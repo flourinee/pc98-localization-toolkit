@@ -11,9 +11,17 @@
 
 面向 **PC-98 DOS 与 Windows 3.x（Win16）游戏汉化**的 14 个 Agent 技能与一套 Python 命令行工具。你可以提取游戏剧本、翻译并校对文本、在窗口中预览排版，再用同一份译文终稿分别生成 DOS 和 Win16 资源。重新打包后，工具会再次解析输出文件，检查控制指令、跳转地址和容量是否正常。
 
-**[v0.5.0 发布页](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.0)** · [下载源码 ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.0/pc98-localization-toolkit-0.5.0.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.0/SHA256SUMS) · [从旧版迁移](docs/migration.md)
+**[v0.5.1 发布页](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.1)** · [下载 cpp20 源码 ZIP](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.1/pc98-localization-toolkit-0.5.1.zip) · [SHA256SUMS](https://github.com/flourinee/pc98-localization-toolkit/releases/download/v0.5.1/SHA256SUMS) · [从旧版迁移](docs/migration.md)
 
-## 0.5.0 新功能
+## 0.5.1 新功能
+
+新项目用 `python skills/pc98-runtime/pc98_options.py init --preset standard --out-dir work/options` 起步。想沿用以前的项目验收方式就把 `standard` 换成 `trust-ai`。允许译者自校时另加 `--review self`。这些选项只影响新配置。
+
+[四档预设](skills/pc98-runtime/USAGE.md#一句话选工作方式) · [每步要交哪些文件](skills/build-pc98-release/references/stage-checks.md) · [按目录查未知指令](skills/build-pc98-text-toolchain/references/static-interpreter.md#先查哪些指令) · [多人分片翻译](skills/translate-pc98-text/references/parallel-translation.md)
+
+用 `static_interpreter.py triage` 一次查出各个脚本最先读不下去的位置。多人翻译时可按场景分工，汇总时统一检查负责人、术语和审校记录，全部通过后再一次写回。旧工程升级前先看[验收方式的变化](docs/migration.md#updating-to-051)。
+
+## 离线示例
 
 仓库附带[九条离线示例命令](docs/workflows-0.5.md)：支持在现有 CSV 上按滑动窗口读取上下文、调用本地模型前预估开销、按分类查看精简日志，以及在正式构建前预览改稿影响范围。静态脚本执行器可按需显示原句、偏移地址或占位符；语音核听默认交由人工完成。标准 FAT 镜像项目也可以直接参考[小项目快速流程](docs/workflows-0.5.md#小项目快速流程)。
 
@@ -21,17 +29,11 @@
 
 [多页脚本构建](skills/build-pc98-release/references/production.md#从主清单联合构建多页)直接读取文本主清单、按目标生效的覆盖译文和自定义中文字库码位，跨页调用会跟随目标页上的新记录位置更新地址，并为每个目标单独生成静态校验报告。
 
-## 当前源码中的汉化工作流
-
-新项目用 `python skills/pc98-runtime/pc98_options.py init --preset standard --out-dir work/options` 起步。想沿用以前的项目验收方式就把 `standard` 换成 `trust-ai`。允许译者自校时另加 `--review self`。这些选项只影响新配置。
-
-[四档预设](skills/pc98-runtime/USAGE.md#一句话选工作方式) · [每步要交哪些文件](skills/build-pc98-release/references/stage-checks.md) · [按目录查未知指令](skills/build-pc98-text-toolchain/references/static-interpreter.md#先查哪些指令) · [多人分片翻译](skills/translate-pc98-text/references/parallel-translation.md)
-
 ## 快速开始
 
 准备 Python 3.11 或更高版本。下面的示例全部使用仓库自带的合成脚本、译文和字体，装好依赖后即可离线运行，不需要游戏原盘、IDA、模拟器或 C++ 编译器。
 
-当前分支 **main** · 如果下载的是源码压缩包，解压后进入目录即可跳过 `git clone`。
+当前分支 **main**。要构建 C++26 反射扩展，请克隆本分支。发布页的 v0.5.1 源码包来自 `cpp20`，也可直接用 Python 运行。
 
 ```sh
 git clone --branch main https://github.com/flourinee/pc98-localization-toolkit.git
@@ -115,8 +117,8 @@ python skills/build-pc98-text-toolchain/scripts/layout_editor.py --manifest .art
 
 | 分支 | 适用场景 |
 |---|---|
-| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | 默认分支，适合日常使用。v0.5.0 源码包由此分支打包，可按需编译 C++20 加速扩展。 |
-| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | 纯 Python 分支，汉化流程与命令行完全相同，不包含 C++ 源码和编译步骤。 |
+| [`cpp20`](https://github.com/flourinee/pc98-localization-toolkit/tree/cpp20) | 默认分支，适合日常使用。v0.5.1 源码包由此分支打包，可按需编译 C++20 加速扩展。 |
+| [`python`](https://github.com/flourinee/pc98-localization-toolkit/tree/python) | 纯 Python 分支，提供相同的汉化命令，不包含 C++ 源码或编译步骤。 |
 | [`main`](https://github.com/flourinee/pc98-localization-toolkit/tree/main) | C++26 试验分支，在支持 `<meta>` 静态反射的编译器上自动生成结构体字段读写代码。 |
 
 ## 安装与更新技能
@@ -150,7 +152,7 @@ python scripts/install.py verify
 
 编译生成的原生清单会记录对应的 Git 提交、平台和 Python ABI。切换编译器或 Python 版本时，可参考[构建与性能说明](docs/cpp-migration.md)指定独立的构建目录。
 
-0.5.0 继续沿用原生接口版本 2。升级代码后请重新编译扩展，并在新进程中运行**安装目录**下的脚本。可通过环境变量 `PC98_BACKEND` 切换后端：
+0.5.1 继续沿用原生接口版本 2。升级代码后请重新编译扩展，并在新进程中运行**安装目录**下的脚本。可通过环境变量 `PC98_BACKEND` 切换后端：
 
 | 值 | 行为 |
 |---|---|
@@ -238,7 +240,7 @@ python scripts/doctor.py --config config.local.json
 |---|---|---|
 | 快速 | `python scripts/check.py --tier fast` | 进程内解析器、配置校验、编解码与小型夹具单元测试 |
 | 集成 | `python scripts/check.py --tier integration` | 全量单元测试、仓库结构校验、工具自检、临时安装与卸载、合成示例 |
-| 完整验收 | `python scripts/check.py --tier full` | 集成检查 + 分支覆盖率、Ruff、mypy、依赖锁检查、独立示例、C++20 扩展编译与一致性比对、临时源码包构建校验 |
+| 完整验收 | `python scripts/check.py --tier full` | 集成检查 + 分支覆盖率、Ruff、mypy、依赖锁检查、独立示例、C++26 扩展编译与一致性比对、临时源码包构建校验 |
 
 集成和完整验收默认最多并发 4 个测试进程，排查问题时可加 `--jobs 1` 串行运行。各级别报告保存在 `.artifacts/checks/<级别>/report.json` 中并记录耗时。运行 `full` 需要工作区变更已提交且配好 [C++26 编译环境](docs/cpp-migration.md)，测试过程中生成的临时扩展和压缩包会在校验后自动清理。原有的 `python scripts/check.py` 与 `--coverage` 参数继续可用。
 
@@ -246,7 +248,7 @@ python scripts/doctor.py --config config.local.json
 
 ## 版本与发行
 
-[v0.5.0](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.0) 基于 `cpp20` 分支打标签，发布说明与压缩包内的 `SOURCE_MANIFEST.json` 都记录了对应的源码提交。把发布页附件里的 ZIP 和 `SHA256SUMS` 放进同一目录（如 `dist/`），即可在仓库根目录校验完整性：
+[v0.5.1](https://github.com/flourinee/pc98-localization-toolkit/releases/tag/v0.5.1) 基于 `cpp20` 分支打标签，发布说明与压缩包内的 `SOURCE_MANIFEST.json` 都记录了对应的源码提交。把发布页附件里的 ZIP 和 `SHA256SUMS` 放进同一目录（如 `dist/`），即可在仓库根目录校验完整性：
 
 ```sh
 python scripts/build_release.py --verify-dir dist
