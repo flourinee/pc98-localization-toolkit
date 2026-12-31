@@ -2,6 +2,21 @@
 
 十个 PC-98 专用技能各自维护带类型校验的配置和参数表，四个通用支撑技能自动继承调用方的对应设置。Agent 在执行任务时，先核对用户目标、当前工程配置和上游交接结果，常规工具调用、文件阅读顺序和分批处理直接自主完成，不需要每一步反复询问。
 
+## 一句话选工作方式
+
+第一次开工，在仓库根目录运行 `python skills/pc98-runtime/pc98_options.py init --preset standard --out-dir work/options`。将 standard 换成需要的档位。已有配置就接着用，重新初始化不会覆盖它。
+
+| 预设 | 适合什么时候用 | 和常规流程有什么区别 |
+|---|---|---|
+| poc | 先提取和静态试跑 | 不启动游戏，本地模型按窗口读上下文 |
+| standard | 日常翻译和校对 | 默认严格核验证据并独立审校 |
+| release | 准备交付 | 还要核对全文阅读记录，严格检查回插位置，项目验证要求所有选定阶段完成 |
+| trust-ai | 希望沿用原来的验收方式 | 只跳过新增的阶段检查，原有证据登记、哈希、OP 和冲突检查都保留 |
+
+四档都保留独立审校。允许译者自校时加 `--review self`，自校也要有审校记录。单独切换项目验收用 `--evidence-policy strict` 或 `--evidence-policy trust-ai`，可与任意档位组合。预设不会替作者同意改写、代填原件或决定发布范围。
+
+下一步用 `python skills/build-pc98-release/scripts/project_manifest.py init --name GAME --manifest work/build.json --config work/options/project.json` 建立项目。后续工具继续传同一个 `--config`。项目验收方式保存在构建清单里，后续换配置不会默默改掉它。详见[各步交什么](../build-pc98-release/references/stage-checks.md)。
+
 ## Agent 首读范围
 
 动手前先看已确认的项目配置、当前主清单版本和交接单里的待办记录 ID。只要已有检查报告仍然有效（输入哈希未变），优先读取与当前任务直接相关的条目，遇到疑问再按需展开关联文件。原始二进制和完整大日志留在本地按需查询，不要直接整表贴进对话；但按需查阅不能替代规定的独立校对、逐句核对或全文通读。

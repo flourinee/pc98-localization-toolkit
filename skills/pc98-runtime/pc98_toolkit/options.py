@@ -420,12 +420,52 @@ def configured_args(
         parser.error(str(error))
 
 
+PRESETS = ("poc", "standard", "release", "trust-ai")
+
+
+def _initial_options(args: argparse.Namespace, configs: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    defaults = project_catalog()
+    run = {key: defaults[key]["default"] for key in RUN_OPTION_KEYS}
+    translation = {key: defaults[key]["default"] for key in TRANSLATION_OPTION_KEYS}
+    policy = args.evidence_policy or ("trust-ai" if args.preset == "trust-ai" else "strict")
+    if args.preset == "poc":
+        run["allow_runtime_checks"] = False
+        translation["local_context_mode"] = "window"
+    if args.preset == "release":
+        translation["require_full_read"] = True
+    if args.review:
+        translation["require_independent_review"] = args.review == "independent"
+    validate_project_options(run, translation)
+    if policy == "trust-ai" and "build-pc98-release" not in configs:
+        raise ToolkitError("trust-ai 只影响项目验收，请同时选择 --skill build-pc98-release")
+    for name, config in configs.items():
+        options = config["options"]
+        for key, value in {**run, **translation}.items():
+            if key in options:
+                options[key] = value
+        if name == "build-pc98-release":
+            options["evidence_policy"] = policy
+            if args.preset == "release":
+                options["require_complete"] = True
+        if name == "translate-pc98-text" and args.preset == "release":
+            options["strict_anchors"] = True
+    return run, translation
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     init = sub.add_parser("init", help="write skill configs and project index into an options folder")
     init.add_argument("--out-dir", type=Path, required=True)
     init.add_argument("--skill", action="append")
+    init.add_argument(
+        "--preset",
+        choices=PRESETS,
+        default="standard",
+        help="poc 静态试跑，standard 常规译校，release 发行复核，trust-ai 沿用原有验收",
+    )
+    init.add_argument("--review", choices=("independent", "self"), help="独立审校或允许自校")
+    init.add_argument("--evidence-policy", choices=("strict", "trust-ai"), help="覆盖预设中的项目验收方式")
     for command in ("show", "inherit"):
         child = sub.add_parser(command)
         child.add_argument("--config", type=Path, required=True)
@@ -439,15 +479,13 @@ def main() -> int:
                 dict.fromkeys(args.skill or sorted(p.parent.parent.name for p in SKILLS.glob("*/config/defaults.json")))
             )
             configs = {name: read_json(SKILLS / name / "config" / "defaults.json") for name in names if catalog(name)}
+            run_options, translation_options = _initial_options(args, configs)
             for filename in [*(name + ".json" for name in names), "project.json"]:
                 if (args.out_dir / filename).exists():
                     raise FileExistsError(f"options already exist: {filename}")
             args.out_dir.mkdir(parents=True, exist_ok=True)
             for name, data in configs.items():
                 atomic_json(args.out_dir / (name + ".json"), data, overwrite=False)
-            defaults = project_catalog()
-            run_options = {key: defaults[key]["default"] for key in RUN_OPTION_KEYS}
-            translation_options = {key: defaults[key]["default"] for key in TRANSLATION_OPTION_KEYS}
             atomic_json(
                 args.out_dir / "project.json",
                 {
@@ -458,7 +496,13 @@ def main() -> int:
                 },
                 overwrite=False,
             )
-            result: dict[str, Any] = {"configs": names, "project": str(args.out_dir / "project.json")}
+            result: dict[str, Any] = {
+                "configs": names,
+                "project": str(args.out_dir / "project.json"),
+                "preset": args.preset,
+                "evidence_policy": configs.get("build-pc98-release", {}).get("options", {}).get("evidence_policy"),
+                "require_independent_review": translation_options["require_independent_review"],
+            }
         else:
             entries = resolve(args.config, selected=[args.skill] if args.skill else None)
             if args.command == "show":
